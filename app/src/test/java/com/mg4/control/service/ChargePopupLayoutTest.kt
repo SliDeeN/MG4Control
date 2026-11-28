@@ -5,13 +5,16 @@ import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.mg4.control.R
 import com.mg4.control.model.ChargeLimitSupport
 import com.mg4.control.model.ChargePoint
 import com.mg4.control.model.ChargeType
+import com.mg4.control.model.HvacPopup
 import com.mg4.control.model.MoneyFormat
+import com.mg4.control.util.TextSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,31 +104,50 @@ class ChargePopupLayoutTest {
     }
 
     /**
-     * La colonne de gauche (288 dp de contenu) tient en taille de texte Standard et Grand, sur les
-     * deux familles de firmwares et dans les langues aux textes les plus longs : son dernier
-     * élément visible finit avant le bas. Compté à la main le 2026-10-18 : ~24 dp de marge en
-     * Standard, ~5 en Grand — la version A9 de la veille débordait de 31 dp sans que rien le voie.
+     * La colonne de gauche (288 dp de contenu) tient dans les trois tailles de texte, les dix langues,
+     * les deux familles de firmwares et tous ses états, avec l'Android de la voiture (9) et l'échelle
+     * d'un écran de 1920 × 720 : son dernier élément visible finit avant le bas, avec une marge — les
+     * mesures d'ici sont celles de Roboto, la police de la voiture peut différer un peu. « Très grand »
+     * n'était pas vérifié : « encore X · jusqu'à Y % » y était coupé (2.7.0, signalé le 2026-11-28).
      */
     @Test
+    @Config(sdk = [28], qualifiers = "w1920dp-h720dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `la colonne de gauche tient en Standard et en Grand`() {
-        for (echelle in listOf(1f, 1.125f)) for (langue in listOf("fr", "de", "tr")) for (lfp in listOf(false, true)) {
-            val loc = app.createConfigurationContext(Configuration(app.resources.configuration).apply {
-                setLocale(Locale.forLanguageTag(langue))
-                fontScale = echelle
-            })
-            val (vue, _) = ChargePopupOverlay.preparer(ContextThemeWrapper(loc, R.style.Theme_MG4Control), loc, etat(),
-                a9 = lfp, codeBatterie = if (lfp) ChargeLimitSupport.CODE_LFP else null)
-            val d = loc.resources.displayMetrics.density
-            vue.measure(
-                View.MeasureSpec.makeMeasureSpec((1300 * d).toInt(), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec((500 * d).toInt(), View.MeasureSpec.EXACTLY))
-            vue.layout(0, 0, vue.measuredWidth, vue.measuredHeight)
-            val colonne = vue.findViewById<ViewGroup>(R.id.charge_left)
-            val dernier = (0 until colonne.childCount).map { colonne.getChildAt(it) }.last { it.visibility == View.VISIBLE }
-            val bas = colonne.height - colonne.paddingBottom
-            assertTrue("$langue ×$echelle lfp=$lfp : finit à ${dernier.bottom} px pour $bas", dernier.bottom <= bas)
-        }
+    fun `la colonne de gauche tient dans les trois tailles de texte`() {
+        val zoom = HvacPopup.echelle(1920, 720, 1f, 1140f, 400f)
+        val etats = mapOf(
+            "AC" to etat(type = ChargeType.AC, restant = 755),
+            "DC" to etat(restant = 755),
+            "limite sous le niveau" to etat(limite = 50, restant = 755),
+            "limite refusée" to etat(restant = 755).copy(limiteRefusee = 50),
+            "courant refusé" to etat(type = ChargeType.AC, restant = 755, courantRefuse = 1),
+            "terminée" to etat(finie = true, restant = null),
+            "sans charge" to sansCharge(),
+        )
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs"))
+            for ((a9, code) in listOf(false to null, true to ChargeLimitSupport.CODE_LFP, true to null)) for ((nom, e) in etats) {
+                val loc = app.createConfigurationContext(Configuration(app.resources.configuration).apply {
+                    setLocale(Locale.forLanguageTag(langue))
+                    fontScale = taille.scale
+                    densityDpi = (160 * zoom).toInt()
+                })
+                val (vue, _) = ChargePopupOverlay.preparer(ContextThemeWrapper(loc, R.style.Theme_MG4Control), loc,
+                    e.copy(soc = 100f), a9 = a9, codeBatterie = code)
+                vue.measure(
+                    View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY))
+                vue.layout(0, 0, vue.measuredWidth, vue.measuredHeight)
+                val d = loc.resources.displayMetrics.density
+                val cas = "$langue ${taille.name} a9=$a9 code=$code $nom"
+                val colonne = vue.findViewById<ViewGroup>(R.id.charge_left)
+                val visibles = (0 until colonne.childCount).map { colonne.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+                // Le ressort (seul enfant à poids) prend ce qui reste : c'est la marge.
+                val ressort = visibles.single { (it.layoutParams as LinearLayout.LayoutParams).weight > 0f }
+                val marge = (colonne.height - colonne.paddingBottom - visibles.last().bottom + ressort.height) / d
+                assertTrue("$cas : marge de $marge dp", marge >= 5f)
+                val titre = vue.findViewById<TextView>(R.id.charge_soc_title)
+                assertEquals("$cas : « Batterie » coupé", 0, titre.layout.getEllipsisCount(0))
+            }
     }
 
     /** Courant de charge AC (#215) : choisi en surbrillance en AC, grisé et inerte en DC, titre selon l'état. */

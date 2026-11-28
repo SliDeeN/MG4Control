@@ -115,8 +115,9 @@
 
             <!-- ── Gauche : batterie, curseur de la limite, heure de fin ──
                  290 × 314 dp, 288 dp de contenu : tout est compté (2026-10-18 ; refait le 2026-11-19
-                 avec le courant AC). Avec la taille de texte Standard il reste ~19 dp, en Grand ~1 dp ; en Très grand la dernière ligne
-                 peut être rognée (accepté). clipChildren="false" : la poignée agrandie et son halo,
+                 avec le courant AC, le 2026-11-28 avec « Batterie » à côté du pourcentage). Il reste
+                 ~35 dp en taille de texte Standard, ~21 en Grand, ~8 en Très grand
+                 (ChargePopupLayoutTest). clipChildren="false" : la poignée agrandie et son halo,
                  pendant le glissement, débordent un peu au-dessus de la barre. -->
             <LinearLayout
                 android:id="@+id/charge_left"
@@ -130,23 +131,37 @@
                 android:paddingTop="14dp"
                 android:paddingBottom="12dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <!-- « Batterie » et le pourcentage sur une ligne (2026-11-28), comme « Fin estimée » et l'heure :
+                     sans ça, la dernière ligne de la colonne était coupée en Très grand. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/charge_popup_battery"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                <TextView
-                    android:id="@+id/charge_soc"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/text_primary"
-                    android:textSize="42sp"
-                    android:textStyle="bold"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    tools:text="62,4 %" />
+                    <TextView
+                        android:id="@+id/charge_soc_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/charge_popup_battery"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/charge_soc"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_primary"
+                        android:textSize="42sp"
+                        android:textStyle="bold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        tools:text="62,4 %" />
+
+                </LinearLayout>
 
                 <com.mg4.control.ui.widget.ChargeLimitSliderView
                     android:id="@+id/charge_slider"
