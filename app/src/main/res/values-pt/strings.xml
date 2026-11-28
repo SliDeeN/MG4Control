@@ -2284,13 +2284,15 @@
     <string name="preclim_cam_auto">Iniciar a gravação automaticamente</string>
     <string name="preclim_cam_auto_desc">Quando a vigilância começa, o MG4Control pede à app que grave continuamente e para-a no fim.</string>
     <string name="preclim_cam_place">Localização</string>
-    <string name="preclim_cam_place_desc">A da app de câmara: uma pasta «surveillance» na pen USB se estiver ligada, senão na memória interna, conforme a definição de armazenamento dela.</string>
+    <string name="preclim_cam_place_desc">Escolhida pela app de câmara, conforme a definição de armazenamento dela.</string>
     <string name="preclim_cam_usb">Pen USB</string>
     <string name="preclim_cam_usb_test">Testar a pen USB</string>
     <string name="preclim_cam_usb_untested">Ainda não testada.</string>
     <string name="preclim_cam_usb_testing">A testar…</string>
     <string name="preclim_cam_usb_ok">Pen OK · %1$s livres de %2$s · cerca de %3$s de gravação</string>
-    <string name="preclim_cam_usb_low">Pen OK, mas só %1$s livres · cerca de %2$s. Os clips de vigilância mais antigos serão apagados à medida.</string>
+    <string name="preclim_cam_usb_ok_nodur">Pen OK · %1$s livres de %2$s</string>
+    <string name="preclim_cam_usb_low">Pen OK, mas só %1$s livres · cerca de %2$s. Consoante a app de câmara, os clips mais antigos podem ser apagados.</string>
+    <string name="preclim_cam_usb_low_nodur">Pen OK, mas só %1$s livres. Consoante a app de câmara, os clips mais antigos podem ser apagados.</string>
     <string name="preclim_cam_usb_none">Nenhuma pen USB detetada.</string>
     <string name="preclim_cam_usb_full">Pen USB cheia.</string>
     <string name="preclim_cam_usb_multiple">Várias pens USB ligadas: escolha uma na app de câmara.</string>

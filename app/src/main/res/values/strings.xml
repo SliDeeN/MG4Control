@@ -2311,13 +2311,15 @@
     <string name="preclim_cam_auto">Lancer l’enregistrement automatiquement</string>
     <string name="preclim_cam_auto_desc">Au démarrage de la surveillance, MG4Control demande à l’application de filmer en continu, puis l’arrête à la fin.</string>
     <string name="preclim_cam_place">Emplacement</string>
-    <string name="preclim_cam_place_desc">Celui de l’application caméra : un dossier « surveillance » sur la clé USB si elle est branchée, sinon en mémoire interne, selon son réglage de stockage.</string>
+    <string name="preclim_cam_place_desc">Choisi par l’application caméra, selon son réglage de stockage.</string>
     <string name="preclim_cam_usb">Clé USB</string>
     <string name="preclim_cam_usb_test">Tester la clé USB</string>
     <string name="preclim_cam_usb_untested">Pas encore testée.</string>
     <string name="preclim_cam_usb_testing">Test en cours…</string>
     <string name="preclim_cam_usb_ok">Clé OK · %1$s libres sur %2$s · environ %3$s d’enregistrement</string>
-    <string name="preclim_cam_usb_low">Clé OK, mais seulement %1$s libres · environ %2$s. Les clips de surveillance les plus anciens seront effacés au fur et à mesure.</string>
+    <string name="preclim_cam_usb_ok_nodur">Clé OK · %1$s libres sur %2$s</string>
+    <string name="preclim_cam_usb_low">Clé OK, mais seulement %1$s libres · environ %2$s. Selon l’application caméra, les anciens clips peuvent être effacés.</string>
+    <string name="preclim_cam_usb_low_nodur">Clé OK, mais seulement %1$s libres. Selon l’application caméra, les anciens clips peuvent être effacés.</string>
     <string name="preclim_cam_usb_none">Aucune clé USB détectée.</string>
     <string name="preclim_cam_usb_full">Clé USB pleine.</string>
     <string name="preclim_cam_usb_multiple">Plusieurs clés USB branchées : choisissez-en une dans l’application caméra.</string>

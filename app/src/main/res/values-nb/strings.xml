@@ -2278,13 +2278,15 @@
     <string name="preclim_cam_auto">Start opptaket automatisk</string>
     <string name="preclim_cam_auto_desc">Når overvåkingen starter, ber MG4Control appen ta opp kontinuerlig, og stopper den til slutt.</string>
     <string name="preclim_cam_place">Plassering</string>
-    <string name="preclim_cam_place_desc">Kamera-appens egen: en mappe “surveillance” på USB-minnet hvis et er satt inn, ellers intern lagring, avhengig av lagringsinnstillingen i appen.</string>
+    <string name="preclim_cam_place_desc">Velges av kamera-appen, avhengig av lagringsinnstillingen i appen.</string>
     <string name="preclim_cam_usb">USB-minne</string>
     <string name="preclim_cam_usb_test">Test USB-minnet</string>
     <string name="preclim_cam_usb_untested">Ikke testet ennå.</string>
     <string name="preclim_cam_usb_testing">Tester…</string>
     <string name="preclim_cam_usb_ok">Minnet OK · %1$s ledig av %2$s · omtrent %3$s opptak</string>
-    <string name="preclim_cam_usb_low">Minnet OK, men bare %1$s ledig · omtrent %2$s. De eldste overvåkingsklippene slettes ved behov.</string>
+    <string name="preclim_cam_usb_ok_nodur">Minnet OK · %1$s ledig av %2$s</string>
+    <string name="preclim_cam_usb_low">Minnet OK, men bare %1$s ledig · omtrent %2$s. Avhengig av kamera-appen kan eldre klipp bli slettet.</string>
+    <string name="preclim_cam_usb_low_nodur">Minnet OK, men bare %1$s ledig. Avhengig av kamera-appen kan eldre klipp bli slettet.</string>
     <string name="preclim_cam_usb_none">Fant ikke noe USB-minne.</string>
     <string name="preclim_cam_usb_full">USB-minnet er fullt.</string>
     <string name="preclim_cam_usb_multiple">Flere USB-minner er satt inn: velg ett i kamera-appen.</string>

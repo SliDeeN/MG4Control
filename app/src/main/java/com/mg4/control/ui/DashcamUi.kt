@@ -28,14 +28,19 @@ object DashcamUi {
         else loc.getString(R.string.cluster_duration_min, m)
     }
 
-    /** Résultat complet, pour la carte des réglages. `null` = l'appli n'a pas répondu. */
-    fun reglages(loc: Context, u: DashcamRemote.Usb?): Texte = when {
+    /**
+     * Résultat complet, pour la carte des réglages. `null` = l'appli n'a pas répondu. La durée
+     * estimée seulement si [debitConnu] : mieux vaut aucune durée qu'une fausse.
+     */
+    fun reglages(loc: Context, u: DashcamRemote.Usb?, debitConnu: Boolean): Texte = when {
         u == null -> Texte(loc.getString(R.string.preclim_cam_usb_noanswer), Niveau.ALERTE)
         u.status == "ok" && u.freeBytes in 0 until PEU_DE_PLACE ->
-            Texte(loc.getString(R.string.preclim_cam_usb_low, taille(loc, u.freeBytes), duree(loc, u.freeBytes)), Niveau.ALERTE)
+            Texte(if (debitConnu) loc.getString(R.string.preclim_cam_usb_low, taille(loc, u.freeBytes), duree(loc, u.freeBytes))
+                else loc.getString(R.string.preclim_cam_usb_low_nodur, taille(loc, u.freeBytes)), Niveau.ALERTE)
         u.status == "ok" ->
-            Texte(loc.getString(R.string.preclim_cam_usb_ok, taille(loc, u.freeBytes), taille(loc, u.totalBytes),
-                duree(loc, u.freeBytes)), Niveau.OK)
+            Texte(if (debitConnu) loc.getString(R.string.preclim_cam_usb_ok, taille(loc, u.freeBytes), taille(loc, u.totalBytes),
+                duree(loc, u.freeBytes))
+                else loc.getString(R.string.preclim_cam_usb_ok_nodur, taille(loc, u.freeBytes), taille(loc, u.totalBytes)), Niveau.OK)
         else -> Texte(probleme(loc, u.status), Niveau.ALERTE)
     }
 

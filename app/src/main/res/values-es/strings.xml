@@ -2284,13 +2284,15 @@
     <string name="preclim_cam_auto">Iniciar la grabación automáticamente</string>
     <string name="preclim_cam_auto_desc">Al iniciar la vigilancia, MG4Control pide a la app que grabe de forma continua y la detiene al final.</string>
     <string name="preclim_cam_place">Ubicación</string>
-    <string name="preclim_cam_place_desc">La de la app de cámara: una carpeta «surveillance» en la memoria USB si está conectada, si no en la memoria interna, según su ajuste de almacenamiento.</string>
+    <string name="preclim_cam_place_desc">La elige la app de cámara, según su ajuste de almacenamiento.</string>
     <string name="preclim_cam_usb">Memoria USB</string>
     <string name="preclim_cam_usb_test">Probar la memoria USB</string>
     <string name="preclim_cam_usb_untested">Aún sin probar.</string>
     <string name="preclim_cam_usb_testing">Probando…</string>
     <string name="preclim_cam_usb_ok">Memoria OK · %1$s libres de %2$s · unas %3$s de grabación</string>
-    <string name="preclim_cam_usb_low">Memoria OK, pero solo %1$s libres · unas %2$s. Los clips de vigilancia más antiguos se irán borrando.</string>
+    <string name="preclim_cam_usb_ok_nodur">Memoria OK · %1$s libres de %2$s</string>
+    <string name="preclim_cam_usb_low">Memoria OK, pero solo %1$s libres · unas %2$s. Según la app de cámara, los clips antiguos pueden borrarse.</string>
+    <string name="preclim_cam_usb_low_nodur">Memoria OK, pero solo %1$s libres. Según la app de cámara, los clips antiguos pueden borrarse.</string>
     <string name="preclim_cam_usb_none">No se detecta ninguna memoria USB.</string>
     <string name="preclim_cam_usb_full">Memoria USB llena.</string>
     <string name="preclim_cam_usb_multiple">Varias memorias USB conectadas: elige una en la app de cámara.</string>

@@ -2277,13 +2277,15 @@
     <string name="preclim_cam_auto">Start recording automatically</string>
     <string name="preclim_cam_auto_desc">When surveillance starts, MG4Control asks the app to record continuously, then stops it at the end.</string>
     <string name="preclim_cam_place">Location</string>
-    <string name="preclim_cam_place_desc">The camera app\'s own: a “surveillance” folder on the USB drive if one is plugged in, otherwise internal storage, depending on its storage setting.</string>
+    <string name="preclim_cam_place_desc">Chosen by the camera app, depending on its storage setting.</string>
     <string name="preclim_cam_usb">USB drive</string>
     <string name="preclim_cam_usb_test">Test USB drive</string>
     <string name="preclim_cam_usb_untested">Not tested yet.</string>
     <string name="preclim_cam_usb_testing">Testing…</string>
     <string name="preclim_cam_usb_ok">Drive OK · %1$s free of %2$s · about %3$s of recording</string>
-    <string name="preclim_cam_usb_low">Drive OK, but only %1$s free · about %2$s. The oldest surveillance clips will be deleted as needed.</string>
+    <string name="preclim_cam_usb_ok_nodur">Drive OK · %1$s free of %2$s</string>
+    <string name="preclim_cam_usb_low">Drive OK, but only %1$s free · about %2$s. Depending on the camera app, older clips may be deleted.</string>
+    <string name="preclim_cam_usb_low_nodur">Drive OK, but only %1$s free. Depending on the camera app, older clips may be deleted.</string>
     <string name="preclim_cam_usb_none">No USB drive found.</string>
     <string name="preclim_cam_usb_full">USB drive full.</string>
     <string name="preclim_cam_usb_multiple">Several USB drives plugged in: choose one in the camera app.</string>

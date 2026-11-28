@@ -1161,7 +1161,7 @@ class ShortcutsFragment : Fragment() {
                     usb.text = getString(R.string.preclim_cam_usb_untested)
                     return@testerUsb
                 }
-                val t = DashcamUi.reglages(ctx, u)
+                val t = DashcamUi.reglages(ctx, u, debitConnu = teste != null && DashcamApp.debitConnu(teste))
                 usb.text = t.texte
                 usb.setTextColor(ctx.getColor(if (t.niveau == DashcamUi.Niveau.OK) R.color.dash_eco else R.color.dash_warn))
             }

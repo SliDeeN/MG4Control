@@ -2187,13 +2187,15 @@
     <string name="preclim_cam_auto">Spustit nahrávání automaticky</string>
     <string name="preclim_cam_auto_desc">Při zahájení dohledu MG4Control požádá aplikaci o nepřetržité nahrávání a na konci ho zastaví.</string>
     <string name="preclim_cam_place">Umístění záznamů</string>
-    <string name="preclim_cam_place_desc">Podle nastavení úložiště v aplikaci pro záznam z kamer: složka „surveillance“ na připojeném USB disku, jinak interní úložiště.</string>
+    <string name="preclim_cam_place_desc">Vybírá aplikace pro záznam z kamer podle svého nastavení úložiště.</string>
     <string name="preclim_cam_usb">USB disk</string>
     <string name="preclim_cam_usb_test">Otestovat USB disk</string>
     <string name="preclim_cam_usb_untested">Zatím netestováno.</string>
     <string name="preclim_cam_usb_testing">Probíhá test…</string>
     <string name="preclim_cam_usb_ok">Disk v pořádku · volné místo: %1$s z %2$s · asi %3$s záznamu</string>
-    <string name="preclim_cam_usb_low">Disk v pořádku, ale volné místo je jen %1$s · asi na %2$s záznamu. Nejstarší záznamy dohledu se podle potřeby smažou.</string>
+    <string name="preclim_cam_usb_ok_nodur">Disk v pořádku · volné místo: %1$s z %2$s</string>
+    <string name="preclim_cam_usb_low">Disk v pořádku, ale volné místo je jen %1$s · asi na %2$s záznamu. Podle aplikace pro záznam z kamer mohou být starší záznamy smazány.</string>
+    <string name="preclim_cam_usb_low_nodur">Disk v pořádku, ale volné místo je jen %1$s. Podle aplikace pro záznam z kamer mohou být starší záznamy smazány.</string>
     <string name="preclim_cam_usb_none">Nenalezen žádný USB disk.</string>
     <string name="preclim_cam_usb_full">USB disk je plný.</string>
     <string name="preclim_cam_usb_multiple">Připojeno více USB disků: vyberte jeden v aplikaci kamery.</string>

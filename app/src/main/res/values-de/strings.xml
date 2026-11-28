@@ -2277,13 +2277,15 @@
     <string name="preclim_cam_auto">Aufnahme automatisch starten</string>
     <string name="preclim_cam_auto_desc">Beim Start der Überwachung bittet MG4Control die App, durchgehend aufzunehmen, und beendet die Aufnahme am Ende.</string>
     <string name="preclim_cam_place">Speicherort</string>
-    <string name="preclim_cam_place_desc">Der der Kamera-App: ein Ordner „surveillance“ auf dem USB-Stick, falls angeschlossen, sonst im internen Speicher, je nach ihrer Speichereinstellung.</string>
+    <string name="preclim_cam_place_desc">Wird von der Kamera-App gewählt, je nach ihrer Speichereinstellung.</string>
     <string name="preclim_cam_usb">USB-Stick</string>
     <string name="preclim_cam_usb_test">USB-Stick testen</string>
     <string name="preclim_cam_usb_untested">Noch nicht getestet.</string>
     <string name="preclim_cam_usb_testing">Test läuft…</string>
     <string name="preclim_cam_usb_ok">Stick OK · %1$s frei von %2$s · etwa %3$s Aufnahme</string>
-    <string name="preclim_cam_usb_low">Stick OK, aber nur %1$s frei · etwa %2$s. Die ältesten Überwachungsclips werden nach und nach gelöscht.</string>
+    <string name="preclim_cam_usb_ok_nodur">Stick OK · %1$s frei von %2$s</string>
+    <string name="preclim_cam_usb_low">Stick OK, aber nur %1$s frei · etwa %2$s. Je nach Kamera-App können ältere Clips gelöscht werden.</string>
+    <string name="preclim_cam_usb_low_nodur">Stick OK, aber nur %1$s frei. Je nach Kamera-App können ältere Clips gelöscht werden.</string>
     <string name="preclim_cam_usb_none">Kein USB-Stick gefunden.</string>
     <string name="preclim_cam_usb_full">USB-Stick voll.</string>
     <string name="preclim_cam_usb_multiple">Mehrere USB-Sticks angeschlossen: Wählen Sie einen in der Kamera-App.</string>

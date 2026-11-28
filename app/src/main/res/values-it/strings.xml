@@ -2284,13 +2284,15 @@
     <string name="preclim_cam_auto">Avvia la registrazione automaticamente</string>
     <string name="preclim_cam_auto_desc">All’avvio della sorveglianza, MG4Control chiede all’app di registrare in continuo, poi la ferma alla fine.</string>
     <string name="preclim_cam_place">Posizione</string>
-    <string name="preclim_cam_place_desc">Quella dell’app fotocamera: una cartella «surveillance» sulla chiavetta USB se collegata, altrimenti nella memoria interna, secondo la sua impostazione di archiviazione.</string>
+    <string name="preclim_cam_place_desc">Scelta dall’app fotocamera, secondo la sua impostazione di archiviazione.</string>
     <string name="preclim_cam_usb">Chiavetta USB</string>
     <string name="preclim_cam_usb_test">Prova la chiavetta USB</string>
     <string name="preclim_cam_usb_untested">Non ancora provata.</string>
     <string name="preclim_cam_usb_testing">Prova in corso…</string>
     <string name="preclim_cam_usb_ok">Chiavetta OK · %1$s liberi su %2$s · circa %3$s di registrazione</string>
-    <string name="preclim_cam_usb_low">Chiavetta OK, ma solo %1$s liberi · circa %2$s. Le clip di sorveglianza più vecchie verranno cancellate man mano.</string>
+    <string name="preclim_cam_usb_ok_nodur">Chiavetta OK · %1$s liberi su %2$s</string>
+    <string name="preclim_cam_usb_low">Chiavetta OK, ma solo %1$s liberi · circa %2$s. A seconda dell’app fotocamera, le clip più vecchie possono essere cancellate.</string>
+    <string name="preclim_cam_usb_low_nodur">Chiavetta OK, ma solo %1$s liberi. A seconda dell’app fotocamera, le clip più vecchie possono essere cancellate.</string>
     <string name="preclim_cam_usb_none">Nessuna chiavetta USB rilevata.</string>
     <string name="preclim_cam_usb_full">Chiavetta USB piena.</string>
     <string name="preclim_cam_usb_multiple">Più chiavette USB collegate: scegline una nell’app fotocamera.</string>

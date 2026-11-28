@@ -26,6 +26,9 @@ object DashcamApp {
     /** L'appli d'origine, celle qui a ajouté le pilotage (2026-11-08). */
     const val ORIGINE = "com.drivehub.kamera"
 
+    /** Durée d'enregistrement estimée : le débit n'est connu que pour l'appli d'origine (2026-11-28). */
+    fun debitConnu(paquet: String): Boolean = paquet == ORIGINE
+
     /** Applis caméra connues : sans elles, pas de surveillance. */
     val PAQUETS = listOf(ORIGINE, "com.tommasov.mg4dashcam")
 

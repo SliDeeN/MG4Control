@@ -2277,13 +2277,15 @@
     <string name="preclim_cam_auto">Kaydı otomatik başlat</string>
     <string name="preclim_cam_auto_desc">Gözetim başladığında MG4Control uygulamadan sürekli kayıt yapmasını ister, sonunda kaydı durdurur.</string>
     <string name="preclim_cam_place">Konum</string>
-    <string name="preclim_cam_place_desc">Kamera uygulamasınınki: USB bellek takılıysa üzerinde bir “surveillance” klasörü, değilse dahili bellek, uygulamanın depolama ayarına göre.</string>
+    <string name="preclim_cam_place_desc">Kamera uygulaması, kendi depolama ayarına göre seçer.</string>
     <string name="preclim_cam_usb">USB bellek</string>
     <string name="preclim_cam_usb_test">USB belleği test et</string>
     <string name="preclim_cam_usb_untested">Henüz test edilmedi.</string>
     <string name="preclim_cam_usb_testing">Test ediliyor…</string>
     <string name="preclim_cam_usb_ok">Bellek tamam · %2$s içinde %1$s boş · yaklaşık %3$s kayıt</string>
-    <string name="preclim_cam_usb_low">Bellek tamam, ancak yalnızca %1$s boş · yaklaşık %2$s. En eski gözetim klipleri gerektikçe silinir.</string>
+    <string name="preclim_cam_usb_ok_nodur">Bellek tamam · %2$s içinde %1$s boş</string>
+    <string name="preclim_cam_usb_low">Bellek tamam, ancak yalnızca %1$s boş · yaklaşık %2$s. Kamera uygulamasına göre eski klipler silinebilir.</string>
+    <string name="preclim_cam_usb_low_nodur">Bellek tamam, ancak yalnızca %1$s boş. Kamera uygulamasına göre eski klipler silinebilir.</string>
     <string name="preclim_cam_usb_none">USB bellek bulunamadı.</string>
     <string name="preclim_cam_usb_full">USB bellek dolu.</string>
     <string name="preclim_cam_usb_multiple">Birden fazla USB bellek takılı: kamera uygulamasında birini seçin.</string>
