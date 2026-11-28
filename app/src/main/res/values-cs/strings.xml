@@ -2167,6 +2167,13 @@
     <string name="preclim_cam_title">Kamera pro dohled</string>
     <string name="preclim_cam_found">Nalezena aplikace %1$s</string>
     <string name="preclim_cam_found_desc">Nahrávání lze ovládat (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">Nalezena %1$d aplikace pro kamery</item>
+        <item quantity="few">Nalezeny %1$d aplikace pro kamery</item>
+        <item quantity="many">Nalezeno %1$d aplikace pro kamery</item>
+        <item quantity="other">Nalezeno %1$d aplikací pro kamery</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Vyberte tu, která nahrává při dohledu a kempování.</string>
     <string name="preclim_cam_old">Nalezena aplikace %1$s, ale její verze je příliš stará</string>
     <string name="preclim_cam_old_desc">Pro automatické nahrávání aktualizujte aplikaci, případně před zahájením dohledu spusťte nahrávání ručně.</string>
     <string name="preclim_cam_none">Žádná kompatibilní aplikace pro záznam z kamer</string>

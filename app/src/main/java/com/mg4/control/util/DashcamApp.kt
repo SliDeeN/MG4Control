@@ -53,7 +53,21 @@ object DashcamApp {
 
     fun detecter(ctx: Context): Detection {
         val pm = ctx.packageManager
-        val recepteurs = runCatching {
+        DashcamContract.find(recepteurs(ctx), PreClimateSettings.dashcamPackage(ctx))
+            ?.let { return Detection.Pilotable(it, nom(ctx, it.packageName)) }
+        val connue = PAQUETS.firstOrNull { p ->
+            runCatching { pm.getPackageInfo(p, 0) }.isSuccess
+        } ?: return Detection.Absente
+        return Detection.Ancienne(connue, nom(ctx, connue))
+    }
+
+    /** Toutes les applis pilotables : à partir de deux, la page Garde-voiture laisse choisir (2026-11-28). */
+    fun pilotables(ctx: Context): List<Detection.Pilotable> =
+        DashcamContract.findAll(recepteurs(ctx)).map { Detection.Pilotable(it, nom(ctx, it.packageName)) }
+
+    private fun recepteurs(ctx: Context): List<DashcamContract.Receiver> {
+        val pm = ctx.packageManager
+        return runCatching {
             pm.queryBroadcastReceivers(Intent(CustomShortcuts.DISCOVERY_ACTION), PackageManager.GET_RESOLVED_FILTER)
                 .filter { estAppliUtilisateur(it.activityInfo.applicationInfo) }
                 .map { ri ->
@@ -62,11 +76,6 @@ object DashcamApp {
                         if (f == null) emptyList() else (0 until f.countActions()).map { f.getAction(it) })
                 }
         }.getOrDefault(emptyList())
-        DashcamContract.find(recepteurs)?.let { return Detection.Pilotable(it, nom(ctx, it.packageName)) }
-        val connue = PAQUETS.firstOrNull { p ->
-            runCatching { pm.getPackageInfo(p, 0) }.isSuccess
-        } ?: return Detection.Absente
-        return Detection.Ancienne(connue, nom(ctx, connue))
     }
 
     private fun nom(ctx: Context, paquet: String): String = runCatching {

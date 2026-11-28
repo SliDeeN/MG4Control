@@ -1061,7 +1061,8 @@ class ShortcutsFragment : Fragment() {
      * Carte « Caméra de surveillance » (issue #180, 2026-11-08) : l'appli caméra détectée, le
      * lancement automatique de l'enregistrement avec la surveillance et le test de la clé USB.
      * Sans appli pilotable, les options restent visibles mais grisées, avec un message ; sans
-     * aucune appli dashcam, le message dit que la surveillance ne démarre pas.
+     * aucune appli dashcam, le message dit que la surveillance ne démarre pas. Plusieurs applis
+     * pilotables : un bouton par appli, celle choisie filme (2026-11-28, variante A).
      */
     private var surSansCamera: android.widget.CompoundButton.OnCheckedChangeListener? = null
 
@@ -1075,10 +1076,12 @@ class ShortcutsFragment : Fragment() {
         val tester = view.findViewById<MaterialButton>(R.id.btn_preclim_cam_usb_test)
         val ligneSansCamera = view.findViewById<View>(R.id.row_preclim_cam_nocam)
         val sansCamera = view.findViewById<Switch>(R.id.switch_preclim_cam_nocam)
+        val choix = view.findViewById<ViewGroup>(R.id.group_preclim_cam_choice)
         // Relue à l'ouverture de l'écran, à chaque affichage de l'onglet et au retour dans
         // l'appli : installer l'appli caméra ne doit pas obliger à redémarrer MG4Control.
         fun peindre() {
             val d = DashcamApp.detecter(ctx)
+            val toutes = DashcamApp.pilotables(ctx)
             val (couleur, textes) = when (d) {
                 is DashcamApp.Detection.Pilotable -> R.color.dash_eco to
                     (getString(R.string.preclim_cam_found, d.nom) to getString(R.string.preclim_cam_found_desc, d.commandes.packageName))
@@ -1089,8 +1092,21 @@ class ShortcutsFragment : Fragment() {
                     (getString(R.string.preclim_cam_none) to getString(R.string.preclim_cam_none_desc))
             }
             icone.imageTintList = ColorStateList.valueOf(ctx.getColor(couleur))
-            titre.text = textes.first
-            description.text = textes.second
+            val plusieurs = d is DashcamApp.Detection.Pilotable && toutes.size > 1
+            titre.text = if (plusieurs) resources.getQuantityString(R.plurals.preclim_cam_several, toutes.size, toutes.size) else textes.first
+            description.text = if (plusieurs) getString(R.string.preclim_cam_several_desc) else textes.second
+            choix.visibility = if (plusieurs) View.VISIBLE else View.GONE
+            choix.removeAllViews()
+            if (plusieurs && d is DashcamApp.Detection.Pilotable) peindreChoixCamera(choix, toutes, d.commandes.packageName) { p ->
+                PreClimateSettings.setDashcamPackage(ctx, p.commandes.packageName)
+                AppLogger.i(DashcamRemote.TAG, "application caméra choisie : ${p.nom} (${p.commandes.packageName})")
+                // Le résultat affiché était celui de l'autre application.
+                if (p.commandes.packageName != d.commandes.packageName) {
+                    usb.text = getString(R.string.preclim_cam_usb_untested)
+                    usb.setTextColor(ctx.getColor(R.color.text_secondary))
+                }
+                peindre()
+            }
             setChildrenEnabled(options, d.pilotable)
             options.alpha = if (d.pilotable) 1f else 0.38f
             // « Surveillance sans caméra » : proposée seulement quand aucune appli dashcam n'est là.
@@ -1135,13 +1151,47 @@ class ShortcutsFragment : Fragment() {
             usb.text = getString(R.string.preclim_cam_usb_testing)
             usb.setTextColor(ctx.getColor(R.color.text_secondary))
             tester.isEnabled = false
+            fun paquet() = (DashcamApp.detecter(ctx) as? DashcamApp.Detection.Pilotable)?.commandes?.packageName
+            val teste = paquet()
             DashcamRemote.testerUsb(ctx) { u ->
                 if (!isAdded) return@testerUsb
+                tester.isEnabled = true
+                // Application changée pendant le test : la réponse ne vaut plus pour celle qu'on affiche.
+                if (paquet() != teste) {
+                    usb.text = getString(R.string.preclim_cam_usb_untested)
+                    return@testerUsb
+                }
                 val t = DashcamUi.reglages(ctx, u)
                 usb.text = t.texte
                 usb.setTextColor(ctx.getColor(if (t.niveau == DashcamUi.Niveau.OK) R.color.dash_eco else R.color.dash_warn))
-                tester.isEnabled = true
             }
+        }
+    }
+
+    /** Un bouton par application caméra, deux par rangée ; le paquet en plus quand deux portent le même nom. */
+    private fun peindreChoixCamera(
+        groupe: ViewGroup, applis: List<DashcamApp.Detection.Pilotable>, actif: String,
+        surChoix: (DashcamApp.Detection.Pilotable) -> Unit,
+    ) {
+        val doublons = applis.groupingBy { it.nom }.eachCount()
+        applis.chunked(2).forEach { paire ->
+            val rangee = layoutInflater.inflate(R.layout.row_camera_choice, groupe, false) as ViewGroup
+            val boutons = listOf(rangee.getChildAt(0), rangee.getChildAt(1)).map { it as MaterialButton }
+            boutons.forEachIndexed { i, b ->
+                val p = paire.getOrNull(i)
+                if (p == null) {
+                    // Nombre impair : la place reste vide, les boutons gardent tous la même largeur.
+                    rangee.removeView(b)
+                    rangee.addView(View(rangee.context), b.layoutParams)
+                    return@forEachIndexed
+                }
+                b.text = if ((doublons[p.nom] ?: 0) > 1) "${p.nom} (${p.commandes.packageName})" else p.nom
+                val choisie = p.commandes.packageName == actif
+                b.backgroundTintList = ColorStateList.valueOf(if (choisie) accentColor else defColor)
+                b.setTextColor(requireContext().getColor(if (choisie) R.color.text_active else R.color.text_secondary))
+                b.setOnClickListener { surChoix(p) }
+            }
+            groupe.addView(rangee)
         }
     }
 

@@ -34,14 +34,14 @@ object DashcamContract {
     data class Receiver(val packageName: String, val className: String, val actions: List<String>)
 
     /**
-     * L'appli pilotable parmi [receivers] (ceux qui déclarent `com.mg4.control.action.SHORTCUT`) :
+     * Les applis pilotables parmi [receivers] (ceux qui déclarent `com.mg4.control.action.SHORTCUT`) :
      * on cherche une action finissant par `.action.START_CONTINUOUS`, puis STOP sous le même
      * préfixe dans la même appli — ainsi un fork qui garde le code mais change de paquet marche
-     * aussi. Plusieurs applis pilotables : la première par nom de paquet, pour rester stable.
+     * aussi. Rangées par nom de paquet, pour rester stables.
      */
-    fun find(receivers: List<Receiver>): Commands? {
+    fun findAll(receivers: List<Receiver>): List<Commands> {
         val parAppli = receivers.groupBy { it.packageName }
-        return parAppli.keys.sorted().firstNotNullOfOrNull { pkg ->
+        return parAppli.keys.sorted().mapNotNull { pkg ->
             val recepteurs = parAppli.getValue(pkg)
             fun classeDe(action: String) = recepteurs.firstOrNull { action in it.actions }?.className
             recepteurs.asSequence().flatMap { it.actions.asSequence() }
@@ -53,6 +53,15 @@ object DashcamContract {
                     Commands(pkg, prefixe, start, stop, classeDe(prefixe + QUERY), classeDe(prefixe + TEST_USB))
                 }
         }
+    }
+
+    /**
+     * L'appli à piloter : [prefere] (choix de la page Garde-voiture) si elle est là, sinon la
+     * première par nom de paquet.
+     */
+    fun find(receivers: List<Receiver>, prefere: String? = null): Commands? {
+        val toutes = findAll(receivers)
+        return toutes.firstOrNull { it.packageName == prefere } ?: toutes.firstOrNull()
     }
 
     /**

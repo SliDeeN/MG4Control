@@ -41,6 +41,7 @@ object PreClimateSettings {
     private const val KEY_UNLOCK = "preclim_unlock_reminder"
     /** Surveillance : demander à l'appli caméra de filmer en continu (2026-11-08) : activé par défaut. */
     private const val KEY_DASHCAM_AUTO = "preclim_dashcam_auto"
+    private const val KEY_DASHCAM_PACKAGE = "preclim_dashcam_package"
 
     /** Mode camping (2026-11-24) : ses réglages, retenus pour la nuit suivante. */
     private const val KEY_CAMP_DELAY = "preclim_camp_delay_s"
@@ -152,6 +153,13 @@ object PreClimateSettings {
     /** Interrupteur « Lancer l'enregistrement automatiquement » de la carte caméra (issue #180). */
     fun dashcamAuto(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DASHCAM_AUTO, true)
     fun setDashcamAuto(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_DASHCAM_AUTO, on).apply()
+
+    /**
+     * Appli caméra choisie quand plusieurs se pilotent (2026-11-28) ; `null` = jamais choisie. Gardée
+     * si l'appli est désinstallée : elle reprend à la réinstallation.
+     */
+    fun dashcamPackage(ctx: Context): String? = prefs(ctx).getString(KEY_DASHCAM_PACKAGE, null)
+    fun setDashcamPackage(ctx: Context, paquet: String) = prefs(ctx).edit().putString(KEY_DASHCAM_PACKAGE, paquet).apply()
 
     /**
      * Derniers choix du pop-up, mode « Maintenant ». Jamais vus : durée 1 h, premier cycle dans une

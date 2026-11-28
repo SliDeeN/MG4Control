@@ -2259,6 +2259,11 @@
     <string name="preclim_cam_title">Gözetim kamerası</string>
     <string name="preclim_cam_found">%1$s bulundu</string>
     <string name="preclim_cam_found_desc">Kayıt kontrol edilebilir (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d kamera uygulaması bulundu</item>
+        <item quantity="other">%1$d kamera uygulaması bulundu</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Gözetim ve kamp sırasında kayıt yapacak olanı seçin.</string>
     <string name="preclim_cam_old">%1$s bulundu, ancak bu sürüm çok eski</string>
     <string name="preclim_cam_old_desc">Otomatik kayıt için uygulamayı güncelleyin veya gözetimi başlatmadan önce kaydı kendiniz başlatın.</string>
     <string name="preclim_cam_none">Uyumlu kamera uygulaması yok</string>

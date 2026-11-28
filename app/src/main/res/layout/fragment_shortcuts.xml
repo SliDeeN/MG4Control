@@ -1366,6 +1366,18 @@
 
                         </LinearLayout>
 
+                        <!-- Plusieurs applis caméra pilotables (2026-11-28) : une rangée de row_camera_choice
+                             pour deux applis, remplie par setupCameraCard. -->
+                        <LinearLayout
+                            android:id="@+id/group_preclim_cam_choice"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:paddingTop="4dp"
+                            android:visibility="gone" />
+
                         <!-- Surveillance sans caméra (2026-11-13) : seulement sans appli dashcam ; Oui après
                              un avertissement « aucune vidéo ne sera enregistrée ». -->
                         <LinearLayout

@@ -2260,6 +2260,11 @@
     <string name="preclim_cam_title">Overvåkingskamera</string>
     <string name="preclim_cam_found">%1$s funnet</string>
     <string name="preclim_cam_found_desc">Opptaket kan styres (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d kamera-app funnet</item>
+        <item quantity="other">%1$d kamera-apper funnet</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Velg den som tar opp under overvåking og camping.</string>
     <string name="preclim_cam_old">%1$s funnet, men denne versjonen er for gammel</string>
     <string name="preclim_cam_old_desc">Oppdater appen for automatisk opptak, eller start opptaket selv før du starter overvåkingen.</string>
     <string name="preclim_cam_none">Ingen kompatibel kamera-app</string>

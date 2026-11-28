@@ -2259,6 +2259,11 @@
     <string name="preclim_cam_title">Überwachungskamera</string>
     <string name="preclim_cam_found">%1$s erkannt</string>
     <string name="preclim_cam_found_desc">Aufnahme steuerbar (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d Kamera-App erkannt</item>
+        <item quantity="other">%1$d Kamera-Apps erkannt</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Wählen Sie die App, die bei Überwachung und Camping aufnimmt.</string>
     <string name="preclim_cam_old">%1$s erkannt, aber diese Version ist zu alt</string>
     <string name="preclim_cam_old_desc">Aktualisieren Sie die App für die automatische Aufnahme, oder starten Sie die Aufnahme selbst, bevor Sie die Überwachung starten.</string>
     <string name="preclim_cam_none">Keine kompatible Kamera-App</string>

@@ -2293,6 +2293,11 @@
     <string name="preclim_cam_title">Caméra de surveillance</string>
     <string name="preclim_cam_found">%1$s détectée</string>
     <string name="preclim_cam_found_desc">Pilotage de l’enregistrement disponible (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d application caméra détectée</item>
+        <item quantity="other">%1$d applications caméra détectées</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Choisissez celle qui filme pendant la surveillance et le camping.</string>
     <string name="preclim_cam_old">%1$s détectée, mais cette version est trop ancienne</string>
     <string name="preclim_cam_old_desc">Mettez l’application à jour pour l’enregistrement automatique, ou lancez vous-même l’enregistrement avant de démarrer la surveillance.</string>
     <string name="preclim_cam_none">Aucune application caméra compatible</string>

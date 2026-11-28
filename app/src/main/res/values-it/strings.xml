@@ -2266,6 +2266,11 @@
     <string name="preclim_cam_title">Telecamera di sorveglianza</string>
     <string name="preclim_cam_found">%1$s rilevata</string>
     <string name="preclim_cam_found_desc">Registrazione controllabile (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d app fotocamera rilevata</item>
+        <item quantity="other">%1$d app fotocamera rilevate</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Scegli quella che registra durante la sorveglianza e il campeggio.</string>
     <string name="preclim_cam_old">%1$s rilevata, ma questa versione è troppo vecchia</string>
     <string name="preclim_cam_old_desc">Aggiorna l’app per la registrazione automatica, oppure avvia tu la registrazione prima di avviare la sorveglianza.</string>
     <string name="preclim_cam_none">Nessuna app fotocamera compatibile</string>

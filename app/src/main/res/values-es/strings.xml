@@ -2266,6 +2266,11 @@
     <string name="preclim_cam_title">Cámara de vigilancia</string>
     <string name="preclim_cam_found">%1$s detectada</string>
     <string name="preclim_cam_found_desc">Grabación controlable (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d app de cámara detectada</item>
+        <item quantity="other">%1$d apps de cámara detectadas</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Elige la que graba durante la vigilancia y el camping.</string>
     <string name="preclim_cam_old">%1$s detectada, pero esta versión es demasiado antigua</string>
     <string name="preclim_cam_old_desc">Actualiza la app para la grabación automática, o inicia tú mismo la grabación antes de iniciar la vigilancia.</string>
     <string name="preclim_cam_none">Ninguna app de cámara compatible</string>

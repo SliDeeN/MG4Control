@@ -2259,6 +2259,11 @@
     <string name="preclim_cam_title">Surveillance camera</string>
     <string name="preclim_cam_found">%1$s found</string>
     <string name="preclim_cam_found_desc">Recording can be controlled (%1$s).</string>
+    <plurals name="preclim_cam_several">
+        <item quantity="one">%1$d camera app found</item>
+        <item quantity="other">%1$d camera apps found</item>
+    </plurals>
+    <string name="preclim_cam_several_desc">Choose the one that records during surveillance and camping.</string>
     <string name="preclim_cam_old">%1$s found, but this version is too old</string>
     <string name="preclim_cam_old_desc">Update the app for automatic recording, or start recording yourself before starting surveillance.</string>
     <string name="preclim_cam_none">No compatible camera app</string>
