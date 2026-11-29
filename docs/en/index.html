@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="../assets/css/sim.css?v=f1e11a0d">
+  <link rel="stylesheet" href="../assets/css/sim.css?v=cfedde83">
   <link rel="stylesheet" href="../assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,7 +138,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.1</span>
-        <b><span data-l="en">26 new things in this release</span></b>
+        <b><span data-l="en">28 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
@@ -152,6 +152,8 @@
         <a href="#f-tyres" data-feature="f-tyres"><span data-l="en">🛞 Tyre pressure pop-up</span></a>
         <a href="#f-tyreinfo" data-feature="f-tyreinfo"><span data-l="en">🌡️ Tyres in bubbles and automations</span></a>
         <a href="#f-camping" data-feature="f-camping"><span data-l="en">⛺ Camping mode</span></a>
+        <a href="#f-keeper-scenes" data-feature="f-keeper-scenes"><span data-l="en">🌅 Car keeper: a photo screen for each mode</span></a>
+        <a href="#f-keeper-images" data-feature="f-keeper-images"><span data-l="en">🖼️ Your own images on the Car keeper</span></a>
         <a href="#f-camchoice" data-feature="f-camchoice"><span data-l="en">📹 The camera app, your choice</span></a>
         <a href="#f-cluster-icon" data-feature="f-cluster-icon"><span data-l="en">🎯 Each slot's icon, your choice</span></a>
         <a href="#f-winpulse" data-feature="f-winpulse"><span data-l="en">🪟 Windows by pulse</span></a>
@@ -881,14 +883,14 @@
       <h3><span data-l="en">Dog mode</span></h3>
       <p data-l="en">For a pet left on board: climate for 2 h, and a reassuring message for passers-by.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">Dog mode is picked under “Now”. The screen stays on and shows, in large type, a message that all is well, the set temperature, the outside one, how long the climate has been running and the battery level. A warning reminds you to check regularly that the mode is still active: a battery that is too low, locking with the key or a fault would stop the climate.</p>
+        <p data-l="en">Dog mode is picked under “Now”. The screen stays on with a message that the owner will be back soon and all is well, and the set temperature in very large type. The outside one is small and set apart, so that a passer-by cannot mistake it for the cabin's, along with the start time, the time left, the battery level and the consumption. A warning reminds you to check regularly that the mode is still active: a battery that is too low, locking with the key or a fault would stop the climate.</p>
       </details>
     </div>
     <div class="pt" id="f-surveillance" data-hl-key="preclim-surv" data-demo="surveillance">
       <h3><span data-l="en">Surveillance mode</span></h3>
       <p data-l="en">With a 360° camera app, the car stays awake and locked with the climate off, and MG4Control starts continuous recording itself.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">Duration up to 2 h; only the screen and the cameras draw power, about 0.2 kW. The screen shows, in a fixed red frame, “CAMERA SURVEILLANCE” and a notice that the vehicle is being filmed all around, with a <b>REC</b> badge in the top-right corner and the recorded time (grey and frozen while the car's own camera takes over). Same stops as pre-conditioning: low battery, unlocking or the car moving; recording stops with the surveillance, and your climate settings are restored at the end. The screen stays on to deter, or follows “Screen while waiting” if you turn on “Also apply to surveillance”. Without a dashcam app, Start is greyed out, unless you turn on “Surveillance without a camera” (Shortcuts › Car keeper): after a warning, surveillance starts with its screen and the climate off, but no video is recorded, and an orange reminder says so in the window. The window is set by touch, car in P; the joystick keeps its usual functions.</p>
+        <p data-l="en">Duration up to 2 h; only the screen and the cameras draw power, about 0.2 kW. The screen shows, in a fixed red frame, “CAMERA SURVEILLANCE” and a notice that the vehicle is being filmed all around, with a <b>REC</b> badge at the bottom left and the recorded time (grey and frozen while the car's own camera takes over). Same stops as pre-conditioning: low battery, unlocking or the car moving; recording stops with the surveillance, and your climate settings are restored at the end. The screen stays on to deter, or follows “Screen while waiting” if you turn on “Also apply to surveillance”. Without a dashcam app, Start is greyed out, unless you turn on “Surveillance without a camera” (Shortcuts › Car keeper): after a warning, surveillance starts with its screen and the climate off, but no video is recorded, and an orange reminder says so in the window. The window is set by touch, car in P; the joystick keeps its usual functions.</p>
       </details>
     </div>
     <div class="pt" id="f-survcam" data-hl-key="sc-preclim-cam" data-go="shortcuts:preclim">
@@ -905,18 +907,32 @@
         <p data-l="en">In the “Surveillance camera” card, one button per app as soon as two can be controlled; with only one, the card does not change. The choice applies to surveillance, camping recording and the USB drive test. With no choice made, it is the first by package name. If the chosen app is uninstalled, MG4Control falls back to that one, and takes your choice up again once reinstalled.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-keeper-scenes" data-hl-key="preclim-screen" data-demo="keeperScene">
+      <h3><span data-l="en">A photo screen for each mode</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">Each of the four Car keeper modes has its own screen: a photo, an animation, and the essentials readable from afar.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">Full screen and always dark, so as not to dazzle at night. Pre-conditioning and dog mode: orange particles rise when the climate heats, blue ones fall when it cools, the livelier the further the setpoint is from the outside temperature; the setpoint takes their colour. Surveillance: blue waves around the car and breathing lights. Camping: the tent's lantern flickers and the stars twinkle. Everything stops when the screen dims. The setpoint can be changed while the program runs (during a pause between two cycles, it waits for the next one), “Cycles” shows where they are, “Turn screen off” makes it black when camping, and “Stop” asks for confirmation.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-keeper-images" data-hl-key="sc-preclim-img" data-demo="keeperImages">
+      <h3><span data-l="en">Your own images</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">Replace each mode's photo with your own, from a USB drive, the Downloads folder or the Android file picker.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">In Shortcuts › Car keeper, “Screen images” card. JPG, PNG and WebP, 20 MB at most; 1440 × 720 px recommended, 960 × 480 at least. A larger photo is scaled down, a sideways phone photo is straightened, and the copy stays in the car. The image is dragged into place, zoomed and darkened on a preview of the screen. With your image, pre-conditioning, dog mode and camping keep the climate particles; surveillance has no animation. “Restore” brings the original image back. Images are not part of the settings backup.</p>
+      </details>
+    </div>
     <div class="pt" id="f-preclim-screen" data-hl-key="preclim-screen" data-demo="preclimRun">
       <h3><span data-l="en">Follow-up screen</span></h3>
-      <p data-l="en">Full screen: time left, current cycle and lock state, with blue or orange particles depending on whether the climate cools or heats.</p>
+      <p data-l="en">Full screen: setpoint, outside temperature, fan level, time left and end time, current cycle, lock state and battery threshold.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
         <p data-l="en">While waiting, the screen stays normal, dims (the default) or turns off (fully black); a touch lights it for 10 s, surveillance can follow this setting (off by default) and dog mode always stays on, and Hide / Stop stay within reach. On SWI133, SWI68 and SWI165, a card on the driver display also shows the countdown, the time left and the setpoint, or the surveillance in progress (switch on the Car keeper page of the Shortcuts tab).</p>
       </details>
     </div>
     <div class="pt" id="f-preclim-watts" data-hl-key="preclim-screen" data-demo="preclimRun">
       <h3><span data-l="en">Power in watts</span></h3>
-      <p data-l="en">The follow-up, dog mode and surveillance screens show the power drawn from the battery (#210).</p>
+      <p data-l="en">Every Car keeper screen shows the power drawn from the battery (#210).</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">An average of the last readings, rounded to 10 W, next to the battery: enough to estimate how long a long wait can last. The shortcut also brings back the follow-up screen left with the Home button.</p>
+        <p data-l="en">An average of the last readings, rounded to 10 W, at the top right, next to the battery: enough to estimate how long a long wait can last. The shortcut also brings back the follow-up screen left with the Home button.</p>
       </details>
     </div>
   </div>
@@ -1901,8 +1917,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=c32022c1"></script>
-<script src="../assets/js/sim.js?v=58ab1ea9"></script>
+<script src="../assets/js/strings.js?v=9707c46f"></script>
+<script src="../assets/js/sim.js?v=7e3ed4cd"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

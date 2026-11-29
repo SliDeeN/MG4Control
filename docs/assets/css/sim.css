@@ -1610,53 +1610,90 @@
 .pcs-sec span { font-size: 15px; color: #A1A1AA; }
 .pcs-cdtxt { max-width: 600px; }
 .pcs-cdtxt .pcs-p { white-space: pre-line; }
-.pcs-live { display: flex; align-items: center; gap: 48px; position: relative; z-index: 1; }
-.pcs-ring { position: relative; width: 220px; height: 220px; flex: none; }
-.pcs-ring svg { width: 220px; height: 220px; display: block; }
-.pcs-ring .tr { fill: #000; stroke: #27272A; stroke-width: 10; }
-.pcs-ring .pv { fill: none; stroke: var(--pc); stroke-width: 10; stroke-linecap: round; }
-.pcs-ring.wait .pv { stroke: #71717A; }
-.pcs-rin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.pcs-rin b { font-size: 34px; font-weight: 600; margin: 4px 0; color: var(--pc); }
-.pcs-ring.wait .pcs-rin b { color: #F4F4F5; }
-.pcs-rin small { font-size: 13px; color: #A1A1AA; }
-.pcs-info { max-width: 560px; }
-.pcs-info .pcs-p.dimtxt { margin-top: 14px; font-size: 13px; color: #71717A; }
 /* Atténué au bout de 10 s (voile), ou éteint ; un toucher le rallume. */
 /* Le voile couvre aussi Masquer / Arrêter, comme dans l'appli : un premier toucher ne fait que rallumer. */
 .a-pcs.dim::after, .a-pcs.black::after { content: ""; position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.82); }
 .a-pcs.black::after { background: #000; }
-.pcs-dog { text-align: center; position: relative; z-index: 1; max-width: 920px; }
-.pcs-dog > .mw-ico { width: 52px; height: 52px; color: var(--pc); }
-.pcs-dog .pcs-t { font-size: 34px; margin-top: 6px; }
-.pcs-temp { font-size: 96px; font-weight: 300; color: var(--pc); line-height: 1.05; margin-top: 6px; }
-.pcs-temp span { font-size: 32px; }
-.pcs-status { margin-top: 14px; font-size: 13px; color: #71717A; }
-/* Surveillance : cadre rouge fixe, pas de ligne REC. */
-.a-pcs.surv { box-shadow: inset 0 0 0 8px #F43F5E; }
-.pcs-surv { text-align: center; position: relative; z-index: 1; }
-.pcs-surv > .mw-ico { width: 110px; height: 110px; color: #F43F5E; }
-.pcs-st { font-size: 58px; font-weight: 800; color: #F43F5E; letter-spacing: .02em; }
 .pcs-sec.ready b { font-size: 84px; font-weight: 600; }
-.a-pcs.camp .pcs-surv > .mw-ico { color: #F43F5E; }
-.a-pcs.camp .pcs-st.small { font-size: 28px; color: #F8FAFC; margin-top: 10px; }
 .pcs-end { text-align: center; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pcs-end .mw-b { flex: none; width: 220px; height: 52px; margin-top: 18px; }
-/* Particules : fines traînées sur tout l'écran, bleues (refroidit) ou orange (chauffe). */
-.pcs-parts { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.pcs-parts i {
-  position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: var(--pc); opacity: 0;
-  box-shadow: 0 0 6px var(--pc); animation: pcdrift var(--d) linear infinite; animation-delay: var(--l);
-}
-@keyframes pcdrift {
-  0% { transform: translate(0, 0); opacity: 0; }
-  15% { opacity: var(--o); }
-  85% { opacity: var(--o); }
-  100% { transform: translate(160px, -110px); opacity: 0; }
-}
+/* Pendant le programme (refonte du 2026-11-29) : une photo par mode, les textes à gauche. */
+.a-pcs.scene { background: #101B20; color: #fff; display: block; text-align: left; }
+.a-pcs.scene[data-a] { cursor: pointer; }
+.pcs-photo { position: absolute; left: 333px; top: 0; width: 947px; height: 480px; background: #101B20 center / cover no-repeat; }
+.a-pcs .pcs-photo { transform: translateX(var(--dx, 0)); }
+.pcs-photo.warm, .ki-o.warm { background-image: url(../img/keeper_warm.jpg); }
+.pcs-photo.dog, .ki-o.dog { background-image: url(../img/keeper_dog.jpg); }
+.pcs-photo.watch, .ki-o.watch { background-image: url(../img/keeper_watch.jpg); }
+.pcs-photo.camp, .ki-o.camp { background-image: url(../img/keeper_camp.jpg); }
+.pcs-photo.camp { background-size: 947px auto; background-position: 0 -45.7px; }
+.pcs-shade { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, #101B20 calc(342px + var(--dx, 0px)), rgba(16,27,32,0) calc(855px + var(--dx, 0px))); }
+.pcs-edge { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(16,27,32,.9), rgba(16,27,32,0) 50%, rgba(16,27,32,.77)); }
+.pcs-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pcs-top { position: absolute; left: 66px; right: 66px; top: 26px; height: 42px; display: flex; align-items: center; gap: 17px; font-size: 16px; }
+.pcs-logo { width: 138px; height: 38px; background: url(../img/wordmark-blue-night.png) left center / contain no-repeat; }
+.pcs-tele { margin-left: auto; padding: 4px 12px; background: rgba(22,32,39,.8); white-space: pre; }
+.pcs-main { position: absolute; left: 66px; width: 610px; top: 68px; bottom: 84px; display: flex; flex-direction: column; justify-content: center; text-shadow: 0 0 9px #101B20, 0 0 9px #101B20; }
+.pcs-title { display: flex; align-items: center; gap: 13px; line-height: 1.12; }
+.pcs-title.red { color: #F43F5E; font-weight: 700; }
+.pcs-title .mw-ico { flex: none; width: 49px; height: 49px; color: #F43F5E; }
+.pcs-msg { margin-top: 6px; font-size: 19px; line-height: 1.2; white-space: pre-line; }
+.pcs-msg .big { font-size: 24px; }
+.pcs-th { display: flex; align-items: center; gap: 15px; margin-top: 8px; }
+.pcs-deg { font-size: 61px; font-weight: 400; line-height: 1; white-space: nowrap; text-shadow: none; }
+.pcs-deg.sm { font-size: 49px; }
+.pcs-deg.dog { font-size: 84px; }
+.pcs-deg.heat { color: #FB923C; }
+.pcs-deg.cool { color: #A6C8FF; }
+.pcs-th i { display: block; font-style: normal; font-size: 17px; line-height: 1.3; }
+.pcs-deg.dog + span i { font-size: 21px; font-weight: 700; }
+.pcs-bar { width: 323px; height: 5px; margin: 10px 0 2px; background: rgba(255,255,255,.22); }
+.pcs-bar i { display: block; height: 5px; background: #EAB982; }
+.pcs-stat { margin-top: 8px; font-size: 17px; line-height: 1.25; white-space: pre-line; }
+.pcs-stat small { font-size: 14px; }
+.pcs-low { position: absolute; left: 66px; right: 66px; bottom: 26px; display: flex; align-items: flex-end; gap: 14px; }
+.pcs-ll { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; text-shadow: 0 0 9px #101B20; }
+.pcs-ll > div:first-child { display: flex; align-items: center; gap: 17px; margin-bottom: 7px; white-space: nowrap; }
+.pcs-ll .pcs-rec { position: static; flex: none; margin-right: 4px; padding: 5px 14px; font-size: 17px; font-weight: 400; background: #4C0519; text-shadow: none; }
+.pcs-bs { flex: none; display: flex; gap: 10px; }
+.pcs-b { height: 49px; padding: 0 19px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.5); border-radius: 12px; background: rgba(38,48,57,.9); color: #fff; font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pcs-frame { position: absolute; inset: 0; border: 8px solid #F43F5E; pointer-events: none; z-index: 4; }
+/* Fenêtres par-dessus l'écran du Garde-voiture. */
+.pcs-dlg > .a-scrim { z-index: 40; }
+.pcs-step { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.pcs-step .mw-b { flex: none; width: 110px; height: 76px; font-size: 30px; }
+.pcs-step b { flex: 1; text-align: center; font-size: calc(46px * var(--ts, 1)); font-weight: 400; }
+/* Images des écrans : carte, import, cadrage. */
+.ki-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.ki { display: flex; flex-direction: column; min-width: 0; }
+.ki b { margin-top: 8px; font-weight: 400; font-size: calc(19px * var(--ts, 1)); }
+.ki > span { font-size: calc(16px * var(--ts, 1)); color: var(--text-secondary); }
+.ki b, .ki > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ki .b { width: 100%; min-height: 64px; margin-top: 8px; }
+.ki-th { position: relative; display: block; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; border-radius: 8px; background: #101B20; }
+.ki-th > .pcs-photo { left: 0; width: 100%; height: 100%; }
+.ki-o { position: absolute; inset: 0; background: #101B20 center / cover no-repeat; }
+.ki-info { flex: none; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--dash-accent-dim); border: 1px solid var(--dash-accent); text-align: left; white-space: pre-line; font-size: calc(16px * var(--ts, 1)); }
+.ki-info.w { margin-top: 8px; background: var(--dash-warn-dim, rgba(245,158,11,.14)); border-color: var(--dash-warn); }
+.mw-acts.ki-src { margin-top: 12px; }
+.ki-src .mw-b { height: 56px; }
+.ki-src .mw-b.on { background: var(--dash-accent-dim); border-color: var(--dash-accent); }
+.ki-files { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; min-height: 150px; align-items: start; }
+.ki-file { padding: 8px; border: 1px solid var(--dash-border); border-radius: 12px; background: var(--dash-btn); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ki-file .ki-th { width: 210px; margin: 0 auto; }
+.ki-file.off { opacity: .5; }
+.ki-file b, .ki-file small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ki-file b { margin-top: 4px; font-weight: 400; font-size: calc(15px * var(--ts, 1)); }
+.ki-file small { font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); }
+.ki-hint { color: var(--text-secondary); font-size: calc(16px * var(--ts, 1)); text-align: center; }
+.ki-prev { position: relative; flex: none; width: 880px; height: 330px; margin: 8px auto 0; overflow: hidden; }
+.ki-scene { position: absolute; left: 0; top: 0; width: 1280px; height: 480px; transform: scale(.6875); transform-origin: 0 0; }
+.ki-touch { position: absolute; inset: 0; z-index: 40; cursor: grab; touch-action: none; }
+.ki-sl { flex: none; display: flex; gap: 24px; margin-top: 10px; }
+.ki-sl label { flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; color: var(--text-secondary); font-size: calc(16px * var(--ts, 1)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ov-card, .a-banner, .mw, .cgp-shine, .a-fl, .pcs-parts i { animation: none !important; }
+  .ov-card, .a-banner, .mw, .cgp-shine, .a-fl { animation: none !important; }
 }
 
 

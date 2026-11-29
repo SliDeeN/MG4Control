@@ -243,7 +243,9 @@
       floating: { hideReverse: true, sets: {}, color: '#A6C8FF' },
       // Garde-voiture : derniers choix de la fenêtre et réglages de sa page (PreClimateSettings).
       preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, camAuto: true, usb: null, survScreen: false, nocam: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
-                 lock: 20, soc: 20, screen: 'dim', cluster: true, unlock: true },
+                 lock: 20, soc: 20, screen: 'dim', cluster: true, unlock: true,
+                 // Images des écrans (KeeperImageStore) : une par mode ; null = celle d'origine.
+                 img: { warm: null, dog: null, watch: null, camp: null } },
       pc: null,                    // programme en cours (pcStart)
       profileApi: null,            // API Profils : l'application qui a demandé l'accès, { name, pkg, ok }
       // Sons d'automatisation : un son par moment au plus (SoundAutomationSettings).
@@ -1126,7 +1128,7 @@
     const cl = car().clim;
     const started = pcMinute();
     // Surveillance : l'application caméra pilotable filme dès « Démarrer » (START), si l'interrupteur est allumé.
-    const rec = !!(r.surv && state.preclim.cam === 'ok' && state.preclim.camAuto);
+    const rec = state.preclim.cam === 'ok' && !!(r.camping ? r.camp.record : r.surv && state.preclim.camAuto);
     // Camping (#194) : hors READY, le décompte attend que la voiture passe une fois en READY.
     const total = r.camping ? r.camp.delay : r.lock;
     state.pc = { req: JSON.parse(JSON.stringify(r)), phase: r.camping && !car().ready ? 'ready' : 'cd', left: total, total, min: 0, plan: pcPlan(r, started), rec,
@@ -2646,6 +2648,7 @@
       }
       this.app.querySelectorAll('input[type=range]').forEach(paintRange);
       this.app.querySelectorAll('svg[data-clprev]').forEach(clPreviewSvg);
+      if (this.app.querySelector('canvas.pcs-fx')) pcFxStart();
       if (this.hl) this.applyHl();
     }
 
@@ -2775,52 +2778,58 @@
           (r.dog ? warn('preclim_dog_warning') : r.surv ? warn('preclim_surv_warning', true) : '') + '</div></div>' +
           '<div class="pcs-btns"><button class="mw-b d" data-a="pcStop"><span>' + esc(S('preclim_cancel')) + '</span></button></div></div>';
       }
-      const plan = pc.plan, last = plan[plan.length - 1][1], off = pcClock(pc.started + last), start = pcClock(Math.floor(pc.started));
+      return this.pcLiveHtml();
+    }
+
+    /**
+     * L'écran pendant le programme (PreClimateActivity.peindreScene, refonte du 2026-11-29) : une photo par
+     * mode, toujours sombre, les textes à gauche ; animations selon le mode (pcFxDraw).
+     */
+    pcLiveHtml() {
+      const pc = state.pc, r = pc.req, c = car(), u = this.ui, m = pcMode(r), img = state.preclim.img[m];
+      const dur = (x) => clDur(Math.max(0, Math.round(x))), two = (x) => String(x).padStart(2, '0');
+      const plan = pc.plan, start = pcClock(Math.floor(pc.started));
       const cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
-      if (r.surv) {
-        // Pastille REC (variante A) : temps filmé, d'après l'état renvoyé par l'application caméra.
-        const rs = Math.round(pc.min * 60), two = (x) => String(x).padStart(2, '0');
-        const recTag = pc.rec ? '<div class="pcs-rec" data-hl="preclim-rec"><i></i>' + esc(S('preclim_surv_rec', two(Math.floor(rs / 3600)) + ':' + two(Math.floor(rs / 60) % 60) + ':' + two(rs % 60))) + '</div>' : '';
-        // Écran selon « Écran pendant l'attente » seulement si « Appliquer aussi à la surveillance » (2026-11-13).
-        const sdim = r.survScreen && r.screen !== 'normal' && Date.now() - pc.wake > 10000 ? (r.screen === 'off' ? ' black' : ' dim') : '';
-        const message = pc.rec ? 'preclim_surv_screen_text' : r.cam === 'none' ? 'preclim_cam_nocam_warn_title' : null;
-        return '<div class="a-pcs surv' + sdim + '"' + (r.survScreen ? ' data-a="pcWake"' : '') + ' data-hl="preclim-screen">' + recTag + '<div class="pcs-surv">' + MW.cam + '<div class="pcs-st">' +
-          esc(S(r.cam === 'none' ? 'preclim_surv' : 'preclim_surv_screen_title')) + '</div>' + (message ? '<div class="pcs-p">' + esc(S(message)) + '</div>' : '') +
-          '<div class="pcs-status">' + esc(S('preclim_surv_status', start, c.soc + ' % · ' + pcPowerW(), off)) + '</div></div>' + btns + '</div>';
-      }
-      if (r.camping && r.camp.screen !== 'follow') {
-        // Écran de nuit du camping : messages choisis, ligne d'état ; atténué, plein ou éteint (toucher = réveil 10 s).
-        const k = r.camp, cdim = k.screen !== 'full' && Date.now() - pc.wake > 10000 ? (k.screen === 'off' ? ' black' : ' dim') : '';
-        const msgs = (k.msgCam ? '<div class="pcs-st">' + esc(S('preclim_surv_screen_title')) + '</div><div class="pcs-p">' + esc(S('preclim_surv_screen_text')) + '</div>' : '') +
-          (k.msgEcall ? '<div class="pcs-st' + (k.msgCam ? ' small' : '') + '">' + esc(S('preclim_camp_msg_ecall')) + '</div>' : '');
-        return '<div class="a-pcs camp' + cdim + '" data-a="pcWake" data-hl="preclim-screen"><div class="pcs-surv">' + (k.msgCam ? MW.cam : MW.tent) + msgs +
-          '<div class="pcs-status">' + esc(S('preclim_camp_status', start, c.soc + ' % · ' + pcPowerW())) + '</div></div>' + btns + '</div>';
-      }
-      // Particules bleues si la clim refroidit, orange si elle chauffe ; seulement clim en marche.
-      const trend = r.temp > c.outside + 0.5 ? 'heat' : 'cool';
-      const parts = cur ? pcParticles() : '';
-      if (r.dog) {
-        return '<div class="a-pcs dog ' + trend + '" data-hl="preclim-screen">' + parts + '<div class="pcs-dog">' + MW.paw + '<div class="pcs-t">' + esc(S('preclim_dog_title')) + '</div><div class="pcs-p">' + esc(S('preclim_dog_text')) + '</div>' +
-          '<div class="pcs-temp">' + r.temp + '<span>°C</span></div><div class="pcs-p">' + esc(S('preclim_dog_outside', c.outside + ' °C')) + '</div>' +
-          '<div class="pcs-status">' + esc(S('preclim_dog_status', start, c.soc + ' % · ' + pcPowerW())) + '</div></div>' + btns + '</div>';
-      }
-      const left = cur ? cur[1] - pc.min : next ? next[0] - pc.min : 0;
-      const unl = !!r.camping;
-      const prevEnd = next && plan.indexOf(next) > 0 ? plan[plan.indexOf(next) - 1][1] : r.lock / 60;
-      const tot = cur ? cur[1] - cur[0] : next ? Math.max(1, next[0] - prevEnd) : 1;
-      const part = unl ? 1 : clamp(1 - left / tot, 0, 1), R = 92, C = 2 * Math.PI * R;
-      const scheduled = r.mode === 'at', idx = plan.indexOf(cur || next);
-      const ringLabel = unl ? S('preclim_unlimited_label') : !cur ? S('preclim_wait_label') : scheduled ? S('preclim_cycle', idx + 1, plan.length) : S('preclim_remaining');
-      const ringTime = unl ? S('preclim_unlimited_sub') : cur ? S(scheduled ? 'preclim_until' : 'preclim_stop_at', pcClock(pc.started + cur[1])) : S('preclim_at_time', pcClock(pc.started + (next ? next[0] : last)));
-      const ring = '<div class="pcs-ring ' + (cur ? trend : 'wait') + '"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="' + R + '" class="tr"/><circle cx="110" cy="110" r="' + R + '" class="pv" stroke-dasharray="' + (C * part).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 110 110)"/></svg>' +
-        '<div class="pcs-rin"><small>' + esc(ringLabel) + '</small><b>' + esc(dur(unl ? pc.min : left)) + '</b><small>' + esc(ringTime) + '</small></div></div>';
-      const lines = scheduled ? plan.map(([a, b], i) => (i < idx ? '✓ ' : '● ') + S('preclim_run_line', i + 1, pcClock(pc.started + a), pcClock(pc.started + b))) :
-        [S('preclim_started_at', start), unl ? S('preclim_unlimited_line') : S('preclim_off_at', off)];
-      const info = [cur ? S('preclim_state_run') : S('preclim_state_wait'), r.camping ? sum(r.camp.temp, r.camp.auto, r.camp.fan) : sum(r.temp, false, r.fan), ...lines, S('preclim_outside', c.outside + ' °C'),
-        S('preclim_battery', c.soc + ' %'), S('preclim_power', pcPowerW()), '🔒 ' + S('preclim_lock_ok')];
-      const dim = r.screen !== 'normal' && Date.now() - pc.wake > 10000 ? (r.screen === 'off' ? ' black' : ' dim') : '';
-      return '<div class="a-pcs ' + trend + dim + '" data-a="pcWake" data-hl="preclim-screen">' + parts + '<div class="pcs-live">' + ring + '<div class="pcs-info"><div class="pcs-t">' + esc(S('preclim_live_title', pcClock(Math.floor(pc.started + pc.min)))) + '</div>' +
-        info.map((x) => '<div class="pcs-p">' + esc(x) + '</div>').join('') + '<div class="pcs-p dimtxt">' + esc(S('preclim_hint')) + '</div></div></div>' + btns + '</div>';
+      const at = r.mode === 'at' && !r.dog && !r.surv && !r.camping, idx = Math.max(0, plan.indexOf(cur || next));
+      const k = r.camp, warn = r.camping && k.screen !== 'follow', cam = !!(r.surv || (warn && k.msgCam)), ecall = !!(warn && k.msgEcall);
+      // Le voile : jamais en mode chien ; en surveillance si le réglage le demande ; le camping suit son propre choix.
+      const mode = r.dog ? 'normal' : r.surv ? (r.survScreen ? r.screen : 'normal') : r.camping ? { dim: 'dim', off: 'off', full: 'normal', follow: r.screen }[k.screen] : r.screen;
+      const veil = pc.sleep ? ' black' : mode !== 'normal' && !u.dialog && Date.now() - pc.wake > 10000 ? (mode === 'off' ? ' black' : ' dim') : '';
+      const trend = r.temp > c.outside + 0.5 ? 'heat' : r.temp < c.outside - 0.5 ? 'cool' : 'hold', temp = r.camping ? k.temp : r.temp;
+      const campTrend = r.camping ? (k.temp > c.outside + 0.5 ? 'heat' : k.temp < c.outside - 0.5 ? 'cool' : 'hold') : trend;
+      // Particules : clim en marche, jamais en surveillance ; en camping, seulement avec une image importée.
+      const air = !!cur && !r.surv && (!r.camping || !!img);
+      const gap = Math.abs(temp - c.outside), force = campTrend === 'hold' ? 0.15 : Math.min(1, 0.3 + gap / 14);
+      const fx = veil ? '' : air ? 'air:' + campTrend + ':' + force.toFixed(2) : !img && r.surv ? 'watch' : !img && r.camping ? 'night' : '';
+      const fan = S('preclim_fan') + ' ' + (r.camping ? (k.auto ? S('clim_auto').toUpperCase() : k.fan) : r.fan) + (r.camping && !k.ac ? '' : ' · A/C');
+      const big = (t) => '<span class="big">' + esc(t) + '</span>';
+      const msg = r.surv ? big(S('preclim_surv_screen_text')) + '\n' + esc(S('preclim_surv_off_title'))
+        : cam ? big(S('preclim_surv_screen_text')) + (ecall ? '\n<b>' + esc(S('preclim_camp_msg_ecall')) + '</b>' : '')
+        : r.dog ? big(S('preclim_dog_title')) + '\n' + esc(S('preclim_scene_dog_text'))
+        : !cur ? esc(S('preclim_state_wait')) : esc(S('preclim_state_run') + ' · ' + fan);
+      const left = cur ? cur[1] - pc.min : next ? next[0] - pc.min : 0, rest = S('preclim_remaining') + ' ' + dur(left);
+      const status = (!cur ? [S('preclim_cycle', idx + 1, plan.length), S('preclim_wait_label') + ' ' + dur(left), S('preclim_at_time', pcClock(pc.started + (next ? next[0] : 0)))]
+        : r.camping ? [S('preclim_unlimited_label') + ' ' + dur(pc.min), S('preclim_unlimited_line')]
+        : at ? [S('preclim_cycle', idx + 1, plan.length), rest, S('preclim_until', pcClock(pc.started + cur[1]))]
+        : r.dog ? [S('preclim_scene_dog_since', start), rest]
+        : [S('preclim_started_at', start), rest, S('preclim_stop_at', pcClock(pc.started + cur[1]))]).join(' · ');
+      const from = cur ? cur[0] : idx > 0 ? plan[idx - 1][1] : r.lock / 60, to = cur ? cur[1] : next ? next[0] : from + 1;
+      const rs = Math.round(pc.min * 60);
+      const btn = (label, a) => '<button class="pcs-b" data-a="' + a + '">' + esc(label) + '</button>';
+      return pcScene({
+        m, img, fx, veil, frame: r.surv, hl: true, wake: !!veil || pc.sleep,
+        title: S(r.surv ? 'preclim_surv_screen_title' : cam ? 'preclim_camp_msg_cam' : ecall ? 'preclim_camp_msg_ecall' : r.camping ? 'preclim_scene_night' : r.dog ? 'preclim_scene_dog' : 'preclim_scene_warm'),
+        red: cam || ecall, cam, size: r.surv ? 42 : ecall && !cam ? 55 : 38, msg,
+        temp: r.surv ? null : temp, tempCls: (air ? campTrend === 'heat' ? ' heat' : ' cool' : '') + (r.dog ? ' dog' : cam && ecall ? ' sm' : ''),
+        setpoint: S('preclim_scene_setpoint'), outside: r.dog ? '' : S('preclim_outside', c.outside + ' °C'),
+        bar: !r.camping && !r.surv && !r.dog ? clamp((pc.min - from) / Math.max(1 / 60, to - from), 0, 1) : null,
+        status: esc(status) + (r.dog ? '\n<small>' + esc(S('preclim_dog_outside', c.outside + ' °C')) + '</small>' : ''),
+        rec: pc.rec ? S('preclim_surv_rec', two(Math.floor(rs / 3600)) + ':' + two(Math.floor(rs / 60) % 60) + ':' + two(rs % 60)) : '',
+        low: S('preclim_lock_ok'), low2: S('preclim_scene_threshold', r.camping ? k.soc : r.soc), hint: S(r.surv || r.camping ? 'preclim_scene_unlock' : 'preclim_hint'),
+        tele: [S('preclim_battery', c.soc + ' %'), S('preclim_power', pcPowerW()), pcClock(Math.floor(pc.started + pc.min))].join('  ·  '),
+        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (r.surv ? '' : r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : btn(S('preclim_temp'), 'pcSetTemp')) +
+          btn(S('preclim_hide'), 'pcHide') + btn(S('preclim_stop'), 'pcStop'),
+      });
     }
 
     /**
@@ -3589,7 +3598,18 @@
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_surv_screen')) + '<small>' + esc(S('preclim_cfg_surv_screen_desc')) + '</small></span>' + sw(p.survScreen, 'pcSurvScreen') + '</div>' +
         (k.cluster ? '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_cluster')) + '<small>' + esc(S('preclim_cfg_cluster_desc')) + '</small></span>' + sw(p.cluster, 'pcCluster') + '</div>' : '') +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_unlock')) + '<small>' + esc(S('preclim_cfg_unlock_desc')) + '</small></span>' + sw(p.unlock, 'pcUnlockSw') + '</div>' +
-        '<div class="a-desc" style="margin-top:8px;color:var(--dash-warn)">⚠ ' + esc(S('preclim_cfg_warning')) + '</div></div>' + this.camCard();
+        '<div class="a-desc" style="margin-top:8px;color:var(--dash-warn)">⚠ ' + esc(S('preclim_cfg_warning')) + '</div></div>' + this.camCard() + this.imgCard();
+    }
+    /** Carte « Images des écrans » (KeeperImagesCard) : une image par mode, d'origine ou importée. */
+    imgCard() {
+      const b = (t, a, v) => '<button class="b" data-a="' + a + '" data-v="' + v + '">' + esc(t) + '</button>';
+      return '<div class="a-sec" data-hl="sc-preclim-img"><div class="a-h">' + esc(S('keeper_img_title')) + '</div><div class="a-desc">' + esc(S('keeper_img_desc')) + '</div><div class="ki-grid">' +
+        PC_MODES.map((m) => {
+          const i = state.preclim.img[m];
+          return '<div class="ki"><div class="ki-th">' + (i ? '<div class="pcs-photo own" style="' + pcFrameStyle(i, 400, 200) + '"></div>' : '<div class="ki-o ' + m + '"></div>') + '</div><b>' + esc(S(PC_NAME[m])) + '</b>' +
+            '<span>' + esc(i ? pcFileName(i.f) : S('keeper_img_default')) + '</span>' + b(S(i ? 'keeper_img_change' : 'keeper_img_import'), 'kiImport', m) +
+            (i ? b(S('keeper_img_frame'), 'kiFrame', m) + b(S('keeper_img_reset'), 'kiReset', m) : '') + '</div>';
+        }).join('') + '</div></div>';
     }
     /** Application caméra qui filme : la choisie quand deux se pilotent, sinon MG4-360-Camera-App (2026-11-28). */
     camNames() { return ['MG4 360 Camera', L('Autre application caméra', 'Other camera app')]; }
@@ -6076,6 +6096,44 @@
         }
         case 'papi':
           return confirm({ title: S('profile_api_request_title', 'Launcher'), msg: S('profile_api_request_msg'), yes: S('profile_api_allow'), yesAct: 'papiYes', no: S('profile_api_deny'), noAct: 'papiNo' });
+        case 'pcSetTemp':
+          return '<div class="pcs-dlg">' + win(640, '<div class="mw-ct">' + esc(S('preclim_scene_setpoint')) + '</div><div class="pcs-step">' + B('−', 'pcSetTempStep', '', -1) +
+            '<b>' + esc(S('preclim_value_celsius', d.v)) + '</b>' + B('+', 'pcSetTempStep', '', 1) + '</div><div class="mw-acts tall">' + B(S('preclim_cancel'), 'dlgClose') + B(S('preclim_unlock_ok'), 'pcSetTempOk', 'p') + '</div>', 'c', 'keeper-temp') + '</div>';
+        case 'pcStopQ':
+          return '<div class="pcs-dlg">' + confirm({ tone: 'danger', title: S('preclim_scene_exit'), yes: S('preclim_stop'), no: S('preclim_cancel'), yesAct: 'pcStopYes' }) + '</div>';
+        case 'pcRuns': {
+          const pc = state.pc, at = pc.plan.findIndex(([a, b]) => pc.min >= a && pc.min < b), next = pc.plan.findIndex(([a]) => a > pc.min), cur = at >= 0 ? at : next < 0 ? pc.plan.length : next;
+          return '<div class="pcs-dlg">' + confirm({ ico: MW.list, title: S('preclim_runs'), yes: S('preclim_unlock_ok'), html: pc.plan.map(([a, b], i) =>
+            esc((i < cur ? '✓  ' : i === at ? '●  ' : '○  ') + S('preclim_run_line', i + 1, pcClock(pc.started + a), pcClock(pc.started + b)) + ' · ' + S(i < cur ? 'preclim_scene_run_done' : i === at ? 'preclim_scene_run_now' : 'preclim_scene_run_next'))).join('\n\n') }) + '</div>';
+        }
+        case 'kiImport': {
+          // Choix de l'image (KeeperImportDialog) : dimensions et formats, puis la clé USB ou Téléchargements.
+          const list = d.src === 'usb' ? PC_FILES : PC_FILES.slice(1, 2);
+          return win(1300, '<div class="mw-ct">' + esc(S('keeper_img_for', S(PC_NAME[d.m]))) + '</div><div class="ki-info">' + esc(S('keeper_img_info', 1440, 720, 960, 480, 20)) + '</div>' +
+            (d.m === 'watch' || d.m === 'camp' ? '<div class="ki-info w">' + esc(S(d.m === 'watch' ? 'keeper_img_note_watch' : 'keeper_img_note_camp')) + '</div>' : '') +
+            '<div class="mw-acts ki-src">' + B(S('stats_export_usb'), 'kiSrc', d.src === 'usb' ? 'on' : '', 'usb') + B(S('stats_export_downloads'), 'kiSrc', d.src === 'dl' ? 'on' : '', 'dl') + B(S('rule_import_other'), 'kiOther') + '</div>' +
+            '<div class="ki-files">' + list.map((f) => '<button class="ki-file' + (f.small ? ' off' : '') + '" data-a="kiPick" data-v="' + f.f + '"><span class="ki-th"><span class="pcs-photo own" style="' + pcFrameStyle({ f: f.f, zoom: 100, x: 50, y: 50, dim: 0 }, 400, 200) + '"></span></span><b>' +
+              esc(pcFileName(f.f)) + '</b><small>' + f.w + ' × ' + f.h + (f.small ? ' · ' + esc(S('keeper_img_small')) : '') + '</small></button>').join('') + '</div>' +
+            '<div class="mw-acts tall">' + B(S('profile_cancel'), 'dlgClose') + '</div>', 'c', 'keeper-import');
+        }
+        case 'kiFrame': {
+          // Cadrage (KeeperFramingDialog) : l'écran du mode en réduction ; l'image se glisse, se zoome et s'assombrit.
+          const surv = d.m === 'watch', dog = d.m === 'dog', b = (t) => '<span class="pcs-b">' + esc(S(t)) + '</span>';
+          const scene = pcScene({ m: d.m, img: d, fx: surv ? '' : 'air:heat:1', veil: '', frame: surv,
+            title: S({ warm: 'preclim_scene_warm', dog: 'preclim_scene_dog', watch: 'preclim_surv_screen_title', camp: 'preclim_scene_night' }[d.m]), red: surv, cam: surv, size: surv ? 42 : 38,
+            msg: esc(surv ? S('preclim_surv_screen_text') : dog ? S('preclim_dog_title') : S('preclim_state_run') + ' · ' + S('preclim_fan') + ' 4 · A/C'),
+            temp: surv ? null : 22, tempCls: ' heat' + (dog ? ' dog' : ''), setpoint: S('preclim_scene_setpoint'), outside: dog ? '' : S('preclim_outside', '12 °C'), bar: null,
+            status: esc(S('preclim_started_at', '14:00')), rec: '', low: S('preclim_lock_ok'), low2: S('preclim_scene_threshold', 30), hint: S('preclim_scene_unlock'),
+            tele: S('preclim_battery', '78 %') + '  ·  14:30', btns: (surv ? '' : b(d.m === 'camp' ? 'preclim_scene_sleep' : 'preclim_temp')) + b('preclim_hide') + b('preclim_stop') });
+          return win(1040, '<div class="mw-ct">' + esc(S('keeper_img_frame_title', S(PC_NAME[d.m]))) + '</div><div class="ki-hint">' + esc(S('keeper_img_frame_hint')) + '</div>' +
+            '<div class="ki-prev"><div class="ki-scene">' + scene + '</div><div class="ki-touch" data-kidrag="1"></div></div>' +
+            '<div class="ki-sl"><label>' + esc(S('keeper_img_zoom')) + range('kiZoom', 100, 250, d.zoom) + '</label><label>' + esc(S('keeper_img_dim')) + range('kiDim', 0, 70, d.dim) + '</label></div>' +
+            '<div class="mw-acts tall">' + B(S('keeper_img_center'), 'kiCenter') + B(S('profile_cancel'), 'dlgClose') + B(S('profile_save'), 'kiSave', 'p') + '</div>', 'c', 'keeper-frame');
+        }
+        case 'kiReset':
+          return confirm({ tone: 'warn', title: S('keeper_img_reset_title'), msg: S('keeper_img_reset_text'), yes: S('keeper_img_reset'), no: S('profile_cancel'), yesAct: 'kiResetOk' });
+        case 'kiRefuse':
+          return confirm({ tone: 'warn', title: S('keeper_img_err_title'), msg: S('keeper_img_err_small', 960, 480), yes: S('preclim_unlock_ok'), yesAct: 'kiBack' });
         case 'pcCamp': {
           // Avertissement montré à chaque choix de la tuile « Camping » (PreClimatePopupOverlay.montrerAvertCamping).
           const row = (ico, t) => '<div class="mw-unl"><span class="mw-badge warn">' + ico + '</span><div><span>' + esc(t) + '</span></div></div>';
@@ -6327,8 +6385,28 @@
         svg.addEventListener('pointercancel', finish);
       });
     }
+    /** Cadrage d'une image : elle suit le doigt, jusqu'à son bord. */
+    bindImageDrag() {
+      this.app.addEventListener('pointerdown', (e) => {
+        const z = e.target.closest('[data-kidrag]'), d = this.ui.dialog;
+        if (!z || d?.type !== 'kiFrame' || e.button !== 0) return;
+        e.preventDefault();
+        const scale = z.getBoundingClientRect().width / 1280;
+        let px = e.clientX, py = e.clientY;
+        const move = (ev) => {
+          const p = pcPlace(d, PC_PHOTO.w, PC_PHOTO.h), ox = p.w - PC_PHOTO.w, oy = p.h - PC_PHOTO.h;
+          if (ox > 1) d.x = clamp(d.x - (ev.clientX - px) / scale / ox * 100, 0, 100);
+          if (oy > 1) d.y = clamp(d.y - (ev.clientY - py) / scale / oy * 100, 0, 100);
+          px = ev.clientX; py = ev.clientY;
+          pcFramePaint(this.app, d);
+        };
+        const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+      });
+    }
     bind() {
       this.bindClusterDrag();
+      this.bindImageDrag();
       this.app.addEventListener('click', (e) => {
         const t = e.target.closest('[data-a]');
         if (!t || !this.app.contains(t)) return;
@@ -6345,6 +6423,9 @@
           const out = this.app.querySelector('[data-out="' + t.getAttribute('data-c') + '"]');
           const id = t.getAttribute('data-c');
           if (out) out.textContent = outText(id, t.value);
+          if ((id === 'kiZoom' || id === 'kiDim') && this.ui.dialog?.type === 'kiFrame') {
+            this.ui.dialog[id === 'kiZoom' ? 'zoom' : 'dim'] = +t.value; pcFramePaint(this.app, this.ui.dialog);
+          }
           if (id === 'pkBri' && this.ui.overlay) this.ui.overlay.left = popupDelay();
         } else if (t.getAttribute('data-c') === 'eName' && this.ui.edit) {
           this.ui.edit.name = t.value;
@@ -6779,11 +6860,37 @@
         case 'pcStop': {
           const pc = state.pc;
           if (!pc) return;
-          if (pc.phase !== 'cd' && pc.phase !== 'ready') return pcEnd('stopped');
+          // Pendant le programme, « Arrêter » demande confirmation ; pendant le décompte, « Annuler » suffit.
+          if (pc.phase !== 'cd' && pc.phase !== 'ready') { u.dialog = { type: 'pcStopQ' }; return r(); }
           pcEnd('cancelled'); state.pc = null;
           return this.toast(S(pc.req.camping ? 'preclim_camp_cancelled' : pc.req.surv ? 'preclim_surv_cancelled' : 'preclim_cancelled'));
         }
-        case 'pcWake': if (state.pc) state.pc.wake = Date.now(); return r();
+        case 'pcStopYes': u.dialog = null; if (state.pc) pcEnd('stopped'); return r();
+        case 'pcSleep': if (state.pc) state.pc.sleep = true; return r();
+        case 'pcRuns': u.dialog = { type: 'pcRuns' }; return r();
+        case 'pcSetTemp': if (state.pc) u.dialog = { type: 'pcSetTemp', v: state.pc.req.temp }; return r();
+        case 'pcSetTempStep': u.dialog.v = clamp(u.dialog.v + n, c.clim.tMin, c.clim.tMax); return r();
+        // Pendant une pause entre deux cycles, la consigne attend le cycle suivant.
+        case 'pcSetTempOk': {
+          const pc = state.pc, t = u.dialog.v; u.dialog = null;
+          if (pc) { pc.req.temp = t; pc.wake = Date.now(); if (pc.plan.some(([a, b]) => pc.min >= a && pc.min < b)) c.clim.temp = t; }
+          return commit();
+        }
+        case 'kiImport': u.dialog = { type: 'kiImport', m: v, src: 'usb' }; return r();
+        case 'kiSrc': u.dialog.src = v; return r();
+        case 'kiOther': return this.toast(L('Ici s\'ouvre le sélecteur de fichiers d\'Android.', 'The Android file picker opens here.'), 2600);
+        case 'kiPick': {
+          const d = u.dialog, f = PC_FILES.find((x) => x.f === v);
+          u.dialog = f.small ? { type: 'kiRefuse', m: d.m, src: d.src } : { type: 'kiFrame', m: d.m, f: v, zoom: 100, x: 50, y: 50, dim: 15 };
+          return r();
+        }
+        case 'kiBack': u.dialog = { type: 'kiImport', m: u.dialog.m, src: u.dialog.src }; return r();
+        case 'kiFrame': u.dialog = { ...state.preclim.img[v], type: 'kiFrame', m: v }; return r();
+        case 'kiCenter': Object.assign(u.dialog, { zoom: 100, x: 50, y: 50 }); return r();
+        case 'kiSave': { const { m, f, zoom, x, y, dim } = u.dialog; state.preclim.img[m] = { f, zoom, x, y, dim }; u.dialog = null; return commit(); }
+        case 'kiReset': u.dialog = { type: 'kiReset', m: v }; return r();
+        case 'kiResetOk': state.preclim.img[u.dialog.m] = null; u.dialog = null; return commit();
+        case 'pcWake': if (state.pc) { state.pc.wake = Date.now(); state.pc.sleep = false; } return r();
         case 'pcDone': state.pc = null; return r();
         case 'pcScreenMode': state.preclim.screen = v; return r();
         case 'pcSurvScreen': state.preclim.survScreen = !state.preclim.survScreen; return r();
@@ -7575,7 +7682,7 @@
           if (name === 'preclimCfg') { u.screen = 'shortcuts'; u.tabs.sc = 'preclim'; return commit(); }
           if (state.pc) { pcEnd(state.pc.phase === 'cd' ? 'cancelled' : 'stopped'); state.pc = null; }
           const c = car(); c.speed = 0; c.inPark = true; c.locked = false; if (!c.on) { c.on = true; c.ready = true; }
-          state.preclim.dog = name === 'dogMode'; state.preclim.surv = name === 'surveillance';
+          state.preclim.dog = name === 'dogMode'; state.preclim.surv = name === 'surveillance'; state.preclim.camping = false;
           this.closeOverlay();
           if (name === 'preclimRun') { state.preclim.mode = 'now'; pcStart({ ...state.preclim, lock: 8, dur: 15, temp: state.preclim.temp ?? c.clim.temp, fan: state.preclim.fan ?? c.clim.fan }); return; }
           state.preclim.mode = 'now'; u.overlay = { type: 'preclim' }; return commit();
@@ -7625,6 +7732,18 @@
           return;
         // ── Nouveautés de la 2.7.1 (suite, 2026-11-26) ──
         // ── Nouveautés de la 2.7.1 (suite, 2026-11-29) ──
+        case 'keeperScene': {
+          // Un mode lancé, sur l'écran « Plein » : l'animation reste visible.
+          this.demo('preclimRun'); if (!state.pc) return true;
+          const pc = state.pc; pc.req.screen = 'normal'; pc.phase = 'live'; pc.left = 0; pc.min = 2; pc.wake = Date.now(); car().locked = true; commit();
+          return this.highlight('preclim-screen');
+        }
+        case 'keeperImages': {
+          this.demo('preclimCfg'); if (u.screen !== 'shortcuts' || u.tabs.sc !== 'preclim') return true;
+          if (!state.preclim.img.dog) state.preclim.img.dog = { f: 'cat', zoom: 100, x: 50, y: 50, dim: 15 };
+          commit();
+          return this.highlight('sc-preclim-img');
+        }
         case 'camChoice': {
           this.demo('preclimCfg'); if (u.screen !== 'shortcuts' || u.tabs.sc !== 'preclim') return true;
           state.preclim.cam = 'ok'; state.preclim.cam2 = true; state.preclim.usb = null; commit();
@@ -7798,12 +7917,136 @@
   }
   /** Ligne Air des règles de climatisation : mêmes boutons que la page Clim et les profils. */
   const AIR_ROW = [[AIR.FACE, 'clim_air_face'], [AIR.FEET, 'clim_air_feet'], [AIR.WS, 'clim_air_windshield_front'], [AIR.REAR, 'clim_air_windshield_rear']];
-  /**
-   * Particules de l'écran de suivi : de fines traînées qui dérivent sur tout l'écran. La maquette
-   * redessine tout à chaque relevé : le départ de chaque animation est recalé sur l'horloge, pour
-   * qu'elle reprenne là où elle en était au lieu de repartir de zéro.
-   */
-  let pcParts = null;
+  // ── Garde-voiture : la photo, les images importées et les animations ─────
+  const PC_MODES = ['warm', 'dog', 'watch', 'camp'];
+  const PC_NAME = { warm: 'preclim_title', dog: 'preclim_dog', watch: 'preclim_surv', camp: 'preclim_camp' };
+  const pcMode = (r) => r.camping ? 'camp' : r.surv ? 'watch' : r.dog ? 'dog' : 'warm';
+  /** Place de la photo dans l'écran de la maquette (1280 × 480) : la gauche est pour les textes. */
+  const PC_PHOTO = { x: 333, w: 947, h: 480 };
+  /** Décalage de la photo d'origine : dégager le grand titre (surveillance) ou la tente (camping). */
+  const PC_SHIFT = { warm: 0, dog: 0, watch: 76, camp: 49 };
+  /** Photo du camping : haut coupé juste assez pour garder la lune (KeeperNightView.HAUT). */
+  const PC_CAMP_TOP = 42;
+  /** Images d'essai, dessinées pour la maquette. */
+  const PC_FILES = [
+    { f: 'beach', w: 4032, h: 3024, svg: '<rect width="400" height="300" fill="#6FB7DE"/><circle cx="300" cy="70" r="30" fill="#FFE59A"/><rect y="150" width="400" height="60" fill="#2F7FA8"/><rect y="205" width="400" height="95" fill="#E3C58E"/><path d="M235 215l42-78 42 78z" fill="#C8553D"/><path d="M60 170q40-14 80 0l-10 10h-60z" fill="#F4F4F5"/>' },
+    { f: 'alps', w: 1920, h: 960, svg: '<rect width="400" height="200" fill="#8FA3C4"/><path d="M60 200l120-150 90 100 60-70 70 120z" fill="#4A5A74"/><path d="M180 50l-28 36 28-8 24 10z M330 80l-18 22 18-5 16 7z" fill="#EDF2F8"/><path d="M0 200q100-40 200-14t200-6v20z" fill="#2E3B30"/>' },
+    { f: 'cat', w: 1280, h: 640, svg: '<rect width="400" height="200" fill="#54434F"/><ellipse cx="265" cy="165" rx="95" ry="62" fill="#D9A066"/><circle cx="265" cy="90" r="47" fill="#D9A066"/><path d="M228 63l-6-38 36 24zM302 63l6-38-36 24z" fill="#D9A066"/><circle cx="249" cy="88" r="6" fill="#20303A"/><circle cx="283" cy="88" r="6" fill="#20303A"/><path d="M259 106q6 5 12 0" fill="none" stroke="#7A4B26" stroke-width="3"/>' },
+    { f: 'icon', w: 128, h: 128, small: true, svg: '<rect width="100" height="100" fill="#24446B"/><circle cx="50" cy="50" r="28" fill="#A6C8FF"/>' },
+  ];
+  const pcFile = (f) => PC_FILES.find((x) => x.f === f) || PC_FILES[0];
+  const pcFileName = (f) => ({ beach: L('vacances.jpg', 'holiday.jpg'), alps: L('alpes.png', 'alps.png'), cat: L('mimi.webp', 'kitty.webp'), icon: L('icone.png', 'icon.png') })[f];
+  /** Taille et place de l'image dans [vw] × [vh] : elle la remplit toujours (KeeperImages.place). */
+  function pcPlace(i, vw, vh) {
+    const f = pcFile(i.f), k = Math.max(vw / f.w, vh / f.h) * i.zoom / 100, w = f.w * k, h = f.h * k;
+    return { w, h, x: -(w - vw) * i.x / 100, y: -(h - vh) * i.y / 100 };
+  }
+  /** En % de la place : le même style sert à la vignette, à l'aperçu et à l'écran. */
+  function pcFrameStyle(i, vw, vh) {
+    const f = pcFile(i.f), p = pcPlace(i, vw, vh), vb = f.small ? '100 100' : '400 ' + Math.round(400 * f.h / f.w);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + vb + '" preserveAspectRatio="none">' + f.svg + '</svg>';
+    const pos = (o, free) => (Math.abs(free) < 0.5 ? 0 : o / free * -100).toFixed(2) + '%';
+    return 'background-image:url(&quot;data:image/svg+xml,' + encodeURIComponent(svg) + '&quot;);background-size:' + (p.w / vw * 100).toFixed(2) + '% ' + (p.h / vh * 100).toFixed(2) + '%;background-position:' +
+      pos(p.x, p.w - vw) + ' ' + pos(p.y, p.h - vh) + ';filter:brightness(' + (1 - i.dim / 100).toFixed(2) + ')';
+  }
+  function pcFramePaint(app, d) {
+    const el = app.querySelector('.ki-prev .pcs-photo');
+    if (!el) return;
+    const p = pcPlace(d, PC_PHOTO.w, PC_PHOTO.h), pos = (o, free) => Math.abs(free) < 0.5 ? '0%' : o / free * -100 + '%';
+    el.style.backgroundSize = p.w / PC_PHOTO.w * 100 + '% ' + p.h / PC_PHOTO.h * 100 + '%';
+    el.style.backgroundPosition = pos(p.x, p.w - PC_PHOTO.w) + ' ' + pos(p.y, p.h - PC_PHOTO.h);
+    el.style.filter = 'brightness(' + (1 - d.dim / 100) + ')';
+  }
+  /** L'écran du Garde-voiture, pendant le programme et dans l'aperçu du cadrage. */
+  function pcScene(o) {
+    const dx = o.img ? 0 : PC_SHIFT[o.m];
+    return '<div class="a-pcs scene' + (o.veil || '') + '"' + (o.wake ? ' data-a="pcWake"' : '') + (o.hl ? ' data-hl="preclim-screen"' : '') + ' style="--dx:' + dx + 'px">' +
+      (o.img ? '<div class="pcs-photo own" style="' + pcFrameStyle(o.img, PC_PHOTO.w, PC_PHOTO.h) + '"></div>' : '<div class="pcs-photo ' + o.m + '"></div>') +
+      '<div class="pcs-shade"></div><div class="pcs-edge"></div>' + (o.fx ? '<canvas class="pcs-fx" width="1280" height="480" data-fx="' + o.fx + '" aria-hidden="true"></canvas>' : '') +
+      '<div class="pcs-top"><span class="pcs-logo"></span><span>' + esc(S(PC_NAME[o.m])) + '</span><span class="pcs-tele">' + esc(o.tele) + '</span></div>' +
+      '<div class="pcs-main"><div class="pcs-title' + (o.red ? ' red' : '') + '" style="font-size:' + o.size + 'px">' + (o.cam ? MW.cam : '') + '<span>' + esc(o.title) + '</span></div><div class="pcs-msg">' + o.msg + '</div>' +
+      (o.temp == null ? '' : '<div class="pcs-th"><b class="pcs-deg' + o.tempCls + '">' + esc(S('preclim_value_celsius', o.temp)) + '</b><span><i>' + esc(o.setpoint) + '</i>' + (o.outside ? '<i>' + esc(o.outside) + '</i>' : '') + '</span></div>') +
+      (o.bar == null ? '' : '<div class="pcs-bar"><i style="width:' + (o.bar * 100).toFixed(1) + '%"></i></div>') + '<div class="pcs-stat">' + o.status + '</div></div>' +
+      '<div class="pcs-low"><div class="pcs-ll"><div>' + (o.rec ? '<span class="pcs-rec" data-hl="preclim-rec"><i></i>' + esc(o.rec) + '</span>' : '') + '<span>' + esc(o.low) + '</span><span>' + esc(o.low2) + '</span></div><div>' + esc(o.hint) + '</div></div>' +
+      '<div class="pcs-bs">' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame"></div>' : '') + '</div>';
+  }
+  // Les animations sont des fonctions du temps : la maquette redessine tout à chaque relevé, elles
+  // reprennent donc où elles en étaient. 25 images par seconde, seulement tant qu'un écran en a une.
+  const pcRnd = (seed) => () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  let pcAir = null, pcStars = null, pcHalos = null, pcFxOn = false, pcFxLast = 0;
+  const PC_STARS = [587, 67, 828, 79, 672, 80, 727, 69, 456, 71, 772, 88, 539, 110, 574, 59, 735, 91, 659, 55, 599, 93, 484, 94, 553, 84, 838, 58, 680, 47, 413, 94, 844, 89, 513, 83, 568, 95, 553, 52, 499, 86, 405, 61,
+    619, 83, 537, 77, 641, 57, 550, 66, 429, 84, 798, 65, 526, 103, 651, 92, 439, 55, 461, 89, 720, 47, 706, 68, 578, 84, 806, 101, 527, 89, 734, 50, 522, 53, 682, 69, 412, 79, 815, 87, 646, 106, 558, 111];
+  const PC_LIGHTS = [502, 253, 14, 482, 258, 14, 460, 264, 14, 436, 272, 13, 211, 265, 12, 203, 254, 10, 186, 322, 12, 473, 331, 13];
+  function pcHalo(rgb) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), d = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    [[0, 1], [0.22, 0.55], [0.55, 0.14], [1, 0]].forEach(([p, a]) => d.addColorStop(p, 'rgba(' + rgb + ',' + a + ')'));
+    g.fillStyle = d; g.fillRect(0, 0, 64, 64);
+    return c;
+  }
+  function pcFxDraw(cv, t) {
+    const g = cv.getContext('2d'), [kind, trend, f] = cv.getAttribute('data-fx').split(':'), W = cv.width, H = cv.height, sin = Math.sin;
+    if (!pcHalos) pcHalos = { cold: pcHalo('150,195,255'), coldV: pcHalo('225,240,255'), hot: pcHalo('249,130,40'), hotV: pcHalo('255,200,130'), lamp: pcHalo('255,176,84'), star: pcHalo('214,228,255'), blue: pcHalo('70,150,255'), white: pcHalo('225,238,255') };
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+    const glow = (h, x, y, rx, ry, a) => { g.globalAlpha = clamp(a, 0, 1); g.drawImage(h, x - rx, y - ry, rx * 2, ry * 2); };
+    if (kind === 'air') {
+      if (!pcAir) { const r = pcRnd(130); pcAir = Array.from({ length: 240 }, () => ({ x: 0.22 + 0.8 * r(), y: r(), z: Math.pow(r(), 1.6), p: r() * 6.28, v: r() })); }
+      const hot = trend === 'heat', k = +f, n = Math.round(240 * (0.35 + 0.65 * k)), way = (hot ? -1 : 1) * (0.35 + 0.65 * k) * (trend === 'hold' ? 0.35 : 1);
+      for (let i = 0; i < n; i++) {
+        const b = pcAir[i], y = ((b.y + way * (0.018 + 0.075 * b.z) * t + 0.08) % 1.16 + 1.16) % 1.16 - 0.08;
+        const x = b.x + 0.012 * sin(t * (0.35 + 0.4 * b.v) + b.p) + (hot ? 0.006 * sin(t * 1.4 + b.p * 2) : 0);
+        const a = (0.22 + 0.6 * b.z) * clamp(Math.min(y + 0.08, 1.08 - y) / 0.22, 0, 1) * (hot ? 0.7 + 0.3 * sin(t * (2 + 2 * b.v) + b.p) : 0.85 + 0.15 * sin(t * 0.8 + b.p)) * (0.5 + 0.5 * k) * (0.12 + 0.88 * clamp((x - 0.3) / 0.3, 0, 1));
+        if (a < 0.02) continue;
+        const q = (5 + 30 * b.z * b.z + 8 * b.v) * 0.94 * W / 1200 / 2;
+        glow(hot ? (b.v > 0.82 ? pcHalos.hotV : pcHalos.hot) : (b.v > 0.82 ? pcHalos.coldV : pcHalos.cold), x * W, y * H, q, q, a);
+      }
+      return;
+    }
+    // Lanterne et feux : en coordonnées de la photo (870 × 580).
+    const camp = kind === 'night', k = camp ? Math.max(PC_PHOTO.w / 870, PC_PHOTO.h / (580 - PC_CAMP_TOP)) : Math.max(PC_PHOTO.w / 870, PC_PHOTO.h / 580);
+    const ox = PC_PHOTO.x + PC_SHIFT[camp ? 'camp' : 'watch'] + (PC_PHOTO.w - 870 * k) / 2, oy = camp ? -PC_CAMP_TOP * k : (PC_PHOTO.h - 580 * k) / 2;
+    const on = (h, x, y, rx, ry, a) => glow(h, ox + x * k, oy + y * k, rx * k, ry * k, a);
+    if (camp) {
+      if (!pcStars) { const r = pcRnd(194); pcStars = Array.from({ length: PC_STARS.length / 2 * 3 }, r); }
+      const fl = clamp(0.62 + 0.2 * sin(t * 1.9) + 0.12 * sin(t * 4.7 + 1.3) + 0.1 * sin(t * 9.1 + 0.4) * sin(t * 0.8), 0.15, 1);
+      on(pcHalos.lamp, 150, 352, 112, 86, 0.52 * fl); on(pcHalos.lamp, 150 + sin(t * 5), 347, 20, 24, 0.95 * fl); on(pcHalos.lamp, 205, 408, 130, 30, 0.3 * fl);
+      for (let i = 0; i < PC_STARS.length / 2; i++) {
+        const e = pcStars[i * 3], tw = 0.5 + 0.5 * sin(t * (0.7 + 1.6 * pcStars[i * 3 + 2]) + pcStars[i * 3 + 1] * 6.28), q = (3.1 + 5.1 * e) * (0.8 + 0.3 * tw);
+        on(pcHalos.star, PC_STARS[i * 2], PC_STARS[i * 2 + 1], q, q, (0.12 + 0.88 * tw * tw) * (0.45 + 0.55 * e));
+      }
+      return;
+    }
+    // Surveillance : trois ondes au sol, devant la voiture, et ses feux qui respirent.
+    g.lineCap = 'butt';
+    for (let w = 0; w < 3; w++) {
+      const p = (t / 4.5 + w / 3) % 1, rx = 300 + 190 * p, ry = 50 + 52 * p, force = Math.min(1, p * 5) * (1 - p) * 0.85;
+      for (let i = 0; i < 41; i++) {
+        const a = force * clamp(Math.min(i, 40 - i) / 8.5, 0, 1);
+        if (a < 0.02) continue;
+        const a1 = (8 + 4 * i) * Math.PI / 180, a2 = a1 + 4 * Math.PI / 180;
+        [[7, 0.22, '#3D8BFF'], [1.8, 1, '#6FB4FF']].forEach(([lw, al, col]) => {
+          g.globalAlpha = a * al; g.strokeStyle = col; g.lineWidth = lw * k; g.beginPath();
+          g.moveTo(ox + (462 + rx * Math.cos(a1)) * k, oy + (402 + ry * sin(a1)) * k); g.lineTo(ox + (462 + rx * Math.cos(a2)) * k, oy + (402 + ry * sin(a2)) * k); g.stroke();
+        });
+      }
+    }
+    const br = 0.5 + 0.5 * sin(t * 2 * Math.PI / 4.5 - Math.PI / 2), fl = 0.1 + 0.9 * br * br;
+    for (let i = 0; i < PC_LIGHTS.length; i += 3) on(pcHalos.white, PC_LIGHTS[i], PC_LIGHTS[i + 1], PC_LIGHTS[i + 2] * 1.7, PC_LIGHTS[i + 2] * 1.1, 0.72 * fl);
+    on(pcHalos.blue, 470, 268, 112, 54, 0.55 * fl); on(pcHalos.blue, 206, 262, 56, 44, 0.46 * fl); on(pcHalos.blue, 300, 452, 250, 26, 0.2 * fl);
+  }
+  /** Dessine tout de suite (le canevas vient d'être recréé), puis à 25 images par seconde. */
+  function pcFxStart() {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw = () => { const l = document.querySelectorAll('canvas.pcs-fx'); l.forEach((c) => pcFxDraw(c, still ? 6 : performance.now() / 1000)); return l.length > 0; };
+    draw();
+    if (still || pcFxOn) return;
+    pcFxOn = true;
+    const loop = (now) => {
+      if (now - pcFxLast >= 39) { pcFxLast = now; if (!draw()) { pcFxOn = false; return; } }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
   /** Puissance tirée de la batterie pendant le Garde-voiture (#210) : lissée, arrondie à 10 W. */
   function pcPowerW() {
     const pc = state.pc; if (!pc) return '';
@@ -7811,17 +8054,6 @@
     const w = Math.round(((on ? 900 + Math.abs(r.temp - car().outside) * 90 + r.fan * 55 : 0) + (r.surv ? 210 : 170) + Math.sin(Date.now() / 7000) * 25) / 10) * 10;
     return w.toLocaleString(appLang() === 'en' ? 'en-GB' : appLang()) + ' W';
   }
-  function pcParticles() {
-    if (!pcParts) {
-      let seed = 7;
-      const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-      pcParts = Array.from({ length: 46 }, () => ({ x: rnd() * 100, y: rnd() * 100, d: 6 + rnd() * 8, p: rnd() * 14, s: 1 + rnd() * 2.5, o: 0.25 + rnd() * 0.6 }));
-    }
-    const t = performance.now() / 1000;
-    return '<div class="pcs-parts" aria-hidden="true">' + pcParts.map((q) => '<i style="left:' + q.x.toFixed(1) + '%;top:' + q.y.toFixed(1) + '%;--d:' + q.d.toFixed(1) + 's;--l:-' + ((t + q.p) % q.d).toFixed(2) +
-      's;--s:' + q.s.toFixed(1) + 'px;--o:' + q.o.toFixed(2) + '"></i>').join('') + '</div>';
-  }
-
   // ── Petits composants HTML ────────────────────────────────────────────────
   /**
    * Interrupteur 2.7.0 (SegmentSwitch) : « Non | Oui » en segments au lieu d'un Switch ; le
