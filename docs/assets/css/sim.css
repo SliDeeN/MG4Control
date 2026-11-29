@@ -1615,8 +1615,6 @@
 .a-pcs.dim::after, .a-pcs.black::after { content: ""; position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.82); }
 .a-pcs.black::after { background: #000; }
 .pcs-sec.ready b { font-size: 84px; font-weight: 600; }
-.pcs-end { text-align: center; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.pcs-end .mw-b { flex: none; width: 220px; height: 52px; margin-top: 18px; }
 /* Pendant le programme (refonte du 2026-11-29) : une photo par mode, les textes à gauche. */
 .a-pcs.scene { background: #101B20; color: #fff; display: block; text-align: left; }
 .a-pcs.scene[data-a] { cursor: pointer; }

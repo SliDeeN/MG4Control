@@ -377,7 +377,7 @@ car must be in P, checked before anything else.
   no time limit. Picking its tile shows a warning every time. Its own settings replace the
   durations: delay before activation (10 s to 10 min), minimum battery (10–60 %), video recording
   (when the camera app can be controlled; the *Start recording automatically* switch does not
-  apply), night screen (dimmed, full, off or follow-up screen) and the messages *Video surveillance
+  apply), night screen (dimmed, full or off) and the messages *Video surveillance
   on* and *eCall on*. It has a full climate panel: temperature, AUTO or manual fan, airflow in AUTO,
   air direction, A/C, ECO, rear defrost and recirculation. These settings are kept for the next
   night; choosing camping never is. The car must reach **READY at least once** (foot on the
@@ -436,7 +436,8 @@ outside temperature, the cabin one being unreadable —, only while it runs; the
 colour. Animations stop when the screen dims. *Temperature* changes the setpoint while the program runs
 (pre-conditioning and dog mode; during a pause, it waits for the next cycle), *Cycles* shows where they
 are, *Turn screen off* makes the screen black when camping, *Hide* leaves the program running and *Stop*
-asks for confirmation.
+asks for confirmation. When the program ends, the screen simply closes: a short message appears only if
+the car could not be switched off.
 
 **Your own images** — *Shortcuts → Car keeper*, **Screen images** card: one image per mode, the same in
 every profile, from a USB drive, Downloads or the Android file picker. JPG, PNG or WebP (checked by
@@ -2304,8 +2305,8 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
   la clim, sans limite de durée. Choisir sa tuile affiche à chaque fois un avertissement. Ses propres
   réglages remplacent les durées : délai avant activation (10 s à 10 min), batterie minimum
   (10–60 %), enregistrement vidéo (si l'application caméra se pilote ; l'interrupteur *Lancer
-  l'enregistrement automatiquement* ne compte pas), écran la nuit (atténué, plein, éteint ou écran de
-  suivi) et les messages *Surveillance vidéo active* et *eCall actif*. Il a un panneau de clim complet :
+  l'enregistrement automatiquement* ne compte pas), écran la nuit (atténué, plein ou éteint)
+  et les messages *Surveillance vidéo active* et *eCall actif*. Il a un panneau de clim complet :
   température, AUTO ou ventilation manuelle, débit en AUTO, sens de l'air, A/C, ECO, dégivrage arrière
   et recirculation. Ces réglages sont retenus pour la nuit suivante ; le choix du camping, jamais. La
   voiture doit passer **au moins une fois en READY** (pied sur le frein) : hors READY, un écran
@@ -2367,7 +2368,9 @@ Les particules sont **orange et montent quand la clim chauffe, bleues et descend
 elle tourne ; la consigne prend leur couleur. Les animations s'arrêtent quand l'écran s'atténue.
 *Température* change la consigne pendant le programme (pré-climatisation et mode chien ; pendant une
 pause, elle attend le cycle suivant), *Cycles* montre où ils en sont, *Éteindre l'écran* le rend noir en
-camping, *Masquer* laisse le programme tourner et *Arrêter* demande confirmation.
+camping, *Masquer* laisse le programme tourner et *Arrêter* demande confirmation. À la fin du
+programme, l'écran se ferme simplement : un court message n'apparaît que si la voiture n'a pas pu être
+éteinte.
 
 **Vos propres images** — *Raccourcis → Garde-voiture*, carte **Images des écrans** : une image par mode,
 la même dans tous les profils, depuis une clé USB, les Téléchargements ou le sélecteur d'Android. JPG,

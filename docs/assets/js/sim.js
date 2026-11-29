@@ -1141,7 +1141,7 @@
   }
   function pcTick() {
     const pc = state.pc, c = car();
-    if (!pc || pc.phase === 'end') { clearInterval(pcTimer); pcTimer = null; return; }
+    if (!pc) { clearInterval(pcTimer); pcTimer = null; return; }
     if (c.speed > 3) return pcEnd('driving');
     // READY vu : tout repart de cet instant ; READY n'est plus regardé ensuite.
     if (pc.phase === 'ready') { if (c.ready) { pc.phase = 'cd'; pc.left = pc.total; pc.started = pcMinute(); } return commit(); }
@@ -1168,19 +1168,20 @@
   /** Fin : la clim retrouve toujours ses réglages d'avant ; la voiture ne s'éteint qu'à la fin du programme ou batterie faible. */
   function pcEnd(kind) {
     const pc = state.pc, c = car();
-    if (!pc || pc.phase === 'end') return;
+    if (!pc) return;
     clearInterval(pcTimer); pcTimer = null;
     Object.assign(c.clim, pc.snap);
-    pc.rec = false;
-    pc.end = { kind, ran: pc.min, at: nowHM(), off: kind === 'done' || kind === 'battery' };
-    if (pc.end.off) { c.on = false; c.ready = false; }
-    pc.phase = 'end'; pc.hidden = false;
+    if (kind === 'done' || kind === 'battery') { c.on = false; c.ready = false; }
+    // Pas d'écran de fin (2026-11-29) : il se ferme, avec sa fenêtre ouverte.
+    state.pc = null;
+    const u = (activeSim() || {}).ui;
+    if (u && u.dialog && ['pcStopQ', 'pcRuns', 'pcSetTemp'].includes(u.dialog.type)) u.dialog = null;
     commit();
   }
   /** La fiche du combiné (ClusterGaugeView.PreClim) : seulement sur les firmwares qui l'affichent. */
   function pcClusterInfo() {
     const pc = state.pc;
-    if (!pc || pc.phase === 'end' || !state.preclim.cluster || !caps().cluster) return null;
+    if (!pc || !state.preclim.cluster || !caps().cluster) return null;
     const plan = pc.plan, cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
     const left = pc.phase === 'cd' || pc.phase === 'ready' ? null : cur ? cur[1] - pc.min : next ? next[0] - pc.min : 0;
     return { cd: pc.phase === 'cd' ? Math.max(0, Math.ceil(pc.left)) : null, needReady: pc.phase === 'ready', surv: pc.req.surv, dog: pc.req.dog, camp: !!pc.req.camping, running: !!cur, left,
@@ -2692,7 +2693,7 @@
     floatHtml() {
       const id = this.floatProfileId();
       // Garde-voiture : plus de bulles du décompte à la fin du programme (PreClimate.actif).
-      if (!id || garage() || this.ui.screen === 'closed' || (state.pc && state.pc.phase !== 'end') ||
+      if (!id || garage() || this.ui.screen === 'closed' || state.pc ||
           (state.settings.hideApps && state.settings.hideAppsList.includes(state.appTasks[0] !== 'MG4Control' ? state.appTasks[0] : car().projection || 'MG4Control'))) return '';
       const set = flSet(id);
       if (!set.on || !set.list.length) return '';
@@ -2739,24 +2740,6 @@
       const sum = (t, auto, fan) => S('preclim_summary', t + ' °C', auto ? S('clim_auto') : fan);
       const btns = '<div class="pcs-btns"><button class="mw-b" data-a="pcHide"><span>' + esc(S('preclim_hide')) + '</span></button><button class="mw-b d" data-a="pcStop"><span>' + esc(S('preclim_stop')) + '</span></button></div>';
       const warn = (key, red) => '<div class="pcp-warn' + (red ? ' red' : '') + '">' + MW.warning + '<span>' + esc(S(key)) + '</span></div>';
-      if (pc.phase === 'end') {
-        const e = pc.end, sv = r.surv, snap = pc.snap;
-        const title = r.camping ? (e.kind === 'cancelled' ? 'preclim_camp_cancelled' : e.kind === 'battery' ? 'preclim_end_battery' : 'preclim_camp_end') : { done: sv ? 'preclim_surv_end_done' : 'preclim_end_done', battery: 'preclim_end_battery', back: 'preclim_end_back',
-          stopped: sv ? 'preclim_surv_end_stopped' : 'preclim_end_stopped', driving: sv ? 'preclim_surv_end_driving' : 'preclim_end_driving',
-          cancelled: sv ? 'preclim_surv_cancelled' : 'preclim_cancelled' }[e.kind];
-        const lines = [];
-        if (e.kind !== 'cancelled') {
-          if (r.camping) lines.push(S('preclim_camp_end_ran', dur(e.ran)));
-          else if (sv) lines.push(S('preclim_surv_end_ran', dur(e.ran)));
-          else if (r.mode === 'at' && !r.dog) lines.push(S('preclim_end_cycles', pc.plan.filter(([a]) => e.ran > a).length, dur(r.at.run)));
-          else lines.push(S('preclim_end_now', dur(e.ran)));
-        }
-        if (e.off) lines.push(S('preclim_end_off', e.at));
-        if (e.kind === 'back') lines.push(S('preclim_end_back_text', e.at));
-        lines.push(snap.power ? S('preclim_end_restored', sum(snap.temp, snap.auto, snap.fan)) : S('preclim_end_restored_off', sum(snap.temp, snap.auto, snap.fan)));
-        return '<div class="a-pcs" data-hl="preclim-screen"><div class="pcs-end"><div class="pcs-t">' + esc(S(title, r.camping ? r.camp.soc : r.soc)) + '</div>' + lines.map((x) => '<div class="pcs-p">' + esc(x) + '</div>').join('') +
-          '<button class="mw-b p" data-a="pcDone"><span>' + esc(S('preclim_close')) + '</span></button></div></div>';
-      }
       if (pc.phase === 'ready') {
         // Camping (#194) : la voiture doit passer une fois en READY ; pas de limite d'attente, « Annuler » seulement.
         return '<div class="a-pcs" data-hl="preclim-screen"><div class="pcs-cd"><div class="pcs-sec ready"><b>READY</b><span>' + esc(S('preclim_cd_camp_ready_unit')) + '</span></div>' +
@@ -2791,9 +2774,9 @@
       const plan = pc.plan, start = pcClock(Math.floor(pc.started));
       const cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
       const at = r.mode === 'at' && !r.dog && !r.surv && !r.camping, idx = Math.max(0, plan.indexOf(cur || next));
-      const k = r.camp, warn = r.camping && k.screen !== 'follow', cam = !!(r.surv || (warn && k.msgCam)), ecall = !!(warn && k.msgEcall);
+      const k = r.camp, cam = !!(r.surv || (r.camping && k.msgCam)), ecall = !!(r.camping && k.msgEcall);
       // Le voile : jamais en mode chien ; en surveillance si le réglage le demande ; le camping suit son propre choix.
-      const mode = r.dog ? 'normal' : r.surv ? (r.survScreen ? r.screen : 'normal') : r.camping ? { dim: 'dim', off: 'off', full: 'normal', follow: r.screen }[k.screen] : r.screen;
+      const mode = r.dog ? 'normal' : r.surv ? (r.survScreen ? r.screen : 'normal') : r.camping ? { dim: 'dim', off: 'off', full: 'normal' }[k.screen] : r.screen;
       const veil = pc.sleep ? ' black' : mode !== 'normal' && !u.dialog && Date.now() - pc.wake > 10000 ? (mode === 'off' ? ' black' : ' dim') : '';
       const trend = r.temp > c.outside + 0.5 ? 'heat' : r.temp < c.outside - 0.5 ? 'cool' : 'hold', temp = r.camping ? k.temp : r.temp;
       const campTrend = r.camping ? (k.temp > c.outside + 0.5 ? 'heat' : k.temp < c.outside - 0.5 ? 'cool' : 'hold') : trend;
@@ -4671,7 +4654,7 @@
     togglePreclim() {
       const o = this.ui.overlay;
       if (o && o.type === 'preclim') return this.closeOverlay();
-      if (state.pc && state.pc.phase !== 'end') { state.pc.hidden = false; return commit(); }
+      if (state.pc) { state.pc.hidden = false; return commit(); }
       if (!caps().clim) return this.toast(S('preclim_clim_unreachable'));
       this.closeOverlay();
       // Toujours sur « Maintenant » ; l'heure du premier cycle est recalculée à l'ouverture.
@@ -4688,7 +4671,7 @@
     /** « Démarrer » validé : la fenêtre se ferme, le décompte part. */
     pcLaunch() {
       const p = state.preclim, now = p.mode === 'now';
-      if (state.pc && state.pc.phase !== 'end') return;
+      if (state.pc) return;
       if (!pcCanStart()) return this.toast(S('preclim_need_park'), 3000);
       if (!caps().clim) return this.toast(S('preclim_clim_unreachable'), 3000);
       if (now && p.surv && p.cam === 'none' && !p.nocam) return this.toast(S('preclim_surv_need_app'), 3000);
@@ -4716,7 +4699,7 @@
         left = '<div class="pcp-camp" data-hl="preclim-camping">' + step(S('preclim_camp_delay'), campDelay(k.delay), 'pcCampDelay', di <= 0, di === CAMP_DELAYS.length - 1) +
           step(S('preclim_camp_soc'), k.soc + ' %', 'pcCampSoc', k.soc <= 10, k.soc >= 60) +
           (p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], k.record ? '1' : '0', 'pcCampRec') : '') +
-          seg(S('preclim_camp_screen'), [['dim', S('preclim_camp_screen_dim')], ['full', S('preclim_camp_screen_full')], ['off', S('preclim_camp_screen_off')], ['follow', S('preclim_camp_screen_follow')]], k.screen, 'pcCampScreen') +
+          seg(S('preclim_camp_screen'), [['dim', S('preclim_camp_screen_dim')], ['full', S('preclim_camp_screen_full')], ['off', S('preclim_camp_screen_off')]], k.screen, 'pcCampScreen') +
           '<div class="pcp-row"><span>' + esc(S('preclim_camp_message')) + '</span><div class="pcp-chips">' +
           [['cam', 'preclim_camp_msg_cam', k.msgCam], ['ecall', 'preclim_camp_msg_ecall', k.msgEcall]].map(([v, t, on]) => '<button class="pcp-chip' + (on ? ' on' : '') + '" data-a="pcCampMsg" data-v="' + v + '">' + esc(S(t)) + '</button>').join('') +
           '</div></div><div class="pcp-text pcp-kept">' + esc(S('preclim_camp_kept')) + '</div></div>';
@@ -6862,7 +6845,7 @@
           if (!pc) return;
           // Pendant le programme, « Arrêter » demande confirmation ; pendant le décompte, « Annuler » suffit.
           if (pc.phase !== 'cd' && pc.phase !== 'ready') { u.dialog = { type: 'pcStopQ' }; return r(); }
-          pcEnd('cancelled'); state.pc = null;
+          pcEnd('cancelled');
           return this.toast(S(pc.req.camping ? 'preclim_camp_cancelled' : pc.req.surv ? 'preclim_surv_cancelled' : 'preclim_cancelled'));
         }
         case 'pcStopYes': u.dialog = null; if (state.pc) pcEnd('stopped'); return r();
@@ -6891,7 +6874,6 @@
         case 'kiReset': u.dialog = { type: 'kiReset', m: v }; return r();
         case 'kiResetOk': state.preclim.img[u.dialog.m] = null; u.dialog = null; return commit();
         case 'pcWake': if (state.pc) { state.pc.wake = Date.now(); state.pc.sleep = false; } return r();
-        case 'pcDone': state.pc = null; return r();
         case 'pcScreenMode': state.preclim.screen = v; return r();
         case 'pcSurvScreen': state.preclim.survScreen = !state.preclim.survScreen; return r();
         case 'pcNoCam': if (state.preclim.nocam) { state.preclim.nocam = false; return r(); } u.dialog = { type: 'pcNoCam' }; return r();
@@ -7680,7 +7662,7 @@
           if (!caps().clim) return this.toast(L('Garde-voiture : climatisation non exposée par ce firmware. Changez de firmware au-dessus de la maquette.', 'Car keeper: climate not exposed by this firmware. Switch firmware above the mockup.'), 3600);
           if (!this.assigned('PRE_CLIMATE')) { state.sc.map.btn2_single = 'PRE_CLIMATE'; delete state.sc.extra.btn2_single; }
           if (name === 'preclimCfg') { u.screen = 'shortcuts'; u.tabs.sc = 'preclim'; return commit(); }
-          if (state.pc) { pcEnd(state.pc.phase === 'cd' ? 'cancelled' : 'stopped'); state.pc = null; }
+          if (state.pc) { pcEnd(state.pc.phase === 'cd' ? 'cancelled' : 'stopped'); }
           const c = car(); c.speed = 0; c.inPark = true; c.locked = false; if (!c.on) { c.on = true; c.ready = true; }
           state.preclim.dog = name === 'dogMode'; state.preclim.surv = name === 'surveillance'; state.preclim.camping = false;
           this.closeOverlay();
