@@ -176,7 +176,7 @@ Available actions — those depending on the firmware do not show up on the othe
 | Driving | One Pedal · Custom Regeneration Cycle · Drive mode cycle · Energy saving · Battery heating ON/OFF |
 | Safety | ESC · Drowsiness · Drowsiness: sensitivity · Forward collision · ADAS · Traffic signs (TSR) · Overspeed alert · Speed limit change alert · Sound |
 | Comfort | Left seat heating · Right seat heating · Heated steering · Climate ON/OFF · Climate: A/C ON/OFF · Climate: temperature ± · Climate: fan ± · Front defrost · Rear defrost · Recirculation · Airflow in AUTO (cycle) · Automatic high beam ON/OFF · Brightness ± · HVAC pop-up |
-| Windows | Open all windows · Close all windows |
+| Windows | Open all windows · Close all windows · Open all windows by pulse · Close all windows by pulse |
 | Media | Play / Pause · Next track · Previous track · Volume + · Volume - · Audio source cycle |
 | App and vehicle | Apply a profile · Profile picker · Profile cycle · Charging pop-up · Tyre pressure pop-up · Car keeper · Android Auto / CarPlay · Open MG4Control · Launch an app · Custom shortcut · Run an automation · Quick settings pop-up · Next module (driver display) · Track mode (circuit) · Android settings · Power the car off |
 
@@ -201,8 +201,9 @@ so one press no longer runs both the car's own ★ function and the shortcut. Th
 copied to the capture once per activation, and the "All profiles" setting is mirrored back, so turning
 the capture off keeps the same settings. Key code 18 is treated as the right ★ (286).
 
-Tapping a press opens the choice of its action (a search field appears beyond nine choices); the
-app, profile or automation it targets is then picked from a grid of tiles.
+Tapping a press opens the choice of its action: compact tiles, an icon next to each name, with a
+search field; *No action* is a button next to *Cancel*. The app, profile or automation it targets is
+then picked from a grid of tiles. The floating buttons use the same tiles, without *No action*.
 
 #### Profile-scoped shortcuts
 An advanced shortcut carries a key, a press type, an action — and a **profile**, "All profiles" by
@@ -325,8 +326,8 @@ the one playing.
 
 #### Tyre pressure pop-up
 The **Tyre pressure pop-up** action (also from a bubble or an automation) shows the four tyres
-around the car seen from above: pressure, temperature and the car's status for each, everything
-facing the car. No timer: it stays open until its cross, a tap beside it or a second press. The unit
+around the car seen from above (higher-contrast outline, #279): pressure, temperature and the car's
+status for each, everything facing the car. No timer: it stays open until its cross, a tap beside it or a second press. The unit
 (bar, PSI or kPa) is chosen in its header or in *Settings → Interface*; it is shared by the pop-up,
 the bubbles, the driver display and the automations (by default, the cluster's unit). Each tyre
 reads "Normal", "Alert (code n)" in orange, or "No value". The codes follow the logic of the car's
@@ -363,7 +364,7 @@ firmwares (SWI69, SWI131, SWI132). A second press goes back to the previous scre
   the Android or the Android Automotive one depending on the firmware; if neither opens, a message
   says so. Also a button in *Settings → Info*. Idea taken from **sensoyg**'s fork.
 
-#### Car keeper: pre-conditioning, dog mode, surveillance
+#### Car keeper: pre-conditioning, dog mode, camping, surveillance
 The **Car keeper** shortcut (#130, #180) keeps the car **on and locked** while you are away. Its
 window always starts on "Now" and is set by touch (the joystick keeps its usual functions); the
 car must be in P, checked before anything else.
@@ -372,13 +373,19 @@ car must be in P, checked before anything else.
   first cycle, cycle length, number of cycles (5 at most) and pause between them; the climate stays
   off while waiting. Temperature and fan level are chosen in the window, the A/C always runs
   (cooling or heating).
-- **No time limit** (**∞**, *Now* only, without dog mode or surveillance): a car left in READY stays
-  on, so the climate can run all night, like a camping mode. The chip only shows while the car is
-  READY, live. Picking it shows a warning (the driver's door takes the car out of READY and the
-  duration back to 2 h; the battery and unlock stops still apply): *Got it* keeps it, *Cancel*
-  restores the previous duration. If the car leaves READY while running, the programme stops 2 h
-  later. The follow screen shows the time running, the driver display "No limit · for …". "∞" is
-  never remembered: the window reopens on 2 h
+- **Camping mode** (#194, *Now* only), to sleep in the car with the heating or the climate on, with
+  no time limit. Picking its tile shows a warning every time. Its own settings replace the
+  durations: delay before activation (10 s to 10 min), minimum battery (10–60 %), video recording
+  (when the camera app can be controlled; the *Start recording automatically* switch does not
+  apply), night screen (dimmed, full, off or follow-up screen) and the messages *Video surveillance
+  on* and *eCall on*. It has a full climate panel: temperature, AUTO or manual fan, airflow in AUTO,
+  air direction, A/C, ECO, rear defrost and recirculation. These settings are kept for the next
+  night; choosing camping never is. The car must reach **READY at least once** (foot on the
+  brake): outside READY, a "Switch to READY" screen waits, with no time limit and only *Cancel*.
+  READY is then no longer watched: the delay runs, the doors **always** lock, and the car stays on,
+  heating and climate included, as long as they stay locked. Unlocking stops camping and puts the
+  climate back as it was; it also stops below the minimum battery or if the car moves. The video is
+  restarted every 115 min, before the camera app's 120 min cap
 - **Dog mode** (*Now* only): climate for 2 h, screen never dimmed, showing in large type a
   reassuring message for passers-by, the setpoint, the outside temperature, the running time and
   the battery. A warning reminds you to check regularly that the mode is still running.
@@ -391,22 +398,29 @@ car must be in P, checked before anything else.
   red "CAMERA SURVEILLANCE" warning, with a **REC** badge in the top-right corner and the recorded
   time (grey and frozen while the car's own camera takes over).
 
-**Recording by the camera app** (#180): with a controllable version of MG4-360-Camera-App,
-MG4Control starts continuous recording as soon as you press *Start* (surveillance duration plus the
-countdown, 120 min at most) and stops it however surveillance ends. The *Car keeper* page has a
-**Surveillance camera** card: the detected app (checked again each time the tab is shown), the
-*Start recording automatically* switch (on by default), the location (the app's own: a
-"surveillance" folder on the USB drive when one is plugged in, otherwise internal storage) and
-*Test USB drive*, with the free space and an estimated recording time. In the window, a line says
-the app will record and the space on the drive; otherwise a banner warns above the buttons:
-automatic recording off, an app MG4Control can't control, or a version too old — recording is then
-started by hand in the app. A recording failure doesn't stop the surveillance. The state sent back
-by the app is only used for display. Any camera app can plug in by declaring, for
-`com.mg4.control.action.SHORTCUT`, two actions `<prefix>.action.START_CONTINUOUS` and
-`STOP_CONTINUOUS` (full contract in
-[MG4-360-Camera-App issue #96](https://github.com/jamakr4/MG4-360-Camera-App/issues/96)).
+**Recording by the camera app** (#180): with a camera app it can control, such as a recent
+MG4-360-Camera-App, MG4Control starts continuous recording as soon as you press *Start*
+(surveillance duration plus the countdown, 120 min at most) and stops it however surveillance ends.
+The *Car keeper* page has a **Surveillance camera** card: the detected app (checked again each time
+the tab is shown), the *Start recording automatically* switch (on by default), the location (chosen by
+the camera app, depending on its storage setting) and *Test USB drive*, with the free space and, for
+MG4-360-Camera-App, an estimated recording time. **If several apps can be controlled**, one button per
+app sets which one records: the choice applies to surveillance, camping recording and the USB drive
+test. With no choice made, it is the first by package name; if the chosen app is uninstalled,
+MG4Control falls back to that one and takes your choice up again once reinstalled.
 
-On these three screens, the status line also gives the power drawn from the battery, in watts (#210).
+In the window, a line says the app will record and the space on the drive; otherwise a warning shows
+in the right-hand column: automatic recording off, an app MG4Control can't control, or a version too
+old — recording is then started by hand in the app. A recording failure doesn't stop the surveillance.
+The state sent back by the app is only used for display. MG4Control starts one app only, but doesn't
+stop another one that is already recording.
+
+Any camera app can plug in by declaring, for `com.mg4.control.action.SHORTCUT`, two actions
+`<prefix>.action.START_CONTINUOUS` and `STOP_CONTINUOUS` — and, optionally, `TEST_USB_WRITE` (full
+contract in [MG4-360-Camera-App issue #96](https://github.com/jamakr4/MG4-360-Camera-App/issues/96)).
+System apps are ignored.
+
+On the pre-conditioning, dog mode and surveillance screens, the status line also gives the power drawn from the battery, in watts (#210).
 
 Before the countdown, a **reminder** tells you to keep the key with you and gives the three ways to
 unlock the car: the small button on a front door handle, the key (lock, then unlock, even if the
@@ -557,8 +571,12 @@ with the chevron (the card opens unfolded when the option is on).
 - **Advanced: per-window calibration** — measures each window's real travel, more accurate than
   the general time; measurements are kept if the option is switched off.
 
-Travel time and calibration stay adjustable with the option off: the "open / close all windows"
-shortcuts use them too.
+- **Pulse** (#282) — the *Open / Close all windows by pulse* shortcuts and automation actions move the
+  four windows for a short moment, 0.2 to 2 s (0.5 s by default), from wherever they are: to crack
+  them open in the sun, for example. *Open* and *Close* buttons try the length.
+
+Travel time, calibration and pulse stay adjustable with the option off: the windows shortcuts use
+them too.
 
 > ⚠️ **Warning**
 >
@@ -612,7 +630,10 @@ starting point, including switching the heated steering wheel or a seat off afte
 and brightness from the sun (#198). The page keeps 30 rules at most, a master switch, the history
 of the last 20 runs with their log, variables (renamed everywhere at once, changed or deleted) and
 places (renamed, resized, moved to the current position or deleted); JSON export and import
-(Downloads, USB drive or another folder — an imported rule arrives switched off). A rule can also
+(Downloads, USB drive or another folder — an imported rule arrives switched off): **Share**, on each
+card, exports that automation alone, in a file named after it; *Export* offers all of them or a
+selection to tick, and *Import* asks which file when it finds several. Seat heating reads Off / Low /
+Medium / High. A rule can also
 be run from a key or a bubble (*Run an automation*); under its *Button, bubble or automation* trigger,
 the editor says what starts it. Two pills on the card count its **runs** and its **refusals** (in
 orange), *Test* left out; the last run reads "2 actions succeeded, 0 failed", and the history
@@ -784,7 +805,8 @@ there, and the card does not appear in the settings.
   temperature, time, altitude, odometer, tyres and the bubbles' other values. Each slot: *Value*,
   *Label + value*, *Icon + value* or *Badge* (profile and mode — the last applied profile, in
   capitals, in the colour of its drive mode), three sizes, full width when the neighbour is free,
-  and its own unit (the average in Wh/km, kWh/100 km or km/kWh; the power in kW or horsepower). Labels
+  its own icon in *Icon + value* (each piece of information has its default symbol; *Choose…* opens
+  the bubbles' catalogue, *Default* goes back), and its own unit (the average in Wh/km, kWh/100 km or km/kWh; the power in kW or horsepower). Labels
   are always in capitals, with a short word for long names (TRIP AVG, OUT TEMP, TRIP DIST…, #268).
   **Value colour**: nine swatches, a custom colour or Default (white, the regeneration colour for
   energy recovered) — only the figure takes it, never "—", not for a badge. **Energy used**:
@@ -830,7 +852,7 @@ there, and the card does not appear in the settings.
 - **Max power** (#165): Auto (the default), 125, 150, 180 or 320 kW. Auto learns from
   the peaks actually reached: the scale goes up as soon as it is exceeded and comes down one step
   after five trips that stayed well below. The ticks stay whole numbers
-- **Car keeper**: during pre-conditioning or surveillance, a card shows the countdown, the time left
+- **Car keeper**: during pre-conditioning, camping or surveillance, a card shows the countdown, the time left
   and the setpoint (switch on the *Car keeper* page)
 - **Put back if it disappears**: at ignition, in READY or when the cluster screen wakes up, the
   module is put back in place if it is gone
@@ -902,7 +924,7 @@ Screen organised into **four tabs**:
   right joystick's centre click for 5 s: MG4Control opens, even in Garage mode; on by default,
   through the accessibility service), update check at launch, **update alert on the vehicle
   screen**, **beta channel**, power the car off while keeping the screen on, block driving settings
-  above a given speed, **external API** (see the dedicated section)
+  above a given speed, **external API** and **Profiles API** (see the dedicated section)
 - **Info**: update check, APK cleanup, **data usage** (today, current week, current month, last 30
   days), "About" dialog (app version, firmware, QR codes), **Android settings** button, firmware
   indicator, **settings backup** (below), and a Diagnostic button revealed by 5 taps on the logo — its
@@ -951,7 +973,7 @@ no more keyboard input.
 | Profile picker | Full frame: one card per profile (drive mode in colour, current profile marked "Active"), brightness (Night / Medium / Day and a slider), Open MG4Control, Car keeper, Power the car off |
 | HVAC pop-up | Full frame: heating, temperature and fan speed on the joystick, AUTO and its airflow, A/C, ECO and recirculation |
 | Quick settings pop-up | Full frame: the chosen tiles, the values of the tapped tile in a bubble attached to it |
-| Car keeper | Start window (Now / At a time, dog mode, surveillance), then a full-frame follow-up screen |
+| Car keeper | Start window (Now / At a time, dog mode, camping, surveillance), then a full-frame follow-up screen |
 | Charging pop-up | Full frame: level and charge limit, curve since the start, end time, power, energy, range gained, cost, duration; AC current, start / stop, port lock |
 | Tyre pressure pop-up | 760 dp card: the car from above, pressure, temperature and status of each tyre, unit in the header |
 | Automation confirmation | Banner at the bottom of the screen: reading, threshold, proposed profile, NO / YES — or the Yes / No question of one of your automations |
@@ -1299,7 +1321,9 @@ MG4Control/
 │   │   ├── api/
 │   │   │   ├── ExternalApi.kt         # External API contract (actions, keys, locks)
 │   │   │   ├── ExternalApiReceiver.kt # Third-party intent reception
-│   │   │   └── StateProvider.kt       # State reading (ContentProvider)
+│   │   │   ├── StateProvider.kt       # State reading (ContentProvider)
+│   │   │   ├── ProfilesProvider.kt    # Profiles API: read and apply profiles (ContentProvider)
+│   │   │   └── ProfileApiAccess.kt    # Profiles API: apps allowed or denied, signature
 │   │   │
 │   │   ├── automation/
 │   │   │   ├── AutomationSettings.kt        # Profile from temperature
@@ -1345,6 +1369,7 @@ MG4Control/
 │   │   │   ├── ClusterLayoutEditor.kt # Driver display: advanced customisation (preview, slots, drag and drop)
 │   │   │   ├── widget/ClusterBlocks.kt # Driver display: values of the information slots
 │   │   │   ├── InfoIcons.kt           # Information icons (slots and bubbles)
+│   │   │   ├── ShortcutIcons.kt       # Action icons of the action picker
 │   │   │   ├── BubbleIcons.kt         # Icon bubbles: app icons, symbol picker (+ BubbleSymbols)
 │   │   │   ├── BubbleHideAppsDialog.kt # Choice of the apps that hide the bubbles
 │   │   │   ├── TyreDebugDialog.kt     # Diagnostic: live tyre readings
@@ -1409,7 +1434,7 @@ MG4Control/
 │   │   │   ├── ButtonLines.kt         # Button labels on two lines, otherwise "…"
 │   │   │   ├── FirmwareHelper.kt      # Full firmware version string reader (async)
 │   │   │   ├── LocaleHelper.kt        # Language management (10 languages) and text size
-│   │   │   ├── DashcamApp.kt          # Car keeper: camera app controllable, outdated or missing
+│   │   │   ├── DashcamApp.kt          # Car keeper: controllable camera apps and the chosen one, outdated or missing
 │   │   │   ├── ThemeHelper.kt         # Auto / dark / light theme
 │   │   │   └── DataUsage.kt           # Data usage (Ethernet interface)
 │   │   │
@@ -1547,8 +1572,15 @@ the vehicle backup.
 3. Heated steering wheel (~2 s — state confirmation polling)
 4. Left seat heating (~7 s — toggle polling)
 5. Right seat heating (~7 s — toggle polling)
-6. Wait for Katman4, then firmware ADAS, forward collision, ESC and drowsiness, lane keeping,
+6. Wait for Katman4, then firmware ADAS, forward collision, drowsiness, lane keeping,
    automatic high beam
+7. ESC, after the rest (#277): at least 5 s after the RUN event, three matching readings 500 ms
+   apart, car stopped, then a single toggle checked for about 4 s — cancelled if the ignition changes,
+   Garage mode turns on or a newer profile is applied. Right after a warm start, the ECUs can report
+   a transient state
+
+A profile with **One Pedal** is re-checked every second for 30 s, then 3 s after READY: if the car has
+cancelled it, MG4Control writes it again, twice at most during those 30 s.
 
 Safety settings are **skipped when the profile does not configure them**, rather than written to a
 default: the ESC write is a toggle driven by a prior read, so aiming for "ON" from a doubtful read
@@ -1761,6 +1793,28 @@ An unreadable value is `null`, never `0` — a zero would be indistinguishable f
 Unlike broadcasts, a provider knows its caller: every read is logged by package name, and the
 `external_api_allowlist` preference (comma-separated packages, empty = all allowed) is actually
 enforced.
+
+### Profiles API — for trusted apps
+
+A launcher or another **trusted app** can read the profiles and apply one (#288), through a separate
+ContentProvider. It works **even when the external API is off**, but only for the apps you have
+allowed: an unknown app's first request opens an *Allow* / *Deny* window on top of the screen, which
+has to be answered. The answer is kept with the app's signing certificate: another app installed later
+under the same name is blocked. *Settings → Advanced → "Profiles API"* lists the apps and their
+answer; *Remove* forgets it, and the app will ask again.
+
+`content://com.mg4.control.profiles/profiles` (or `com.mg4.control.offline.profiles` for the offline
+variant):
+
+| Access | Answer |
+|---|---|
+| `query` | One row per profile, in the app's order: `id`, `name`, `drive_mode`, `active`, `default`, `position` — `null` if the app is not allowed |
+| `call("status")` | `status`: `allowed`, `denied`, `pending` (window shown) or `changed` (signature different from the allowed one) |
+| `call("apply", "<id or name>")` | `ok` and `profile` (the applied id), or `ok` = false and `error`: `not_allowed`, `unknown_profile`, `service_not_running` |
+| `ContentObserver` | Notified when the active profile or the list of profiles changes |
+
+It only reads and applies profiles: no other command goes through it. Every request is logged under
+the `MG4_API` tag, with the caller's name.
 
 ### Security and diagnostics
 
@@ -2020,7 +2074,7 @@ Actions disponibles — celles qui dépendent du firmware n'apparaissent pas sur
 | Conduite | 1 Pédale · Cycle Régénération Personnalisé · Cycle des modes de conduite · Éco. énergie · Chauffage de la batterie ON/OFF |
 | Sécurité | ESC · Somnolence · Somnolence : sensibilité · Système Anticollision · ADAS · Panneaux (TSR) · Alerte survitesse · Alerte changement de limite · Son |
 | Confort | Siège chauffant gauche · Siège chauffant droit · Volant chauffant · Clim ON/OFF · Clim : A/C ON/OFF · Clim : température ± · Clim : ventilation ± · Dégivrage avant · Dégivrage arrière · Recirculation · Débit en AUTO (cycle) · Feux de route automatiques ON/OFF · Luminosité ± · Pop-up HVAC |
-| Vitres | Ouvrir toutes les vitres · Fermer toutes les vitres |
+| Vitres | Ouvrir toutes les vitres · Fermer toutes les vitres · Ouvrir toutes les vitres par impulsion · Fermer toutes les vitres par impulsion |
 | Média | Lecture / Pause · Piste suivante · Piste précédente · Volume + · Volume - · Cycle de sources audio |
 | Application et véhicule | Lancer un profil · Sélecteur de profils · Cycle de profils · Pop-up de charge · Pop-up Pression des pneus · Garde-voiture · Android Auto / CarPlay · Ouvrir MG4Control · Lancer une application · Raccourci perso · Lancer une automatisation · Pop-up Réglages rapides · Module suivant (écran conducteur) · Track mode (circuit) · Paramètres Android · Éteindre la voiture |
 
@@ -2047,8 +2101,10 @@ réglages ★ classiques sont recopiés dans la capture une fois par activation,
 les profils » est recopié en retour : couper la capture garde les mêmes réglages. Le code de
 touche 18 vaut ★ droite (286).
 
-Toucher un appui ouvre le choix de sa fonction (une recherche apparaît au-delà de neuf choix) ;
-l'application, le profil ou l'automatisation visés se choisissent ensuite dans une grille de tuiles.
+Toucher un appui ouvre le choix de sa fonction : des tuiles compactes, un pictogramme à côté de chaque
+nom, avec une recherche ; *Aucune action* est un bouton à côté d'*Annuler*. L'application, le profil ou
+l'automatisation visés se choisissent ensuite dans une grille de tuiles. Les boutons flottants utilisent
+les mêmes tuiles, sans *Aucune action*.
 
 #### Raccourcis associés à un profil
 Un raccourci avancé porte une touche, un type d'appui, une fonction — et un **profil**, « Tous les
@@ -2176,8 +2232,8 @@ car le cycle repart de la dernière source choisie, pas de celle qui joue.
 
 #### Pop-up Pression des pneus
 L'action **Pop-up Pression des pneus** (aussi depuis une bulle ou une automatisation) montre les
-quatre pneus autour de la voiture vue de dessus : pression, température et état de chacun, tout
-tourné vers la voiture. Pas de minuterie : il reste ouvert jusqu'à sa croix, un toucher à côté ou un
+quatre pneus autour de la voiture vue de dessus (contour plus contrasté, #279) : pression, température
+et état de chacun, tout tourné vers la voiture. Pas de minuterie : il reste ouvert jusqu'à sa croix, un toucher à côté ou un
 second appui. L'unité (bar, PSI ou kPa) se choisit dans son en-tête ou dans *Réglages → Interface* ;
 elle est commune au pop-up, aux bulles, à l'écran conducteur et aux automatisations (par défaut,
 celle du combiné). Chaque pneu dit « Normal », « Alerte (code n) » en orange, ou « Pas de valeur ».
@@ -2216,7 +2272,7 @@ firmwares A9 (SWI69, SWI131, SWI132). Un second appui ramène l'écran d'avant.
   propose pas — celui d'Android ou d'Android Automotive selon le firmware ; si aucun ne s'ouvre, un
   message le dit. Aussi en bouton dans *Réglages → Infos*. Idée reprise du fork de **sensoyg**.
 
-#### Garde-voiture : pré-climatisation, mode chien, surveillance
+#### Garde-voiture : pré-climatisation, mode chien, camping, surveillance
 Le raccourci **Garde-voiture** (#130, #180) garde la voiture **allumée et verrouillée** pendant
 votre absence. Sa fenêtre démarre toujours sur « Maintenant » et se règle au toucher (le joystick
 garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant toute chose.
@@ -2225,14 +2281,20 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
   heure* : premier cycle, durée d'un cycle, nombre de cycles (5 au plus) et pause entre deux ; la
   clim reste coupée en attendant. Température et ventilation se choisissent dans la fenêtre, l'A/C
   tourne toujours (refroidir ou réchauffer).
-- **Sans limite de durée** (**∞**, *Maintenant* seulement, sans mode chien ni surveillance) : une
-  voiture laissée en READY reste allumée, la clim peut donc tourner toute la nuit, comme un mode
-  camping. La pastille n'apparaît que tant que la voiture est en READY, en direct. La choisir affiche
-  un avertissement (la porte conducteur fait sortir la voiture de READY et repasser la durée à 2 h ;
-  l'arrêt sur batterie faible et au déverrouillage reste actif) : *J'ai compris* la garde, *Annuler*
-  remet la durée d'avant. Si la voiture sort de READY en cours de route, le programme s'arrête 2 h
-  plus tard. L'écran de suivi montre le temps écoulé, l'écran conducteur « Sans limite · depuis … ».
-  « ∞ » n'est jamais retenu : la fenêtre se rouvre sur 2 h
+- **Mode camping** (#194, *Maintenant* seulement), pour dormir dans la voiture avec le chauffage ou
+  la clim, sans limite de durée. Choisir sa tuile affiche à chaque fois un avertissement. Ses propres
+  réglages remplacent les durées : délai avant activation (10 s à 10 min), batterie minimum
+  (10–60 %), enregistrement vidéo (si l'application caméra se pilote ; l'interrupteur *Lancer
+  l'enregistrement automatiquement* ne compte pas), écran la nuit (atténué, plein, éteint ou écran de
+  suivi) et les messages *Surveillance vidéo active* et *eCall actif*. Il a un panneau de clim complet :
+  température, AUTO ou ventilation manuelle, débit en AUTO, sens de l'air, A/C, ECO, dégivrage arrière
+  et recirculation. Ces réglages sont retenus pour la nuit suivante ; le choix du camping, jamais. La
+  voiture doit passer **au moins une fois en READY** (pied sur le frein) : hors READY, un écran
+  « Passez en READY » attend, sans limite, avec seulement *Annuler*. READY n'est ensuite plus
+  surveillé : le délai s'écoule, les portes se verrouillent **toujours**, et la voiture reste allumée,
+  chauffage et clim compris, tant qu'elles restent verrouillées. Déverrouiller arrête le camping et
+  remet la clim comme avant ; il s'arrête aussi sous la batterie minimum ou si la voiture roule. La
+  vidéo est relancée toutes les 115 min, avant le plafond de 120 min de l'application caméra
 - **Mode chien** (*Maintenant* seulement) : clim pendant 2 h, écran jamais atténué, avec en grand
   un message rassurant pour les passants, la consigne, la température extérieure, la durée et la
   batterie. Un avertissement rappelle de vérifier régulièrement que le mode tourne toujours.
@@ -2245,22 +2307,32 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
   affiche un avertissement rouge fixe « SURVEILLANCE CAMÉRA », avec une pastille **REC** en haut à
   droite et la durée filmée (grise et figée quand la caméra d'origine de la voiture prend la main).
 
-**Enregistrement par l'application caméra** (#180) : avec une version pilotable de MG4-360-Camera-App,
-MG4Control lance l'enregistrement continu dès *Démarrer* (durée de la surveillance plus le décompte,
-120 min au plus) et l'arrête à toutes les fins. La page *Garde-voiture* a une carte **Caméra de
-surveillance** : l'application détectée (relue à chaque affichage de l'onglet), l'interrupteur *Lancer
-l'enregistrement automatiquement* (activé par défaut), l'emplacement (celui de l'application : un dossier
-« surveillance » sur la clé USB si elle est branchée, sinon en mémoire interne) et *Tester la clé
-USB*, avec l'espace libre et une durée d'enregistrement estimée. Dans la fenêtre, une ligne dit que
-l'application filmera et la place sur la clé ; sinon un bandeau prévient au-dessus des boutons :
-enregistrement automatique coupé, application que MG4Control ne sait pas piloter, ou version trop
-ancienne — l'enregistrement se lance alors à la main dans l'application. Un échec d'enregistrement
-n'arrête pas la surveillance. L'état renvoyé par l'application ne sert qu'à l'affichage. Toute application
-caméra peut s'y brancher en déclarant pour `com.mg4.control.action.SHORTCUT` deux actions
-`<préfixe>.action.START_CONTINUOUS` et `STOP_CONTINUOUS` (contrat détaillé dans
-[l'issue #96 de MG4-360-Camera-App](https://github.com/jamakr4/MG4-360-Camera-App/issues/96)).
+**Enregistrement par l'application caméra** (#180) : avec une application caméra qu'il sait piloter,
+comme une version récente de MG4-360-Camera-App, MG4Control lance l'enregistrement continu dès
+*Démarrer* (durée de la surveillance plus le décompte, 120 min au plus) et l'arrête à toutes les fins.
+La page *Garde-voiture* a une carte **Caméra de surveillance** : l'application détectée (relue à chaque
+affichage de l'onglet), l'interrupteur *Lancer l'enregistrement automatiquement* (activé par défaut),
+l'emplacement (choisi par l'application caméra, selon son réglage de stockage) et *Tester la clé USB*,
+avec l'espace libre et, pour MG4-360-Camera-App, une durée d'enregistrement estimée. **Si plusieurs
+applications savent être pilotées**, un bouton par application fixe celle qui filme : le choix vaut pour
+la surveillance, l'enregistrement du camping et le test de la clé USB. Sans choix, c'est la première par
+nom de paquet ; si l'application choisie est désinstallée, MG4Control revient à celle-ci et reprend votre
+choix à la réinstallation.
 
-Sur ces trois écrans, la ligne d'état donne aussi la puissance tirée de la batterie, en watts (#210).
+Dans la fenêtre, une ligne dit que l'application filmera et la place sur la clé ; sinon un avertissement
+s'affiche dans la colonne de droite : enregistrement automatique coupé, application que MG4Control ne
+sait pas piloter, ou version trop ancienne — l'enregistrement se lance alors à la main dans
+l'application. Un échec d'enregistrement n'arrête pas la surveillance. L'état renvoyé par l'application
+ne sert qu'à l'affichage. MG4Control ne lance qu'une application, mais n'arrête pas une autre qui filme
+déjà.
+
+Toute application caméra peut s'y brancher en déclarant pour `com.mg4.control.action.SHORTCUT` deux
+actions `<préfixe>.action.START_CONTINUOUS` et `STOP_CONTINUOUS` — et, en option, `TEST_USB_WRITE`
+(contrat détaillé dans
+[l'issue #96 de MG4-360-Camera-App](https://github.com/jamakr4/MG4-360-Camera-App/issues/96)). Les
+applications système sont ignorées.
+
+Sur les écrans de pré-climatisation, du mode chien et de surveillance, la ligne d'état donne aussi la puissance tirée de la batterie, en watts (#210).
 
 Avant le décompte, un **rappel** dit de garder la clé sur soi et donne les trois façons de
 déverrouiller la voiture : le petit bouton d'une poignée de porte avant, la clé (verrouiller puis
@@ -2418,8 +2490,13 @@ description, réglages dépliés au chevron (carte ouverte d'office quand l'opti
 - **Avancé : calibrage par vitre** — mesure la course réelle de chaque vitre, plus juste que la
   durée générale ; les mesures restent enregistrées si l'option est désactivée.
 
-Durée de course et calibrage restent réglables option coupée : ils servent aussi aux raccourcis
-« ouvrir / fermer toutes les vitres ».
+- **Impulsion** (#282) — les raccourcis et actions d'automatisation *Ouvrir / Fermer toutes les vitres
+  par impulsion* bougent les quatre vitres un court instant, de 0,2 à 2 s (0,5 s par défaut), d'où
+  qu'elles soient : pour les entrouvrir au soleil, par exemple. Les boutons *Ouvrir* et *Fermer*
+  essaient la durée.
+
+Durée de course, calibrage et impulsion restent réglables option coupée : ils servent aussi aux
+raccourcis des vitres.
 
 > ⚠️ **Attention**
 >
@@ -2477,7 +2554,10 @@ après un temps (#173) et la luminosité selon le soleil (#198). La page garde 3
 interrupteur général, l'historique des 20 dernières exécutions avec leur journal, les variables
 (renommées partout d'un coup, modifiées ou supprimées) et les lieux (renommés, agrandis, déplacés à
 la position actuelle ou supprimés) ; export et import en JSON (Téléchargements, clé USB ou autre
-dossier — une règle importée arrive coupée). Une règle se lance aussi depuis une touche ou une bulle
+dossier — une règle importée arrive coupée) : **Partager**, sur chaque carte, exporte cette
+automatisation seule, dans un fichier à son nom ; *Exporter* propose toutes les automatisations ou une
+sélection à cocher, et *Importer* demande quel fichier lire quand il en trouve plusieurs. Le chauffage
+des sièges se lit Arrêt / Faible / Moyen / Fort. Une règle se lance aussi depuis une touche ou une bulle
 (*Lancer une automatisation*) ; sous son déclencheur *Bouton, bulle ou automatisation*, l'éditeur dit
 ce qui la lance. Deux pastilles sur la carte comptent ses **lancements** et ses **refus** (en
 orange), hors *Tester* ; la dernière exécution se lit « 2 actions réussies, 0 en échec », et
@@ -2661,7 +2741,8 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   compteur kilométrique, pneus et les autres valeurs des bulles. Chaque case : *Valeur*, *Libellé +
   valeur*, *Icône + valeur* ou *Pastille* (profil et mode — le dernier profil appliqué, en
   capitales, dans la couleur de son mode de conduite), trois tailles, toute la largeur si la voisine
-  est libre, et son unité (la moyenne en Wh/km, kWh/100 km ou km/kWh ; la puissance en kW ou en
+  est libre, son icône en *Icône + valeur* (chaque information a son symbole par défaut ; *Choisir…*
+  ouvre le catalogue des bulles, *Par défaut* y revient), et son unité (la moyenne en Wh/km, kWh/100 km ou km/kWh ; la puissance en kW ou en
   chevaux). Les libellés sont toujours en capitales, avec un mot court pour les noms longs (MOY.
   TRAJET, TEMP. EXT., DIST. TRAJET…, #268). **Couleur de la valeur** : neuf pastilles, une couleur
   personnalisée ou Par défaut (blanc, la couleur de la récupération pour l'énergie récupérée) — seul
@@ -2710,7 +2791,7 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
 - **Puissance maxi** (#165) : Auto (par défaut), 125, 150, 180 ou 320 kW. Auto apprend
   des pointes réellement atteintes : l'échelle monte dès qu'elle est dépassée et redescend d'un
   cran après cinq trajets restés bien en dessous. Les graduations restent des nombres entiers
-- **Garde-voiture** : pendant une pré-climatisation ou une surveillance, une fiche montre le
+- **Garde-voiture** : pendant une pré-climatisation, un camping ou une surveillance, une fiche montre le
   décompte, le temps restant et la consigne (interrupteur sur la page *Garde-voiture*)
 - **Recollé s'il disparaît** : au contact, au READY ou au réveil de l'écran du combiné, le module
   est remis en place s'il n'y est plus
@@ -2785,7 +2866,7 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
   du joystick droit tenu 5 s : MG4Control s'ouvre, même en Mode Garage ; activé par défaut, par le
   service d'accessibilité), vérification des mises à jour au lancement, **alerte de mise à jour sur
   l'écran du véhicule**, **canal bêta**, extinction du véhicule écran allumé, blocage des réglages
-  de conduite au-delà d'une vitesse donnée, **API externe** (cf. section dédiée)
+  de conduite au-delà d'une vitesse donnée, **API externe** et **API Profils** (cf. section dédiée)
 - **Infos** : vérification des mises à jour, nettoyage des APK, **consommation de données**
   (aujourd'hui, semaine en cours, mois courant, 30 derniers jours), dialog « À propos » (version de
   l'application, firmware, QR codes), bouton **Paramètres Android**, indicateur de firmware,
@@ -2839,7 +2920,7 @@ gros boutons, et plus aucune saisie au clavier.
 | Sélecteur de profils | Plein cadre : une carte par profil (mode de conduite en couleur, profil en cours marqué « Actif »), luminosité (Nuit / Moyen / Jour et curseur), Ouvrir MG4Control, Garde-voiture, Éteindre la voiture |
 | Pop-up HVAC | Plein cadre : chauffages, température et ventilation au joystick, AUTO et son débit, A/C, ECO et recirculation |
 | Pop-up Réglages rapides | Plein cadre : les tuiles choisies, les valeurs de la tuile touchée dans une bulle accrochée à elle |
-| Garde-voiture | Fenêtre de lancement (Maintenant / À une heure, mode chien, surveillance), puis écran de suivi plein cadre |
+| Garde-voiture | Fenêtre de lancement (Maintenant / À une heure, mode chien, camping, surveillance), puis écran de suivi plein cadre |
 | Pop-up de charge | Plein cadre : niveau et limite de charge, courbe depuis le début, heure de fin, puissance, énergie, autonomie gagnée, coût, durée ; courant AC, démarrer / arrêter, verrou de la prise |
 | Pop-up Pression des pneus | Carte de 760 dp : la voiture vue de dessus, pression, température et état de chaque pneu, unité dans l'en-tête |
 | Confirmation d'une automatisation | Bandeau en bas de l'écran : mesure, seuil, profil proposé, NON / OUI — ou la question Oui / Non d'une de vos automatisations |
@@ -3196,7 +3277,9 @@ MG4Control/
 │   │   ├── api/
 │   │   │   ├── ExternalApi.kt         # Contrat de l'API externe (actions, clés, verrous)
 │   │   │   ├── ExternalApiReceiver.kt # Réception des intents tiers
-│   │   │   └── StateProvider.kt       # Lecture de l'état (ContentProvider)
+│   │   │   ├── StateProvider.kt       # Lecture de l'état (ContentProvider)
+│   │   │   ├── ProfilesProvider.kt    # API Profils : lire et appliquer les profils (ContentProvider)
+│   │   │   └── ProfileApiAccess.kt    # API Profils : applications autorisées ou refusées, signature
 │   │   │
 │   │   ├── automation/
 │   │   │   ├── AutomationSettings.kt        # Profil selon la température
@@ -3242,6 +3325,7 @@ MG4Control/
 │   │   │   ├── ClusterLayoutEditor.kt # Écran conducteur : personnalisation avancée (aperçu, cases, glisser-déposer)
 │   │   │   ├── widget/ClusterBlocks.kt # Écran conducteur : valeurs des cases d'information
 │   │   │   ├── InfoIcons.kt           # Pictogrammes des informations (cases et bulles)
+│   │   │   ├── ShortcutIcons.kt       # Pictogrammes du choix d'une action
 │   │   │   ├── BubbleIcons.kt         # Bulles-icônes : icônes d'applications, choix du symbole (+ BubbleSymbols)
 │   │   │   ├── BubbleHideAppsDialog.kt # Choix des applications qui masquent les bulles
 │   │   │   ├── TyreDebugDialog.kt     # Diagnostic : relevés des pneus en direct
@@ -3306,7 +3390,7 @@ MG4Control/
 │   │   │   ├── ButtonLines.kt         # Libellés de bouton sur deux lignes, sinon « … »
 │   │   │   ├── FirmwareHelper.kt      # Lecture version firmware complète (async)
 │   │   │   ├── LocaleHelper.kt        # Gestion de la langue (10 langues) et de la taille du texte
-│   │   │   ├── DashcamApp.kt          # Garde-voiture : application caméra pilotable, ancienne ou absente
+│   │   │   ├── DashcamApp.kt          # Garde-voiture : applications caméra pilotables et celle choisie, ancienne ou absente
 │   │   │   ├── ThemeHelper.kt         # Thème auto / sombre / clair
 │   │   │   └── DataUsage.kt           # Consommation de données (interface Ethernet)
 │   │   │
@@ -3451,8 +3535,15 @@ restaure que cinq depuis la sauvegarde du véhicule.
 3. Volant chauffant (~2 s — polling de confirmation d'état)
 4. Siège gauche (~7 s — polling par toggle)
 5. Siège droit (~7 s — polling par toggle)
-6. Attente Katman4, puis ADAS selon firmware, anti-collision avant, ESC et somnolence, sortie de voie,
+6. Attente Katman4, puis ADAS selon firmware, anti-collision avant, somnolence, sortie de voie,
    feux de route automatiques
+7. ESC, après le reste (#277) : au moins 5 s après l'événement RUN, trois lectures concordantes à
+   500 ms d'écart, voiture arrêtée, puis une seule bascule vérifiée pendant environ 4 s — annulé si le
+   contact change, si le Mode Garage s'active ou si un profil plus récent est appliqué. Juste après un
+   démarrage à chaud, les calculateurs peuvent donner un état transitoire
+
+Un profil avec **One Pedal** est relu chaque seconde pendant 30 s, puis 3 s après le READY : si la
+voiture l'a annulé, MG4Control le réécrit, deux fois au plus pendant ces 30 s.
 
 Les réglages de sécurité sont **omis quand le profil ne les configure pas**, plutôt qu'écrits à une
 valeur par défaut : l'écriture de l'ESC est une bascule pilotée par une relecture, viser « ON » à
@@ -3669,6 +3760,29 @@ Une valeur illisible vaut `null`, jamais `0` — un zéro se confondrait avec «
 Contrairement aux broadcasts, un provider connaît son appelant : chaque lecture est journalisée
 nominativement, et la préférence `external_api_allowlist` (liste de paquets séparés par des
 virgules, vide = tous acceptés) est réellement appliquée.
+
+### API Profils — pour les applications de confiance
+
+Un launcher ou une autre **application de confiance** peut lire les profils et en appliquer un (#288),
+par un ContentProvider séparé. Il marche **même quand l'API externe est désactivée**, mais seulement
+pour les applications que vous avez autorisées : la première demande d'une application inconnue ouvre
+par-dessus l'écran une fenêtre *Autoriser* / *Refuser*, à laquelle il faut répondre. La réponse est
+retenue avec le certificat de signature de l'application : une autre, installée plus tard sous le même
+nom, est bloquée. *Réglages → Réglages avancés → « API Profils »* liste les applications et leur
+réponse ; *Retirer* l'oublie, et l'application redemandera.
+
+`content://com.mg4.control.profiles/profiles` (ou `com.mg4.control.offline.profiles` pour la variante
+offline) :
+
+| Accès | Réponse |
+|---|---|
+| `query` | Une ligne par profil, dans l'ordre de l'application : `id`, `name`, `drive_mode`, `active`, `default`, `position` — `null` si l'application n'est pas autorisée |
+| `call("status")` | `status` : `allowed`, `denied`, `pending` (fenêtre affichée) ou `changed` (signature différente de celle autorisée) |
+| `call("apply", "<id ou nom>")` | `ok` et `profile` (l'id appliqué), ou `ok` = false et `error` : `not_allowed`, `unknown_profile`, `service_not_running` |
+| `ContentObserver` | Prévenu quand le profil actif ou la liste des profils change |
+
+Elle ne fait que lire et appliquer des profils : aucune autre commande n'y passe. Chaque demande est
+journalisée sous le tag `MG4_API`, avec le nom de l'appelant.
 
 ### Sécurité et diagnostic
 
