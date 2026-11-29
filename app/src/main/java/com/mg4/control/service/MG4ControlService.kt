@@ -233,8 +233,6 @@ class MG4ControlService : Service() {
         com.mg4.control.automation.BatteryAutomation.start(applicationContext)
         // Sonde lumière/position (étude luminosité auto) : lecture seule, un relevé à chaque READY.
         com.mg4.control.hardware.LightProbe.start(applicationContext)
-        // Sonde de la pédale de frein (issue #278) : lecture seule, journalisée à chaque cycle READY.
-        com.mg4.control.hardware.BrakePedalProbe.start()
         // Luminosité automatique au démarrage : relit son interrupteur à chaque READY.
         com.mg4.control.automation.AutoBrightness.start(applicationContext)
         // Coupure auto du chauffage de la batterie : relit son interrupteur à chaque passage.

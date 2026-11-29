@@ -946,14 +946,6 @@
     <string name="settings_cluster_power_desc">Automaticky: rozsah stupnice %1$d kW, určený podle jízdy. Zvýší se při překročení dosavadního maxima a sníží se po 5 klidnějších jízdách.</string>
     <string name="settings_cluster_animation">Délka animace</string>
     <string name="settings_cluster_animation_desc">Doba přechodu ukazatele z jedné hodnoty na druhou. Delší doba znamená plynulejší pohyb, ale pomalejší odezvu.</string>
-    <string name="settings_cluster_brake_glow">Záře při brzdění</string>
-    <string name="settings_cluster_brake_intensity">Intenzita</string>
-    <string name="settings_cluster_brake_soft">Jemná</string>
-    <string name="settings_cluster_brake_medium">Střední</string>
-    <string name="settings_cluster_brake_strong">Silná</string>
-    <string name="settings_cluster_brake_desc">Okraj displeje řidiče se rozsvítí červeně při sešlápnutí brzdového pedálu nebo když auto prudce zpomaluje bez něj (silná rekuperace). Odhad: neukazuje skutečný stav brzdových světel.</string>
-    <string name="settings_cluster_brake_warn_msg">Tato záře je odhad aplikace MG4Control: rozsvítí se podle brzdového pedálu a zpomalování auta. Neukazuje skutečný stav brzdových světel, která mohou svítit, když je záře zhasnutá, a naopak.\n\nNespoléhejte na ni, abyste věděli, zda vozidla za vámi vidí, že brzdíte.</string>
-    <string name="settings_cluster_brake_warn_ok">Zapnout</string>
     <string name="cluster_regen_kw">REKUP. kW</string>
     <string name="cluster_stopped_kw">kW při stání</string>
     <string name="cluster_trip_avg">PRŮM. JÍZDY</string>
