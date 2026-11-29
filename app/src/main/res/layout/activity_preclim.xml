@@ -36,6 +36,24 @@
             android:layout_height="match_parent"
             android:background="@drawable/keeper_edge_shade" />
 
+        <!-- Surveillance : ondes au sol et feux, posés exactement sur la photo. -->
+        <com.mg4.control.ui.widget.KeeperWatchView
+            android:id="@+id/keeper_watch_fx"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="350dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <!-- Camping : lanterne et étoiles, posées exactement sur la photo. -->
+        <com.mg4.control.ui.widget.KeeperNightView
+            android:id="@+id/keeper_night"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="350dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <!-- L'air de la clim, derrière les textes : seulement quand elle tourne. -->
         <com.mg4.control.ui.widget.KeeperAirView
             android:id="@+id/keeper_air"
@@ -227,7 +245,7 @@
 
     </FrameLayout>
 
-    <!-- Surveillance et avertissement du camping : cadre rouge FIXE (pas de clignotement), peint par le code. -->
+    <!-- Surveillance : cadre rouge FIXE (pas de clignotement), peint par le code. -->
     <View
         android:id="@+id/keeper_red_frame"
         android:layout_width="match_parent"

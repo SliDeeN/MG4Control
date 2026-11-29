@@ -41,6 +41,8 @@ import com.mg4.control.service.OverlayKit
 import com.mg4.control.service.PreClimate
 import com.mg4.control.service.PreClimateScreen
 import com.mg4.control.ui.widget.KeeperAirView
+import com.mg4.control.ui.widget.KeeperNightView
+import com.mg4.control.ui.widget.KeeperWatchView
 import com.mg4.control.ui.widget.PreClimateRingView
 import com.mg4.control.util.FullScreen
 import com.mg4.control.util.PreClimateSettings
@@ -184,6 +186,8 @@ class PreClimateActivity : Activity() {
         val cadreRouge: View = racine.findViewById(R.id.keeper_red_frame)
         val dehors: TextView = racine.findViewById(R.id.keeper_outside)
         val consigne: TextView = racine.findViewById(R.id.keeper_unlock)
+        val veille: KeeperWatchView = racine.findViewById(R.id.keeper_watch_fx)
+        val nuit: KeeperNightView = racine.findViewById(R.id.keeper_night)
         val air: KeeperAirView = racine.findViewById(R.id.keeper_air)
         val voilePhoto: View = racine.findViewById(R.id.keeper_shade)
         val photo: ImageView = racine.findViewById(R.id.keeper_photo)
@@ -237,6 +241,7 @@ class PreClimateActivity : Activity() {
         v.racine.setOnClickListener { eveiller() }
         v.voile.setOnClickListener { eveiller() }
         v.cdAnnuler.setOnClickListener { PreClimate.annuler() }
+        v.photo.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cadrerPhoto() }
         v.cycles.setOnClickListener { PreClimate.etat?.let { montrerCycles(it) } }
         v.hide.setOnClickListener { PreClimateScreen.fermer("Masquer") }
         v.stop.setOnClickListener {
@@ -344,7 +349,11 @@ class PreClimateActivity : Activity() {
         }
         v.voile.visibility = if (voile > 0f) View.VISIBLE else View.GONE
         v.voile.alpha = voile
-        if (voile > 0f) v.air.actif = false
+        if (voile > 0f) {
+            v.air.actif = false
+            v.nuit.actif = false
+            v.veille.actif = false
+        }
         window.attributes = window.attributes.apply {
             screenBrightness = if (voile > 0f) LUMINOSITE_MIN else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
@@ -391,6 +400,8 @@ class PreClimateActivity : Activity() {
         v.air.tendance = tendance
         v.air.intensite = PreClimatePlan.intensity(e.req.tempC, e.outsideC)
         v.air.actif = air && v.voile.visibility != View.VISIBLE
+        v.veille.actif = e.phase == PreClimate.Phase.ACTIVE && e.req.surveillance && v.voile.visibility != View.VISIBLE
+        v.nuit.actif = e.phase == PreClimate.Phase.ACTIVE && e.req.camping != null && v.voile.visibility != View.VISIBLE
         v.degrees.setTextColor(when {
             !air -> v.encre
             tendance == PreClimateTrend.HEATING -> v.chaud
@@ -452,18 +463,19 @@ class PreClimateActivity : Activity() {
         if (photoAffichee != image) {
             v.photo.setImageResource(image)
             photoAffichee = image
-            // Surveillance : photo vers la droite, pour dégager le grand titre ; le voile suit et cache le bord.
-            val decalage = if (surveillance) v.dp(DECALAGE_SURV_DP).toFloat() else 0f
-            v.photo.translationX = decalage
-            v.voilePhoto.translationX = decalage
+            // Surveillance : photo vers la droite, pour dégager le grand titre ; camping : la tente. Le voile suit
+            // et cache le bord.
+            val decalage = v.dp(when { surveillance -> DECALAGE_SURV_DP; camp != null -> DECALAGE_CAMP_DP; else -> 0f }).toFloat()
+            for (vue in listOf(v.photo, v.voilePhoto, v.nuit, v.veille)) vue.translationX = decalage
+            cadrerPhoto()
         }
         v.mode.text = v.s(mode)
         v.telemetry.text = listOfNotNull(v.s(R.string.preclim_battery, batterie(e)),
             // Consommation (issue #210) : absente tant que la mesure est illisible.
             e.powerW?.let { v.s(R.string.preclim_power, watts(it)) },
             heure(PreClimate.minuteDuJour().toInt())).joinToString("  ·  ")
-        // Surveillance et avertissement du camping : cadre et titre rouges, pour dissuader de loin.
-        v.cadreRouge.visibility = if (camera || ecall) View.VISIBLE else View.GONE
+        // Surveillance et avertissement du camping : titre rouge. Le cadre, en surveillance seulement (sa demande, 2026-11-29).
+        v.cadreRouge.visibility = if (surveillance) View.VISIBLE else View.GONE
         peindreTitre(v.s(when {
             surveillance -> R.string.preclim_surv_screen_title
             camera -> R.string.preclim_camp_msg_cam
@@ -509,6 +521,16 @@ class PreClimateActivity : Activity() {
 
     /** La phrase destinée aux passants : plus grande que le reste du texte. */
     private fun grand(texte: String) = SpannableStringBuilder().append(texte, RelativeSizeSpan(1.25f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+    /** Camping : la photo garde la lune et le ciel ; les autres sont centrées. */
+    private fun cadrerPhoto() {
+        val photo = v.photo
+        if (photoAffichee != R.drawable.keeper_camp) { photo.scaleType = ImageView.ScaleType.CENTER_CROP; return }
+        val largeur = photo.drawable?.intrinsicWidth ?: return
+        if (photo.width == 0 || photo.height == 0 || largeur <= 0) return
+        photo.scaleType = ImageView.ScaleType.MATRIX
+        photo.imageMatrix = KeeperNightView.cadrage(photo.width, photo.height).matrice(largeur)
+    }
 
     private fun peindreTitre(texte: String, rouge: Boolean, icone: Boolean, taille: Float) {
         v.title.text = texte
@@ -711,6 +733,7 @@ class PreClimateActivity : Activity() {
         const val REDUCTION_MIN = 0.75f
         const val CAMERA_DP = 52f
         const val DECALAGE_SURV_DP = 80f
+        const val DECALAGE_CAMP_DP = 52f
         /** Allumé ce temps à l'ouverture et après un toucher, puis atténué selon le réglage. */
         const val EVEIL_MS = 10_000L
         const val VOILE_ATTENUE = 0.6f

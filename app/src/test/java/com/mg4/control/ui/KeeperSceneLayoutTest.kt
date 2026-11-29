@@ -22,6 +22,9 @@ import com.mg4.control.model.RecClock
 import com.mg4.control.service.DashcamRemote
 import com.mg4.control.service.PreClimate
 import com.mg4.control.ui.widget.KeeperAirView
+import com.mg4.control.ui.widget.KeeperNightView
+import com.mg4.control.ui.widget.KeeperPhoto
+import com.mg4.control.ui.widget.KeeperWatchView
 import com.mg4.control.util.LocaleHelper
 import com.mg4.control.util.TextSize
 import org.junit.After
@@ -227,8 +230,8 @@ class KeeperSceneLayoutTest {
     fun `l'air s'anime seulement quand la clim tourne`() {
         regler()
         fun anime(cas: String) = ouvrir(cas().getValue(cas)) { _, r -> r.findViewById<KeeperAirView>(R.id.keeper_air).actif }
-        for (c in listOf("maintenant", "cycle en marche", "chien", "camping suivi")) assertTrue(c, anime(c))
-        for (c in listOf("attente", "surveillance", "camping caméra", "camping eCall", "camping sans message")) assertTrue(c, !anime(c))
+        for (c in listOf("maintenant", "cycle en marche", "chien")) assertTrue(c, anime(c))
+        for (c in listOf("attente", "surveillance", "camping suivi", "camping caméra", "camping eCall", "camping sans message")) assertTrue(c, !anime(c))
     }
 
     @Test
@@ -245,6 +248,90 @@ class KeeperSceneLayoutTest {
         assertEquals("extérieur illisible", PreClimateTrend.HOLDING to "bleu", voir(etat(demande(), dehors = null)))
         assertEquals("blanc", voir(cas().getValue("attente")).second)
         assertEquals("blanc", voir(cas().getValue("camping caméra")).second)
+    }
+
+    @Test
+    fun `la lanterne et les etoiles sont sur tous les ecrans du camping, et eux seuls`() {
+        regler()
+        fun nuit(cas: String) = ouvrir(cas().getValue(cas)) { _, r -> r.findViewById<KeeperNightView>(R.id.keeper_night).actif }
+        for (c in cas().keys) assertEquals(c, c.startsWith("camping"), nuit(c))
+    }
+
+    @Test
+    fun `la photo du camping et sa lanterne ont le meme cadrage`() {
+        regler()
+        ouvrir(cas().getValue("camping suivi")) { _, racine ->
+            val photo = racine.findViewById<ImageView>(R.id.keeper_photo)
+            val nuit = racine.findViewById<KeeperNightView>(R.id.keeper_night)
+            assertEquals(rect(photo, racine), rect(nuit, racine))
+            assertEquals(photo.translationX, nuit.translationX, 0f)
+            val c = KeeperNightView.cadrage(nuit.width, nuit.height)
+            // La lanterne (150, 349) de la photo tombe au même endroit par la matrice de l'image.
+            val k = photo.drawable.intrinsicWidth / KeeperPhoto.LARGEUR
+            val p = floatArrayOf(150f * k, 349f * k)
+            photo.imageMatrix.mapPoints(p)
+            assertEquals(c.dx + 150f * c.k, p[0], 1f)
+            assertEquals(c.dy + 349f * c.k, p[1], 1f)
+            // La photo couvre toute la vue.
+            assertTrue(c.dx <= 0f && c.dy <= 0f && c.dy + KeeperPhoto.HAUTEUR * c.k >= nuit.height - 1f)
+        }
+    }
+
+    @Test
+    fun `les ondes et les feux sont en surveillance, et la seulement`() {
+        regler()
+        fun veille(cas: String) = ouvrir(cas().getValue(cas)) { _, r -> r.findViewById<KeeperWatchView>(R.id.keeper_watch_fx).actif }
+        for (c in cas().keys) assertEquals(c, c.startsWith("surveillance"), veille(c))
+    }
+
+    @Test
+    fun `les ondes et les feux sont cales sur la photo de surveillance`() {
+        regler()
+        ouvrir(cas().getValue("surveillance")) { _, racine ->
+            val photo = racine.findViewById<ImageView>(R.id.keeper_photo)
+            val fx = racine.findViewById<KeeperWatchView>(R.id.keeper_watch_fx)
+            assertEquals(rect(photo, racine), rect(fx, racine))
+            assertEquals(photo.translationX, fx.translationX, 0f)
+            val c = KeeperPhoto.centree(fx.width, fx.height)
+            val k = photo.drawable.intrinsicWidth / KeeperPhoto.LARGEUR
+            val p = floatArrayOf(502f * k, 253f * k)
+            photo.imageMatrix.mapPoints(p)
+            assertEquals(c.x(502f), p[0], 1f)
+            assertEquals(c.y(253f), p[1], 1f)
+        }
+    }
+
+    @Test
+    fun `en surveillance l'effet suit le voile quand il est demande`() {
+        regler()
+        val prefs = ctx.getSharedPreferences("mg4_settings", 0)
+        for (suit in listOf(false, true)) {
+            prefs.edit().putBoolean("preclim_surv_follows_screen", suit).commit()
+            ouvrir(cas().getValue("surveillance")) { activite, racine ->
+                champ(activite, "eveilJusqua").setLong(activite, 0L)
+                PreClimate.ecouteur!!.invoke(PreClimate.etat!!)
+                assertEquals(!suit, racine.findViewById<KeeperWatchView>(R.id.keeper_watch_fx).actif)
+            }
+        }
+        prefs.edit().remove("preclim_surv_follows_screen").commit()
+    }
+
+    @Test
+    fun `les feux respirent sans clignoter`() {
+        val fx = KeeperWatchView(ctx)
+        val forces = List(2_000) { fx.avancer(0.04f); fx.feux() }
+        assertTrue(forces.all { it in 0.1f..1f } && forces.max() - forces.min() > 0.8f)
+        assertTrue(forces.zipWithNext().all { (a, b) -> kotlin.math.abs(a - b) < 0.06f })
+    }
+
+    @Test
+    fun `la flamme vacille sans jamais s'eteindre`() {
+        val nuit = KeeperNightView(ctx)
+        val forces = List(2_000) { nuit.avancer(0.04f); nuit.flamme() }
+        assertTrue(forces.all { it in 0.15f..1f })
+        assertTrue(forces.max() - forces.min() > 0.3f)
+        // Pas d'éclair : au plus un dixième d'une image à l'autre.
+        assertTrue(forces.zipWithNext().all { (a, b) -> kotlin.math.abs(a - b) < 0.1f })
     }
 
     @Test
@@ -287,11 +374,10 @@ class KeeperSceneLayoutTest {
     }
 
     @Test
-    fun `le cadre rouge suit l'avertissement`() {
+    fun `le cadre rouge est en surveillance seulement`() {
         regler()
         fun rouge(cas: String) = ouvrir(cas().getValue(cas)) { _, r -> r.findViewById<View>(R.id.keeper_red_frame).isShown }
-        for (c in listOf("surveillance", "camping caméra", "camping eCall")) assertTrue(c, rouge(c))
-        for (c in listOf("maintenant", "chien", "camping suivi", "camping sans message")) assertTrue(c, !rouge(c))
+        for (c in cas().keys) assertEquals(c, c.startsWith("surveillance"), rouge(c))
     }
 
     @Test
