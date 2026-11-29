@@ -1180,20 +1180,6 @@
     <string name="quick_tile_brightness">Brillo</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
-    <string name="btn_charge_state">Estado de carga</string>
-    <string name="charge_state_saic_name">Según el launcher original: %1$s</string>
-    <string name="charge_state_unknown">Valor ausente de las tablas originales</string>
-    <string name="charge_state_unreadable">Ilegible</string>
-    <string name="charge_state_ours_charging">MG4Control: cargando</string>
-    <string name="charge_state_ours_idle">MG4Control: sin cargar</string>
-    <string name="charge_state_history">Cambios desde la apertura</string>
-    <string name="charge_state_history_empty">Ningún cambio por ahora</string>
-    <string name="charge_state_hint">Deja la ventana abierta durante una carga: conexión, inicio, fin, desconexión. Cada cambio también se anota en el registro del Diagnóstico.</string>
-    <string name="btn_tyre_debug">Neumáticos</string>
-    <string name="tyre_debug_temp">Temperatura: %1$s</string>
-    <string name="tyre_debug_state">Estado: %1$s</string>
-    <string name="tyre_debug_unit">Unidad del cuadro de instrumentos: %1$s</string>
-    <string name="tyre_debug_hint">Valores en bruto, sin unidad: compáralos con el cuadro de instrumentos, con los neumáticos fríos y después de un trayecto. Al abrir se añade una lectura completa al Diagnóstico, y cada cambio se anota en su registro.</string>
     <string name="shortcuts_action_tyre_popup">Pop-up de presión de neumáticos</string>
     <string name="tyre_popup_title">Presión de neumáticos</string>
     <string name="tyre_popup_hint">La presión sube al circular: compara con los neumáticos fríos.</string>

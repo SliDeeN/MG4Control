@@ -1180,20 +1180,6 @@
     <string name="quick_tile_brightness">Helligkeit</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
-    <string name="btn_charge_state">Ladezustand</string>
-    <string name="charge_state_saic_name">Laut Original-Launcher: %1$s</string>
-    <string name="charge_state_unknown">Wert fehlt in den Originaltabellen</string>
-    <string name="charge_state_unreadable">Nicht lesbar</string>
-    <string name="charge_state_ours_charging">MG4Control: lädt</string>
-    <string name="charge_state_ours_idle">MG4Control: lädt nicht</string>
-    <string name="charge_state_history">Änderungen seit dem Öffnen</string>
-    <string name="charge_state_history_empty">Noch keine Änderung</string>
-    <string name="charge_state_hint">Lass das Fenster während eines Ladevorgangs offen: Einstecken, Beginn, Ende, Ausstecken. Jede Änderung wird auch im Diagnoseprotokoll vermerkt.</string>
-    <string name="btn_tyre_debug">Reifen</string>
-    <string name="tyre_debug_temp">Temperatur: %1$s</string>
-    <string name="tyre_debug_state">Zustand: %1$s</string>
-    <string name="tyre_debug_unit">Einheit im Kombiinstrument: %1$s</string>
-    <string name="tyre_debug_hint">Rohwerte ohne Einheit: Vergleiche sie mit dem Kombiinstrument, bei kalten Reifen und dann nach einer Fahrt. Das Öffnen fügt der Diagnose eine vollständige Messung hinzu, und jede Änderung wird in ihrem Protokoll vermerkt.</string>
     <string name="shortcuts_action_tyre_popup">Reifendruck-Pop-up</string>
     <string name="tyre_popup_title">Reifendruck</string>
     <string name="tyre_popup_hint">Der Druck steigt während der Fahrt: mit kalten Reifen vergleichen.</string>

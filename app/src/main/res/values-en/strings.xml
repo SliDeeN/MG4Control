@@ -1180,20 +1180,6 @@
     <string name="quick_tile_brightness">Brightness</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
-    <string name="btn_charge_state">Charge state</string>
-    <string name="charge_state_saic_name">According to the original launcher: %1$s</string>
-    <string name="charge_state_unknown">Value missing from the original tables</string>
-    <string name="charge_state_unreadable">Unreadable</string>
-    <string name="charge_state_ours_charging">MG4Control: charging</string>
-    <string name="charge_state_ours_idle">MG4Control: not charging</string>
-    <string name="charge_state_history">Changes since opening</string>
-    <string name="charge_state_history_empty">No change yet</string>
-    <string name="charge_state_hint">Leave the window open during a charge: plugging in, start, end, unplugging. Each change is also written to the Diagnostic log.</string>
-    <string name="btn_tyre_debug">Tyres</string>
-    <string name="tyre_debug_temp">Temperature: %1$s</string>
-    <string name="tyre_debug_state">State: %1$s</string>
-    <string name="tyre_debug_unit">Instrument cluster unit: %1$s</string>
-    <string name="tyre_debug_hint">Raw values, without units: compare them with the instrument cluster, with cold tyres and then after a drive. Opening adds a full reading to the Diagnostic, and each change is written to its log.</string>
     <string name="shortcuts_action_tyre_popup">Tyre pressure pop-up</string>
     <string name="tyre_popup_title">Tyre pressure</string>
     <string name="tyre_popup_hint">Pressure rises while driving: compare with cold tyres.</string>

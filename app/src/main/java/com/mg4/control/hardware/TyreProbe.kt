@@ -154,20 +154,6 @@ object TyreProbe {
         }
     }
 
-    /** Ce qui a bougé entre deux relevés, pour le journal ; vide si rien. */
-    fun changements(avant: Releve, apres: Releve): String {
-        val morceaux = mutableListOf<String>()
-        if (avant.unite.valeur != apres.unite.valeur) morceaux += "unité ${avant.unite.valeur}→${apres.unite.valeur}"
-        avant.roues.zip(apres.roues).forEach { (a, b) ->
-            val n = b.roue.name
-            if (a.pression.valeur != b.pression.valeur) morceaux += "$n pression ${a.pression.valeur}→${b.pression.valeur}"
-            if (a.temperature.valeur != b.temperature.valeur) morceaux += "$n temp. ${a.temperature.valeur}→${b.temperature.valeur}"
-            if (a.etat.valeur != b.etat.valeur) morceaux += "$n état ${a.etat.valeur}→${b.etat.valeur}"
-            if (a.standard.nombre != b.standard.nombre) morceaux += "$n standard ${a.standard.nombre}→${b.standard.nombre}"
-        }
-        return morceaux.joinToString(" · ")
-    }
-
     @Synchronized
     private fun garde(texte: String) {
         historique.addLast(texte)

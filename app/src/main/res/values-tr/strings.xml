@@ -1180,20 +1180,6 @@
     <string name="quick_tile_brightness">Parlaklık</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
-    <string name="btn_charge_state">Şarj durumu</string>
-    <string name="charge_state_saic_name">Orijinal başlatıcıya göre: %1$s</string>
-    <string name="charge_state_unknown">Değer orijinal tablolarda yok</string>
-    <string name="charge_state_unreadable">Okunamıyor</string>
-    <string name="charge_state_ours_charging">MG4Control: şarj oluyor</string>
-    <string name="charge_state_ours_idle">MG4Control: şarj olmuyor</string>
-    <string name="charge_state_history">Açılıştan beri değişiklikler</string>
-    <string name="charge_state_history_empty">Henüz değişiklik yok</string>
-    <string name="charge_state_hint">Şarj sırasında pencereyi açık bırakın: takma, başlangıç, bitiş, çıkarma. Her değişiklik Teşhis günlüğüne de yazılır.</string>
-    <string name="btn_tyre_debug">Lastikler</string>
-    <string name="tyre_debug_temp">Sıcaklık: %1$s</string>
-    <string name="tyre_debug_state">Durum: %1$s</string>
-    <string name="tyre_debug_unit">Gösterge paneli birimi: %1$s</string>
-    <string name="tyre_debug_hint">Birimsiz ham değerler: lastikler soğukken ve bir sürüşten sonra gösterge paneliyle karşılaştır. Açılış Tanılama’ya tam bir ölçüm ekler ve her değişiklik günlüğüne yazılır.</string>
     <string name="shortcuts_action_tyre_popup">Lastik basıncı açılır penceresi</string>
     <string name="tyre_popup_title">Lastik basıncı</string>
     <string name="tyre_popup_hint">Basınç sürüşte yükselir: soğuk lastiklerle karşılaştırın.</string>

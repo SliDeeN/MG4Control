@@ -4,7 +4,6 @@ import com.mg4.control.hardware.TyreProbe.Lu
 import com.mg4.control.hardware.TyreProbe.Roue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Sonde pneus (2026-11-20) : les codes relevés dans les firmwares et ce que la fenêtre en tire. */
@@ -28,26 +27,5 @@ class TyreProbeTest {
         assertEquals(31, TyreProbe.Voies(refus, Lu.de(null), Lu.de(31)).valeur)
         assertNull(TyreProbe.Voies(refus, refus, Lu.echec("sensor absent")).valeur)
         assertEquals("null", Lu.de(null).texte)
-    }
-
-    private fun releve(pression: Int?, etat: Int?, unite: Int? = 0) = TyreProbe.Releve(
-        roues = Roue.values().map { r ->
-            val p = if (r == Roue.ARRIERE_GAUCHE) pression else 290
-            TyreProbe.RoueLue(r, voies(p), voies(30), voies(if (r == Roue.ARRIERE_GAUCHE) etat else 0), Lu.de(0f))
-        },
-        unite = voies(unite),
-    )
-
-    private fun voies(n: Int?) = TyreProbe.Voies(Lu.de(n), Lu.de(n), Lu.echec("sensor absent"))
-
-    @Test
-    fun `only what moved goes to the log`() {
-        val a = releve(290, 0)
-        assertEquals("", TyreProbe.changements(a, releve(290, 0)))
-        val ch = TyreProbe.changements(a, releve(198, 3, unite = 1))
-        assertTrue(ch, ch.contains("unité 0→1"))
-        assertTrue(ch, ch.contains("ARRIERE_GAUCHE pression 290→198"))
-        assertTrue(ch, ch.contains("ARRIERE_GAUCHE état 0→3"))
-        assertTrue(ch, !ch.contains("AVANT"))
     }
 }

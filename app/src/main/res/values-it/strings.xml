@@ -1180,20 +1180,6 @@
     <string name="quick_tile_brightness">Luminosità</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
-    <string name="btn_charge_state">Stato di ricarica</string>
-    <string name="charge_state_saic_name">Secondo il launcher originale: %1$s</string>
-    <string name="charge_state_unknown">Valore assente dalle tabelle originali</string>
-    <string name="charge_state_unreadable">Illeggibile</string>
-    <string name="charge_state_ours_charging">MG4Control: in ricarica</string>
-    <string name="charge_state_ours_idle">MG4Control: non in ricarica</string>
-    <string name="charge_state_history">Modifiche dall’apertura</string>
-    <string name="charge_state_history_empty">Nessuna modifica per ora</string>
-    <string name="charge_state_hint">Lascia la finestra aperta durante una ricarica: collegamento, inizio, fine, scollegamento. Ogni modifica viene anche annotata nel registro della Diagnostica.</string>
-    <string name="btn_tyre_debug">Pneumatici</string>
-    <string name="tyre_debug_temp">Temperatura: %1$s</string>
-    <string name="tyre_debug_state">Stato: %1$s</string>
-    <string name="tyre_debug_unit">Unità del quadro strumenti: %1$s</string>
-    <string name="tyre_debug_hint">Valori grezzi, senza unità: confrontali con il quadro strumenti, a pneumatici freddi e poi dopo un viaggio. L’apertura aggiunge una lettura completa alla Diagnostica, e ogni cambiamento viene annotato nel suo registro.</string>
     <string name="shortcuts_action_tyre_popup">Pop-up pressione pneumatici</string>
     <string name="tyre_popup_title">Pressione pneumatici</string>
     <string name="tyre_popup_hint">La pressione sale guidando: confronta a pneumatici freddi.</string>

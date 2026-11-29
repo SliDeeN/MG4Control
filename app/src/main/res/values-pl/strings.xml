@@ -1180,20 +1180,6 @@
     <string name="quick_tile_brightness">Jasność</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
-    <string name="btn_charge_state">Stan ładowania</string>
-    <string name="charge_state_saic_name">Według fabrycznego launchera: %1$s</string>
-    <string name="charge_state_unknown">Wartości brak w tabelach fabrycznych</string>
-    <string name="charge_state_unreadable">Nieczytelne</string>
-    <string name="charge_state_ours_charging">MG4Control: ładuje</string>
-    <string name="charge_state_ours_idle">MG4Control: nie ładuje</string>
-    <string name="charge_state_history">Zmiany od otwarcia</string>
-    <string name="charge_state_history_empty">Jeszcze bez zmian</string>
-    <string name="charge_state_hint">Zostaw okno otwarte podczas ładowania: podłączenie, start, koniec, odłączenie. Każda zmiana jest też zapisywana w dzienniku diagnostyki.</string>
-    <string name="btn_tyre_debug">Opony</string>
-    <string name="tyre_debug_temp">Temperatura: %1$s</string>
-    <string name="tyre_debug_state">Stan: %1$s</string>
-    <string name="tyre_debug_unit">Jednostka zestawu wskaźników: %1$s</string>
-    <string name="tyre_debug_hint">Surowe wartości bez jednostek: porównaj je z zestawem wskaźników, przy zimnych oponach, a potem po jeździe. Otwarcie dodaje pełny odczyt do Diagnostyki, a każda zmiana trafia do jej dziennika.</string>
     <string name="shortcuts_action_tyre_popup">Okno ciśnienia w oponach</string>
     <string name="tyre_popup_title">Ciśnienie w oponach</string>
     <string name="tyre_popup_hint">Ciśnienie rośnie podczas jazdy: porównuj na zimnych oponach.</string>

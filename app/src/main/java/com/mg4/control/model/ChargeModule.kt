@@ -24,11 +24,11 @@ object ChargeDisplay {
     fun minutesRestantes(brut: Int?): Int? = brut?.takeIf { it in 0 until SENTINELLE }
 
     /**
-     * États de `BMS_CHRG_STS` comptés « en charge » (noms : [ChargeStateNames]). Relevés SWI133 :
+     * États de `BMS_CHRG_STS` comptés « en charge ». Relevés SWI133 :
      * 1 en alternatif (2026-09-19), **10 en continu** (2026-10-16, 108 kW) ; 5 = branché sur une
      * borne rapide, charge pas encore lancée.
      *
-     * Charge alternative suivie de bout en bout le 2026-10-23 (fenêtre « État de charge ») :
+     * Charge alternative suivie de bout en bout le 2026-10-23 :
      * 0 → 5 → 7 → **1** → 3 → 2 → 0. L'équilibrage (3) et « charge terminée » (2) ne sont plus de
      * la charge — sa décision pour 3, et 2 suit forcément : compté seul, il faisait « reprendre » la
      * charge juste après l'équilibrage. `EnergyManager.isCharging` de SaicAdapterService, d'où
