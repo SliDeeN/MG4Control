@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.mg4.control.model.AirFlow
 import com.mg4.control.model.CampingConfig
 import com.mg4.control.model.CampingScreen
+import com.mg4.control.model.PreClimateScreenMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -47,6 +48,28 @@ class CampingSettingsTest {
     fun `the earlier inside or outside recirculation is read once`() {
         ctx.getSharedPreferences("mg4_settings", Context.MODE_PRIVATE).edit().putBoolean("preclim_camp_recirc_inner", false).commit()
         assertEquals(1, PreClimateSettings.camping(ctx).recirc)
+    }
+
+    @Test
+    fun `the removed follow screen becomes the same screen without messages`() {
+        for ((page, attendu) in listOf(PreClimateScreenMode.NORMAL to CampingScreen.FULL,
+            PreClimateScreenMode.DIM to CampingScreen.DIM, PreClimateScreenMode.OFF to CampingScreen.OFF)) {
+            PreClimateSettings.saveCamping(ctx, CampingConfig(msgCamera = true, msgEcall = true, tempC = 18))
+            PreClimateSettings.setScreenMode(ctx, page)
+            ctx.getSharedPreferences("mg4_settings", Context.MODE_PRIVATE).edit().putString("preclim_camp_screen", "FOLLOW").commit()
+            val voulu = CampingConfig(screen = attendu, msgCamera = false, msgEcall = false, tempC = 18)
+            assertEquals(voulu, PreClimateSettings.camping(ctx))
+            // Converti une fois pour toutes : le réglage de la page ne le change plus.
+            PreClimateSettings.setScreenMode(ctx, PreClimateScreenMode.entries.first { it != page })
+            assertEquals(voulu, PreClimateSettings.camping(ctx))
+        }
+    }
+
+    @Test
+    fun `messages chosen after the conversion are kept`() {
+        ctx.getSharedPreferences("mg4_settings", Context.MODE_PRIVATE).edit().putString("preclim_camp_screen", "FOLLOW").commit()
+        PreClimateSettings.saveCamping(ctx, PreClimateSettings.camping(ctx).copy(msgEcall = true))
+        assertEquals(true, PreClimateSettings.camping(ctx).msgEcall)
     }
 
     @Test

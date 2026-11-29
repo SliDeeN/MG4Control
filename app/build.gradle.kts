@@ -102,6 +102,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // Robolectric en graphismes natifs : les 512 Mo par défaut de Gradle ne suffisent plus.
+            all { it.maxHeapSize = "1536m" }
         }
     }
 

@@ -58,8 +58,6 @@ enum class CampingScreen {
     FULL,
     /** Noir ; un toucher le rallume 10 s. */
     OFF,
-    /** L'écran de suivi de la pré-climatisation (anneau « En marche depuis »), atténué selon le réglage général. */
-    FOLLOW,
 }
 
 /**
@@ -391,6 +389,30 @@ class UnlockWatch(private val needed: Int = 2) {
             null -> Unit
         }
         return count >= needed
+    }
+}
+
+/**
+ * A/C coupé pendant un cycle : à rallumer après [needed] relevés de suite, [tries] fois au plus — si la
+ * voiture le refuse (grand froid…), on n'insiste pas. Une lecture ratée ne compte pas.
+ */
+class AcGuard(private val needed: Int = 2, private val tries: Int = 3) {
+    private var off = 0
+    private var done = 0
+
+    fun reset() { off = 0; done = 0 }
+
+    /** Vrai quand il faut rallumer l'A/C. */
+    fun observe(ac: Boolean?): Boolean {
+        when (ac) {
+            true -> off = 0
+            false -> off++
+            null -> Unit
+        }
+        if (off < needed || done >= tries) return false
+        off = 0
+        done++
+        return true
     }
 }
 

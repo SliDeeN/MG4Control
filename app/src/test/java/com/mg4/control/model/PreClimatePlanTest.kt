@@ -168,6 +168,24 @@ class PreClimatePlanTest {
             .forEach { assertFalse(it.name, it.powersOff) }
     }
 
+    @Test fun `l'A-C coupe en plein cycle est rallume, trois fois au plus`() {
+        val g = AcGuard()
+        assertFalse(g.observe(false))
+        assertTrue("deux relevés de suite", g.observe(false))
+        assertFalse(g.observe(true))
+        assertFalse(g.observe(false))
+        assertFalse("revenu entre-temps", g.observe(true))
+        assertFalse(g.observe(false))
+        assertFalse("lecture ratée", g.observe(null))
+        assertTrue(g.observe(false))
+        g.observe(false)
+        assertTrue(g.observe(false))
+        repeat(10) { assertFalse("la voiture le refuse : on n'insiste pas", g.observe(false)) }
+        g.reset()
+        g.observe(false)
+        assertTrue("cycle suivant", g.observe(false))
+    }
+
     // ── Clim : réglages appliqués, puis rétablis ─────────────────────────────
 
     @Test fun `la pre-climatisation met en marche, puis regle consigne, ventilation et compresseur`() {

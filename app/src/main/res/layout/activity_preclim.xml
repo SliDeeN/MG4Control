@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Garde-voiture : décompte, scène active et fin dans le même cadre ajustable. -->
+<!-- Garde-voiture : décompte et scène active dans le même cadre ajustable. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/preclim_screen"
     android:layout_width="match_parent"
@@ -183,65 +183,6 @@
         </LinearLayout>
 
         <include layout="@layout/preclim_scene" />
-
-        <!-- ── Fin ── -->
-        <LinearLayout
-            android:id="@+id/preclim_end"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="90dp"
-            android:paddingEnd="60dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/preclim_end_icon"
-                android:layout_width="170dp"
-                android:layout_height="170dp"
-                android:gravity="center"
-                android:textSize="64sp" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="52dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/preclim_end_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/text_primary"
-                    android:textSize="32sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/preclim_end_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="19sp"
-                    android:lineSpacingMultiplier="1.3" />
-
-                <TextView
-                    android:id="@+id/preclim_end_close"
-                    android:layout_width="220dp"
-                    android:layout_height="60dp"
-                    android:layout_marginTop="22dp"
-                    android:background="@drawable/bg_dialog_tile"
-                    android:gravity="center"
-                    android:text="@string/preclim_close"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:maxLines="1" />
-
-            </LinearLayout>
-
-        </LinearLayout>
 
     </FrameLayout>
 

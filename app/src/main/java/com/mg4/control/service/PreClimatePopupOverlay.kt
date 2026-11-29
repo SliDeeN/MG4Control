@@ -449,10 +449,9 @@ object PreClimatePopupOverlay {
             if (camping.record) 1 else 0, 200f) { modifier { c -> c.copy(record = it == 1) } }
         v.campBloc.addView(video)
         v.campVideo = video
-        val ecrans = listOf(CampingScreen.DIM, CampingScreen.FULL, CampingScreen.OFF, CampingScreen.FOLLOW)
+        val ecrans = listOf(CampingScreen.DIM, CampingScreen.FULL, CampingScreen.OFF)
         v.campBloc.addView(rangeeChoix(v, R.string.preclim_camp_screen,
-            listOf(R.string.preclim_camp_screen_dim, R.string.preclim_camp_screen_full, R.string.preclim_camp_screen_off,
-                R.string.preclim_camp_screen_follow).map { v.s(it) },
+            listOf(R.string.preclim_camp_screen_dim, R.string.preclim_camp_screen_full, R.string.preclim_camp_screen_off).map { v.s(it) },
             ecrans.indexOf(camping.screen).coerceAtLeast(0), 360f) { modifier { c -> c.copy(screen = ecrans[it]) } })
         // Message : deux puces à cocher, aucune ou les deux.
         val messages = LinearLayout(v.themed).apply { orientation = LinearLayout.HORIZONTAL }

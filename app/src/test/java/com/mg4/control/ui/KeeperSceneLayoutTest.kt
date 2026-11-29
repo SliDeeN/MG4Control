@@ -95,7 +95,7 @@ class KeeperSceneLayoutTest {
         "chien" to etat(demande(chien = true)),
         "surveillance" to etat(demande(surv = true)),
         "surveillance, verrou en échec" to etat(demande(surv = true), verrou = PreClimate.LockState.FAILED),
-        "camping suivi" to etat(camping(CampingScreen.FOLLOW)),
+        "camping nuit" to etat(camping()),
         "camping caméra" to etat(camping(cam = true)),
         "camping eCall" to etat(camping(ecall = true)),
         "camping caméra + eCall" to etat(camping(cam = true, ecall = true)),
@@ -196,7 +196,7 @@ class KeeperSceneLayoutTest {
         lire("chien", *partout, "Pas d’inquiétude", "réglée sur", "Dehors, il fait 12 °C", "Clim en marche depuis 06:40")
         lire("surveillance", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "arrêt à 08:40")
         lire("camping caméra + eCall", *partout, "Surveillance vidéo active", "filmé en continu, à 360°", "eCall actif", "En marche depuis 12 min")
-        lire("camping suivi", *partout, "Bonne nuit.", "Ventilation 2 · A/C", "Extérieur 12 °C", "Sans limite de durée")
+        lire("camping nuit", *partout, "Bonne nuit.", "Ventilation 2 · A/C", "Extérieur 12 °C", "Sans limite de durée")
         lire("camping sans message", *partout, "Ventilation AUTO")
         // Portes non verrouillées : le retour n'est pas guetté, on ne promet pas que déverrouiller arrête.
         val echec = lire("verrou en échec", "Portes non verrouillées")
@@ -231,7 +231,7 @@ class KeeperSceneLayoutTest {
         regler()
         fun anime(cas: String) = ouvrir(cas().getValue(cas)) { _, r -> r.findViewById<KeeperAirView>(R.id.keeper_air).actif }
         for (c in listOf("maintenant", "cycle en marche", "chien")) assertTrue(c, anime(c))
-        for (c in listOf("attente", "surveillance", "camping suivi", "camping caméra", "camping eCall", "camping sans message")) assertTrue(c, !anime(c))
+        for (c in listOf("attente", "surveillance", "camping nuit", "camping caméra", "camping eCall", "camping sans message")) assertTrue(c, !anime(c))
     }
 
     @Test
@@ -260,7 +260,7 @@ class KeeperSceneLayoutTest {
     @Test
     fun `la photo du camping et sa lanterne ont le meme cadrage`() {
         regler()
-        ouvrir(cas().getValue("camping suivi")) { _, racine ->
+        ouvrir(cas().getValue("camping nuit")) { _, racine ->
             val photo = racine.findViewById<ImageView>(R.id.keeper_photo)
             val nuit = racine.findViewById<KeeperNightView>(R.id.keeper_night)
             assertEquals(rect(photo, racine), rect(nuit, racine))
@@ -364,7 +364,7 @@ class KeeperSceneLayoutTest {
         com.mg4.control.util.KeeperImageStore.enregistrer(ctx, camp, com.mg4.control.util.KeeperImageStore.Lue(b, "x.jpg"), com.mg4.control.model.KeeperFraming())
         com.mg4.control.util.KeeperImageStore.image(ctx, camp)!!.fichier.writeText("abîmée")
         try {
-            ouvrir(cas().getValue("camping suivi")) { _, r ->
+            ouvrir(cas().getValue("camping nuit")) { _, r ->
                 PreClimate.ecouteur!!.invoke(PreClimate.etat!!)
                 assertTrue(r.findViewById<KeeperNightView>(R.id.keeper_night).actif)
                 assertTrue(r.findViewById<ImageView>(R.id.keeper_photo).let { it.drawable != null && it.colorFilter == null })
@@ -411,6 +411,25 @@ class KeeperSceneLayoutTest {
             }
             repeat(5_000) { air.avancer(0.06f) }
             assertTrue(air.particules.all { it.y in -KeeperAirView.BORD - 0.01f..1f + KeeperAirView.BORD + 0.01f })
+        }
+    }
+
+    @Test
+    fun `a la fin, l'ecran se ferme sans rien afficher`() {
+        regler()
+        val ecrans = listOf("maintenant", "chien", "surveillance", "camping nuit")
+        // Un écran par fin, à tour de rôle : chaque photo ouverte pèse en mémoire.
+        for ((i, fin) in com.mg4.control.model.PreClimateEnd.entries.withIndex()) {
+            val cas = ecrans[i % ecrans.size]
+            ouvrir(cas().getValue(cas)) { activite, racine ->
+                org.robolectric.shadows.ShadowToast.reset()
+                PreClimate.ecouteur!!.invoke(PreClimate.etat!!.copy(phase = PreClimate.Phase.ENDED, end = fin))
+                assertTrue("$cas $fin", activite.isFinishing)
+                assertEquals("$cas $fin", View.INVISIBLE, racine.visibility)
+                // Seule l'annulation du décompte se dit, d'un toast.
+                assertEquals("$cas $fin", fin == com.mg4.control.model.PreClimateEnd.CANCELLED,
+                    org.robolectric.shadows.ShadowToast.getLatestToast() != null)
+            }
         }
     }
 

@@ -45,7 +45,8 @@ object AcKeepOff {
 
     @Volatile private var appContext: Context? = null
     @Volatile private var derniereEcriture = 0L
-    @Volatile private var aRecouper = false
+    @Volatile internal var aRecouper = false
+        private set
     private var enMarche = false
     private var avant: MG4Hardware.EtatAc? = null
     private var consigneAvant: Int? = null
@@ -78,6 +79,16 @@ object AcKeepOff {
     }
 
     /**
+     * L'A/C vient d'être demandé ALLUMÉ par MG4Control : le recoupage en attente n'a plus lieu d'être.
+     * Sans ça, une consigne écrite A/C coupé puis l'A/C allumé (pré-climatisation, mode chien) finissait
+     * A/C coupé 0,7 s plus tard (2026-11-29).
+     */
+    fun acDemande() {
+        aRecouper = false
+        h.removeCallbacks(verifier)
+    }
+
+    /**
      * Volet 1 — appelé par [MG4Hardware.setClimateTemp] juste AVANT d'écrire la consigne, avec
      * l'état lu à cet instant.
      */
@@ -91,6 +102,7 @@ object AcKeepOff {
     }
 
     private val verifier = Runnable {
+        if (!aRecouper) return@Runnable
         aRecouper = false
         val e = MG4Hardware.etatAc() ?: return@Runnable
         if (!concerne(e) || e.ac != true) return@Runnable

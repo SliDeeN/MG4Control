@@ -57,9 +57,11 @@ object PreClimate {
     private const val OUTSIDE_TICKS = 30
     /** Le temps que la clim démarre avant d'en régler la consigne, et avant d'éteindre la voiture. */
     private const val CLIM_START_MS = 1_500L
+    /** Avant de relire l'A/C : le temps que la voiture réagisse à la consigne, qui le change d'elle-même (#208). */
+    private const val AC_RECHECK_MS = 1_000L
     private const val POWER_OFF_DELAY_MS = 3_000L
-    /** Écran de fin : l'état est gardé ce temps, puis oublié. */
-    private const val END_KEEP_MS = 5 * 60_000L
+    /** Le temps que l'écran voie la fin et se ferme ; l'état est ensuite oublié. */
+    private const val END_KEEP_MS = 2_000L
     private const val WAKE_MAX_MS = 26 * 3_600_000L
     /** Mode camping : vidéo relancée toutes les 115 min, avant le plafond de 120 min de l'appli caméra. */
     private const val CAMP_REC_RELANCE_MS = 115 * 60_000L
@@ -87,9 +89,6 @@ object PreClimate {
         val minSoc: Int,
         val snapshot: ClimateSnapshot,
         val end: PreClimateEnd? = null,
-        val endWallMinute: Double? = null,
-        /** Extinction de fin : envoyée et acceptée (vrai), refusée (faux), pas tentée (null). */
-        val powerOffOk: Boolean? = null,
         /** Puissance tirée de la batterie, lissée, en W (issue #210) ; null = illisible. */
         val powerW: Int? = null,
         /**
@@ -121,6 +120,7 @@ object PreClimate {
     private var unlockWatch = UnlockWatch()
     private var lockConfirmedAt = 0L
     private var climOffReads = 0
+    private val acGuard = com.mg4.control.model.AcGuard()
     private var ticks = 0
     /** Mode camping : dernier START de l'appli caméra (elle s'arrête d'elle-même à 120 min) ; 0 = rien de lancé. */
     private var campRecAt = 0L
@@ -198,6 +198,7 @@ object PreClimate {
             lastStepKey = null
             unlockWatch = UnlockWatch()
             climOffReads = 0
+            acGuard.reset()
             ticks = 0
             campRecAt = 0L
             puissance.reset()
@@ -280,7 +281,7 @@ object PreClimate {
         travail.post { if (etat?.phase == Phase.COUNTDOWN) terminer(PreClimateEnd.CANCELLED) }
     }
 
-    /** Oublie l'écran de fin (bouton « Fermer »). */
+    /** L'écran a vu la fin : l'état ne sert plus. */
     fun oublierFin() {
         travail.post { if (etat?.phase == Phase.ENDED) etat = null }
     }
@@ -436,10 +437,16 @@ object PreClimate {
             }
             lastStepKey = cle
             climOffReads = 0
+            acGuard.reset()
         } else if (step is PreClimatePlan.Step.Running && !e.req.surveillance && ticks % CLIM_CHECK_TICKS == 0) {
             // La clim doit tourner : relancée si elle s'est arrêtée (voiture, appui sur le bouton…).
-            val enMarche = MG4Hardware.getClimateState()?.powerOn
-            climOffReads = if (enMarche == false) climOffReads + 1 else 0
+            val clim = MG4Hardware.getClimateState()
+            climOffReads = if (clim?.powerOn == false) climOffReads + 1 else 0
+            // Pré-climatisation et mode chien : le compresseur aussi. Le camping a son propre réglage d'A/C.
+            if (e.req.camping == null && clim?.powerOn == true && acGuard.observe(clim.acOn)) {
+                AppLogger.w(TAG, "A/C coupé en plein cycle → rallumé")
+                ecrire(ClimateStep.Ac(true))
+            }
             if (climOffReads >= CLIM_OFF_READS) {
                 AppLogger.w(TAG, "clim arrêtée en plein cycle → relancée")
                 appliquer(e.req)
@@ -458,9 +465,25 @@ object PreClimate {
         req.camping?.let { appliquerCamping(it); return }
         val ok = PreClimateClimate.applySteps(req).map { pas ->
             ecrire(pas).also { if (pas == ClimateStep.PowerOn) SystemClock.sleep(CLIM_START_MS) }
-        }.all { it }
+        }.all { it } and confirmerAc(true)
         presetApplied = true
         AppLogger.i(TAG, "clim réglée : ${req.tempC} °C, ventilation ${req.fan}, A/C → ok=$ok")
+    }
+
+    /**
+     * L'A/C relu et remis EN DERNIER, après une pause : la voiture le change d'elle-même quand la consigne
+     * change (#208), parfois après notre appui, et c'est une bascule. Déjà bon : aucun appui.
+     */
+    private fun confirmerAc(on: Boolean): Boolean {
+        SystemClock.sleep(AC_RECHECK_MS)
+        return ecrire(ClimateStep.Ac(on))
+    }
+
+    /** Clim rendue allumée et en manuel : son A/C relu. En AUTO il est à la voiture, un appui en sortirait. */
+    private fun confirmerAcRetabli(snap: ClimateSnapshot): Boolean {
+        val ac = snap.ac ?: return true
+        if (!presetApplied || snap.powerOn == false || snap.auto == true) return true
+        return confirmerAc(ac)
     }
 
     /**
@@ -517,6 +540,9 @@ object PreClimate {
         if (e.phase == Phase.ENDED) return
         travail.removeCallbacks(tick)
         AppLogger.i(TAG, "fin : $fin")
+        // Pas d'écran de fin (2026-11-29) : quelqu'un est là, l'écran se ferme tout de suite, sans attendre
+        // que la clim soit rétablie. Annulé pendant le décompte : l'écran se ferme lui-même, avec un toast.
+        if (!fin.powersOff && fin != PreClimateEnd.CANCELLED) PreClimateScreen.fermer("fin : $fin")
         // Avant l'extinction ; sans effet si l'appli caméra n'a pas été lancée.
         if (e.req.surveillance || campRecAt > 0L) DashcamRemote.arreter(fin.name)
         campRecAt = 0L
@@ -524,7 +550,7 @@ object PreClimate {
         val pas = PreClimateClimate.restoreSteps(e.snapshot, presetApplied, MG4Hardware.getClimateState()?.powerOn)
         val ok = pas.map { p ->
             ecrire(p).also { if (p == ClimateStep.PowerOn) SystemClock.sleep(CLIM_START_MS) }
-        }.all { it }
+        }.all { it } and confirmerAcRetabli(e.snapshot)
         AppLogger.i(TAG, "clim rétablie (${pas.joinToString { it.toString() }}) → ok=$ok")
 
         var eteinte: Boolean? = null
@@ -532,10 +558,9 @@ object PreClimate {
             SystemClock.sleep(POWER_OFF_DELAY_MS)
             eteinte = MG4Hardware.vehiclePowerOff()
             AppLogger.i(TAG, "voiture éteinte → $eteinte")
-            if (eteinte) verifierApresExtinction()
+            if (eteinte) verifierApresExtinction() else direExtinctionRefusee()
         }
-        val fini = e.copy(phase = Phase.ENDED, end = fin, endWallMinute = minuteDuJour(),
-            powerOffOk = eteinte, soc = EnergyReader.soc() ?: e.soc)
+        val fini = e.copy(phase = Phase.ENDED, end = fin, soc = EnergyReader.soc() ?: e.soc)
         etat = fini
         publier(fini)
         appContext?.let {
@@ -545,12 +570,17 @@ object PreClimate {
         relacherVeille()
         presetApplied = false
         lastStepKey = null
-        travail.postDelayed({
-            if (etat === fini) {
-                etat = null
-                principal.post { PreClimateScreen.fermer("fin, état oublié") }
-            }
-        }, END_KEEP_MS)
+        PreClimateScreen.fermer("programme terminé")
+        travail.postDelayed({ if (etat === fini) etat = null }, END_KEEP_MS)
+    }
+
+    /** La seule fin qui se dit : la voiture est restée allumée alors qu'elle devait s'éteindre. */
+    private fun direExtinctionRefusee() {
+        val app = appContext ?: return
+        principal.post {
+            android.widget.Toast.makeText(app, com.mg4.control.util.LocaleHelper.applyLocale(app)
+                .getString(R.string.preclim_end_power_failed), android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     /**

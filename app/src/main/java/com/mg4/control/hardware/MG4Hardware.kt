@@ -6759,6 +6759,7 @@ object MG4Hardware {
      */
     fun setClimateAc(on: Boolean): Boolean = synchronized(sAcLock) {
         com.mg4.control.automation.AcKeepOff.noteEcriture()
+        if (on) com.mg4.control.automation.AcKeepOff.acDemande()
         if (isClimateA9())
             a9CycleTo("ac", "getACStatus", if (on) 1 else 0, 2, "switchACStatus")
         else

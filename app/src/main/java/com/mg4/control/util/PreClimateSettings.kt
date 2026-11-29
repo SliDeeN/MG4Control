@@ -48,6 +48,8 @@ object PreClimateSettings {
     private const val KEY_CAMP_SOC = "preclim_camp_min_soc"
     private const val KEY_CAMP_RECORD = "preclim_camp_record"
     private const val KEY_CAMP_SCREEN = "preclim_camp_screen"
+    /** Ancienne valeur de [KEY_CAMP_SCREEN], voir [convertirSuivi]. */
+    private const val CAMP_SCREEN_FOLLOW = "FOLLOW"
     private const val KEY_CAMP_MSG_CAM = "preclim_camp_msg_camera"
     private const val KEY_CAMP_MSG_ECALL = "preclim_camp_msg_ecall"
     private const val KEY_CAMP_TEMP = "preclim_camp_temp"
@@ -65,6 +67,7 @@ object PreClimateSettings {
 
     /** Réglages du mode camping ; jamais vus : ceux de [CampingConfig] par défaut. */
     fun camping(ctx: Context): CampingConfig {
+        convertirSuivi(ctx)
         val p = prefs(ctx)
         val d = CampingConfig()
         return CampingConfig(
@@ -88,6 +91,22 @@ object PreClimateSettings {
             },
             eco = p.getBoolean(KEY_CAMP_ECO, d.eco),
         )
+    }
+
+    /**
+     * « Suivi » retiré le 2026-11-29 : l'écran sans message, atténué comme la page. Le même résultat avec
+     * les choix restants — l'écran équivalent, et les deux messages décochés. Une sauvegarde importée y passe aussi.
+     */
+    private fun convertirSuivi(ctx: Context) {
+        val p = prefs(ctx)
+        if (p.getString(KEY_CAMP_SCREEN, null) != CAMP_SCREEN_FOLLOW) return
+        val ecran = when (screenMode(ctx)) {
+            PreClimateScreenMode.NORMAL -> CampingScreen.FULL
+            PreClimateScreenMode.DIM -> CampingScreen.DIM
+            PreClimateScreenMode.OFF -> CampingScreen.OFF
+        }
+        p.edit().putString(KEY_CAMP_SCREEN, ecran.name)
+            .putBoolean(KEY_CAMP_MSG_CAM, false).putBoolean(KEY_CAMP_MSG_ECALL, false).apply()
     }
 
     fun saveCamping(ctx: Context, c: CampingConfig) {
