@@ -1435,7 +1435,6 @@
     <string name="preclim_cfg_unlock_desc">Po uruchomieniu trybu okno przypomina, by mieć kluczyk przy sobie i jak odblokować samochód.</string>
     <string name="preclim_cd_now">Klimatyzacja włączona: %1$s</string>
     <string name="preclim_cd_at">Klimatyzacja wyłączona do %1$s, potem %2$s</string>
-    <string name="preclim_live_title">Klimatyzacja wstępna · %1$s</string>
     <string name="preclim_lock_pending">Zamykanie…</string>
     <string name="preclim_lock_ok">Drzwi zamknięte</string>
     <string name="preclim_lock_failed">Drzwi nie zamknięte</string>
@@ -1449,11 +1448,10 @@
     <string name="preclim_state_run">Klimatyzacja włączona</string>
     <string name="preclim_run_line">Cykl %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Uruchomiono o %1$s</string>
-    <string name="preclim_off_at">Samochód wyłączony około %1$s</string>
     <string name="preclim_outside">Na zewnątrz %1$s</string>
     <string name="preclim_battery">Bateria %1$s</string>
     <string name="preclim_power">Zużycie %1$s</string>
-    <string name="preclim_hint">Odblokuj, aby zatrzymać i odzyskać swoje ustawienia · dotknij ekranu, aby go podświetlić</string>
+    <string name="preclim_hint">Odblokuj, aby zatrzymać i odzyskać swoje ustawienia</string>
     <string name="preclim_hide">Ukryj</string>
     <string name="preclim_stop">Zatrzymaj</string>
     <string name="preclim_end_done">Klimatyzacja wstępna zakończona</string>
@@ -1474,9 +1472,7 @@
     <string name="preclim_dog">Tryb psa</string>
     <string name="preclim_plan_dog">Tryb psa · ekran włączony dla przechodniów · koniec około %1$s</string>
     <string name="preclim_dog_title">Nie martw się, czuję się świetnie!</string>
-    <string name="preclim_dog_text">Mój człowiek zaraz wróci. W międzyczasie jest mi wygodnie: klimatyzacja działa i jest ustawiona na</string>
     <string name="preclim_dog_outside">Na zewnątrz jest %1$s</string>
-    <string name="preclim_dog_status">Tryb psa MG4Control · klimatyzacja włączona od %1$s · bateria %2$s</string>
     <string name="preclim_dog_warning">Regularnie sprawdzaj, czy tryb psa nadal działa. Zbyt niski poziom baterii, zamknięcie samochodu kluczykiem przez pomyłkę lub usterka wyłączyłyby klimatyzację lub ogrzewanie.</string>
     <string name="preclim_surv">Nadzór</string>
     <string name="preclim_surv_caption">Nadzór działa najwyżej:</string>
@@ -1488,10 +1484,8 @@
     <string name="preclim_cd_surv">Nadzór: klimatyzacja wyłączona, ekran włączony dla przechodniów</string>
     <string name="preclim_surv_screen_title">MONITORING KAMER</string>
     <string name="preclim_surv_screen_text">Ten pojazd jest nagrywany bez przerwy, w 360°.</string>
-    <string name="preclim_surv_status">MG4Control · od %1$s · bateria %2$s · koniec około %3$s · odblokuj, aby zatrzymać</string>
     <string name="preclim_unlimited_ok">Rozumiem</string>
     <string name="preclim_unlimited_label">Działa od</string>
-    <string name="preclim_unlimited_sub">bez limitu, dopóki drzwi są zablokowane</string>
     <string name="preclim_unlimited_line">Bez limitu czasu</string>
     <string name="preclim_camp">Tryb kempingowy</string>
     <string name="preclim_camp_short">Kemping</string>
@@ -1521,7 +1515,6 @@
     <string name="preclim_cd_camp_ready_text">Aby utrzymać tryb kempingowy, samochód musi co najmniej raz przejść w READY: naciśnij pedał hamulca. Potem READY nie jest już potrzebne: samochód pozostaje włączony, z ogrzewaniem i klimatyzacją, dopóki drzwi są zablokowane.</string>
     <string name="preclim_cd_camp_ready_unit">noga na hamulcu</string>
     <string name="preclim_cd_camp">Tryb kempingowy: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · kemping od %1$s · bateria %2$s · odblokuj, aby zatrzymać</string>
     <string name="preclim_camp_end">Tryb kempingowy zakończony</string>
     <string name="preclim_camp_end_ran">Kemping przez %1$s</string>
     <string name="preclim_camp_cancelled">Tryb kempingowy anulowany</string>
@@ -2337,4 +2330,17 @@
     <string name="profile_copy_word">Kopia</string>
     <string name="profile_duplicated_fmt">Utworzono profil „%1$s”: ustawienia skopiowane, bez powiązanego telefonu.</string>
     <string name="profile_rename_title">Nazwa profilu</string>
+    <string name="preclim_scene_dog">Mój opiekun niedługo wróci.</string>
+    <string name="preclim_scene_night">Dobranoc.</string>
+    <string name="preclim_scene_warm">Przygotowanie kabiny</string>
+    <string name="preclim_scene_setpoint">Temperatura zadana</string>
+    <string name="preclim_scene_threshold">Zatrzymaj poniżej %1$d%%</string>
+    <string name="preclim_scene_sleep">Wyłącz ekran</string>
+    <string name="preclim_scene_exit">Zakończyć tryb?</string>
+    <string name="preclim_scene_dog_text">Klimatyzacja działa, ustawiona na</string>
+    <string name="preclim_scene_dog_since">Klimatyzacja włączona od %1$s</string>
+    <string name="preclim_scene_unlock">Odblokuj, aby zatrzymać</string>
+    <string name="preclim_scene_run_done">zakończony</string>
+    <string name="preclim_scene_run_now">w toku</string>
+    <string name="preclim_scene_run_next">zaplanowany</string>
 </resources>

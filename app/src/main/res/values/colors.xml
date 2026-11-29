@@ -62,7 +62,6 @@
     <!-- Pré-climatisation : particules, anneau et température de l'écran de suivi (toujours sombre).
          Refroidit = dash_accent ; chauffe = orange. Les « vif » font les points les plus brillants. -->
     <color name="preclim_heat">#FFF97316</color>
-    <color name="preclim_heat_bright">#FFFDBA74</color>
     <color name="preclim_cool_bright">#FFBAE6FD</color>
     <!-- Écran conducteur (combiné) : couleurs à part, celles d'avant la refonte 2.7.0. Il est
          toujours sombre et ne suit pas la palette de l'application. -->

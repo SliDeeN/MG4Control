@@ -1337,7 +1337,6 @@
     <string name="preclim_cfg_unlock_desc">Při spuštění režimu vám okno připomene, abyste měli klíč u sebe, a jak vůz odemknout.</string>
     <string name="preclim_cd_now">Klimatizace zapnuta: %1$s</string>
     <string name="preclim_cd_at">Klimatizace vypnuta do %1$s, pak %2$s</string>
-    <string name="preclim_live_title">Temperování interiéru · %1$s</string>
     <string name="preclim_lock_pending">Zamykání…</string>
     <string name="preclim_lock_ok">Dveře zamčeny</string>
     <string name="preclim_lock_failed">Dveře nezamčeny</string>
@@ -1351,11 +1350,10 @@
     <string name="preclim_state_run">Klimatizace zapnuta</string>
     <string name="preclim_run_line">Cyklus %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Spuštěno v %1$s</string>
-    <string name="preclim_off_at">Vůz se vypne kolem %1$s</string>
     <string name="preclim_outside">Venku %1$s</string>
     <string name="preclim_battery">Baterie %1$s</string>
     <string name="preclim_power">Příkon %1$s</string>
-    <string name="preclim_hint">Odemkněte pro ukončení a obnovení nastavení · dotykem obrazovku rozsvítíte</string>
+    <string name="preclim_hint">Odemkněte pro ukončení a obnovení nastavení</string>
     <string name="preclim_hide">Skrýt</string>
     <string name="preclim_stop">Zastavit</string>
     <string name="preclim_end_done">Temperování interiéru dokončeno</string>
@@ -1376,9 +1374,7 @@
     <string name="preclim_dog">Režim pro psa</string>
     <string name="preclim_plan_dog">Režim pro psa · obrazovka zapnutá pro kolemjdoucí · skončí kolem %1$s</string>
     <string name="preclim_dog_title">Nebojte se, je mi úplně dobře!</string>
-    <string name="preclim_dog_text">Můj člověk se brzy vrátí. Zatím mám pohodlí: klimatizace běží a je nastavena na</string>
     <string name="preclim_dog_outside">Venku je %1$s</string>
-    <string name="preclim_dog_status">Režim pro psa MG4Control · klimatizace zapnuta od %1$s · baterie %2$s</string>
     <string name="preclim_dog_warning">Pravidelně kontrolujte, zda režim pro psa stále běží. Nízký stav nabití baterie, nechtěné zamčení vozu klíčem nebo porucha mohou vypnout klimatizaci či topení.</string>
     <string name="preclim_surv">Dohled</string>
     <string name="preclim_surv_caption">Dohled poběží nejvýše:</string>
@@ -1390,10 +1386,8 @@
     <string name="preclim_cd_surv">Dohled: klimatizace vypnuta, obrazovka zapnutá pro kolemjdoucí</string>
     <string name="preclim_surv_screen_title">KAMEROVÝ DOHLED</string>
     <string name="preclim_surv_screen_text">Toto vozidlo je nepřetržitě monitorováno kamerami se záznamem v rozsahu 360°.</string>
-    <string name="preclim_surv_status">MG4Control · od %1$s · baterie %2$s · skončí kolem %3$s · odemkněte pro ukončení</string>
     <string name="preclim_unlimited_ok">Rozumím</string>
     <string name="preclim_unlimited_label">Běží už</string>
-    <string name="preclim_unlimited_sub">bez omezení, dokud zůstávají dveře zamčené</string>
     <string name="preclim_unlimited_line">Bez časového omezení</string>
     <string name="preclim_camp">Režim kempování</string>
     <string name="preclim_camp_short">Kempování</string>
@@ -1423,7 +1417,6 @@
     <string name="preclim_cd_camp_ready_text">Aby režim kempování vydržel, musí auto alespoň jednou přejít do READY: sešlápněte brzdový pedál. Potom už READY není potřeba: auto zůstane zapnuté i s topením a klimatizací, dokud zůstávají dveře zamčené.</string>
     <string name="preclim_cd_camp_ready_unit">noha na brzdě</string>
     <string name="preclim_cd_camp">Režim kempování: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · kempování od %1$s · baterie %2$s · odemkněte pro ukončení</string>
     <string name="preclim_camp_end">Režim kempování skončil</string>
     <string name="preclim_camp_end_ran">Kempování po dobu %1$s</string>
     <string name="preclim_camp_cancelled">Režim kempování zrušen</string>
@@ -2225,4 +2218,17 @@
     <string name="profile_copy_word">Kopie</string>
     <string name="profile_duplicated_fmt">Vytvořen profil „%1$s“: nastavení byla zkopírována, přiřazení telefonu nikoli.</string>
     <string name="profile_rename_title">Název profilu</string>
+    <string name="preclim_scene_dog">Můj člověk se brzy vrátí.</string>
+    <string name="preclim_scene_night">Dobrou noc.</string>
+    <string name="preclim_scene_warm">Příprava interiéru</string>
+    <string name="preclim_scene_setpoint">Nastavená teplota</string>
+    <string name="preclim_scene_threshold">Ukončit pod %1$d %%</string>
+    <string name="preclim_scene_sleep">Vypnout obrazovku</string>
+    <string name="preclim_scene_exit">Ukončit tento režim?</string>
+    <string name="preclim_scene_dog_text">Klimatizace běží, nastavena na</string>
+    <string name="preclim_scene_dog_since">Klimatizace zapnuta od %1$s</string>
+    <string name="preclim_scene_unlock">Odemkněte pro ukončení</string>
+    <string name="preclim_scene_run_done">dokončeno</string>
+    <string name="preclim_scene_run_now">probíhá</string>
+    <string name="preclim_scene_run_next">čeká</string>
 </resources>

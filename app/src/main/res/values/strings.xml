@@ -1456,7 +1456,6 @@
     <string name="preclim_cfg_unlock_desc">Au démarrage du mode, un pop-up rappelle de garder la clé sur vous et comment déverrouiller la voiture.</string>
     <string name="preclim_cd_now">Clim en marche : %1$s</string>
     <string name="preclim_cd_at">Clim coupée jusqu’à %1$s, puis %2$s</string>
-    <string name="preclim_live_title">Pré-climatisation · %1$s</string>
     <string name="preclim_lock_pending">Verrouillage…</string>
     <string name="preclim_lock_ok">Portes verrouillées</string>
     <string name="preclim_lock_failed">Portes non verrouillées</string>
@@ -1470,11 +1469,10 @@
     <string name="preclim_state_run">Clim en marche</string>
     <string name="preclim_run_line">Cycle %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Démarrée à %1$s</string>
-    <string name="preclim_off_at">Voiture éteinte vers %1$s</string>
     <string name="preclim_outside">Extérieur %1$s</string>
     <string name="preclim_battery">Batterie %1$s</string>
     <string name="preclim_power">Consommation %1$s</string>
-    <string name="preclim_hint">Déverrouillez pour arrêter et retrouver vos réglages · touchez l’écran pour l’éclairer</string>
+    <string name="preclim_hint">Déverrouillez pour arrêter et retrouver vos réglages</string>
     <string name="preclim_hide">Masquer</string>
     <string name="preclim_stop">Arrêter</string>
     <string name="preclim_end_done">Pré-climatisation terminée</string>
@@ -1495,9 +1493,7 @@
     <string name="preclim_dog">Mode chien</string>
     <string name="preclim_plan_dog">Mode chien · écran allumé pour les passants · arrêt vers %1$s</string>
     <string name="preclim_dog_title">Pas d’inquiétude, je vais très bien !</string>
-    <string name="preclim_dog_text">Mon humain revient bientôt. En attendant, je suis bien installé : la clim tourne et elle est réglée sur</string>
     <string name="preclim_dog_outside">Dehors, il fait %1$s</string>
-    <string name="preclim_dog_status">Mode chien de MG4Control · clim en marche depuis %1$s · batterie %2$s</string>
     <string name="preclim_dog_warning">Il est recommandé de vérifier régulièrement que le mode chien est toujours actif. Un niveau de batterie trop faible, un verrouillage involontaire avec la clé ou un dysfonctionnement couperait la climatisation ou le chauffage.</string>
     <string name="preclim_surv">Surveillance</string>
     <string name="preclim_surv_caption">La surveillance dure au plus :</string>
@@ -1509,10 +1505,8 @@
     <string name="preclim_cd_surv">Surveillance : clim coupée, écran allumé pour les passants</string>
     <string name="preclim_surv_screen_title">SURVEILLANCE CAMÉRA</string>
     <string name="preclim_surv_screen_text">Ce véhicule est filmé en continu, à 360°.</string>
-    <string name="preclim_surv_status">MG4Control · depuis %1$s · batterie %2$s · arrêt vers %3$s · déverrouillez pour arrêter</string>
     <string name="preclim_unlimited_ok">J\'ai compris</string>
     <string name="preclim_unlimited_label">En marche depuis</string>
-    <string name="preclim_unlimited_sub">sans limite, tant que les portes restent verrouillées</string>
     <string name="preclim_unlimited_line">Sans limite de durée</string>
     <string name="preclim_camp">Mode camping</string>
     <string name="preclim_camp_short">Camping</string>
@@ -1542,7 +1536,6 @@
     <string name="preclim_cd_camp_ready_text">Pour maintenir le mode camping, la voiture doit passer au moins une fois en READY : appuyez sur la pédale de frein. Ensuite, READY n\'est plus nécessaire : la voiture reste allumée, chauffage et climatisation compris, tant que les portes restent verrouillées.</string>
     <string name="preclim_cd_camp_ready_unit">pied sur le frein</string>
     <string name="preclim_cd_camp">Mode camping : %1$s</string>
-    <string name="preclim_camp_status">MG4Control · camping depuis %1$s · batterie %2$s · déverrouillez pour arrêter</string>
     <string name="preclim_camp_end">Mode camping terminé</string>
     <string name="preclim_camp_end_ran">Camping pendant %1$s</string>
     <string name="preclim_camp_cancelled">Mode camping annulé</string>
@@ -2355,4 +2348,17 @@
     <string name="profile_copy_word">Copie</string>
     <string name="profile_duplicated_fmt">Profil « %1$s » créé : réglages copiés, sans téléphone associé.</string>
     <string name="profile_rename_title">Nom du profil</string>
+    <string name="preclim_scene_dog">Mon humain revient bientôt.</string>
+    <string name="preclim_scene_night">Bonne nuit.</string>
+    <string name="preclim_scene_warm">Préparation de l’habitacle</string>
+    <string name="preclim_scene_setpoint">Température de consigne</string>
+    <string name="preclim_scene_threshold">Arrêt sous %1$d %%</string>
+    <string name="preclim_scene_sleep">Éteindre l’écran</string>
+    <string name="preclim_scene_exit">Quitter ce mode ?</string>
+    <string name="preclim_scene_dog_text">La clim tourne, elle est réglée sur</string>
+    <string name="preclim_scene_dog_since">Clim en marche depuis %1$s</string>
+    <string name="preclim_scene_unlock">Déverrouillez pour arrêter</string>
+    <string name="preclim_scene_run_done">terminé</string>
+    <string name="preclim_scene_run_now">en cours</string>
+    <string name="preclim_scene_run_next">à venir</string>
 </resources>

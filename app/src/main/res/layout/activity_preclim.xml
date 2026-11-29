@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pré-climatisation (issue #130, maquette du 2026-10-23) : l'écran de suivi (PreClimateActivity),
-     en plein écran, sur fond noir quel que soit le thème. Quatre vues : le décompte avant
-     verrouillage, le suivi (anneau animé en bleu, cycles, batterie), le mode chien (un message pour
-     les passants) et la fin. Contenu de base 1280 × 480 dp, agrandi pour remplir l'écran
-     (OverlayKit.contextes) ; le voile, par-dessus, atténue l'écran pendant l'attente. Derrière tout,
-     sur l'écran entier, les particules bleues ou orange tant que la clim tourne. -->
+<!-- Garde-voiture : décompte, scène active et fin dans le même cadre ajustable. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/preclim_screen"
     android:layout_width="match_parent"
@@ -13,12 +8,43 @@
     android:clickable="true"
     android:focusable="true">
 
-    <com.mg4.control.ui.widget.PreClimateParticlesView
-        android:id="@+id/preclim_particles"
+    <!-- Photo et voiles de lecture : sur TOUT l'écran, derrière le cadre ajustable des textes. -->
+    <FrameLayout
+        android:id="@+id/keeper_backdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@color/keeper_background"
         android:importantForAccessibility="no"
-        android:visibility="gone" />
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/keeper_photo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="350dp"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no" />
+
+        <View
+            android:id="@+id/keeper_shade"
+            android:layout_width="900dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/keeper_reading_shade" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/keeper_edge_shade" />
+
+        <!-- L'air de la clim, derrière les textes : seulement quand elle tourne. -->
+        <com.mg4.control.ui.widget.KeeperAirView
+            android:id="@+id/keeper_air"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
     <FrameLayout
         android:id="@+id/preclim_frame"
@@ -138,354 +164,7 @@
 
         </LinearLayout>
 
-        <!-- ── Suivi : portes verrouillées, attente ou clim en marche ── -->
-        <LinearLayout
-            android:id="@+id/preclim_live"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:padding="28dp"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="36dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/preclim_live_title"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="15sp"
-                    android:letterSpacing="0.08"
-                    android:textAllCaps="true"
-                    android:maxLines="1" />
-
-                <TextView
-                    android:id="@+id/preclim_lock_chip"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:gravity="center"
-                    android:drawablePadding="6dp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="16dp"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:maxLines="1" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal"
-                android:baselineAligned="false">
-
-                <FrameLayout
-                    android:layout_width="320dp"
-                    android:layout_height="320dp"
-                    android:layout_gravity="center_vertical">
-
-                    <com.mg4.control.ui.widget.PreClimateRingView
-                        android:id="@+id/preclim_ring"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center">
-
-                        <TextView
-                            android:id="@+id/preclim_ring_label"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="14sp"
-                            android:letterSpacing="0.08"
-                            android:textAllCaps="true"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:id="@+id/preclim_ring_big"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/text_primary"
-                            android:textSize="62sp"
-                            android:maxLines="1"
-                            android:includeFontPadding="false" />
-
-                        <TextView
-                            android:id="@+id/preclim_ring_sub"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:maxWidth="210dp"
-                            android:layout_marginTop="4dp"
-                            android:gravity="center"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="16sp"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-
-                    </LinearLayout>
-
-                </FrameLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:layout_marginStart="44dp"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:id="@+id/preclim_state_chip"
-                            android:layout_width="wrap_content"
-                            android:layout_height="34dp"
-                            android:gravity="center"
-                            android:paddingStart="14dp"
-                            android:paddingEnd="14dp"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:id="@+id/preclim_clim"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginStart="12dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="16sp"
-                            android:maxLines="1"
-                            android:ellipsize="end" />
-
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/preclim_lines"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:orientation="vertical" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/preclim_outside"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="18sp" />
-
-                        <TextView
-                            android:id="@+id/preclim_battery"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="28dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="18sp" />
-
-                        <!-- Consommation en direct (issue #210) : masquée tant qu'elle est illisible. -->
-                        <TextView
-                            android:id="@+id/preclim_power"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="28dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="18sp"
-                            android:visibility="gone" />
-
-                    </LinearLayout>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/preclim_hint"
-                        android:textColor="@color/dash_text_lo"
-                        android:textSize="13sp"
-                        android:letterSpacing="0.05"
-                        android:maxLines="2"
-                        android:ellipsize="end" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="56dp"
-                        android:layout_marginTop="12dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/preclim_hide"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_dialog_tile"
-                            android:gravity="center"
-                            android:text="@string/preclim_hide"
-                            android:textColor="@color/text_primary"
-                            android:textSize="17sp"
-                            android:textStyle="bold"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:id="@+id/preclim_stop"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:layout_marginStart="10dp"
-                            android:gravity="center"
-                            android:text="@string/preclim_stop"
-                            android:textColor="@color/text_primary"
-                            android:textSize="17sp"
-                            android:textStyle="bold"
-                            android:maxLines="1" />
-
-                    </LinearLayout>
-
-                </LinearLayout>
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- ── Mode chien : un message pour les passants, écran jamais atténué ── -->
-        <LinearLayout
-            android:id="@+id/preclim_dog"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="70dp"
-            android:paddingEnd="60dp"
-            android:visibility="gone">
-
-            <FrameLayout
-                android:layout_width="300dp"
-                android:layout_height="300dp">
-
-                <com.mg4.control.ui.widget.PreClimateRingView
-                    android:id="@+id/preclim_dog_ring"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-
-                <ImageView
-                    android:id="@+id/preclim_dog_paw"
-                    android:layout_width="120dp"
-                    android:layout_height="120dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_preclim_paw" />
-
-            </FrameLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="52dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/preclim_dog_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="38sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/preclim_dog_text"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp"
-                    android:lineSpacingMultiplier="1.2" />
-
-                <TextView
-                    android:id="@+id/preclim_dog_temp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/dash_accent"
-                    android:textSize="92sp"
-                    android:includeFontPadding="false" />
-
-                <TextView
-                    android:id="@+id/preclim_dog_outside"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="18dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:id="@+id/preclim_dog_status"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="12dp"
-                        android:textColor="@color/dash_text_lo"
-                        android:textSize="14sp"
-                        android:maxLines="2"
-                        android:ellipsize="end" />
-
-                    <TextView
-                        android:id="@+id/preclim_dog_hide"
-                        android:layout_width="150dp"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_dialog_tile"
-                        android:gravity="center"
-                        android:text="@string/preclim_hide"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:maxLines="1" />
-
-                    <TextView
-                        android:id="@+id/preclim_dog_stop"
-                        android:layout_width="150dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginStart="8dp"
-                        android:gravity="center"
-                        android:text="@string/preclim_stop"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:maxLines="1" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-
-        </LinearLayout>
+        <include layout="@layout/preclim_scene" />
 
         <!-- ── Fin ── -->
         <LinearLayout
@@ -548,136 +227,12 @@
 
     </FrameLayout>
 
-    <!-- ── Surveillance (issue #180) : l'avertissement pour les passants, sur tout l'écran, jamais
-         atténué. Cadre rouge FIXE (pas de clignotement, sa demande), peint par le code. ── -->
-    <FrameLayout
-        android:id="@+id/preclim_surv"
+    <!-- Surveillance et avertissement du camping : cadre rouge FIXE (pas de clignotement), peint par le code. -->
+    <View
+        android:id="@+id/keeper_red_frame"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:visibility="gone">
-
-        <View
-            android:id="@+id/preclim_surv_frame"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <!-- Enregistrement de l'appli caméra (2026-11-08, variante A) : pastille en haut à droite,
-             point rouge FIXE + durée filmée ; grise « en pause » quand la caméra d'origine prend
-             la main ; absente si rien ne filme (pas d'appli, échec : sans message, sa décision). -->
-        <TextView
-            android:id="@+id/preclim_surv_rec"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="30dp"
-            android:layout_marginEnd="34dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:paddingBottom="40dp">
-
-            <ImageView
-                android:id="@+id/preclim_surv_icon"
-                android:layout_width="110dp"
-                android:layout_height="110dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_preclim_cctv" />
-
-            <TextView
-                android:id="@+id/preclim_surv_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="@string/preclim_surv_screen_title"
-                android:textSize="58sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06"
-                android:maxLines="1" />
-
-            <TextView
-                android:id="@+id/preclim_surv_text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="@string/preclim_surv_screen_text"
-                android:textColor="#FFFFFFFF"
-                android:textSize="28sp"
-                android:maxLines="2"
-                android:gravity="center" />
-
-            <!-- Mode camping (2026-11-24) : le message « eCall actif », en grand s'il est seul. -->
-            <TextView
-                android:id="@+id/preclim_surv_ecall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.04"
-                android:maxLines="1"
-                android:visibility="gone" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_gravity="bottom"
-            android:layout_marginStart="28dp"
-            android:layout_marginEnd="28dp"
-            android:layout_marginBottom="22dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/preclim_surv_status"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="@color/dash_text_lo"
-                android:textSize="16sp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-
-            <TextView
-                android:id="@+id/preclim_surv_hide"
-                android:layout_width="150dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="16dp"
-                android:background="@drawable/bg_dialog_tile"
-                android:gravity="center"
-                android:text="@string/preclim_hide"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:maxLines="1" />
-
-            <TextView
-                android:id="@+id/preclim_surv_stop"
-                android:layout_width="150dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="10dp"
-                android:gravity="center"
-                android:text="@string/preclim_stop"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:maxLines="1" />
-
-        </LinearLayout>
-
-    </FrameLayout>
+        android:visibility="gone" />
 
     <!-- Voile de l'attente : atténue (ou éteint) l'écran ; un toucher le lève pour 10 s. -->
     <View

@@ -8,13 +8,14 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Textes de la pré-climatisation (issue #130) dans les sept langues — sans Android. Une langue à
+ * Textes de la pré-climatisation (issue #130) dans les dix langues — sans Android. Une langue à
  * qui il manque un texte, ou dont un texte n'a pas les mêmes paramètres que le français, ferait
  * planter la mise en forme en voiture (comme « Batterie (%) » le 2026-10-16 pour le pop-up de charge).
  */
 class PreClimateStringsTest {
 
-    private val langues = listOf("values", "values-en", "values-de", "values-es", "values-it", "values-pt", "values-tr")
+    private val langues = listOf("values", "values-en", "values-de", "values-es", "values-it", "values-pt", "values-tr",
+        "values-pl", "values-nb", "values-cs")
     private val parametre = Regex("""%(\d+)\$([sd])""")
 
     private fun textes(dossier: String): Map<String, String> {

@@ -97,6 +97,8 @@ object PreClimate {
          * en READY depuis le lancement. Pas de limite d'attente : seul « Annuler » en sort.
          */
         val waitReady: Boolean = false,
+        /** Bornes de la consigne sur cette voiture, pour la changer pendant le programme. */
+        val temperatureRange: IntRange = req.tempC..req.tempC,
     )
 
     private val fil by lazy { HandlerThread("mg4-preclim").also { it.start() } }
@@ -203,6 +205,7 @@ object PreClimate {
             // de l'intérieur, elle reste allumée sans READY. Déjà en READY : rien à demander.
             val attendreReady = camp != null && !enReady()
             val e = Etat(
+                temperatureRange = clim.tempMin..clim.tempMax,
                 phase = Phase.COUNTDOWN, req = borne, startMs = maintenant, startWallMinute = mur, waitReady = attendreReady,
                 // Camping : son propre délai avant activation, indépendant de celui de la page.
                 lockAtMs = maintenant + (camp?.delayS ?: PreClimateSettings.lockSeconds(app)) * 1_000L,
@@ -252,6 +255,24 @@ object PreClimate {
     /** Bouton « Arrêter » de l'écran de suivi. */
     fun arreter() {
         travail.post { if (actif()) terminer(PreClimateEnd.STOPPED) }
+    }
+
+    /** Une consigne modifiée pendant une pause sera appliquée au prochain cycle. */
+    fun changerConsigne(session: Long, celsius: Int, surRefus: () -> Unit) {
+        travail.post {
+            val e = etat ?: return@post
+            if (e.phase != Phase.ACTIVE || e.startMs != session ||
+                !PreClimatePlan.canChangeTemp(e.req, celsius, e.temperatureRange)) return@post
+            if (PreClimatePlan.writesTempNow(e.req, e.step) && !ecrire(ClimateStep.Temp(celsius))) {
+                AppLogger.w(TAG, "consigne $celsius °C refusée par la voiture")
+                principal.post { surRefus() }
+                return@post
+            }
+            AppLogger.i(TAG, "consigne changée pendant le programme : ${e.req.tempC} → $celsius °C")
+            val suite = e.copy(req = e.req.copy(tempC = celsius))
+            etat = suite
+            publier(suite)
+        }
     }
 
     /** « Annuler » pendant le décompte : rien n'a été verrouillé. */

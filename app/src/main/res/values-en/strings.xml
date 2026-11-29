@@ -1435,7 +1435,6 @@
     <string name="preclim_cfg_unlock_desc">When the mode starts, a pop-up reminds you to keep the key with you and how to unlock the car.</string>
     <string name="preclim_cd_now">Climate on: %1$s</string>
     <string name="preclim_cd_at">Climate off until %1$s, then %2$s</string>
-    <string name="preclim_live_title">Pre-conditioning · %1$s</string>
     <string name="preclim_lock_pending">Locking…</string>
     <string name="preclim_lock_ok">Doors locked</string>
     <string name="preclim_lock_failed">Doors not locked</string>
@@ -1449,11 +1448,10 @@
     <string name="preclim_state_run">Climate on</string>
     <string name="preclim_run_line">Run %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Started at %1$s</string>
-    <string name="preclim_off_at">Car switched off around %1$s</string>
     <string name="preclim_outside">Outside %1$s</string>
     <string name="preclim_battery">Battery %1$s</string>
     <string name="preclim_power">Consumption %1$s</string>
-    <string name="preclim_hint">Unlock to stop and get your settings back · touch the screen to light it up</string>
+    <string name="preclim_hint">Unlock to stop and get your settings back</string>
     <string name="preclim_hide">Hide</string>
     <string name="preclim_stop">Stop</string>
     <string name="preclim_end_done">Pre-conditioning complete</string>
@@ -1474,9 +1472,7 @@
     <string name="preclim_dog">Dog mode</string>
     <string name="preclim_plan_dog">Dog mode · screen on for passers-by · stops around %1$s</string>
     <string name="preclim_dog_title">Don’t worry, I’m perfectly fine!</string>
-    <string name="preclim_dog_text">My human will be back soon. Meanwhile I’m comfy: the climate is on and set to</string>
     <string name="preclim_dog_outside">Outside, it’s %1$s</string>
-    <string name="preclim_dog_status">MG4Control dog mode · climate on since %1$s · battery %2$s</string>
     <string name="preclim_dog_warning">Check regularly that dog mode is still running. A battery level that is too low, locking the car with the key by mistake or a malfunction would switch off the air conditioning or the heating.</string>
     <string name="preclim_surv">Surveillance</string>
     <string name="preclim_surv_caption">Surveillance runs for at most:</string>
@@ -1488,10 +1484,8 @@
     <string name="preclim_cd_surv">Surveillance: climate off, screen on for passers-by</string>
     <string name="preclim_surv_screen_title">CAMERA SURVEILLANCE</string>
     <string name="preclim_surv_screen_text">This vehicle is being recorded continuously, in 360°.</string>
-    <string name="preclim_surv_status">MG4Control · since %1$s · battery %2$s · stops around %3$s · unlock to stop</string>
     <string name="preclim_unlimited_ok">Got it</string>
     <string name="preclim_unlimited_label">Running for</string>
-    <string name="preclim_unlimited_sub">no limit, while the doors stay locked</string>
     <string name="preclim_unlimited_line">No time limit</string>
     <string name="preclim_camp">Camping mode</string>
     <string name="preclim_camp_short">Camping</string>
@@ -1521,7 +1515,6 @@
     <string name="preclim_cd_camp_ready_text">To keep camping mode running, the car must switch to READY at least once: press the brake pedal. After that, READY is no longer needed: the car stays on, heating and air conditioning included, as long as the doors stay locked.</string>
     <string name="preclim_cd_camp_ready_unit">foot on the brake</string>
     <string name="preclim_cd_camp">Camping mode: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · camping since %1$s · battery %2$s · unlock to stop</string>
     <string name="preclim_camp_end">Camping mode ended</string>
     <string name="preclim_camp_end_ran">Camping for %1$s</string>
     <string name="preclim_camp_cancelled">Camping mode cancelled</string>
@@ -2321,4 +2314,17 @@
     <string name="profile_copy_word">Copy</string>
     <string name="profile_duplicated_fmt">Profile “%1$s” created: settings copied, without a paired phone.</string>
     <string name="profile_rename_title">Profile name</string>
+    <string name="preclim_scene_dog">My human will be back soon.</string>
+    <string name="preclim_scene_night">Good night.</string>
+    <string name="preclim_scene_warm">Preparing the cabin</string>
+    <string name="preclim_scene_setpoint">Target temperature</string>
+    <string name="preclim_scene_threshold">Stop below %1$d%%</string>
+    <string name="preclim_scene_sleep">Turn screen off</string>
+    <string name="preclim_scene_exit">Exit this mode?</string>
+    <string name="preclim_scene_dog_text">The climate is on, set to</string>
+    <string name="preclim_scene_dog_since">Climate on since %1$s</string>
+    <string name="preclim_scene_unlock">Unlock to stop</string>
+    <string name="preclim_scene_run_done">done</string>
+    <string name="preclim_scene_run_now">running</string>
+    <string name="preclim_scene_run_next">upcoming</string>
 </resources>

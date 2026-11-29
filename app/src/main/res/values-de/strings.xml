@@ -1435,7 +1435,6 @@
     <string name="preclim_cfg_unlock_desc">Beim Start des Modus erinnert ein Pop-up daran, den Schlüssel bei sich zu behalten, und zeigt, wie man das Auto entriegelt.</string>
     <string name="preclim_cd_now">Klima an: %1$s</string>
     <string name="preclim_cd_at">Klima aus bis %1$s, dann %2$s</string>
-    <string name="preclim_live_title">Vorklimatisierung · %1$s</string>
     <string name="preclim_lock_pending">Verriegeln…</string>
     <string name="preclim_lock_ok">Türen verriegelt</string>
     <string name="preclim_lock_failed">Türen nicht verriegelt</string>
@@ -1449,11 +1448,10 @@
     <string name="preclim_state_run">Klima an</string>
     <string name="preclim_run_line">Zyklus %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Gestartet um %1$s</string>
-    <string name="preclim_off_at">Auto aus gegen %1$s</string>
     <string name="preclim_outside">Außen %1$s</string>
     <string name="preclim_battery">Akku %1$s</string>
     <string name="preclim_power">Verbrauch %1$s</string>
-    <string name="preclim_hint">Entriegeln, um zu stoppen und die Einstellungen zurückzubekommen · Bildschirm berühren, um ihn aufzuhellen</string>
+    <string name="preclim_hint">Entriegeln, um zu stoppen und die Einstellungen zurückzubekommen</string>
     <string name="preclim_hide">Ausblenden</string>
     <string name="preclim_stop">Stoppen</string>
     <string name="preclim_end_done">Vorklimatisierung beendet</string>
@@ -1474,9 +1472,7 @@
     <string name="preclim_dog">Hundemodus</string>
     <string name="preclim_plan_dog">Hundemodus · Bildschirm für Passanten an · Stopp gegen %1$s</string>
     <string name="preclim_dog_title">Keine Sorge, mir geht es bestens!</string>
-    <string name="preclim_dog_text">Mein Mensch ist gleich zurück. Bis dahin habe ich es gemütlich: Die Klimaanlage läuft und ist eingestellt auf</string>
     <string name="preclim_dog_outside">Draußen sind es %1$s</string>
-    <string name="preclim_dog_status">MG4Control-Hundemodus · Klima an seit %1$s · Akku %2$s</string>
     <string name="preclim_dog_warning">Prüfe regelmäßig, ob der Hundemodus noch aktiv ist. Ein zu niedriger Akkustand, ein versehentliches Verriegeln mit dem Schlüssel oder eine Störung würde die Klimaanlage oder die Heizung abschalten.</string>
     <string name="preclim_surv">Überwachung</string>
     <string name="preclim_surv_caption">Die Überwachung läuft höchstens:</string>
@@ -1488,10 +1484,8 @@
     <string name="preclim_cd_surv">Überwachung: Klima aus, Bildschirm an für Passanten</string>
     <string name="preclim_surv_screen_title">KAMERAÜBERWACHUNG</string>
     <string name="preclim_surv_screen_text">Dieses Fahrzeug wird ständig gefilmt, in 360°.</string>
-    <string name="preclim_surv_status">MG4Control · seit %1$s · Batterie %2$s · Ende gegen %3$s · zum Beenden entriegeln</string>
     <string name="preclim_unlimited_ok">Verstanden</string>
     <string name="preclim_unlimited_label">Läuft seit</string>
-    <string name="preclim_unlimited_sub">ohne Limit, solange die Türen verriegelt bleiben</string>
     <string name="preclim_unlimited_line">Ohne Zeitlimit</string>
     <string name="preclim_camp">Camping-Modus</string>
     <string name="preclim_camp_short">Camping</string>
@@ -1521,7 +1515,6 @@
     <string name="preclim_cd_camp_ready_text">Damit der Camping-Modus läuft, muss das Auto mindestens einmal in READY schalten: Treten Sie das Bremspedal. Danach ist READY nicht mehr nötig: Das Auto bleibt an, Heizung und Klimaanlage inklusive, solange die Türen verriegelt bleiben.</string>
     <string name="preclim_cd_camp_ready_unit">Fuß auf der Bremse</string>
     <string name="preclim_cd_camp">Camping-Modus: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · Camping seit %1$s · Akku %2$s · zum Beenden entriegeln</string>
     <string name="preclim_camp_end">Camping-Modus beendet</string>
     <string name="preclim_camp_end_ran">Camping für %1$s</string>
     <string name="preclim_camp_cancelled">Camping-Modus abgebrochen</string>
@@ -2321,4 +2314,17 @@
     <string name="profile_copy_word">Kopie</string>
     <string name="profile_duplicated_fmt">Profil „%1$s“ erstellt: Einstellungen kopiert, ohne gekoppeltes Telefon.</string>
     <string name="profile_rename_title">Profilname</string>
+    <string name="preclim_scene_dog">Mein Mensch ist bald zurück.</string>
+    <string name="preclim_scene_night">Gute Nacht.</string>
+    <string name="preclim_scene_warm">Innenraum wird temperiert</string>
+    <string name="preclim_scene_setpoint">Solltemperatur</string>
+    <string name="preclim_scene_threshold">Stopp unter %1$d %%</string>
+    <string name="preclim_scene_sleep">Display ausschalten</string>
+    <string name="preclim_scene_exit">Modus beenden?</string>
+    <string name="preclim_scene_dog_text">Die Klimaanlage läuft, eingestellt auf</string>
+    <string name="preclim_scene_dog_since">Klima an seit %1$s</string>
+    <string name="preclim_scene_unlock">Zum Beenden entriegeln</string>
+    <string name="preclim_scene_run_done">beendet</string>
+    <string name="preclim_scene_run_now">läuft</string>
+    <string name="preclim_scene_run_next">geplant</string>
 </resources>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Garde-voiture : changer la consigne pendant le programme. Maintenus, − et + répètent le pas. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_hvac_modern_card"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:text="@string/preclim_scene_setpoint"
+        android:textColor="@color/text_primary"
+        android:textSize="23sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/keeper_temp_minus"
+            android:layout_width="96dp"
+            android:layout_height="72dp"
+            android:background="@drawable/bg_dialog_tile"
+            android:contentDescription="@string/preclim_minus"
+            android:scaleType="center"
+            android:src="@drawable/ic_hvac_minus" />
+
+        <TextView
+            android:id="@+id/keeper_temp_value"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textColor="@color/text_primary"
+            android:textSize="46sp"
+            android:maxLines="1" />
+
+        <ImageView
+            android:id="@+id/keeper_temp_plus"
+            android:layout_width="96dp"
+            android:layout_height="72dp"
+            android:background="@drawable/bg_dialog_tile"
+            android:contentDescription="@string/preclim_plus"
+            android:scaleType="center"
+            android:src="@drawable/ic_hvac_plus" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_marginTop="22dp"
+        android:baselineAligned="false">
+
+        <TextView
+            android:id="@+id/keeper_temp_cancel"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_dialog_tile"
+            android:gravity="center"
+            android:text="@string/preclim_cancel"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/keeper_temp_ok"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_dialog_primary"
+            android:gravity="center"
+            android:text="@string/preclim_unlock_ok"
+            android:textColor="@color/hvac_on_accent"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:maxLines="1" />
+
+    </LinearLayout>
+
+</LinearLayout>

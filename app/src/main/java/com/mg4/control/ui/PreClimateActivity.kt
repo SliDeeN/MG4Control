@@ -1,11 +1,14 @@
 package com.mg4.control.ui
 
+import android.graphics.Color
+import android.graphics.Typeface
+import android.app.AlertDialog
+import android.widget.ProgressBar
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,13 +17,14 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.mg4.control.R
@@ -36,7 +40,7 @@ import com.mg4.control.service.DashcamRemote
 import com.mg4.control.service.OverlayKit
 import com.mg4.control.service.PreClimate
 import com.mg4.control.service.PreClimateScreen
-import com.mg4.control.ui.widget.PreClimateParticlesView
+import com.mg4.control.ui.widget.KeeperAirView
 import com.mg4.control.ui.widget.PreClimateRingView
 import com.mg4.control.util.FullScreen
 import com.mg4.control.util.PreClimateSettings
@@ -45,23 +49,22 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Pré-climatisation (issue #130) : l'écran de suivi, en PLEIN ÉCRAN (demande du 2026-10-23) et
- * TOUJOURS sombre — fond noir, animation bleue discrète. Quatre vues : le décompte avant
- * verrouillage, le suivi, le mode chien (un message pour les passants) et la fin. Il suit
- * [PreClimate] et n'agit que par lui ; [PreClimateScreen] l'ouvre et le ferme.
+ * Garde-voiture : l'écran pendant le programme, en plein écran et TOUJOURS sombre. Trois vues : le
+ * décompte, la scène (une photo par mode, refonte du 2026-11-29) et la fin. Il suit [PreClimate] et
+ * n'agit que par lui ; [PreClimateScreen] l'ouvre et le ferme.
  *
- * Plein écran immersif comme DiAuto-MG4 : les barres système (haut et rail de gauche) masquées par
- * les drapeaux d'origine ET le contrôleur d'encarts, remis à chaque retour du focus — un geste peut
- * les faire réapparaître un instant (« collant »).
- *
- * Portes verrouillées, il s'atténue au bout de quelques secondes selon le réglage (normal, atténué,
- * éteint) ; un toucher le rallume 10 s. Le mode chien ne s'atténue jamais : les passants doivent
- * pouvoir lire. « Masquer » (ou retour) le ferme sans arrêter le programme.
+ * Il s'atténue au bout de quelques secondes selon le réglage ; un toucher le rallume 10 s, et il ne
+ * s'atténue pas tant qu'une de ses fenêtres est ouverte. « Masquer » ne coupe pas le programme.
  */
 class PreClimateActivity : Activity() {
 
     private lateinit var v: Vues
     private val handler = Handler(Looper.getMainLooper())
+    private var sommeilManuel = false
+    private var dialogue: AlertDialog? = null
+    /** Contexte des fenêtres : celui de l'activité (sans son jeton, Android refuse la fenêtre), au thème de l'écran. */
+    private lateinit var contexteDialogue: Context
+    private var photoAffichee = 0
     private var eveilJusqua = 0L
     /** Voile posé : (atténuer, mode) — repeint seulement quand l'un change. */
     private var attenue: Pair<Boolean, PreClimateScreenMode>? = null
@@ -77,7 +80,11 @@ class PreClimateActivity : Activity() {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
         }
         val sombre = ContextThemeWrapper(c.themed.createConfigurationContext(nuit), R.style.Theme_MG4Control)
-        v = Vues(LayoutInflater.from(sombre).inflate(R.layout.activity_preclim, null), c.localized)
+        val racine = LayoutInflater.from(sombre).inflate(R.layout.activity_preclim, null)
+        contexteDialogue = ContextThemeWrapper(this, R.style.Theme_MG4Control).apply {
+            applyOverrideConfiguration(Configuration(sombre.resources.configuration))
+        }
+        v = Vues(racine, c.localized)
         brancher()
         setContentView(v.racine)
         OverlayKit.tenirDansLaFenetre(v.racine, (MARGE_DP * c.mesures.density).roundToInt(), "Pré-climatisation (suivi)",
@@ -141,6 +148,7 @@ class PreClimateActivity : Activity() {
     }
 
     override fun onDestroy() {
+        dialogue?.dismiss()
         handler.removeCallbacksAndMessages(null)
         PreClimateScreen.detacher(this)
         super.onDestroy()
@@ -161,7 +169,6 @@ class PreClimateActivity : Activity() {
         val themed: Context = racine.context
         val locale: Locale = loc.resources.configuration.locales[0]
         val voile: View = racine.findViewById(R.id.preclim_dim)
-        val particules: PreClimateParticlesView = racine.findViewById(R.id.preclim_particles)
         val decompte: View = racine.findViewById(R.id.preclim_cd)
         val cdAnneau: PreClimateRingView = racine.findViewById(R.id.preclim_cd_ring)
         val cdChiffre: TextView = racine.findViewById(R.id.preclim_cd_number)
@@ -171,39 +178,30 @@ class PreClimateActivity : Activity() {
         val cdTitre: TextView = racine.findViewById(R.id.preclim_cd_title)
         val cdTexte: TextView = racine.findViewById(R.id.preclim_cd_text)
         val cdAnnuler: TextView = racine.findViewById(R.id.preclim_cd_cancel)
-        val suivi: View = racine.findViewById(R.id.preclim_live)
-        val titre: TextView = racine.findViewById(R.id.preclim_live_title)
-        val verrou: TextView = racine.findViewById(R.id.preclim_lock_chip)
-        val anneau: PreClimateRingView = racine.findViewById(R.id.preclim_ring)
-        val anneauTitre: TextView = racine.findViewById(R.id.preclim_ring_label)
-        val anneauGrand: TextView = racine.findViewById(R.id.preclim_ring_big)
-        val anneauSous: TextView = racine.findViewById(R.id.preclim_ring_sub)
-        val etat: TextView = racine.findViewById(R.id.preclim_state_chip)
-        val clim: TextView = racine.findViewById(R.id.preclim_clim)
-        val lignes: LinearLayout = racine.findViewById(R.id.preclim_lines)
-        val dehors: TextView = racine.findViewById(R.id.preclim_outside)
-        val batterie: TextView = racine.findViewById(R.id.preclim_battery)
-        val puissance: TextView = racine.findViewById(R.id.preclim_power)
-        val masquer: TextView = racine.findViewById(R.id.preclim_hide)
-        val arreter: TextView = racine.findViewById(R.id.preclim_stop)
-        val chien: View = racine.findViewById(R.id.preclim_dog)
-        val chienAnneau: PreClimateRingView = racine.findViewById(R.id.preclim_dog_ring)
-        val chienPatte: ImageView = racine.findViewById(R.id.preclim_dog_paw)
-        val chienTemp: TextView = racine.findViewById(R.id.preclim_dog_temp)
-        val chienDehors: TextView = racine.findViewById(R.id.preclim_dog_outside)
-        val chienEtat: TextView = racine.findViewById(R.id.preclim_dog_status)
-        val chienMasquer: TextView = racine.findViewById(R.id.preclim_dog_hide)
-        val chienArreter: TextView = racine.findViewById(R.id.preclim_dog_stop)
-        val surv: View = racine.findViewById(R.id.preclim_surv)
-        val survCadre: View = racine.findViewById(R.id.preclim_surv_frame)
-        val survIcone: ImageView = racine.findViewById(R.id.preclim_surv_icon)
-        val survTitre: TextView = racine.findViewById(R.id.preclim_surv_title)
-        val survTexte: TextView = racine.findViewById(R.id.preclim_surv_text)
-        val survEcall: TextView = racine.findViewById(R.id.preclim_surv_ecall)
-        val survEtat: TextView = racine.findViewById(R.id.preclim_surv_status)
-        val survRec: TextView = racine.findViewById(R.id.preclim_surv_rec)
-        val survMasquer: TextView = racine.findViewById(R.id.preclim_surv_hide)
-        val survArreter: TextView = racine.findViewById(R.id.preclim_surv_stop)
+        val cycles: View = racine.findViewById(R.id.keeper_cycles)
+        val scene: View = racine.findViewById(R.id.keeper_scene)
+        val fondPhoto: View = racine.findViewById(R.id.keeper_backdrop)
+        val cadreRouge: View = racine.findViewById(R.id.keeper_red_frame)
+        val dehors: TextView = racine.findViewById(R.id.keeper_outside)
+        val consigne: TextView = racine.findViewById(R.id.keeper_unlock)
+        val air: KeeperAirView = racine.findViewById(R.id.keeper_air)
+        val voilePhoto: View = racine.findViewById(R.id.keeper_shade)
+        val photo: ImageView = racine.findViewById(R.id.keeper_photo)
+        val mode: TextView = racine.findViewById(R.id.keeper_mode)
+        val telemetry: TextView = racine.findViewById(R.id.keeper_telemetry)
+        val title: TextView = racine.findViewById(R.id.keeper_title)
+        val message: TextView = racine.findViewById(R.id.keeper_message)
+        val thermostat: View = racine.findViewById(R.id.keeper_thermostat)
+        val degrees: TextView = racine.findViewById(R.id.keeper_degrees)
+        val setpoint: TextView = racine.findViewById(R.id.keeper_setpoint)
+        val progress: ProgressBar = racine.findViewById(R.id.keeper_progress)
+        val status: TextView = racine.findViewById(R.id.keeper_status)
+        val lock: TextView = racine.findViewById(R.id.keeper_lock)
+        val threshold: TextView = racine.findViewById(R.id.keeper_threshold)
+        val action: TextView = racine.findViewById(R.id.keeper_action)
+        val hide: TextView = racine.findViewById(R.id.keeper_hide)
+        val stop: TextView = racine.findViewById(R.id.keeper_stop)
+        val rec: TextView = racine.findViewById(R.id.keeper_rec)
         val fin: View = racine.findViewById(R.id.preclim_end)
         val finIcone: TextView = racine.findViewById(R.id.preclim_end_icon)
         val finTitre: TextView = racine.findViewById(R.id.preclim_end_title)
@@ -211,8 +209,6 @@ class PreClimateActivity : Activity() {
         val finFermer: TextView = racine.findViewById(R.id.preclim_end_close)
 
         val accent = themed.getColor(R.color.dash_accent)
-        val accentDoux = themed.getColor(R.color.dash_accent_dim)
-        val chaud = themed.getColor(R.color.preclim_heat)
         val vert = themed.getColor(R.color.dash_eco)
         val alerte = themed.getColor(R.color.dash_warn)
         val alerteDoux = themed.getColor(R.color.dash_warn_dim)
@@ -221,9 +217,18 @@ class PreClimateActivity : Activity() {
         val bouton = themed.getColor(R.color.dash_btn)
         val bordure = themed.getColor(R.color.dash_border)
         val texte = themed.getColor(R.color.text_primary)
-        val texte2 = themed.getColor(R.color.text_secondary)
         val texteBas = themed.getColor(R.color.dash_text_lo)
+        val chaud = themed.getColor(R.color.keeper_heat)
+        val froid = themed.getColor(R.color.keeper_cool)
+        val encre = themed.getColor(R.color.keeper_ink)
         fun dp(x: Float) = OverlayKit.dp(themed, x)
+        val camera = pictogramme(R.drawable.ic_preclim_cctv, danger, CAMERA_DP)
+        val attention = pictogramme(R.drawable.ic_dialog_warning, alerte, 22f)
+
+        private fun pictogramme(id: Int, couleur: Int, cote: Float) = themed.getDrawable(id)?.mutate()?.apply {
+            setTint(couleur)
+            setBounds(0, 0, dp(cote), dp(cote))
+        }
 
         fun s(id: Int, vararg args: Any): String = if (args.isEmpty()) loc.getString(id) else loc.getString(id, *args)
     }
@@ -232,27 +237,84 @@ class PreClimateActivity : Activity() {
         v.racine.setOnClickListener { eveiller() }
         v.voile.setOnClickListener { eveiller() }
         v.cdAnnuler.setOnClickListener { PreClimate.annuler() }
-        v.masquer.setOnClickListener { PreClimateScreen.fermer("Masquer") }
-        v.arreter.setOnClickListener { PreClimate.arreter() }
-        v.chienMasquer.setOnClickListener { PreClimateScreen.fermer("Masquer (mode chien)") }
-        v.chienArreter.setOnClickListener { PreClimate.arreter() }
-        v.survMasquer.setOnClickListener { PreClimateScreen.fermer("Masquer (surveillance)") }
-        v.survArreter.setOnClickListener { PreClimate.arreter() }
+        v.cycles.setOnClickListener { PreClimate.etat?.let { montrerCycles(it) } }
+        v.hide.setOnClickListener { PreClimateScreen.fermer("Masquer") }
+        v.stop.setOnClickListener {
+            val session = PreClimate.etat?.startMs ?: return@setOnClickListener
+            montrer { AppDialog.confirmer(contexteDialogue, v.s(R.string.preclim_scene_exit), ton = AppDialog.Ton.DANGER,
+                oui = v.s(R.string.preclim_stop), non = v.s(R.string.preclim_cancel),
+                onOui = { if (PreClimate.etat?.startMs == session) PreClimate.arreter() }) }
+        }
+        v.action.setOnClickListener {
+            val e = PreClimate.etat ?: return@setOnClickListener
+            if (e.req.camping == null) choisirConsigne(e) else {
+                sommeilManuel = true
+                attenuer(true, PreClimateScreenMode.OFF)
+            }
+        }
+        // Surveillance (issue #180) : cadre rouge FIXE sur tout l'écran.
+        OverlayKit.fond(v.cadreRouge, Color.TRANSPARENT, v.danger, v.dp(8f))
         v.finFermer.setOnClickListener {
             PreClimate.oublierFin()
             PreClimateScreen.fermer("Fermer")
         }
-        listOf(v.arreter, v.chienArreter, v.survArreter).forEach { OverlayKit.fond(it, v.dangerDoux, v.danger, v.dp(1f), v.dp(12f).toFloat()) }
-        // Surveillance (issue #180) : cadre rouge FIXE sur tout l'écran, pictogramme et titre en rouge.
-        OverlayKit.fond(v.survCadre, Color.TRANSPARENT, v.danger, v.dp(8f))
-        v.survIcone.imageTintList = ColorStateList.valueOf(v.danger)
-        v.survTitre.setTextColor(v.danger)
         OverlayKit.fond(v.cdAvertChien, v.alerteDoux, v.alerte, v.dp(1f), v.dp(12f).toFloat())
         v.cdAvertChien.compoundDrawableTintList = ColorStateList.valueOf(v.alerte)
     }
 
+    /** Une fenêtre à la fois ; tant qu'elle est ouverte l'écran reste éclairé, puis encore [EVEIL_MS]. */
+    private fun montrer(ouvrir: () -> AlertDialog) {
+        dialogue?.dismiss()
+        dialogue = ouvrir().apply {
+            window?.let { FullScreen.apply(it, true) }
+            setOnDismissListener { eveilJusqua = SystemClock.elapsedRealtime() + EVEIL_MS }
+        }
+    }
+
+    /** Les cycles et leur état : terminé, en cours ou à venir. */
+    private fun montrerCycles(e: PreClimate.Etat) {
+        val (courant, enMarche) = when (val step = e.step) {
+            is PreClimatePlan.Step.Waiting -> step.index to false
+            is PreClimatePlan.Step.Running -> step.index to true
+            else -> 0 to false
+        }
+        val lignes = e.wallTimes.mapIndexed { i, (debut, fin) ->
+            val (puce, etat) = when {
+                i < courant -> "✓" to R.string.preclim_scene_run_done
+                i == courant && enMarche -> "●" to R.string.preclim_scene_run_now
+                else -> "○" to R.string.preclim_scene_run_next
+            }
+            "$puce  " + v.s(R.string.preclim_run_line, i + 1, heure(debut), heure(fin)) + " · " + v.s(etat)
+        }
+        montrer { AppDialog.confirmer(contexteDialogue, v.s(R.string.preclim_runs), lignes.joinToString("\n\n"),
+            icone = R.drawable.ic_dialog_list, oui = v.s(R.string.preclim_unlock_ok)) }
+    }
+
+    private fun choisirConsigne(e: PreClimate.Etat) {
+        val vue = LayoutInflater.from(contexteDialogue).inflate(R.layout.dialog_keeper_temp, null)
+        val valeur = vue.findViewById<TextView>(R.id.keeper_temp_value)
+        var temp = e.req.tempC
+        fun regler(t: Int) {
+            temp = t.coerceIn(e.temperatureRange)
+            valeur.text = v.s(R.string.preclim_value_celsius, temp)
+        }
+        regler(temp)
+        AppDialog.repeter(vue.findViewById(R.id.keeper_temp_minus)) { regler(temp - 1) }
+        AppDialog.repeter(vue.findViewById(R.id.keeper_temp_plus)) { regler(temp + 1) }
+        vue.findViewById<View>(R.id.keeper_temp_cancel).setOnClickListener { dialogue?.dismiss() }
+        vue.findViewById<View>(R.id.keeper_temp_ok).setOnClickListener {
+            dialogue?.dismiss()
+            PreClimate.changerConsigne(e.startMs, temp) {
+                if (!isFinishing && !isDestroyed)
+                    Toast.makeText(this, v.s(R.string.preclim_clim_unreachable), Toast.LENGTH_SHORT).show()
+            }
+        }
+        montrer { AppDialog.afficher(contexteDialogue, vue, LARGEUR_CONSIGNE_DP) }
+    }
+
     /** Un toucher : l'écran se rallume pour [EVEIL_MS]. */
     fun eveiller() {
+        sommeilManuel = false
         eveilJusqua = SystemClock.elapsedRealtime() + EVEIL_MS
         attenuer(false, attenue?.second ?: PreClimateSettings.screenMode(v.loc))
     }
@@ -282,6 +344,7 @@ class PreClimateActivity : Activity() {
         }
         v.voile.visibility = if (voile > 0f) View.VISIBLE else View.GONE
         v.voile.alpha = voile
+        if (voile > 0f) v.air.actif = false
         window.attributes = window.attributes.apply {
             screenBrightness = if (voile > 0f) LUMINOSITE_MIN else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
@@ -294,50 +357,46 @@ class PreClimateActivity : Activity() {
         val maintenant = SystemClock.elapsedRealtime()
         val chien = e.req.dog && e.phase == PreClimate.Phase.ACTIVE
         val surv = e.req.surveillance && e.phase == PreClimate.Phase.ACTIVE
-        // Mode camping (2026-11-24) : l'écran d'avertissement, sauf « Suivi » (l'écran de suivi).
-        val camp = e.req.camping != null && e.phase == PreClimate.Phase.ACTIVE
-        val campAvert = camp && e.req.camping?.screen != CampingScreen.FOLLOW
+        val actif = e.phase == PreClimate.Phase.ACTIVE
+        val camp = e.req.camping != null
         v.decompte.visibility = if (e.phase == PreClimate.Phase.COUNTDOWN) View.VISIBLE else View.GONE
-        v.suivi.visibility = if (e.phase == PreClimate.Phase.ACTIVE && !chien && !surv && !campAvert) View.VISIBLE else View.GONE
-        v.chien.visibility = if (chien) View.VISIBLE else View.GONE
-        v.surv.visibility = if (surv || campAvert) View.VISIBLE else View.GONE
+        v.scene.visibility = if (actif) View.VISIBLE else View.GONE
+        v.fondPhoto.visibility = v.scene.visibility
+        if (!actif) v.cadreRouge.visibility = View.GONE
         v.fin.visibility = if (e.phase == PreClimate.Phase.ENDED) View.VISIBLE else View.GONE
-        when {
-            e.phase == PreClimate.Phase.COUNTDOWN -> peindreDecompte(e, maintenant)
-            campAvert -> peindreCamping(e)
-            surv -> peindreSurveillance(e)
-            chien -> peindreChien(e, maintenant)
-            e.phase == PreClimate.Phase.ACTIVE -> peindreSuivi(e, maintenant)
-            else -> peindreFin(e)
+        when (e.phase) {
+            PreClimate.Phase.COUNTDOWN -> peindreDecompte(e, maintenant)
+            PreClimate.Phase.ACTIVE -> peindreScene(e, maintenant)
+            PreClimate.Phase.ENDED -> {
+                sommeilManuel = false
+                dialogue?.dismiss()
+                peindreFin(e)
+            }
         }
-        // Le mode chien ne s'atténue jamais : les passants doivent pouvoir lire. La surveillance non
-        // plus, sauf si le réglage « Appliquer aussi à la surveillance » le demande (2026-11-13). Le
-        // camping suit son propre choix d'écran.
-        attenuer(e.phase == PreClimate.Phase.ACTIVE && maintenant > eveilJusqua &&
+        if (sommeilManuel && actif && camp) attenuer(true, PreClimateScreenMode.OFF)
+        else attenuer(actif && maintenant > eveilJusqua && dialogue?.isShowing != true &&
             (camp || PreClimateScreenMode.mayDim(chien, surv, PreClimateSettings.survFollowsScreen(v.loc))),
             if (camp) modeEcran(e) else PreClimateSettings.screenMode(v.loc))
-        peindreParticules(e)
+        peindreAir(e)
     }
 
     /**
-     * Particules sur tout l'écran tant que la clim tourne (2026-10-23) ; arrêtées sous le voile,
-     * où on ne les verrait plus, et pendant l'attente, où rien ne chauffe ni ne refroidit.
+     * L'air de la clim : particules orange qui montent si elle chauffe, bleues qui descendent si elle
+     * refroidit, d'après la consigne et l'extérieur (l'habitacle n'est pas lisible). La consigne prend
+     * leur couleur. Rien sous le voile, où on ne les verrait pas.
      */
-    private fun peindreParticules(e: PreClimate.Etat) {
-        // Ni sur la surveillance, ni sur l'avertissement du camping : seulement l'écran de suivi.
-        val avertCamping = e.req.camping?.let { it.screen != CampingScreen.FOLLOW } == true
-        val enMarche = e.phase == PreClimate.Phase.ACTIVE && e.step is PreClimatePlan.Step.Running && !e.req.surveillance &&
-            !avertCamping && v.voile.visibility != View.VISIBLE
-        v.particules.tendance = PreClimatePlan.trend(e.req.tempC, e.outsideC)
-        v.particules.intensite = PreClimatePlan.intensity(e.req.tempC, e.outsideC)
-        v.particules.visibility = if (enMarche) View.VISIBLE else View.GONE
-        v.particules.actif = enMarche
+    private fun peindreAir(e: PreClimate.Etat) {
+        val air = e.phase == PreClimate.Phase.ACTIVE && PreClimatePlan.showsAir(e.req, e.step)
+        val tendance = PreClimatePlan.trend(e.req.tempC, e.outsideC)
+        v.air.tendance = tendance
+        v.air.intensite = PreClimatePlan.intensity(e.req.tempC, e.outsideC)
+        v.air.actif = air && v.voile.visibility != View.VISIBLE
+        v.degrees.setTextColor(when {
+            !air -> v.encre
+            tendance == PreClimateTrend.HEATING -> v.chaud
+            else -> v.froid
+        })
     }
-
-    /** Couleur des particules, reprise par l'anneau et la température : orange si la clim chauffe, sinon bleu. */
-    private fun couleurClim(e: PreClimate.Etat): Int =
-        if (e.step is PreClimatePlan.Step.Running &&
-            PreClimatePlan.trend(e.req.tempC, e.outsideC) == PreClimateTrend.HEATING) v.chaud else v.accent
 
     private fun peindreDecompte(e: PreClimate.Etat, maintenant: Long) {
         if (e.waitReady) { peindreAttenteReady(e); return }
@@ -350,7 +409,6 @@ class PreClimateActivity : Activity() {
         v.cdUnite.text = v.s(if (camp) R.string.preclim_cd_unit_camp else R.string.preclim_cd_unit)
         v.cdTitre.text = v.s(if (camp) R.string.preclim_cd_camp_title else R.string.preclim_cd_title)
         v.cdTexte.text = v.s(if (camp) R.string.preclim_cd_camp_text else R.string.preclim_cd_text)
-        v.cdAnneau.anim = PreClimateRingView.Anim.AUCUNE
         v.cdAnneau.fraction = reste.toFloat() / (e.lockAtMs - e.startMs).coerceAtLeast(1L)
         val clim = resumeDemande(e)
         v.cdClim.text = when {
@@ -374,116 +432,150 @@ class PreClimateActivity : Activity() {
         v.cdUnite.text = v.s(R.string.preclim_cd_camp_ready_unit)
         v.cdTitre.text = v.s(R.string.preclim_cd_camp_ready_title)
         v.cdTexte.text = v.s(R.string.preclim_cd_camp_ready_text)
-        v.cdAnneau.anim = PreClimateRingView.Anim.AUCUNE
         v.cdAnneau.fraction = 1f
         v.cdClim.text = v.s(R.string.preclim_cd_camp, resumeDemande(e))
         v.cdAvertChien.visibility = View.GONE
     }
 
-    private fun peindreSuivi(e: PreClimate.Etat, maintenant: Long) {
-        v.titre.text = if (e.req.camping != null) v.s(R.string.preclim_camp) + " · " + heure(PreClimate.minuteDuJour().toInt())
-            else v.s(R.string.preclim_live_title, heure(PreClimate.minuteDuJour().toInt()))
-        peindreVerrou(e)
+    private fun peindreScene(e: PreClimate.Etat, maintenant: Long) {
+        val camp = e.req.camping
+        val surveillance = e.req.surveillance
+        val avertissement = camp?.takeUnless { it.screen == CampingScreen.FOLLOW }
+        val camera = surveillance || avertissement?.msgCamera == true
+        val ecall = avertissement?.msgEcall == true
+        val (image, mode) = when {
+            camp != null -> R.drawable.keeper_camp to R.string.preclim_camp
+            surveillance -> R.drawable.keeper_watch to R.string.preclim_surv
+            e.req.dog -> R.drawable.keeper_dog to R.string.preclim_dog
+            else -> R.drawable.keeper_warm to R.string.preclim_title
+        }
+        if (photoAffichee != image) {
+            v.photo.setImageResource(image)
+            photoAffichee = image
+            // Surveillance : photo vers la droite, pour dégager le grand titre ; le voile suit et cache le bord.
+            val decalage = if (surveillance) v.dp(DECALAGE_SURV_DP).toFloat() else 0f
+            v.photo.translationX = decalage
+            v.voilePhoto.translationX = decalage
+        }
+        v.mode.text = v.s(mode)
+        v.telemetry.text = listOfNotNull(v.s(R.string.preclim_battery, batterie(e)),
+            // Consommation (issue #210) : absente tant que la mesure est illisible.
+            e.powerW?.let { v.s(R.string.preclim_power, watts(it)) },
+            heure(PreClimate.minuteDuJour().toInt())).joinToString("  ·  ")
+        // Surveillance et avertissement du camping : cadre et titre rouges, pour dissuader de loin.
+        v.cadreRouge.visibility = if (camera || ecall) View.VISIBLE else View.GONE
+        peindreTitre(v.s(when {
+            surveillance -> R.string.preclim_surv_screen_title
+            camera -> R.string.preclim_camp_msg_cam
+            ecall -> R.string.preclim_camp_msg_ecall
+            camp != null -> R.string.preclim_scene_night
+            e.req.dog -> R.string.preclim_scene_dog
+            else -> R.string.preclim_scene_warm
+        }), rouge = camera || ecall, icone = camera, taille = if (surveillance) 44f else if (ecall && !camera) 58f else 40f)
         val step = e.step
-        v.anneau.fraction = step?.let { PreClimatePlan.fraction(it, maintenant) } ?: 0f
-        v.anneau.couleur = couleurClim(e)
-        val aUneHeure = e.req.mode == PreClimateMode.AT_TIME
-        // Durée illimitée (camping) : le temps écoulé, anneau plein, tant que les portes restent verrouillées.
-        if (step is PreClimatePlan.Step.Running && !aUneHeure && PreClimatePlan.isUnlimited(e.cycles[step.index])) {
-            v.anneau.anim = PreClimateRingView.Anim.ONDES
-            v.anneau.fraction = 1f
-            v.anneauTitre.text = v.s(R.string.preclim_unlimited_label)
-            v.anneauGrand.text = duree(((maintenant - step.fromMs) / 60_000L).toInt())
-            v.anneauSous.text = v.s(R.string.preclim_unlimited_sub)
-            pastille(v.etat, v.s(R.string.preclim_state_run), v.accentDoux, v.accent)
-        } else when (step) {
-            is PreClimatePlan.Step.Waiting -> {
-                v.anneau.anim = PreClimateRingView.Anim.ORBITE
-                v.anneauTitre.text = v.s(R.string.preclim_wait_label)
-                v.anneauGrand.text = duree(minutesRestantes(step.untilMs, maintenant))
-                v.anneauSous.text = v.s(R.string.preclim_at_time, heure(e.wallTimes.getOrNull(step.index)?.first ?: 0))
-                pastille(v.etat, v.s(R.string.preclim_state_wait), v.bouton, v.texte2)
+        v.message.text = when {
+            surveillance -> grand(v.s(R.string.preclim_surv_screen_text)).append("\n" + v.s(R.string.preclim_surv_off_title))
+            camera -> grand(v.s(R.string.preclim_surv_screen_text)).apply {
+                if (ecall) append("\n").append(v.s(R.string.preclim_camp_msg_ecall), StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            is PreClimatePlan.Step.Running -> {
-                v.anneau.anim = PreClimateRingView.Anim.ONDES
-                v.anneauTitre.text = if (aUneHeure) v.s(R.string.preclim_cycle, step.index + 1, e.cycles.size)
-                    else v.s(R.string.preclim_remaining)
-                v.anneauGrand.text = duree(minutesRestantes(step.untilMs, maintenant))
-                v.anneauSous.text = if (aUneHeure) v.s(R.string.preclim_until, heure(e.wallTimes.getOrNull(step.index)?.second ?: 0))
-                    else v.s(R.string.preclim_stop_at, heure((e.startWallMinute + e.req.maxMin).roundToInt()))
-                pastille(v.etat, v.s(R.string.preclim_state_run), v.accentDoux, v.accent)
-            }
-            else -> {
-                v.anneau.anim = PreClimateRingView.Anim.AUCUNE
-                v.anneauTitre.text = ""
-                v.anneauGrand.text = "–"
-                v.anneauSous.text = ""
-            }
+            e.req.dog -> grand(v.s(R.string.preclim_dog_title)).append("\n" + v.s(R.string.preclim_scene_dog_text))
+            step is PreClimatePlan.Step.Waiting -> v.s(R.string.preclim_state_wait)
+            else -> v.s(R.string.preclim_state_run) + " · " + resumeVentilation(e)
         }
-        v.clim.text = SpannableStringBuilder(resumeDemande(e)).apply {
-            // La consigne prend la couleur des particules.
-            val temp = v.s(R.string.preclim_value_celsius, e.req.tempC)
-            val i = indexOf(temp)
-            if (i >= 0) setSpan(ForegroundColorSpan(couleurClim(e)), i, i + temp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        lignes(e, step)
+        v.thermostat.visibility = if (surveillance) View.GONE else View.VISIBLE
+        v.degrees.text = v.s(R.string.preclim_value_celsius, e.req.tempC)
+        v.degrees.setTextSize(TypedValue.COMPLEX_UNIT_SP, when { e.req.dog -> 88f; camera && ecall -> 52f; else -> 64f })
+        // Mode chien (2026-11-29, sa demande) : seule la consigne est près du grand chiffre. L'extérieur, en
+        // petit sur la ligne du bas, ne doit pas pouvoir être pris pour la température de l'habitacle.
+        v.setpoint.text = v.s(R.string.preclim_scene_setpoint)
+        v.setpoint.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (e.req.dog) 22f else 18f)
+        v.setpoint.setTypeface(null, if (e.req.dog) Typeface.BOLD else Typeface.NORMAL)
+        v.dehors.visibility = if (e.req.dog) View.GONE else View.VISIBLE
         v.dehors.text = v.s(R.string.preclim_outside, temperatureDehors(e))
-        v.batterie.text = v.s(R.string.preclim_battery, batterie(e))
-        // Consommation (issue #210) : absente tant que la mesure est illisible.
-        v.puissance.text = e.powerW?.let { v.s(R.string.preclim_power, watts(it)) }.orEmpty()
-        v.puissance.visibility = if (e.powerW != null) View.VISIBLE else View.GONE
+        v.cycles.visibility = if (e.req.mode == PreClimateMode.AT_TIME) View.VISIBLE else View.GONE
+        v.action.visibility = if (surveillance) View.GONE else View.VISIBLE
+        v.action.text = v.s(if (camp != null) R.string.preclim_scene_sleep else R.string.preclim_temp)
+        v.threshold.text = v.s(R.string.preclim_scene_threshold, e.minSoc)
+        peindreVerrou(e)
+        val chronometre = camp == null && !surveillance && !e.req.dog && step != null
+        v.progress.visibility = if (chronometre) View.VISIBLE else View.GONE
+        if (chronometre && step != null) v.progress.progress = (1000 * PreClimatePlan.fraction(step, maintenant)).roundToInt()
+        v.status.text = SpannableStringBuilder(etatDuProgramme(e, maintenant)).apply {
+            if (e.req.dog && e.outsideC != null) append("\n" + v.s(R.string.preclim_dog_outside, temperatureDehors(e)),
+                RelativeSizeSpan(0.8f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        if (surveillance || camp != null) peindreRec() else v.rec.visibility = View.GONE
     }
 
-    /**
-     * Mode chien : le message pour les passants, la température réglée en grand, et de quoi
-     * arrêter pour le conducteur. Les ondes tournent autour de la patte tant que la clim marche.
-     */
-    private fun peindreChien(e: PreClimate.Etat, maintenant: Long) {
-        val enMarche = e.step is PreClimatePlan.Step.Running
-        v.chienAnneau.anim = if (enMarche) PreClimateRingView.Anim.ONDES else PreClimateRingView.Anim.ORBITE
-        v.chienAnneau.fraction = e.step?.let { PreClimatePlan.fraction(it, maintenant) } ?: 0f
-        val couleur = couleurClim(e)
-        v.chienAnneau.couleur = couleur
-        v.chienPatte.imageTintList = ColorStateList.valueOf(couleur)
-        v.chienTemp.setTextColor(couleur)
-        v.chienTemp.text = v.s(R.string.preclim_value_celsius, e.req.tempC)
-        v.chienDehors.text = v.s(R.string.preclim_dog_outside, temperatureDehors(e))
-        v.chienEtat.text = v.s(R.string.preclim_dog_status, heure(e.startWallMinute.toInt()), batterieEtPuissance(e))
+    /** La phrase destinée aux passants : plus grande que le reste du texte. */
+    private fun grand(texte: String) = SpannableStringBuilder().append(texte, RelativeSizeSpan(1.25f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+    private fun peindreTitre(texte: String, rouge: Boolean, icone: Boolean, taille: Float) {
+        v.title.text = texte
+        v.title.setTextColor(if (rouge) v.danger else v.encre)
+        v.title.setTypeface(null, if (rouge) Typeface.BOLD else Typeface.NORMAL)
+        v.title.setCompoundDrawablesRelative(if (icone) v.camera else null, null, null, null)
+        // Sur une ligne si un léger rétrécissement suffit (« KAMERAÜBERWACHUNG » en Très grand était coupé).
+        v.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, taille)
+        val place = v.dp(LARGEUR_TEXTE_DP) - (if (icone) v.dp(CAMERA_DP) + v.title.compoundDrawablePadding else 0) - 1
+        val reduction = 0.97f * place / v.title.paint.measureText(texte)
+        if (reduction < 1f) v.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, taille * reduction.coerceAtLeast(REDUCTION_MIN))
     }
 
-    /**
-     * Mode camping (2026-11-24) : l'écran de la surveillance, avec les messages choisis — « Surveillance
-     * vidéo active » (titre et texte de la surveillance), « eCall actif », en grand s'il est seul —, la
-     * pastille REC si la vidéo tourne. Sans limite, READY ou non (issue #194) : tant que les portes
-     * restent verrouillées.
-     */
-    private fun peindreCamping(e: PreClimate.Etat) {
-        val c = e.req.camping ?: return
-        // Message caméra dès qu'il est choisi (2026-11-25) : une dashcam non pilotée par MG4Control peut
-        // filmer seule en READY. La pastille REC, elle, ne suit que notre vidéo. Sans message, la tente.
-        val camera = c.msgCamera
-        v.survIcone.setImageResource(if (camera) R.drawable.ic_preclim_cctv else R.drawable.ic_preclim_tent)
-        v.survTitre.visibility = if (camera) View.VISIBLE else View.GONE
-        v.survTexte.visibility = if (camera) View.VISIBLE else View.GONE
-        v.survEcall.visibility = if (c.msgEcall) View.VISIBLE else View.GONE
-        val seul = c.msgEcall && !camera
-        v.survEcall.text = v.s(R.string.preclim_camp_msg_ecall)
-        v.survEcall.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (seul) 58f else 28f)
-        v.survEcall.setTextColor(if (seul) v.danger else v.texte)
-        v.survEtat.text = v.s(R.string.preclim_camp_status, heure(e.startWallMinute.toInt()), batterieEtPuissance(e))
-        peindreRec()
+    /** La ligne sous la température : où en est le programme, et quand il finit. */
+    private fun etatDuProgramme(e: PreClimate.Etat, maintenant: Long): String {
+        val depart = heure(e.startWallMinute.toInt())
+        val step = e.step
+        val aUneHeure = e.req.mode == PreClimateMode.AT_TIME
+        return when (step) {
+            is PreClimatePlan.Step.Waiting -> listOf(v.s(R.string.preclim_cycle, step.index + 1, e.cycles.size),
+                v.s(R.string.preclim_wait_label) + " " + duree(minutesRestantes(step.untilMs, maintenant)),
+                v.s(R.string.preclim_at_time, heure(e.wallTimes.getOrNull(step.index)?.first ?: 0)))
+            is PreClimatePlan.Step.Running -> {
+                val reste = v.s(R.string.preclim_remaining) + " " + duree(minutesRestantes(step.untilMs, maintenant))
+                val arret = v.s(R.string.preclim_stop_at, heure((e.startWallMinute + e.req.maxMin).roundToInt()))
+                when {
+                    e.req.camping != null -> listOf(
+                        v.s(R.string.preclim_unlimited_label) + " " + duree(((maintenant - step.fromMs) / 60_000L).toInt()),
+                        v.s(R.string.preclim_unlimited_line))
+                    aUneHeure -> listOf(v.s(R.string.preclim_cycle, step.index + 1, e.cycles.size), reste,
+                        v.s(R.string.preclim_until, heure(e.wallTimes.getOrNull(step.index)?.second ?: 0)))
+                    e.req.dog -> listOf(v.s(R.string.preclim_scene_dog_since, depart), reste)
+                    else -> listOf(v.s(R.string.preclim_started_at, depart), reste, arret)
+                }
+            }
+            else -> listOf(v.s(R.string.preclim_started_at, depart))
+        }.joinToString(" · ")
     }
 
-    /** Surveillance (issue #180) : l'avertissement est fixe ; la ligne d'état et « REC » changent. */
-    private fun peindreSurveillance(e: PreClimate.Etat) {
-        // Les vues partagées avec le camping reprennent leur état de la surveillance.
-        v.survIcone.setImageResource(R.drawable.ic_preclim_cctv)
-        v.survTitre.visibility = View.VISIBLE
-        v.survTexte.visibility = View.VISIBLE
-        v.survEcall.visibility = View.GONE
-        v.survEtat.text = v.s(R.string.preclim_surv_status, heure(e.startWallMinute.toInt()), batterieEtPuissance(e),
-            heure((e.startWallMinute + e.req.maxMin).roundToInt()))
-        peindreRec()
+    private fun peindreVerrou(e: PreClimate.Etat) {
+        val echec = e.lock == PreClimate.LockState.FAILED
+        v.lock.text = when (e.lock) {
+            PreClimate.LockState.NONE -> ""
+            PreClimate.LockState.PENDING -> v.s(R.string.preclim_lock_pending)
+            PreClimate.LockState.LOCKED -> v.s(R.string.preclim_lock_ok)
+            PreClimate.LockState.FAILED -> v.s(R.string.preclim_lock_failed)
+        }
+        v.lock.visibility = if (e.lock == PreClimate.LockState.NONE) View.GONE else View.VISIBLE
+        v.lock.setTextColor(if (echec) v.alerte else v.encre)
+        v.lock.setCompoundDrawablesRelative(if (echec) v.attention else null, null, null, null)
+        if (echec) {
+            OverlayKit.fond(v.lock, v.alerteDoux, v.alerte, v.dp(1f), v.dp(22f).toFloat())
+            v.lock.setPadding(v.dp(12f), v.dp(6f), v.dp(14f), v.dp(6f))
+        } else {
+            v.lock.background = null
+            v.lock.setPadding(0, 0, 0, 0)
+        }
+        // Portes non verrouillées : le retour n'est pas guetté, déverrouiller n'arrêterait rien.
+        v.consigne.visibility = if (echec || e.lock == PreClimate.LockState.NONE) View.GONE else View.VISIBLE
+        v.consigne.text = v.s(if (e.req.surveillance || e.req.camping != null) R.string.preclim_scene_unlock else R.string.preclim_hint)
+    }
+
+    /** « Ventilation 4 · A/C », ou « Ventilation AUTO » en camping. */
+    private fun resumeVentilation(e: PreClimate.Etat): String {
+        val camp = e.req.camping
+        val niveau = if (camp?.auto == true) v.s(R.string.clim_auto).uppercase(v.locale) else e.req.fan.toString()
+        return v.s(R.string.preclim_fan) + " " + niveau + if (camp?.ac == false) "" else " · A/C"
     }
 
     /**
@@ -492,61 +584,16 @@ class PreClimateActivity : Activity() {
      */
     private fun peindreRec() {
         val rec = DashcamRemote.rec()
-        if (rec == null) { v.survRec.visibility = View.GONE; return }
+        if (rec == null) { v.rec.visibility = View.GONE; return }
         val couleur = if (rec.enPause) v.texteBas else v.danger
         val texte = v.s(if (rec.enPause) R.string.preclim_surv_rec_paused else R.string.preclim_surv_rec, rec.duree)
-        v.survRec.text = SpannableStringBuilder("●  $texte").apply {
+        v.rec.text = SpannableStringBuilder("●   $texte").apply {
             setSpan(ForegroundColorSpan(couleur), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        v.survRec.setTextColor(if (rec.enPause) v.texteBas else v.texte)
-        OverlayKit.fond(v.survRec, if (rec.enPause) v.bouton else v.dangerDoux, if (rec.enPause) v.bordure else v.danger,
+        v.rec.setTextColor(if (rec.enPause) v.texteBas else v.texte)
+        OverlayKit.fond(v.rec, if (rec.enPause) v.bouton else v.dangerDoux, if (rec.enPause) v.bordure else v.danger,
             v.dp(1f), v.dp(22f).toFloat())
-        v.survRec.visibility = View.VISIBLE
-    }
-
-    private fun peindreVerrou(e: PreClimate.Etat) = when (e.lock) {
-        PreClimate.LockState.PENDING -> pastille(v.verrou, v.s(R.string.preclim_lock_pending), v.bouton, v.texte2)
-        PreClimate.LockState.LOCKED -> pastille(v.verrou, v.s(R.string.preclim_lock_ok), v.bouton, v.texte)
-        PreClimate.LockState.FAILED -> pastille(v.verrou, v.s(R.string.preclim_lock_failed), v.alerteDoux, v.alerte)
-        // Camping sans verrouillage : pas de pastille.
-        PreClimate.LockState.NONE -> { v.verrou.visibility = View.GONE }
-    }.also { if (e.lock != PreClimate.LockState.NONE) v.verrou.visibility = View.VISIBLE }
-
-    /** Les cycles et leur état (à une heure) ; le début et la fin prévue (tout de suite). */
-    private fun lignes(e: PreClimate.Etat, step: PreClimatePlan.Step?) {
-        v.lignes.removeAllViews()
-        val textes: List<CharSequence> = if (e.req.mode == PreClimateMode.AT_TIME) {
-            val courant = when (step) {
-                is PreClimatePlan.Step.Waiting -> step.index
-                is PreClimatePlan.Step.Running -> step.index
-                else -> e.cycles.size
-            }
-            e.wallTimes.mapIndexed { i, (debut, fin) ->
-                val fait = i < courant
-                val enCours = i == courant
-                val puce = if (fait) "✓ " else "● "
-                SpannableStringBuilder(puce).apply {
-                    setSpan(ForegroundColorSpan(if (fait) v.vert else if (enCours) v.accent else v.texteBas), 0, puce.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    append(v.s(R.string.preclim_run_line, i + 1, heure(debut), heure(fin)))
-                    setSpan(ForegroundColorSpan(if (enCours) v.texte else v.texte2), puce.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-            }
-        } else {
-            listOf(
-                v.s(R.string.preclim_started_at, heure(e.startWallMinute.toInt())),
-                if (e.cycles.firstOrNull()?.let { PreClimatePlan.isUnlimited(it) } == true) v.s(R.string.preclim_unlimited_line)
-                else v.s(R.string.preclim_off_at, heure((e.startWallMinute + e.req.maxMin).roundToInt())),
-            )
-        }
-        textes.forEach { t ->
-            v.lignes.addView(TextView(v.themed).apply {
-                text = t
-                setTextColor(v.texte2)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                maxLines = 1
-                setPadding(0, v.dp(3f), 0, v.dp(3f))
-            })
-        }
+        v.rec.visibility = View.VISIBLE
     }
 
     /**
@@ -610,25 +657,11 @@ class PreClimateActivity : Activity() {
 
     // ── Mise en forme ────────────────────────────────────────────────────────
 
-    private fun pastille(t: TextView, texte: String, fond: Int, couleur: Int) {
-        t.text = texte
-        t.setTextColor(couleur)
-        t.compoundDrawableTintList = ColorStateList.valueOf(couleur)
-        OverlayKit.fond(t, fond, rayon = v.dp(17f).toFloat())
-    }
-
-    private fun temperatureDehors(e: PreClimate.Etat): String =
-        e.outsideC?.let { v.s(R.string.preclim_value_celsius, it.roundToInt()) } ?: "–"
-
     private fun batterie(e: PreClimate.Etat): String =
         e.soc?.let { v.s(R.string.preclim_value_percent, it.toInt()) } ?: "–"
 
-    /**
-     * Ligne d'état du mode chien et de la surveillance (issue #210) : « 78 % · 2 100 W » — la
-     * puissance suit la batterie, et disparaît tant qu'elle est illisible.
-     */
-    private fun batterieEtPuissance(e: PreClimate.Etat): String =
-        batterie(e) + (e.powerW?.let { " · " + watts(it) } ?: "")
+    private fun temperatureDehors(e: PreClimate.Etat): String =
+        e.outsideC?.let { v.s(R.string.preclim_value_celsius, it.roundToInt()) } ?: "–"
 
     /** « 1 850 W », séparateur de milliers de la langue. */
     private fun watts(w: Int): String =
@@ -672,6 +705,12 @@ class PreClimateActivity : Activity() {
         const val PART_LARGEUR = 0.98f
         const val PART_HAUTEUR = 0.95f
         const val MARGE_DP = 8f
+        const val LARGEUR_CONSIGNE_DP = 520f
+        /** Colonne des textes (preclim_scene.xml). */
+        const val LARGEUR_TEXTE_DP = 640f
+        const val REDUCTION_MIN = 0.75f
+        const val CAMERA_DP = 52f
+        const val DECALAGE_SURV_DP = 80f
         /** Allumé ce temps à l'ouverture et après un toucher, puis atténué selon le réglage. */
         const val EVEIL_MS = 10_000L
         const val VOILE_ATTENUE = 0.6f

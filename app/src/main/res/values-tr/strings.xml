@@ -1435,7 +1435,6 @@
     <string name="preclim_cfg_unlock_desc">Mod başlarken bir pencere, anahtarı yanınızda tutmanızı ve aracın kilidinin nasıl açılacağını hatırlatır.</string>
     <string name="preclim_cd_now">Klima açık: %1$s</string>
     <string name="preclim_cd_at">Klima %1$s saatine kadar kapalı, sonra %2$s</string>
-    <string name="preclim_live_title">Ön iklimlendirme · %1$s</string>
     <string name="preclim_lock_pending">Kilitleniyor…</string>
     <string name="preclim_lock_ok">Kapılar kilitli</string>
     <string name="preclim_lock_failed">Kapılar kilitlenmedi</string>
@@ -1449,11 +1448,10 @@
     <string name="preclim_state_run">Klima açık</string>
     <string name="preclim_run_line">Döngü %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Başlangıç %1$s</string>
-    <string name="preclim_off_at">Araç %1$s civarında kapanır</string>
     <string name="preclim_outside">Dış %1$s</string>
     <string name="preclim_battery">Batarya %1$s</string>
     <string name="preclim_power">Tüketim %1$s</string>
-    <string name="preclim_hint">Durdurmak ve ayarlarınızı geri almak için kilidi açın · aydınlatmak için ekrana dokunun</string>
+    <string name="preclim_hint">Durdurmak ve ayarlarınızı geri almak için kilidi açın</string>
     <string name="preclim_hide">Gizle</string>
     <string name="preclim_stop">Durdur</string>
     <string name="preclim_end_done">Ön iklimlendirme tamamlandı</string>
@@ -1474,9 +1472,7 @@
     <string name="preclim_dog">Köpek modu</string>
     <string name="preclim_plan_dog">Köpek modu · ekran yoldan geçenler için açık · %1$s civarında durur</string>
     <string name="preclim_dog_title">Merak etmeyin, gayet iyiyim!</string>
-    <string name="preclim_dog_text">Sahibim birazdan dönecek. Bu arada keyfim yerinde: klima açık ve şu sıcaklığa ayarlı</string>
     <string name="preclim_dog_outside">Dışarıda hava %1$s</string>
-    <string name="preclim_dog_status">MG4Control köpek modu · klima %1$s saatinden beri açık · batarya %2$s</string>
     <string name="preclim_dog_warning">Köpek modunun hâlâ açık olduğunu düzenli olarak kontrol edin. Çok düşük batarya seviyesi, anahtarla istemeden kilitleme veya bir arıza klimayı ya da ısıtmayı kapatır.</string>
     <string name="preclim_surv">Gözetim</string>
     <string name="preclim_surv_caption">Gözetim en fazla şu kadar sürer:</string>
@@ -1488,10 +1484,8 @@
     <string name="preclim_cd_surv">Gözetim: klima kapalı, ekran yoldan geçenler için açık</string>
     <string name="preclim_surv_screen_title">KAMERA GÖZETİMİ</string>
     <string name="preclim_surv_screen_text">Bu araç sürekli olarak 360° kaydediliyor.</string>
-    <string name="preclim_surv_status">MG4Control · %1$s itibarıyla · batarya %2$s · bitiş yaklaşık %3$s · durdurmak için kilidi açın</string>
     <string name="preclim_unlimited_ok">Anladım</string>
     <string name="preclim_unlimited_label">Çalışma süresi</string>
-    <string name="preclim_unlimited_sub">sınırsız, kapılar kilitli kaldığı sürece</string>
     <string name="preclim_unlimited_line">Süre sınırı yok</string>
     <string name="preclim_camp">Kamp modu</string>
     <string name="preclim_camp_short">Kamp</string>
@@ -1521,7 +1515,6 @@
     <string name="preclim_cd_camp_ready_text">Kamp modunu sürdürmek için araç en az bir kez READY durumuna geçmelidir: fren pedalına basın. Sonrasında READY gerekmez: kapılar kilitli kaldığı sürece araç, ısıtma ve klima dahil, açık kalır.</string>
     <string name="preclim_cd_camp_ready_unit">ayak frende</string>
     <string name="preclim_cd_camp">Kamp modu: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · kamp %1$s itibarıyla · batarya %2$s · durdurmak için kilidi açın</string>
     <string name="preclim_camp_end">Kamp modu sona erdi</string>
     <string name="preclim_camp_end_ran">%1$s kamp</string>
     <string name="preclim_camp_cancelled">Kamp modu iptal edildi</string>
@@ -2321,4 +2314,17 @@
     <string name="profile_copy_word">Kopya</string>
     <string name="profile_duplicated_fmt">“%1$s” profili oluşturuldu: ayarlar kopyalandı, eşlenmiş telefon olmadan.</string>
     <string name="profile_rename_title">Profil adı</string>
+    <string name="preclim_scene_dog">Sahibim yakında dönecek.</string>
+    <string name="preclim_scene_night">İyi geceler.</string>
+    <string name="preclim_scene_warm">Kabin hazırlanıyor</string>
+    <string name="preclim_scene_setpoint">Hedef sıcaklık</string>
+    <string name="preclim_scene_threshold">Durdurma eşiği: %%%1$d</string>
+    <string name="preclim_scene_sleep">Ekranı kapat</string>
+    <string name="preclim_scene_exit">Bu moddan çıkılsın mı?</string>
+    <string name="preclim_scene_dog_text">Klima açık, ayarlanan sıcaklık</string>
+    <string name="preclim_scene_dog_since">Klima %1$s saatinden beri açık</string>
+    <string name="preclim_scene_unlock">Durdurmak için kilidi açın</string>
+    <string name="preclim_scene_run_done">bitti</string>
+    <string name="preclim_scene_run_now">sürüyor</string>
+    <string name="preclim_scene_run_next">sırada</string>
 </resources>

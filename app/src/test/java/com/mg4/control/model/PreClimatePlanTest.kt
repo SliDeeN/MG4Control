@@ -99,6 +99,26 @@ class PreClimatePlanTest {
         assertTrue(PreClimatePlan.intensity(21, 31f) > PreClimatePlan.intensity(21, 25f))
     }
 
+    // ── Consigne changée pendant le programme ────────────────────────────────
+
+    @Test fun `la consigne se change en pre-clim et en mode chien seulement, dans les bornes`() {
+        val r = PreClimateRequest(PreClimateMode.NOW, 60, 0, 15, 1, 5, 21, 4)
+        assertTrue(PreClimatePlan.canChangeTemp(r, 16, 16..30))
+        assertTrue(PreClimatePlan.canChangeTemp(r.copy(dog = true), 30, 16..30))
+        assertFalse(PreClimatePlan.canChangeTemp(r, 15, 16..30))
+        assertFalse(PreClimatePlan.canChangeTemp(r, 31, 16..30))
+        assertFalse(PreClimatePlan.canChangeTemp(r.copy(surveillance = true), 21, 16..30))
+        assertFalse(PreClimatePlan.canChangeTemp(r.copy(camping = CampingConfig()), 21, 16..30))
+    }
+
+    @Test fun `pendant une pause la consigne attend le cycle suivant`() {
+        val now = PreClimateRequest(PreClimateMode.NOW, 60, 0, 15, 1, 5, 21, 4)
+        val heure = now.copy(mode = PreClimateMode.AT_TIME)
+        assertTrue(PreClimatePlan.writesTempNow(now, null))
+        assertTrue(PreClimatePlan.writesTempNow(heure, PreClimatePlan.Step.Running(0, 0L, 1L)))
+        assertFalse(PreClimatePlan.writesTempNow(heure, PreClimatePlan.Step.Waiting(1, 0L, 1L)))
+    }
+
     // ── Réglages ─────────────────────────────────────────────────────────────
 
     @Test fun `l'heure du premier cycle avance par graduations de 5 minutes, sur 24 h`() {

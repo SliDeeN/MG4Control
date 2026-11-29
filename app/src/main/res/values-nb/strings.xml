@@ -1436,7 +1436,6 @@
     <string name="preclim_cfg_unlock_desc">Når modusen starter, minner en popup deg om å ha nøkkelen med deg og hvordan du låser opp bilen.</string>
     <string name="preclim_cd_now">Klima på: %1$s</string>
     <string name="preclim_cd_at">Klima av til %1$s, deretter %2$s</string>
-    <string name="preclim_live_title">Forbehandling · %1$s</string>
     <string name="preclim_lock_pending">Låser...</string>
     <string name="preclim_lock_ok">Dører låst</string>
     <string name="preclim_lock_failed">Dører ikke låst</string>
@@ -1450,11 +1449,10 @@
     <string name="preclim_state_run">Klima på</string>
     <string name="preclim_run_line">Kjør %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Startet på %1$s</string>
-    <string name="preclim_off_at">Bil slått av rundt %1$s</string>
     <string name="preclim_outside">Utenfor %1$s</string>
     <string name="preclim_battery">Batteri %1$s</string>
     <string name="preclim_power">Forbruk %1$s</string>
-    <string name="preclim_hint">Lås opp for å stoppe og få innstillingene tilbake · trykk på skjermen for å lyse opp</string>
+    <string name="preclim_hint">Lås opp for å stoppe og få innstillingene tilbake</string>
     <string name="preclim_hide">Skjul</string>
     <string name="preclim_stop">Stopp</string>
     <string name="preclim_end_done">Forbehandling fullført</string>
@@ -1475,9 +1473,7 @@
     <string name="preclim_dog">Hundemodus</string>
     <string name="preclim_plan_dog">Hundemodus · skjermen på for forbipasserende · stopper rundt %1$s</string>
     <string name="preclim_dog_title">Ikke bekymre deg, jeg har det helt fint!</string>
-    <string name="preclim_dog_text">Mennesket mitt kommer snart tilbake. I mellomtiden er jeg komfortabel: klimaet er på og innstilt</string>
     <string name="preclim_dog_outside">Utenfor er det %1$s</string>
-    <string name="preclim_dog_status">MG4Kontrollhundmodus · klima på siden %1$s · batteri %2$s</string>
     <string name="preclim_dog_warning">Sjekk regelmessig at hundemodus fortsatt kjører. Et batterinivå som er for lavt, låsing av bilen med nøkkelen ved en feiltakelse eller en funksjonsfeil vil slå av klimaanlegget eller varmen.</string>
     <string name="preclim_surv">Overvåking</string>
     <string name="preclim_surv_caption">Overvåking kjører på det meste:</string>
@@ -1489,10 +1485,8 @@
     <string name="preclim_cd_surv">Overvåking: klima av, skjerm på for forbipasserende</string>
     <string name="preclim_surv_screen_title">KAMERAOVERVÅKNING</string>
     <string name="preclim_surv_screen_text">Denne bilen filmes kontinuerlig, i 360°.</string>
-    <string name="preclim_surv_status">MG4Control · siden %1$s · batteri %2$s · stopper rundt %3$s · lås opp for å stoppe</string>
     <string name="preclim_unlimited_ok">Skjønner</string>
     <string name="preclim_unlimited_label">Har gått i</string>
-    <string name="preclim_unlimited_sub">uten grense, så lenge dørene er låst</string>
     <string name="preclim_unlimited_line">Uten tidsgrense</string>
     <string name="preclim_camp">Campingmodus</string>
     <string name="preclim_camp_short">Camping</string>
@@ -1522,7 +1516,6 @@
     <string name="preclim_cd_camp_ready_text">For å holde campingmodus i gang må bilen settes i READY minst én gang: trå på bremsepedalen. Etterpå trengs ikke READY lenger: bilen står på, med varme og klimaanlegg, så lenge dørene er låst.</string>
     <string name="preclim_cd_camp_ready_unit">fot på bremsen</string>
     <string name="preclim_cd_camp">Campingmodus: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · camping siden %1$s · batteri %2$s · lås opp for å stoppe</string>
     <string name="preclim_camp_end">Campingmodus avsluttet</string>
     <string name="preclim_camp_end_ran">Camping i %1$s</string>
     <string name="preclim_camp_cancelled">Campingmodus avbrutt</string>
@@ -2322,4 +2315,17 @@
     <string name="profile_copy_word">Kopi</string>
     <string name="profile_duplicated_fmt">Profilen “%1$s” er laget: innstillingene er kopiert, uten sammenkoblet telefon.</string>
     <string name="profile_rename_title">Profilnavn</string>
+    <string name="preclim_scene_dog">Eieren min kommer snart tilbake.</string>
+    <string name="preclim_scene_night">God natt.</string>
+    <string name="preclim_scene_warm">Forbereder kupeen</string>
+    <string name="preclim_scene_setpoint">Innstilt temperatur</string>
+    <string name="preclim_scene_threshold">Stopp under %1$d %%</string>
+    <string name="preclim_scene_sleep">Slå av skjermen</string>
+    <string name="preclim_scene_exit">Avslutte modusen?</string>
+    <string name="preclim_scene_dog_text">Klimaet er på, innstilt på</string>
+    <string name="preclim_scene_dog_since">Klima på siden %1$s</string>
+    <string name="preclim_scene_unlock">Lås opp for å stoppe</string>
+    <string name="preclim_scene_run_done">ferdig</string>
+    <string name="preclim_scene_run_now">pågår</string>
+    <string name="preclim_scene_run_next">venter</string>
 </resources>

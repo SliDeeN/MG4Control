@@ -304,7 +304,7 @@ object PreClimatePlan {
         return ((nowMs - from).toFloat() / (until - from)).coerceIn(0f, 1f)
     }
 
-    // ── Animation de l'écran de suivi ────────────────────────────────────────
+    // ── Tendance de la clim (écrans central et conducteur) ───────────────────────────────
 
     /** Écart (°C) en deçà duquel la clim ne fait que maintenir. */
     private const val TREND_DEADBAND_C = 0.5f
@@ -326,6 +326,20 @@ object PreClimatePlan {
         if (trend(setC, outsideC) == PreClimateTrend.HOLDING) return 0.15f
         return (0.3f + kotlin.math.abs(setC - outsideC!!) / TREND_FULL_C).coerceAtMost(1f)
     }
+
+    /** Les particules : clim en marche, jamais en surveillance ni sur l'avertissement du camping. */
+    fun showsAir(req: PreClimateRequest, step: Step?): Boolean =
+        step is Step.Running && !req.surveillance && (req.camping == null || req.camping.screen == CampingScreen.FOLLOW)
+
+    // ── Consigne changée pendant le programme ────────────────────────────────
+
+    /** Permise en pré-climatisation et en mode chien, dans les bornes de la voiture. */
+    fun canChangeTemp(req: PreClimateRequest, celsius: Int, range: IntRange): Boolean =
+        !req.surveillance && req.camping == null && celsius in range
+
+    /** Écrite tout de suite si la clim tourne ; pendant une pause, elle attend le cycle suivant. */
+    fun writesTempNow(req: PreClimateRequest, step: Step?): Boolean =
+        req.mode == PreClimateMode.NOW || step is Step.Running
 
     // ── Réglages bornés ──────────────────────────────────────────────────────
 

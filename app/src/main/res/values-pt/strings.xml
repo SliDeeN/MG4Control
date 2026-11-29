@@ -1435,7 +1435,6 @@
     <string name="preclim_cfg_unlock_desc">Ao iniciar o modo, uma janela lembra de manter a chave consigo e como destrancar o carro.</string>
     <string name="preclim_cd_now">Clima ligado: %1$s</string>
     <string name="preclim_cd_at">Clima desligado até às %1$s, depois %2$s</string>
-    <string name="preclim_live_title">Pré-climatização · %1$s</string>
     <string name="preclim_lock_pending">A trancar…</string>
     <string name="preclim_lock_ok">Portas trancadas</string>
     <string name="preclim_lock_failed">Portas não trancadas</string>
@@ -1449,11 +1448,10 @@
     <string name="preclim_state_run">Clima ligado</string>
     <string name="preclim_run_line">Ciclo %1$d · %2$s → %3$s</string>
     <string name="preclim_started_at">Iniciada às %1$s</string>
-    <string name="preclim_off_at">Carro desligado por volta das %1$s</string>
     <string name="preclim_outside">Exterior %1$s</string>
     <string name="preclim_battery">Bateria %1$s</string>
     <string name="preclim_power">Consumo %1$s</string>
-    <string name="preclim_hint">Destranque para parar e recuperar as suas definições · toque no ecrã para o iluminar</string>
+    <string name="preclim_hint">Destranque para parar e recuperar as suas definições</string>
     <string name="preclim_hide">Ocultar</string>
     <string name="preclim_stop">Parar</string>
     <string name="preclim_end_done">Pré-climatização concluída</string>
@@ -1474,9 +1472,7 @@
     <string name="preclim_dog">Modo cão</string>
     <string name="preclim_plan_dog">Modo cão · ecrã ligado para quem passa · para por volta das %1$s</string>
     <string name="preclim_dog_title">Não se preocupem, estou ótimo!</string>
-    <string name="preclim_dog_text">O meu humano volta já. Entretanto estou confortável: o clima está ligado e regulado para</string>
     <string name="preclim_dog_outside">Lá fora estão %1$s</string>
-    <string name="preclim_dog_status">Modo cão do MG4Control · clima ligado desde as %1$s · bateria %2$s</string>
     <string name="preclim_dog_warning">Verifique regularmente se o modo cão continua ativo. Um nível de bateria demasiado baixo, um trancamento involuntário com a chave ou uma avaria desligaria o ar condicionado ou o aquecimento.</string>
     <string name="preclim_surv">Vigilância</string>
     <string name="preclim_surv_caption">A vigilância dura no máximo:</string>
@@ -1488,10 +1484,8 @@
     <string name="preclim_cd_surv">Vigilância: clima desligado, ecrã ligado para quem passa</string>
     <string name="preclim_surv_screen_title">VIGILÂNCIA POR CÂMARA</string>
     <string name="preclim_surv_screen_text">Este veículo está a ser filmado continuamente, a 360°.</string>
-    <string name="preclim_surv_status">MG4Control · desde as %1$s · bateria %2$s · fim por volta das %3$s · destranque para parar</string>
     <string name="preclim_unlimited_ok">Percebi</string>
     <string name="preclim_unlimited_label">A funcionar há</string>
-    <string name="preclim_unlimited_sub">sem limite, enquanto as portas se mantiverem trancadas</string>
     <string name="preclim_unlimited_line">Sem limite de tempo</string>
     <string name="preclim_camp">Modo campismo</string>
     <string name="preclim_camp_short">Campismo</string>
@@ -1521,7 +1515,6 @@
     <string name="preclim_cd_camp_ready_text">Para manter o campismo, o carro tem de passar pelo menos uma vez para READY: carregue no pedal do travão. Depois, READY deixa de ser necessário: o carro fica ligado, aquecimento e ar condicionado incluídos, enquanto as portas se mantiverem trancadas.</string>
     <string name="preclim_cd_camp_ready_unit">pé no travão</string>
     <string name="preclim_cd_camp">Campismo: %1$s</string>
-    <string name="preclim_camp_status">MG4Control · campismo desde as %1$s · bateria %2$s · destranque para parar</string>
     <string name="preclim_camp_end">Campismo terminado</string>
     <string name="preclim_camp_end_ran">Campismo durante %1$s</string>
     <string name="preclim_camp_cancelled">Campismo cancelado</string>
@@ -2328,4 +2321,17 @@
     <string name="profile_copy_word">Cópia</string>
     <string name="profile_duplicated_fmt">Perfil «%1$s» criado: definições copiadas, sem telefone associado.</string>
     <string name="profile_rename_title">Nome do perfil</string>
+    <string name="preclim_scene_dog">O meu dono volta já.</string>
+    <string name="preclim_scene_night">Boa noite.</string>
+    <string name="preclim_scene_warm">A preparar o habitáculo</string>
+    <string name="preclim_scene_setpoint">Temperatura definida</string>
+    <string name="preclim_scene_threshold">Parar abaixo de %1$d %%</string>
+    <string name="preclim_scene_sleep">Desligar ecrã</string>
+    <string name="preclim_scene_exit">Sair deste modo?</string>
+    <string name="preclim_scene_dog_text">O clima está ligado, regulado para</string>
+    <string name="preclim_scene_dog_since">Clima ligado desde as %1$s</string>
+    <string name="preclim_scene_unlock">Destranque para parar</string>
+    <string name="preclim_scene_run_done">terminado</string>
+    <string name="preclim_scene_run_now">em curso</string>
+    <string name="preclim_scene_run_next">a seguir</string>
 </resources>
