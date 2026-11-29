@@ -687,6 +687,13 @@
 .set-level .a-slider::-moz-range-track { height: 10px; border-radius: 5px; }
 .set-level .a-slider::-moz-range-thumb { width: 28px; height: 28px; }
 .set-level .a-val { flex: none; min-width: 100px; font-size: calc(22px * var(--ts, 1)); }
+/* API Profils (#288) : l'application et « Retirer ». */
+.papi-app { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.papi-app > div { flex: 1; min-width: 0; }
+.papi-app b { display: block; font-size: calc(18px * var(--ts, 1)); font-weight: 400; }
+.papi-app small { display: block; font-size: calc(15px * var(--ts, 1)); color: var(--text-secondary); }
+.papi-app small.ok { color: var(--dash-eco); }
+.papi-app .b { flex: none; height: 52px; padding: 0 18px; }
 .set-row + .set-row { border-top: 1px solid var(--dash-border); margin-top: 10px; padding-top: 10px; }
 .set-advanced .set-row .a-desc { margin-top: 6px; }
 .set-speed { margin-top: 6px; }
@@ -1354,14 +1361,15 @@
 .cgp-pill.done { background: var(--dash-eco-dim); color: var(--dash-eco); }
 .cgp-body { flex: 1; min-height: 0; display: flex; gap: 10px; }
 .cgp-left { flex: none; width: 290px; padding: 12px 15px; }
-.cgp-left > small, .cgp-end small { font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); }
+.cgp-lrow { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cgp-lrow small { font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); }
 .cgp-soc { font-size: calc(58px * var(--ts, 1)); line-height: 1.05; font-weight: 700; white-space: nowrap; }
-.cgp-bar { display: block; flex: none; margin-top: 6px; overflow: visible; }
+.cgp-bar { display: block; flex: none; height: 50px; margin-top: 2px; overflow: visible; }
 .cgp-hit { cursor: pointer; }
 .cgp-shine { fill: #fff; fill-opacity: .45; animation: cgpShine 1.8s linear infinite; }
 @keyframes cgpShine { from { transform: translateX(0); } to { transform: translateX(var(--run)); } }
-.cgp-hint { min-height: 15px; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
-.cgp-note { display: flex; gap: 6px; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
+.cgp-hint { flex: none; min-height: 15px; line-height: 1.17; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
+.cgp-note { flex: none; display: flex; gap: 6px; line-height: 1.17; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
 .cgp-note .mw-ico { width: 14px; height: 14px; margin-top: 1px; }
 .cgp-left > i { flex: 1; }
 .cgp-end { flex: none; display: flex; flex-direction: column; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--dash-border); }
@@ -1800,6 +1808,10 @@
 .cam-st b { display: block; font-size: calc(16px * var(--ts, 1)); }
 .cam-st span { display: block; font-size: calc(14px * var(--ts, 1)); color: var(--text-secondary); }
 .cam-opts.dis { opacity: .38; pointer-events: none; }
+/* Deux applications caméra pilotables : un bouton chacune (2026-11-28). */
+.cam-pick { display: flex; gap: 8px; margin: 0 0 10px; }
+.cam-pick .b { flex: 1; min-width: 0; height: 64px; }
+.cam-pick .b.on { background: #2E7D32; border-color: #2E7D32; color: #fff; }
 .cam-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--dash-border); }
 .cam-demo span { font-size: 12px; color: var(--text-secondary); margin-right: 4px; }
 .rl-add.paste { color: var(--dash-accent); }
@@ -2139,8 +2151,8 @@
 .cgp-btn.p { background: var(--dash-accent); border-color: var(--dash-accent); color: var(--dash-on-accent); }
 .cgp-pill.idle { background: var(--dash-section); color: var(--text-secondary); }
 .cgp-soc { font-size: calc(42px * var(--ts, 1)); }
-.cgp-cur { margin-top: 14px; }
-.cgp-cur small { display: block; margin-bottom: 4px; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
+.cgp-cur { flex: none; margin-top: 4px; }
+.cgp-cur small { display: block; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
 .cgp-cur .ov-seg > button { height: 30px; font-size: calc(13px * var(--ts, 1)); }
 .cgp-cur .ov-seg > button:disabled { opacity: .45; cursor: default; }
 .cgp-idle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }

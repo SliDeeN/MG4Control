@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="../assets/css/sim.css?v=dc7f21c3">
+  <link rel="stylesheet" href="../assets/css/sim.css?v=f1e11a0d">
   <link rel="stylesheet" href="../assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,7 +138,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.1</span>
-        <b><span data-l="en">24 new things in this release</span></b>
+        <b><span data-l="en">26 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
@@ -152,10 +152,12 @@
         <a href="#f-tyres" data-feature="f-tyres"><span data-l="en">🛞 Tyre pressure pop-up</span></a>
         <a href="#f-tyreinfo" data-feature="f-tyreinfo"><span data-l="en">🌡️ Tyres in bubbles and automations</span></a>
         <a href="#f-camping" data-feature="f-camping"><span data-l="en">⛺ Camping mode</span></a>
+        <a href="#f-camchoice" data-feature="f-camchoice"><span data-l="en">📹 The camera app, your choice</span></a>
         <a href="#f-cluster-icon" data-feature="f-cluster-icon"><span data-l="en">🎯 Each slot's icon, your choice</span></a>
         <a href="#f-winpulse" data-feature="f-winpulse"><span data-l="en">🪟 Windows by pulse</span></a>
         <a href="#f-ruleshare" data-feature="f-ruleshare"><span data-l="en">📤 Share one automation</span></a>
         <a href="#f-actionpicker" data-feature="f-actionpicker"><span data-l="en">🔎 Action picker with icons</span></a>
+        <a href="#f-profileapi" data-feature="f-profileapi"><span data-l="en">🔐 Profiles API for trusted apps</span></a>
         <a href="#f-soundchannel" data-feature="f-soundchannel"><span data-l="en">🔊 Sounds like a GPS announcement</span></a>
         <a href="#f-backup" data-feature="f-backup"><span data-l="en">💾 Backup of all settings</span></a>
         <a href="#f-chargecurrent" data-feature="f-chargecurrent"><span data-l="en">🔌 AC charging current</span></a>
@@ -893,7 +895,14 @@
       <h3><span data-l="en">Surveillance camera</span></h3>
       <p data-l="en">MG4-360-Camera-App records from “Start” and stops at the end; a settings card shows the app found and tests the USB drive.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">In Shortcuts › Car keeper: the detected app (checked again each time the tab is shown), the “Start recording automatically” switch (on by default), the location (the app's own: a “surveillance” folder on the USB drive) and “Test USB drive”, with the free space and an estimated recording time. In the window, a line says whether the app will record and the space left; otherwise a banner warns in the right-hand column: automatic recording off, an app that can't be controlled, a version too old — recording is then started by hand in the app. Any camera app can plug in: two public commands, START and STOP, declared for MG4Control. In the mockup, pick the installed app at the bottom of the card.</p>
+        <p data-l="en">In Shortcuts › Car keeper: the detected app (checked again each time the tab is shown), the “Start recording automatically” switch (on by default), the location (chosen by the camera app, depending on its storage setting) and “Test USB drive”, with the free space and, for MG4-360-Camera-App, an estimated recording time. In the window, a line says whether the app will record and the space left; otherwise a banner warns in the right-hand column: automatic recording off, an app that can't be controlled, a version too old — recording is then started by hand in the app. Any camera app can plug in: two public commands, START and STOP, declared for MG4Control. In the mockup, pick the installed app at the bottom of the card.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-camchoice" data-hl-key="sc-cam-choice" data-demo="camChoice">
+      <h3><span data-l="en">The camera app, your choice</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">Several camera apps can be controlled? Pick the one that records.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">In the “Surveillance camera” card, one button per app as soon as two can be controlled; with only one, the card does not change. The choice applies to surveillance, camping recording and the USB drive test. With no choice made, it is the first by package name. If the chosen app is uninstalled, MG4Control falls back to that one, and takes your choice up again once reinstalled.</p>
       </details>
     </div>
     <div class="pt" id="f-preclim-screen" data-hl-key="preclim-screen" data-demo="preclimRun">
@@ -1472,6 +1481,13 @@
         </ul>
       </details>
     </div>
+    <div class="pt is-new" id="f-profileapi" data-hl-key="s-profileapi" data-demo="profileApi">
+      <h3><span data-l="en">Profiles API</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">A launcher or another trusted app can read your profiles and apply one, with your consent (#288).</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">On an app's first request, a window offers Allow or Deny; you have to answer. The answer is kept with the app's signature: another app installed later under the same name is blocked. Settings › Advanced › Profiles API lists the apps and their answer; “Remove” forgets it, and the app will ask again. It gives access to no other command, and works even when the external API is off. <a href="#api">Developer reference</a>.</p>
+      </details>
+    </div>
     <div class="pt" id="f-readydefault" data-hl-key="s-readydefault" data-go="settings:2">
       <h3><span data-l="en">Back to the default profile</span></h3>
       <p data-l="en">An option makes the app forget a hand-picked profile each time the car enters READY.</p>
@@ -1758,6 +1774,10 @@
         <p data-l="en">Once enabled, <b>any installed app</b> can send these intents. Every read is logged and the <code>external_api_allowlist</code> preference filters packages. The speed lock applies to the API.</p>
         <pre class="code">adb logcat -s MG4_API</pre>
       </div>
+      <div class="card">
+        <h3><span data-l="en">Profiles API</span></h3>
+        <p data-l="en"><code>content://com.mg4.control.profiles/profiles</code> (<code>com.mg4.control.offline.profiles</code> for the offline variant), independent of the switch above. A read returns one row per profile: <code>id</code>, <code>name</code>, <code>drive_mode</code>, <code>active</code>, <code>default</code>, <code>position</code>, or <code>null</code> without permission. <code>call("status")</code> answers <code>allowed</code>, <code>denied</code>, <code>pending</code> (window shown) or <code>changed</code> (different signature). <code>call("apply", id or name)</code> answers <code>ok</code> and <code>profile</code>, or <code>error</code>: <code>not_allowed</code>, <code>unknown_profile</code>, <code>service_not_running</code>. A <code>ContentObserver</code> is notified when the active profile or the list changes.</p>
+      </div>
     </div>
   </details>
 </section>
@@ -1881,8 +1901,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=eece5be9"></script>
-<script src="../assets/js/sim.js?v=8c9855d3"></script>
+<script src="../assets/js/strings.js?v=c32022c1"></script>
+<script src="../assets/js/sim.js?v=58ab1ea9"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

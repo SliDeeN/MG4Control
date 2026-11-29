@@ -39,7 +39,7 @@
   /** Pluriel de l'app (<plurals>, clés « nom#one », « nom#few »…), choisi comme Android le fait. */
   function P(key, n, ...args) {
     const l = appLang(), d = STR[l] || {}, f = STR.fr || {}, m10 = n % 10, m100 = n % 100;
-    const q = n === 1 || (l === 'fr' && n === 0) ? 'one' : l === 'pl' ? (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : 'other';
+    const q = n === 1 || (l === 'fr' && n === 0) ? 'one' : l === 'pl' ? (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : l === 'cs' && n >= 2 && n <= 4 ? 'few' : 'other';
     const t = d[key + '#' + q] ?? d[key + '#other'] ?? f[key + '#' + q] ?? f[key + '#other'] ?? key;
     return fmt(t, [n, ...args]);
   }
@@ -242,9 +242,10 @@
       // Boutons flottants : un jeu par profil (FloatingSets), masquage en marche arrière commun.
       floating: { hideReverse: true, sets: {}, color: '#A6C8FF' },
       // Garde-voiture : derniers choix de la fenêtre et réglages de sa page (PreClimateSettings).
-      preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, loop: 2 }, cam: 'ok', camAuto: true, usb: null, survScreen: false, nocam: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
+      preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, camAuto: true, usb: null, survScreen: false, nocam: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
                  lock: 20, soc: 20, screen: 'dim', cluster: true, unlock: true },
       pc: null,                    // programme en cours (pcStart)
+      profileApi: null,            // API Profils : l'application qui a demandé l'accès, { name, pkg, ok }
       // Sons d'automatisation : un son par moment au plus (SoundAutomationSettings).
       sound: { on: false, open: false, slots: [{ file: null, dur: 0, vol: 15, events: [] }], profiles: null, busyUntil: 0, channel: 'nav' },
       clLearned: 150,              // fin d'échelle apprise de la jauge de puissance (Auto)
@@ -3400,6 +3401,14 @@
       if (sel.includes(flFollowed())) state.settings[key] = v;
       commit();
     }
+    /** API Profils (#288) : les applications qui ont demandé l'accès, et « Retirer » qui oublie la réponse. */
+    profileApiRow() {
+      const a = state.profileApi;
+      return '<div class="set-row papi" data-hl="s-profileapi"><div class="a-row"><span class="lbl">' + esc(S('profile_api_title')) + '</span></div><div class="a-desc">' + esc(S('profile_api_desc')) + '</div>' +
+        (a ? '<div class="papi-app"><div><b>' + esc(a.name) + '</b><small class="' + (a.ok ? 'ok' : '') + '">' + esc(S(a.ok ? 'profile_api_allowed' : 'profile_api_denied') + ' · ' + a.pkg) + '</small></div>' +
+          '<button class="b" data-a="papiRemove">' + esc(S('profile_api_remove')) + '</button></div>' : '<div class="a-desc">' + esc(S('profile_api_empty')) + '</div>') +
+        (a ? '' : '<div class="cam-demo"><span>' + esc(L('Démo :', 'Demo:')) + '</span><button class="b sm" data-a="papiAsk">' + esc(L('Un launcher demande l\'accès', 'A launcher asks for access')) + '</button></div>') + '</div>';
+    }
     setAdv() {
       const s = state.settings, k = caps();
       const row = (hl, label, desc, control, fullDesc = false) =>
@@ -3410,7 +3419,7 @@
         row('s-garage s-autoapply', S('settings_garage_mode'), S('settings_garage_mode_desc'), sw(s.garage, 'garage'), true) +
         row('s-rescue s-garage', S('settings_rescue_shortcut'), S('settings_rescue_shortcut_desc'), sw(s.rescue, 'rescue'), true) +
         row('s-readydefault', S('settings_ready_default'), S('settings_ready_default_desc'), sw(s.readyDefault, 'readyDefault'), true) +
-        row('s-api', S('settings_external_api'), S('settings_external_api_warn'), sw(s.api, 'api'), true) +
+        row('s-api', S('settings_external_api'), S('settings_external_api_warn'), sw(s.api, 'api'), true) + this.profileApiRow() +
         row('s-update', S('settings_auto_update_desc'), '', sw(s.autoUpdate, 'autoUpdate')) +
         row('s-updoverlay', S('settings_update_overlay'), S('settings_update_overlay_desc'), sw(s.updOverlay && s.autoUpdate, 'updOverlay', !s.autoUpdate), true) +
         row('s-beta', S('settings_beta_channel'), S('settings_beta_channel_desc'), sw(s.beta, 'beta'), true);
@@ -3583,19 +3592,29 @@
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_unlock')) + '<small>' + esc(S('preclim_cfg_unlock_desc')) + '</small></span>' + sw(p.unlock, 'pcUnlockSw') + '</div>' +
         '<div class="a-desc" style="margin-top:8px;color:var(--dash-warn)">⚠ ' + esc(S('preclim_cfg_warning')) + '</div></div>' + this.camCard();
     }
+    /** Application caméra qui filme : la choisie quand deux se pilotent, sinon MG4-360-Camera-App (2026-11-28). */
+    camNames() { return ['MG4 360 Camera', L('Autre application caméra', 'Other camera app')]; }
+    camName() { const p = state.preclim; return this.camNames()[p.cam === 'ok' && p.cam2 ? p.camSel : 0]; }
     /** Carte « Caméra de surveillance » (2026-11-08) : application détectée, enregistrement auto, emplacement, test de la clé. */
+    /** Résultat du test de la clé : la durée estimée seulement pour MG4-360-Camera-App, dont le débit est connu. */
+    camUsb() {
+      const p = state.preclim, fr = appLang() === 'fr', free = fr ? '41,2 Go' : '41.2 GB', all = fr ? '64 Go' : '64 GB';
+      return p.cam2 && p.camSel ? S('preclim_cam_usb_ok_nodur', free, all) : S('preclim_cam_usb_ok', free, all, '9 h 09');
+    }
     camCard() {
-      const p = state.preclim, ok = p.cam === 'ok';
-      const st = { ok: ['ok', S('preclim_cam_found', 'MG4 360 Camera'), S('preclim_cam_found_desc', 'com.drivehub.kamera')],
+      const p = state.preclim, ok = p.cam === 'ok', two = ok && p.cam2;
+      const st = two ? ['ok', P('preclim_cam_several', 2), S('preclim_cam_several_desc')] : { ok: ['ok', S('preclim_cam_found', 'MG4 360 Camera'), S('preclim_cam_found_desc', 'com.drivehub.kamera')],
         old: ['warn', S('preclim_cam_old', 'MG4 360 Camera'), S('preclim_cam_old_desc')],
         incompat: ['warn', S('preclim_cam_incompat', 'MG4 Dashcam'), S('preclim_cam_incompat_desc')],
         none: ['lo', S('preclim_cam_none'), S('preclim_cam_none_desc')] }[p.cam];
       const demo = '<div class="cam-demo"><span>' + esc(L('Démo — application installée :', 'Demo — installed app:')) + '</span>' +
-        [['ok', L('Pilotable', 'Controllable')], ['old', L('Trop ancienne', 'Too old')], ['incompat', L('Non compatible', 'Incompatible')], ['none', L('Aucune', 'None')]].map(([v, t]) =>
-          '<button class="b sm' + (p.cam === v ? ' on' : '') + '" data-a="pcCam" data-v="' + v + '">' + esc(t) + '</button>').join('') + '</div>';
-      const usb = p.usb === 'testing' ? S('preclim_cam_usb_testing') : p.usb === 'ok' ? S('preclim_cam_usb_ok', appLang() === 'fr' ? '41,2 Go' : '41.2 GB', appLang() === 'fr' ? '64 Go' : '64 GB', '9 h 09') : S('preclim_cam_usb_untested');
+        [['ok', L('Pilotable', 'Controllable')], ['two', L('Deux pilotables', 'Two controllable')], ['old', L('Trop ancienne', 'Too old')], ['incompat', L('Non compatible', 'Incompatible')], ['none', L('Aucune', 'None')]].map(([v, t]) =>
+          '<button class="b sm' + ((two ? 'two' : p.cam) === v ? ' on' : '') + '" data-a="pcCam" data-v="' + v + '">' + esc(t) + '</button>').join('') + '</div>';
+      const usb = p.usb === 'testing' ? S('preclim_cam_usb_testing') : p.usb === 'ok' ? this.camUsb() : S('preclim_cam_usb_untested');
       return '<div class="a-sec" data-hl="sc-preclim-cam"><div class="a-h">' + esc(S('preclim_cam_title')) + '</div>' +
         '<div class="cam-st ' + st[0] + '">' + MW.cam + '<div><b>' + esc(st[1]) + '</b><span>' + esc(st[2]) + '</span></div></div>' +
+        // Deux applications pilotables : un bouton chacune, celle choisie filme (2026-11-28).
+        (two ? '<div class="cam-pick" data-hl="sc-cam-choice">' + this.camNames().map((n, i) => '<button class="b' + (p.camSel === i ? ' on' : '') + '" data-a="pcCamSel" data-v="' + i + '" aria-pressed="' + (p.camSel === i) + '">' + esc(n) + '</button>').join('') + '</div>' : '') +
         // Sans application dashcam : surveillance permise après un avertissement « aucune vidéo » (2026-11-13).
         (p.cam === 'none' ? '<div class="a-row" data-hl="sc-preclim-nocam"><span class="lbl">' + esc(S('preclim_cam_nocam')) + '<small>' + esc(S('preclim_cam_nocam_desc')) + '</small></span>' + sw(p.nocam, 'pcNoCam') + '</div>' : '') +
         '<div class="cam-opts' + (ok ? '' : ' dis') + '">' +
@@ -4422,8 +4441,8 @@
       const c = car(), st = state.stats;
       const head = '<div class="ov-head">' + MW.bolt + '<div class="ov-title">' + esc(S('charge_popup_none')) + '</div>' + this.cgButtons(null) +
         '<span class="cgp-pill idle">' + esc(S('charge_popup_unplugged')) + '</span><button class="ov-x" data-a="cgClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>';
-      const left = '<div class="ov-pan cgp-left"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(c.soc, 1)) + ' %</b>' + this.cgCurrent(null) + '<i></i>' +
-        '<div class="cgp-end"><small>' + esc(S('charge_popup_range_now')) + '</small><b>' + rangeKm(c.soc) + ' km</b></div></div>';
+      const left = '<div class="ov-pan cgp-left"><div class="cgp-lrow"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(c.soc, 1)) + ' %</b></div>' + this.cgCurrent(null) + '<i></i>' +
+        '<div class="cgp-end"><div class="cgp-lrow"><small>' + esc(S('charge_popup_range_now')) + '</small><b>' + rangeKm(c.soc) + ' km</b></div></div></div>';
       const mid = '<div class="ov-pan cgp-mid cgp-idle"><b>' + esc(S('charge_popup_idle')) + '</b><span>' + esc(S('charge_popup_idle_hint')) + '</span></div>';
       const row = (k, un) => '<div class="cgp-row"><div><b>' + esc(S(k)) + '</b></div><span class="v">–</span>' + (un ? '<span class="u">' + esc(un) + '</span>' : '') + '</div>';
       const right = '<div class="ov-pan cgp-right">' + row('charge_popup_power', 'kW') + row('charge_popup_energy', 'kWh') + row('charge_popup_range', 'km') +
@@ -4693,7 +4712,7 @@
           (a.runs > 1 ? step(S('preclim_pause'), clDur(a.pause), 'pcAtPause', a.pause === 10, a.pause === 120) : '');
       }
       const warn = (key, red) => '<div class="pcp-warn' + (red ? ' red' : '') + '">' + MW.warning + '<span>' + esc(S(key)) + '</span></div>';
-      const cam = p.cam, filmera = surv && cam === 'ok' && p.camAuto, camName = 'MG4 360 Camera';
+      const cam = p.cam, filmera = surv && cam === 'ok' && p.camAuto, camName = this.camName();
       const camLine = filmera ? '<div class="pcp-cam"><i></i>' + esc(S('preclim_surv_cam_on', camName)) + ' · ' + esc(S('preclim_surv_cam_usb_ok', appLang() === 'fr' ? '41 Go' : '41 GB')) + '</div>' : '';
       const ban = !surv || filmera ? null : cam === 'ok' ? [S('preclim_surv_ban_off_title'), S('preclim_surv_ban_off_text', camName), false]
         : cam === 'old' ? [S('preclim_surv_ban_old_title', camName), S('preclim_surv_ban_old_text'), false]
@@ -4777,10 +4796,10 @@
       const hint = adj
         ? '<div class="cgp-hint">' + esc(o.hint === 'below' ? S('charge_popup_hint_below', o.hintPct) : o.hint === 'sending' ? S('charge_popup_hint_sending', o.hintPct) : S('charge_popup_hint')) + '</div>'
         : '<div class="cgp-note">' + MW.lock + '<span>' + esc(S('charge_popup_lfp_info')) + '</span></div>';
-      const end = '<div class="cgp-end"><small>' + esc(S(done ? 'charge_popup_title_done' : 'charge_popup_end_label')) + '</small>' +
-        '<b>' + esc(done ? hm(ch.doneAt || now) : rem != null ? hm(now + rem) : '–') + '</b>' +
+      const end = '<div class="cgp-end"><div class="cgp-lrow"><small>' + esc(S(done ? 'charge_popup_title_done' : 'charge_popup_end_label')) + '</small>' +
+        '<b>' + esc(done ? hm(ch.doneAt || now) : rem != null ? hm(now + rem) : '–') + '</b></div>' +
         '<span>' + esc(done || rem == null ? S('charge_popup_until_unknown', target) : S('charge_popup_end_left', dur(rem), target)) + '</span></div>';
-      const left = '<div class="ov-pan cgp-left" data-hl="cg-slider"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(ch.soc, 1)) + ' %</b>' +
+      const left = '<div class="ov-pan cgp-left" data-hl="cg-slider"><div class="cgp-lrow"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(ch.soc, 1)) + ' %</b></div>' +
         '<svg class="cgp-bar" width="' + W + '" height="54" aria-hidden="true">' + bar + '</svg>' + hint + this.cgCurrent(ch) + '<i></i>' + end + '</div>';
       const legend = '<div class="cgp-legend"><span><i style="background:var(--dash-accent)"></i>' + esc(S('charge_popup_legend_power')) + '</span>' +
         '<span><i style="background:var(--dash-eco)"></i>' + esc(S('charge_popup_legend_battery')) + '</span><em>' + esc(S('charge_popup_since', hm(t0))) + '</em></div>';
@@ -6056,6 +6075,8 @@
               scIcoSvg(a) + '<b>' + esc(S(ACTION_KEY[a])) + '</b></button>').join('') : '<div class="mw-imempty">' + esc(S('dialog_search_none')) + '</div>') + '</div>' +
             '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('pick_action_none'), 'actPickNone') + '</div>', '', 'act-pick');
         }
+        case 'papi':
+          return confirm({ title: S('profile_api_request_title', 'Launcher'), msg: S('profile_api_request_msg'), yes: S('profile_api_allow'), yesAct: 'papiYes', no: S('profile_api_deny'), noAct: 'papiNo' });
         case 'pcCamp': {
           // Avertissement montré à chaque choix de la tuile « Camping » (PreClimatePopupOverlay.montrerAvertCamping).
           const row = (ico, t) => '<div class="mw-unl"><span class="mw-badge warn">' + ico + '</span><div><span>' + esc(t) + '</span></div></div>';
@@ -6629,6 +6650,10 @@
         case 'defScreen': s.defaultScreen = v; return r();
         case 'theme': s.theme = v; return r();
         case 'api': if (s.api) { s.api = false; return r(); } u.dialog = { type: 'apiConfirm' }; return this.render();
+        // API Profils (#288) : il faut répondre, toucher à côté ne ferme pas la fenêtre.
+        case 'papiAsk': u.dialog = { type: 'papi' }; return this.render();
+        case 'papiYes': case 'papiNo': state.profileApi = { name: 'Launcher', pkg: 'com.example.launcher', ok: a === 'papiYes' }; u.dialog = null; return r();
+        case 'papiRemove': state.profileApi = null; return r();
         case 'apiOk': s.api = true; u.dialog = null; return r();
         case 'autoUpdate': s.autoUpdate = !s.autoUpdate; return r();
         case 'beta': s.beta = !s.beta; return r();
@@ -6771,9 +6796,10 @@
         case 'pcUnlockNever': state.preclim.unlock = false; u.dialog = null; return this.pcLaunch();
         case 'pcUnlockOk': u.dialog = null; return this.pcLaunch();
         case 'pcUnlockSw': state.preclim.unlock = !state.preclim.unlock; return r();
-        case 'pcCam': state.preclim.cam = v; state.preclim.usb = null; return r();
+        case 'pcCam': state.preclim.cam = v === 'two' ? 'ok' : v; state.preclim.cam2 = v === 'two'; state.preclim.usb = null; return r();
+        case 'pcCamSel': if (state.preclim.camSel !== +v) { state.preclim.camSel = +v; state.preclim.usb = null; } return r();
         case 'pcCamAuto': if (state.preclim.cam === 'ok') state.preclim.camAuto = !state.preclim.camAuto; return r();
-        case 'pcUsbTest': state.preclim.usb = 'testing'; r(); setTimeout(() => { state.preclim.usb = 'ok'; commit(); }, 1200); return;
+        case 'pcUsbTest': state.preclim.usb = 'testing'; r(); setTimeout(() => { if (state.preclim.usb === 'testing') { state.preclim.usb = 'ok'; commit(); } }, 1200); return;
         // Garde-voiture : écran de suivi
         case 'pcHide': if (state.pc) state.pc.hidden = true; return r();
         case 'pcStop': {
@@ -7624,6 +7650,15 @@
           if (name === 'clusterLayout') return this.act('clLayOpen');
           return;
         // ── Nouveautés de la 2.7.1 (suite, 2026-11-26) ──
+        // ── Nouveautés de la 2.7.1 (suite, 2026-11-29) ──
+        case 'camChoice': {
+          this.demo('preclimCfg'); if (u.screen !== 'shortcuts' || u.tabs.sc !== 'preclim') return true;
+          state.preclim.cam = 'ok'; state.preclim.cam2 = true; state.preclim.usb = null; commit();
+          return this.highlight('sc-cam-choice');
+        }
+        case 'profileApi':
+          u.screen = 'settings'; u.tabs.set = 2; state.profileApi = null; u.dialog = { type: 'papi' }; commit();
+          return this.highlight('s-profileapi');
         case 'winPulse': u.winOpen = true; auto(3); return this.highlight('win-pulse');
         case 'ruleShare': auto('rules'); return this.highlight('rule-share');
         case 'actionPicker': {
