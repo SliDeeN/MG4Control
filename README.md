@@ -1372,20 +1372,14 @@ MG4Control/
 │   │   │   ├── ShortcutIcons.kt       # Action icons of the action picker
 │   │   │   ├── BubbleIcons.kt         # Icon bubbles: app icons, symbol picker (+ BubbleSymbols)
 │   │   │   ├── BubbleHideAppsDialog.kt # Choice of the apps that hide the bubbles
-│   │   │   ├── TyreDebugDialog.kt     # Diagnostic: live tyre readings
 │   │   │   ├── widget/ClusterGraphs.kt # Graph module drawing
 │   │   │   ├── widget/TyreCarView.kt  # The car seen from above (tyre pop-up and module)
 │   │   │   ├── RuleLaunchers.kt       # My automations: what starts an on-demand rule
-│   │   │   ├── ClusterTabDialog.kt    # Diagnostic: tab shown on the cluster
 │   │   │   ├── widget/ClusterGaugeView.kt # Driver display module (ring, arc or discreet bar; charge)
 │   │   │   ├── widget/ChargeCurveView.kt # Charging pop-up curve
 │   │   │   ├── widget/ChargeLimitSliderView.kt # Battery bar, charge-limit slider
 │   │   │   ├── widget/SegmentSwitch.kt # "No | Yes" segmented switch
-│   │   │   ├── widget/RailButton.kt   # Menu entries and sub-tab pills
-│   │   │   ├── ConsoleFragment.kt     # Real-time debug log viewer
-│   │   │   ├── DriveRegenFragment.kt  # Legacy (unused in v2)
-│   │   │   ├── ClimateFragment.kt     # Legacy (unused in v2)
-│   │   │   └── AdasFragment.kt        # Legacy (unused in v2)
+│   │   │   └── widget/RailButton.kt   # Menu entries and sub-tab pills
 │   │   │
 │   │   ├── service/
 │   │   │   ├── MG4ControlService.kt   # Foreground service (boot, shortcuts, external API)
@@ -1444,15 +1438,13 @@ MG4Control/
 │   │   │   ├── UpdateNotifier.kt     # When to announce an update on the vehicle screen
 │   │   │   ├── UpdateInfo.kt          # Description of an available version
 │   │   │   ├── ApkSecurity.kt         # Signature check of the downloaded APK
-│   │   │   ├── ApkInstaller.kt        # Installation
 │   │   │   ├── SilentInstaller.kt     # Install without confirmation (PackageInstaller session)
 │   │   │   ├── InstallResultReceiver.kt # Install result
 │   │   │   └── ApkCleanup.kt          # Old APK cleanup
 │   │   │
 │   │   └── debug/
 │   │       ├── AppLogger.kt           # In-memory log ring buffer
-│   │       ├── CrashLogger.kt         # Crash trace written to disk
-│   │       └── DataUsageProbe.kt      # Network diagnostic probe
+│   │       └── CrashLogger.kt         # Crash trace written to disk
 │   │
 │   ├── res/
 │   │   ├── layout/                    # Screens, dialogs and list items
@@ -3328,20 +3320,14 @@ MG4Control/
 │   │   │   ├── ShortcutIcons.kt       # Pictogrammes du choix d'une action
 │   │   │   ├── BubbleIcons.kt         # Bulles-icônes : icônes d'applications, choix du symbole (+ BubbleSymbols)
 │   │   │   ├── BubbleHideAppsDialog.kt # Choix des applications qui masquent les bulles
-│   │   │   ├── TyreDebugDialog.kt     # Diagnostic : relevés des pneus en direct
 │   │   │   ├── widget/ClusterGraphs.kt # Dessin du module Graphique
 │   │   │   ├── widget/TyreCarView.kt  # La voiture vue de dessus (pop-up et module des pneus)
 │   │   │   ├── RuleLaunchers.kt       # Mes automatisations : ce qui lance une règle à la demande
-│   │   │   ├── ClusterTabDialog.kt    # Diagnostic : onglet affiché sur le combiné
 │   │   │   ├── widget/ClusterGaugeView.kt # Module de l'écran conducteur (anneau, arc ou barre discrète ; charge)
 │   │   │   ├── widget/ChargeCurveView.kt # Courbe du pop-up de charge
 │   │   │   ├── widget/ChargeLimitSliderView.kt # Barre de batterie, curseur de la limite de charge
 │   │   │   ├── widget/SegmentSwitch.kt # Interrupteur « Non | Oui » en segments
-│   │   │   ├── widget/RailButton.kt   # Entrées du menu et pastilles de sous-onglet
-│   │   │   ├── ConsoleFragment.kt     # Journal de debug en temps réel
-│   │   │   ├── DriveRegenFragment.kt  # Héritage (non utilisé en v2)
-│   │   │   ├── ClimateFragment.kt     # Héritage (non utilisé en v2)
-│   │   │   └── AdasFragment.kt        # Héritage (non utilisé en v2)
+│   │   │   └── widget/RailButton.kt   # Entrées du menu et pastilles de sous-onglet
 │   │   │
 │   │   ├── service/
 │   │   │   ├── MG4ControlService.kt   # Service de premier plan (boot, raccourcis, API externe)
@@ -3400,15 +3386,13 @@ MG4Control/
 │   │   │   ├── UpdateNotifier.kt     # Quand signaler une MAJ sur l'écran du véhicule
 │   │   │   ├── UpdateInfo.kt          # Description d'une version disponible
 │   │   │   ├── ApkSecurity.kt         # Contrôle de signature de l'APK téléchargé
-│   │   │   ├── ApkInstaller.kt        # Installation
 │   │   │   ├── SilentInstaller.kt     # Installation sans confirmation (session PackageInstaller)
 │   │   │   ├── InstallResultReceiver.kt # Résultat de l'installation
 │   │   │   └── ApkCleanup.kt          # Nettoyage des anciens APK
 │   │   │
 │   │   └── debug/
 │   │       ├── AppLogger.kt           # Buffer de logs en mémoire
-│   │       ├── CrashLogger.kt         # Trace de plantage écrite sur disque
-│   │       └── DataUsageProbe.kt      # Sonde de diagnostic réseau
+│   │       └── CrashLogger.kt         # Trace de plantage écrite sur disque
 │   │
 │   ├── res/
 │   │   ├── layout/                    # Écrans, dialogs et items de liste

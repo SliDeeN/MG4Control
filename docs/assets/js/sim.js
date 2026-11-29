@@ -750,7 +750,7 @@
     }
     // Les fenêtres de charge suivent chaque relevé ; le reste, toutes les deux secondes.
     instances.forEach((i) => {
-      if (i.ui.overlay?.type === 'charge' || i.ui.dialog?.type === 'chargeState') i.render();
+      if (i.ui.overlay?.type === 'charge') i.render();
     });
     if (++chargeTickN % 4 === 0 || ch.done) listeners.forEach((f) => f());
   }
@@ -3473,8 +3473,7 @@
       return '<div class="a-sec set-info" data-hl="s-maint"><div class="a-h">' + esc(S('settings_maintenance')) + '</div><div class="a-grid g2 up2">' + upd + apk + '</div>' +
         '<button class="b full up" data-a="about" data-hl="s-about">' + esc(S('btn_infos')) + '</button>' +
         '<button class="b full up" data-a="androidSet" data-hl="s-androidset">' + esc(S('btn_android_settings')) + '</button>' +
-        (state.diagUnlocked ? '<button class="b full up" data-a="chargeState" data-hl="s-charge-state">' + esc(S('btn_charge_state')) + '</button>' +
-          '<button class="b full warn on" data-a="diag" data-hl="s-diag">' + esc(S('btn_diagnostic')) + '</button>' : '') +
+        (state.diagUnlocked ? '<button class="b full warn on" data-a="diag" data-hl="s-diag">' + esc(S('btn_diagnostic')) + '</button>' : '') +
         '<div class="fw-box" data-hl="s-fw"><span>' + esc(S('settings_firmware_version')) + '</span><div class="fw-chips">' + chips + '</div></div>' +
         (unknownMode ? '<div class="a-desc">' + esc(L('Firmware non reconnu : touchez une pastille pour forcer un mode de compatibilité.', 'Unrecognised firmware: tap a chip to force a compatibility mode.')) + '</div>' : '') + '</div>' +
         // Sauvegarde des réglages (#269) : export dans un fichier, import qui remplace tout puis redémarre.
@@ -6267,30 +6266,6 @@
             '<div class="mw-pan mw-qrs">' + qrBox('github', 'GitHub', 'https://github.com/SliDeeN/MG4Control', 150) +
             qrBox('gitlab', 'GitLab', 'https://gitlab.com/SliDeeN/mg4control', 150) + '</div></div><div class="mw-acts">' + B(S('nav_close'), 'dlgClose') + '</div>', 'set-dialog');
         }
-        case 'chargeState': {
-          const c = car(), ch = c.charge;
-          // Exemples du véhicule virtuel, avec les mêmes codes que ChargeStateNames.
-          const [status, label] = ch?.done ? [2, 'Charging complete'] : ch?.type === 'DC' ?
-            [10, 'Fast charging (offboard)'] : ch ? [1, 'Slow charging (onboard)'] : [0, 'Unplugged'];
-          if (d.status != null && d.status !== status) {
-            d.history.unshift(nowHM() + ' · ' + d.status + ' → ' + status + ' · ' + c.soc + ' %');
-            if (d.history.length > 6) d.history.pop();
-          }
-          d.status = status;
-          const charging = status !== 0 && status !== 2;
-          const source = S('charge_state_saic_name', label);
-          const close = '<button class="mw-round" data-a="dlgClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button>';
-          const history = d.history.length ? d.history.map((row) => '<div>' + esc(row) + '</div>').join('') :
-            '<div>' + esc(S('charge_state_history_empty')) + '</div>';
-          const readings = 'BMS_CHRG_STS = ' + status + '\nSOC = ' + c.soc + ' %' +
-            (ch ? '\n' + ch.type + ' · ' + this.num(ch.kw, 1) + ' kW' : '');
-          return win(1100, head(MW.plug, S('btn_charge_state'), null, close) +
-            '<div class="mw-pan mt14 set-charge-fields"><div><b class="set-charge-number' + (charging ? ' on' : '') + '">' + status +
-            '</b><div>' + esc(source) + '</div><small>' + esc(S(charging ? 'charge_state_ours_charging' : 'charge_state_ours_idle')) +
-            '</small></div><pre>' + esc(readings) + '</pre></div>' +
-            '<div class="mw-pan mt12 set-charge-history"><b>' + esc(S('charge_state_history')) + '</b>' + history + '</div>' +
-            '<div class="mw-s mt12">' + esc(S('charge_state_hint')) + '</div>', 'set-dialog', 'charge-state');
-        }
         case 'diag':
           // Le journal plein cadre (dialog_diagnostic.xml) : les actions restent en haut, le reste défile.
           return win(1320, head(MW.bug, S('diag_title'), null, '<div class="mw-tools">' + B(S(d.copied ? 'diag_copied' : 'diag_copy'), 'diagCopy', 'sm') + B(S('diag_save'), 'diagDl', 'sm') +
@@ -6672,7 +6647,6 @@
         case 'cleanApk': u.apkFb = S('clean_apk_none'); this.render(); clearTimeout(this._apkT); this._apkT = setTimeout(() => { u.apkFb = null; this.render(); }, 3000); return;
         case 'about': u.dialog = { type: 'about' }; return this.render();
         case 'diag': u.dialog = { type: 'diag' }; return this.render();
-        case 'chargeState': u.dialog = { type: 'chargeState', history: [] }; return this.render();
         case 'diagCopy': if (u.dialog) u.dialog.copied = true; return this.render();   // le bouton dit « Copié ! », la fenêtre reste
         case 'diagDl': return this.toast(S('diag_saved'));
         case 'force': state.forced = v; state.fwDismissed = true; return r();

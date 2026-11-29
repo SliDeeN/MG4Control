@@ -1204,14 +1204,6 @@
   animation: simpop .18s ease-out;
 }
 .mw:is(.st-dialog, .set-dialog) { zoom: calc(1 / var(--legacy-scale)); }
-.mw-pan.set-charge-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.set-charge-fields > div { font-size: calc(20px * var(--ts, 1)); }
-.set-charge-number { display: block; font-family: monospace; font-size: calc(96px * var(--ts, 1)); line-height: 1; }
-.set-charge-number.on { color: var(--dash-accent); }
-.set-charge-fields :is(pre, small), .set-charge-history { color: var(--text-secondary); }
-.set-charge-fields pre { margin: 0; white-space: pre-wrap; font-size: calc(14px * var(--ts, 1)); }
-.set-charge-history { font-size: calc(14px * var(--ts, 1)); }
-.set-charge-history b { display: block; margin-bottom: 6px; font-size: calc(16px * var(--ts, 1)); color: var(--text-primary); }
 .mw-head { display: flex; align-items: center; gap: 14px; }
 .mw-ht { flex: 1; min-width: 0; }
 .mw-t { font-size: calc(22px * var(--ts, 1)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
