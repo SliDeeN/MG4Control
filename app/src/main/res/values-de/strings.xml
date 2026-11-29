@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">Kein Messwert</string>
     <string name="cluster_layout_tyre_unit">Druckeinheit</string>
     <string name="cluster_tabs_title">Tabs des Kombiinstruments</string>
-    <string name="cluster_tab_note_many">Nr. 1 wird angezeigt; die Verknüpfung „Nächstes Modul“ wechselt zum nächsten und dann zurück zum ersten.</string>
-    <string name="cluster_tab_note_one">Füge ein 2. Modul hinzu, um mit der Verknüpfung zu wechseln.</string>
+    <string name="cluster_tab_note_many">Nr. 1 wird angezeigt. Rechter Joystick auf dem Fahrerdisplay: Unten = nächstes Modul, Oben = vorheriges.</string>
+    <string name="cluster_tab_note_one">Füge ein 2. Modul hinzu, um mit dem rechten Joystick zu wechseln.</string>
     <string name="cluster_tab_note_none">Kein Modul: Die Originalseite des Tabs bleibt sichtbar.</string>
     <string name="cluster_tab_add">+ Hinzufügen</string>
     <string name="cluster_tab_pick_title">Modul zum Tab hinzufügen</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Kopie</string>
     <string name="cluster_module_subtitle">Modul „%1$s“</string>
     <string name="shortcuts_action_cluster_next">Nächstes Modul (Fahreranzeige)</string>
+    <string name="shortcuts_action_cluster_prev">Vorheriges Modul (Fahreranzeige)</string>
+    <string name="cluster_joystick_notice_title">Nächstes Modul: neue Bedienung</string>
+    <string name="cluster_joystick_notice_msg">Die Module des Fahrerdisplays werden jetzt mit dem rechten Joystick am Lenkrad gewechselt, wie die Originalseiten des Autos.\n\n1. Den Joystick mit der Umschalttaste am Lenkrad auf das Fahrerdisplay schalten.\n2. Im Tab Navigation oder Musik: Unten für das nächste Modul, Oben für das vorherige.\n\nDer Tab braucht mindestens zwei Module. Die Lenkradtaste, die diese Verknüpfung nutzte, wurde freigegeben; für schwebende Tasten und Automationen bleibt sie verfügbar.</string>
     <string name="settings_cluster_graph">Diagramm</string>
     <string name="cluster_graph_info_consumption">Verbrauch</string>
     <string name="cluster_graph_info_regen">Rekuperation</string>

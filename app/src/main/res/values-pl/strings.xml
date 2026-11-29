@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">Brak odczytu</string>
     <string name="cluster_layout_tyre_unit">Jednostka ciśnienia</string>
     <string name="cluster_tabs_title">Karty zestawu wskaźników</string>
-    <string name="cluster_tab_note_many">Wyświetlany jest nr 1; skrót „Następny moduł” przechodzi do kolejnego, a potem wraca do pierwszego.</string>
-    <string name="cluster_tab_note_one">Dodaj 2. moduł, aby przełączać je skrótem.</string>
+    <string name="cluster_tab_note_many">Wyświetlany jest nr 1. Prawy joystick na ekranie kierowcy: Dół = następny moduł, Góra = poprzedni.</string>
+    <string name="cluster_tab_note_one">Dodaj 2. moduł, aby przełączać je prawym joystickiem.</string>
     <string name="cluster_tab_note_none">Brak modułu: pozostaje oryginalna strona karty.</string>
     <string name="cluster_tab_add">+ Dodaj</string>
     <string name="cluster_tab_pick_title">Dodaj moduł do karty</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Kopia</string>
     <string name="cluster_module_subtitle">Moduł „%1$s”</string>
     <string name="shortcuts_action_cluster_next">Następny moduł (ekran kierowcy)</string>
+    <string name="shortcuts_action_cluster_prev">Poprzedni moduł (ekran kierowcy)</string>
+    <string name="cluster_joystick_notice_title">Następny moduł: nowa obsługa</string>
+    <string name="cluster_joystick_notice_msg">Moduły ekranu kierowcy zmienia się teraz prawym joystickiem na kierownicy, tak jak oryginalne strony samochodu.\n\n1. Przełącz joystick na ekran kierowcy przyciskiem przełączania na kierownicy.\n2. Na karcie Nawigacja lub Muzyka: Dół – następny moduł, Góra – poprzedni.\n\nKarta musi mieć co najmniej dwa moduły. Przycisk na kierownicy, który używał tego skrótu, został zwolniony; skrót jest nadal dostępny dla przycisków pływających i automatyzacji.</string>
     <string name="settings_cluster_graph">Wykres</string>
     <string name="cluster_graph_info_consumption">Zużycie</string>
     <string name="cluster_graph_info_regen">Rekuperacja</string>

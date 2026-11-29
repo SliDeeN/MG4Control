@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">Okuma yok</string>
     <string name="cluster_layout_tyre_unit">Basınç birimi</string>
     <string name="cluster_tabs_title">Gösterge paneli sekmeleri</string>
-    <string name="cluster_tab_note_many">1 numara gösterilir; «Sonraki modül» kısayolu bir sonrakine geçer, sonra ilkine döner.</string>
-    <string name="cluster_tab_note_one">Kısayolla geçiş yapmak için 2. bir modül ekleyin.</string>
+    <string name="cluster_tab_note_many">1 numara gösterilir. Sağ joystick sürücü ekranındayken: Aşağı = sonraki modül, Yukarı = önceki.</string>
+    <string name="cluster_tab_note_one">Sağ joystick’le geçiş yapmak için 2. bir modül ekleyin.</string>
     <string name="cluster_tab_note_none">Modül yok: sekmenin orijinal sayfası görünür kalır.</string>
     <string name="cluster_tab_add">+ Ekle</string>
     <string name="cluster_tab_pick_title">Sekmeye modül ekle</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Kopya</string>
     <string name="cluster_module_subtitle">Modül «%1$s»</string>
     <string name="shortcuts_action_cluster_next">Sonraki modül (sürücü ekranı)</string>
+    <string name="shortcuts_action_cluster_prev">Önceki modül (sürücü ekranı)</string>
+    <string name="cluster_joystick_notice_title">Sonraki modül: yeni kullanım</string>
+    <string name="cluster_joystick_notice_msg">Sürücü ekranı modülleri artık, aracın kendi sayfaları gibi, direksiyonun sağ joystick’iyle değiştiriliyor.\n\n1. Direksiyondaki geçiş düğmesiyle joystick’i sürücü ekranına verin.\n2. Navigasyon veya Müzik sekmesinde: sonraki modül için Aşağı, önceki için Yukarı.\n\nSekmede en az iki modül olmalıdır. Bu kısayolu kullanan direksiyon düğmesi boşaltıldı; kısayol yüzen düğmeler ve otomasyonlar için kullanılmaya devam eder.</string>
     <string name="settings_cluster_graph">Grafik</string>
     <string name="cluster_graph_info_consumption">Tüketim</string>
     <string name="cluster_graph_info_regen">Rejenerasyon</string>

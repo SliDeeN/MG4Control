@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">Nessuna lettura</string>
     <string name="cluster_layout_tyre_unit">Unità di pressione</string>
     <string name="cluster_tabs_title">Schede del quadro strumenti</string>
-    <string name="cluster_tab_note_many">Viene mostrato il n. 1; la scorciatoia «Modulo successivo» passa al seguente, poi torna al primo.</string>
-    <string name="cluster_tab_note_one">Aggiungi un 2º modulo per passare dall’uno all’altro con la scorciatoia.</string>
+    <string name="cluster_tab_note_many">Viene mostrato il n. 1. Joystick destro sul display del conducente: Giù = modulo successivo, Su = precedente.</string>
+    <string name="cluster_tab_note_one">Aggiungi un 2º modulo per passare dall’uno all’altro con il joystick destro.</string>
     <string name="cluster_tab_note_none">Nessun modulo: resta visibile la pagina originale della scheda.</string>
     <string name="cluster_tab_add">+ Aggiungi</string>
     <string name="cluster_tab_pick_title">Aggiungi un modulo alla scheda</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Copia</string>
     <string name="cluster_module_subtitle">Modulo «%1$s»</string>
     <string name="shortcuts_action_cluster_next">Modulo successivo (display del conducente)</string>
+    <string name="shortcuts_action_cluster_prev">Modulo precedente (display del conducente)</string>
+    <string name="cluster_joystick_notice_title">Modulo successivo: nuovo funzionamento</string>
+    <string name="cluster_joystick_notice_msg">I moduli del display del conducente si cambiano ora con il joystick destro del volante, come le pagine originali dell’auto.\n\n1. Passa il joystick al display del conducente con il pulsante di commutazione del volante.\n2. Nella scheda Navigazione o Musica: Giù per il modulo successivo, Su per il precedente.\n\nLa scheda deve avere almeno due moduli. Il tasto del volante che usava questa scorciatoia è stato liberato; resta disponibile per i pulsanti mobili e le automazioni.</string>
     <string name="settings_cluster_graph">Grafico</string>
     <string name="cluster_graph_info_consumption">Consumo</string>
     <string name="cluster_graph_info_regen">Rigenerazione</string>

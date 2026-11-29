@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">No reading</string>
     <string name="cluster_layout_tyre_unit">Pressure unit</string>
     <string name="cluster_tabs_title">Instrument cluster tabs</string>
-    <string name="cluster_tab_note_many">No. 1 is shown; the “Next module” shortcut moves to the next one, then back to the first.</string>
-    <string name="cluster_tab_note_one">Add a 2nd module to switch between them with the shortcut.</string>
+    <string name="cluster_tab_note_many">No. 1 is shown. Right joystick on the driver display: Down = next module, Up = previous.</string>
+    <string name="cluster_tab_note_one">Add a 2nd module to switch between them with the right joystick.</string>
     <string name="cluster_tab_note_none">No module: the tab’s original page stays on screen.</string>
     <string name="cluster_tab_add">+ Add</string>
     <string name="cluster_tab_pick_title">Add a module to the tab</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Copy</string>
     <string name="cluster_module_subtitle">Module “%1$s”</string>
     <string name="shortcuts_action_cluster_next">Next module (driver display)</string>
+    <string name="shortcuts_action_cluster_prev">Previous module (driver display)</string>
+    <string name="cluster_joystick_notice_title">Next module: how it works now</string>
+    <string name="cluster_joystick_notice_msg">The driver display modules are now changed with the right steering wheel joystick, like the car’s own pages.\n\n1. Give the joystick to the driver display, with the switch button on the steering wheel.\n2. On the Navigation or Music tab: Down for the next module, Up for the previous one.\n\nThe tab needs at least two modules. The steering wheel button that used this shortcut has been freed; it is still available for floating buttons and automations.</string>
     <string name="settings_cluster_graph">Graph</string>
     <string name="cluster_graph_info_consumption">Consumption</string>
     <string name="cluster_graph_info_regen">Regeneration</string>

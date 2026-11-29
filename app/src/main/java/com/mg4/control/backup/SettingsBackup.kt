@@ -43,6 +43,8 @@ object SettingsBackup {
         "saic_hvac_closed_boot", "immersive_gestures_boot",
         // Mode de firmware forcé (voiture non reconnue) : ne vaut que pour l'écran où il a été choisi.
         "forced_firmware_gen",
+        // Message « raccourci retiré » encore à montrer sur CET écran.
+        com.mg4.control.util.RemovedShortcuts.KEY_NOTICE,
     )
 
     /** Date du dernier export (ms), montrée sous les boutons. */

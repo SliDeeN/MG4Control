@@ -3,8 +3,8 @@ package com.mg4.control.model
 /**
  * Modules de l'écran conducteur créés par l'utilisateur (2026-11-20, prototype validé) : une
  * bibliothèque commune à tous les profils, et pour chaque profil une liste ordonnée de modules par
- * onglet (Navigation, Musique). Le premier s'affiche ; le raccourci « Module suivant » passe au
- * suivant ([ClusterRotation]).
+ * onglet (Navigation, Musique). Le premier s'affiche ; le joystick droit passe au suivant ou au
+ * précédent ([ClusterJoystick], [ClusterRotation]).
  *
  * Un module porte tout ce qui le dessine : ce qu'il montre au centre ([type] : consommation,
  * puissance, pneus), son style, son unité de consommation et sa disposition (cases, place de la
@@ -118,7 +118,7 @@ object ClusterModuleDefs {
 }
 
 /**
- * Module affiché par profil et par onglet (raccourci « Module suivant », 2026-11-20). En mémoire :
+ * Module affiché par profil et par onglet (2026-11-20). En mémoire :
  * un redémarrage de l'écran repart du premier. Changer de profil montre le module où ce profil en
  * était — le premier la première fois. Kotlin pur ; l'appelant synchronise.
  */
@@ -131,10 +131,10 @@ class ClusterRotation {
     fun index(profil: String?, tab: ClusterTab, taille: Int): Int =
         if (taille <= 0) 0 else (rangs[cle(profil, tab)] ?: 0).mod(taille)
 
-    /** Passe au suivant (puis revient au premier) ; renvoie le nouveau rang. */
-    fun next(profil: String?, tab: ClusterTab, taille: Int): Int {
+    /** Avance de [pas] (1 suivant, −1 précédent), en boucle ; renvoie le nouveau rang. */
+    fun step(profil: String?, tab: ClusterTab, taille: Int, pas: Int): Int {
         if (taille <= 0) return 0
-        val n = (index(profil, tab, taille) + 1).mod(taille)
+        val n = (index(profil, tab, taille) + pas).mod(taille)
         rangs[cle(profil, tab)] = n
         return n
     }

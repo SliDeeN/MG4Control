@@ -52,10 +52,11 @@ object ShortcutIcons {
         ShortcutAction.AUDIO_SOURCE_CYCLE -> R.drawable.ic_sym_radio
         ShortcutAction.CHARGE_POPUP -> R.drawable.ic_sym_ev_station
         ShortcutAction.TYRE_POPUP -> R.drawable.ic_sym_tire_repair
-        ShortcutAction.CLUSTER_NEXT_MODULE -> R.drawable.ic_sym_swap_horiz
         ShortcutAction.QUICK_SETTINGS -> R.drawable.ic_sym_tune
         ShortcutAction.PRE_CLIMATE -> R.drawable.ic_sym_garage
         ShortcutAction.PROJECTION -> R.drawable.ic_sym_cast
+        ShortcutAction.CLUSTER_NEXT_MODULE -> R.drawable.ic_sym_arrow_downward
+        ShortcutAction.CLUSTER_PREV_MODULE -> R.drawable.ic_sym_arrow_upward
         ShortcutAction.TRACK_MODE -> R.drawable.ic_sym_sports_motorsports
         ShortcutAction.OPEN_APP -> R.drawable.ic_sym_home
         ShortcutAction.OPEN_CUSTOM_APP -> R.drawable.ic_sym_apps

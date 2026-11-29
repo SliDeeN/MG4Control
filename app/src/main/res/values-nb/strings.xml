@@ -1198,8 +1198,8 @@
     <string name="cluster_tyres_none">Ingen avlesning</string>
     <string name="cluster_layout_tyre_unit">Trykkenhet</string>
     <string name="cluster_tabs_title">Faner i instrumentgruppen</string>
-    <string name="cluster_tab_note_many">Nr. 1 vises; snarveien «Neste modul» går til neste og så tilbake til den første.</string>
-    <string name="cluster_tab_note_one">Legg til en 2. modul for å bytte mellom dem med snarveien.</string>
+    <string name="cluster_tab_note_many">Nr. 1 vises. Høyre joystick på sjåførskjermen: Ned = neste modul, Opp = forrige.</string>
+    <string name="cluster_tab_note_one">Legg til en 2. modul for å bytte mellom dem med høyre joystick.</string>
     <string name="cluster_tab_note_none">Ingen modul: fanens opprinnelige side vises.</string>
     <string name="cluster_tab_add">+ Legg til</string>
     <string name="cluster_tab_pick_title">Legg til en modul i fanen</string>
@@ -1224,6 +1224,9 @@
     <string name="cluster_module_copy">%1$s Kopi</string>
     <string name="cluster_module_subtitle">Modul «%1$s»</string>
     <string name="shortcuts_action_cluster_next">Neste modul (sjåførskjerm)</string>
+    <string name="shortcuts_action_cluster_prev">Forrige modul (sjåførskjerm)</string>
+    <string name="cluster_joystick_notice_title">Neste modul: ny betjening</string>
+    <string name="cluster_joystick_notice_msg">Modulene på sjåførskjermen byttes nå med høyre joystick på rattet, som bilens egne sider.\n\n1. Gi joysticken til sjåførskjermen med bytteknappen på rattet.\n2. På fanen Navigering eller Musikk: Ned for neste modul, Opp for forrige.\n\nFanen må ha minst to moduler. Rattknappen som brukte denne snarveien, er frigjort; den er fortsatt tilgjengelig for flytende knapper og automatiseringer.</string>
     <string name="settings_cluster_graph">Graf</string>
     <string name="cluster_graph_info_consumption">Forbruk</string>
     <string name="cluster_graph_info_regen">Regenerering</string>

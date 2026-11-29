@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">Sin lectura</string>
     <string name="cluster_layout_tyre_unit">Unidad de presión</string>
     <string name="cluster_tabs_title">Pestañas del cuadro de instrumentos</string>
-    <string name="cluster_tab_note_many">Se muestra el n.º 1; el atajo «Módulo siguiente» pasa al siguiente y luego vuelve al primero.</string>
-    <string name="cluster_tab_note_one">Añade un 2.º módulo para cambiar entre ellos con el atajo.</string>
+    <string name="cluster_tab_note_many">Se muestra el n.º 1. Joystick derecho en la pantalla del conductor: Abajo = módulo siguiente, Arriba = anterior.</string>
+    <string name="cluster_tab_note_one">Añade un 2.º módulo para cambiar entre ellos con el joystick derecho.</string>
     <string name="cluster_tab_note_none">Ningún módulo: la página original de la pestaña sigue visible.</string>
     <string name="cluster_tab_add">+ Añadir</string>
     <string name="cluster_tab_pick_title">Añadir un módulo a la pestaña</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Copia</string>
     <string name="cluster_module_subtitle">Módulo «%1$s»</string>
     <string name="shortcuts_action_cluster_next">Módulo siguiente (pantalla del conductor)</string>
+    <string name="shortcuts_action_cluster_prev">Módulo anterior (pantalla del conductor)</string>
+    <string name="cluster_joystick_notice_title">Módulo siguiente: nuevo funcionamiento</string>
+    <string name="cluster_joystick_notice_msg">Los módulos de la pantalla del conductor se cambian ahora con el joystick derecho del volante, como las páginas originales del coche.\n\n1. Pasa el joystick a la pantalla del conductor con el botón de cambio del volante.\n2. En la pestaña Navegación o Música: Abajo para el módulo siguiente, Arriba para el anterior.\n\nLa pestaña necesita al menos dos módulos. El botón del volante que usaba este atajo ha quedado libre; sigue disponible para los botones flotantes y las automatizaciones.</string>
     <string name="settings_cluster_graph">Gráfico</string>
     <string name="cluster_graph_info_consumption">Consumo</string>
     <string name="cluster_graph_info_regen">Regeneración</string>

@@ -149,11 +149,11 @@ object ClusterModuleSettings {
     /** Rang du module montré, par profil et par onglet ; perdu au redémarrage de l'écran. */
     val rotation = ClusterRotation()
 
-    /** Raccourci « Module suivant » : passe au module suivant de [tab] ; le nouveau module, ou `null`. */
-    fun nextModule(ctx: Context, tab: ClusterTab): ClusterModuleDef? {
+    /** Passe au module suivant (1) ou précédent (−1) de [tab] ; le nouveau module, ou `null`. */
+    fun stepModule(ctx: Context, tab: ClusterTab, pas: Int): ClusterModuleDef? {
         val liste = modulesFor(ctx, tab)
         if (liste.isEmpty()) return null
-        val i = synchronized(rotation) { rotation.next(ClusterProfiles.shownProfileId(ctx), tab, liste.size) }
+        val i = synchronized(rotation) { rotation.step(ClusterProfiles.shownProfileId(ctx), tab, liste.size, pas) }
         return liste[i]
     }
 

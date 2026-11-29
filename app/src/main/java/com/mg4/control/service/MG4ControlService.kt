@@ -165,6 +165,7 @@ class MG4ControlService : Service() {
     // ── Hardkey receiver ─────────────────────────────────────────────────────
 
     private var hardkeyReceiver: BroadcastReceiver? = null
+    private val joystickCombine = com.mg4.control.model.ClusterJoystick()
 
     // ── [BT-PROFILES] Receiver ACL Bluetooth ─────────────────────────────────
     private var btAclReceiver: BroadcastReceiver? = null
@@ -564,6 +565,12 @@ class MG4ControlService : Service() {
         val isLong = intent.getBooleanExtra("android.intent.extra.hardkey.longpress", false)
                      || intent.getBooleanExtra("longpress", false)
 
+        // Joystick droit basculé sur l'écran conducteur : module suivant ou précédent (2026-11-29). Comme la
+        // clim, indépendant des raccourcis classiques ; la touche n'est qu'observée.
+        joystickCombine.step(keycode, isDown, isLong, android.os.SystemClock.elapsedRealtime())?.let { pas ->
+            ClusterModuleOverlay.joystick(this, pas)
+            return
+        }
         if (keycode == SaicHvacPanel.KEYCODE) {
             panneauClimSaic.touche(isDown, isLong)
             return
@@ -1033,9 +1040,9 @@ class MG4ControlService : Service() {
             return
         }
 
-        // CLUSTER_NEXT_MODULE : module suivant sur l'onglet affiché de l'écran conducteur.
-        if (action == ShortcutAction.CLUSTER_NEXT_MODULE) {
-            ClusterModuleOverlay.nextModule(this@MG4ControlService)
+        // Modules de l'écran conducteur : bulle ou automatisation, quel que soit l'écran que commande le joystick.
+        if (action == ShortcutAction.CLUSTER_NEXT_MODULE || action == ShortcutAction.CLUSTER_PREV_MODULE) {
+            ClusterModuleOverlay.step(this@MG4ControlService, if (action == ShortcutAction.CLUSTER_NEXT_MODULE) 1 else -1)
             return
         }
 

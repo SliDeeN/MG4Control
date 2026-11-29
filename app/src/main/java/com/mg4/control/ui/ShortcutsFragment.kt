@@ -119,7 +119,7 @@ class ShortcutsFragment : Fragment() {
     /** Page « Boutons du volant » : les anciens onglets Raccourcis et Avancés, fusionnés (2026-11-02). */
     private val wheelPage = WheelButtonsPage(object : WheelButtonsPage.Host {
         override val ctx: Context get() = requireContext()
-        override fun actions() = baseActionItems.map { it.label to it.action }
+        override fun actions() = baseActionItems.filter { it.action.onWheel }.map { it.label to it.action }
         override fun choisirCible(slot: String, action: ShortcutAction, apres: () -> Unit) = when (action) {
             ShortcutAction.OPEN_CUSTOM_APP -> choisirAppAvancee(slot, apres)
             ShortcutAction.APPLY_PROFILE   -> choisirProfilAvance(slot, apres)

@@ -1100,8 +1100,8 @@
     <string name="cluster_tyres_none">Bez měření</string>
     <string name="cluster_layout_tyre_unit">Jednotka tlaku</string>
     <string name="cluster_tabs_title">Karty přístrojového displeje</string>
-    <string name="cluster_tab_note_many">Zobrazí se č. 1; zkratka „Další modul“ přejde na další a pak zpět na první.</string>
-    <string name="cluster_tab_note_one">Přidejte 2. modul, abyste mezi nimi mohli přepínat zkratkou.</string>
+    <string name="cluster_tab_note_many">Zobrazí se č. 1. Pravý joystick na displeji řidiče: Dolů = další modul, Nahoru = předchozí.</string>
+    <string name="cluster_tab_note_one">Přidejte 2. modul, abyste mezi nimi mohli přepínat pravým joystickem.</string>
     <string name="cluster_tab_note_none">Žádný modul: zůstane původní stránka karty.</string>
     <string name="cluster_tab_add">+ Přidat</string>
     <string name="cluster_tab_pick_title">Přidat modul na kartu</string>
@@ -1126,6 +1126,9 @@
     <string name="cluster_module_copy">%1$s Kopie</string>
     <string name="cluster_module_subtitle">Modul „%1$s“</string>
     <string name="shortcuts_action_cluster_next">Další modul (displej řidiče)</string>
+    <string name="shortcuts_action_cluster_prev">Předchozí modul (displej řidiče)</string>
+    <string name="cluster_joystick_notice_title">Další modul: nové ovládání</string>
+    <string name="cluster_joystick_notice_msg">Moduly displeje řidiče se teď mění pravým joystickem na volantu, stejně jako původní stránky vozu.\n\n1. Přepněte joystick na displej řidiče přepínacím tlačítkem na volantu.\n2. Na kartě Navigace nebo Hudba: Dolů pro další modul, Nahoru pro předchozí.\n\nKarta musí mít alespoň dva moduly. Tlačítko na volantu, které tuto zkratku používalo, bylo uvolněno; zkratka zůstává k dispozici pro plovoucí tlačítka a automatizace.</string>
     <string name="settings_cluster_graph">Graf</string>
     <string name="cluster_graph_info_consumption">Spotřeba</string>
     <string name="cluster_graph_info_regen">Rekuperace</string>

@@ -428,7 +428,7 @@ class SettingsFragment : Fragment() {
         // ── Écran conducteur (refonte du 2026-11-20, prototype validé) ──────────
         // Une bibliothèque de modules commune à tous les profils (« Mes modules ») ; pour les profils
         // choisis dans « Réglage de : », l'interrupteur et une liste ordonnée de modules par onglet
-        // (le n° 1 s'affiche, le raccourci « Module suivant » passe au suivant). Puissance maxi,
+        // (le n° 1 s'affiche, le joystick droit passe au suivant ou au précédent). Puissance maxi,
         // actualisation et animation sont communes (repliées). Plus d'aperçu sur la carte : il
         // n'existe que dans la personnalisation d'un module. Réservé aux firmwares où le combiné
         // montre l'écran central : SWI133, SWI68, SWI165.

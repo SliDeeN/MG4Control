@@ -119,13 +119,17 @@ enum class ShortcutAction(val id: Int) {
     // Pop-up Pression des pneus (2026-11-20) : pression, température et état des quatre pneus, unité
     // au choix (voir TyrePopupOverlay). Un second appui le referme. N'écrit rien.
     TYRE_POPUP(55),
-    // Module suivant de l'écran conducteur (2026-11-20) : le module suivant de la liste de l'onglet
-    // affiché, pour le profil en cours (voir ClusterModuleOverlay.nextModule). N'écrit rien.
+    // Module suivant / précédent de l'écran conducteur (2026-11-20, 2026-11-29) : boutons flottants et
+    // automatisations seulement — au volant, c'est le joystick droit (voir ClusterModuleOverlay.step). N'écrit rien.
     CLUSTER_NEXT_MODULE(56),
     // Vitres par impulsion (issue #282, 2026-11-26) : les quatre vitres un court instant (durée réglée
     // dans la carte des vitres), depuis leur position actuelle. Actions directes, sans bascule.
     WINDOWS_PULSE_OPEN(57),
-    WINDOWS_PULSE_CLOSE(58);
+    WINDOWS_PULSE_CLOSE(58),
+    CLUSTER_PREV_MODULE(59);
+
+    /** Proposée sur un bouton du volant ? Pas les modules de l'écran conducteur : le joystick droit s'en charge. */
+    val onWheel: Boolean get() = this != CLUSTER_NEXT_MODULE && this != CLUSTER_PREV_MODULE
 
     companion object {
         /**

@@ -33,12 +33,14 @@ import com.mg4.control.hardware.ClusterReadySignal
 import com.mg4.control.hardware.ClusterTabReader
 import com.mg4.control.hardware.EnergyReader
 import com.mg4.control.hardware.MG4Hardware
+import com.mg4.control.hardware.SwcFocus
 import com.mg4.control.hardware.ChargeProbe
 import com.mg4.control.hardware.ReadyWatcher
 import com.mg4.control.model.ChargeDisplay
 import com.mg4.control.model.ChargeEnCours
 import com.mg4.control.model.ClusterGauge
 import com.mg4.control.model.ClusterGaugeStyle
+import com.mg4.control.model.ClusterJoystick
 import com.mg4.control.model.ClusterModule
 import com.mg4.control.model.ClusterTab
 import com.mg4.control.model.ClusterTrip
@@ -154,6 +156,9 @@ internal object ClusterModuleOverlay {
     @Volatile private var tempLue: Float? = null
     @Volatile private var socLu: Float? = null
     private var dernierPreClim = false
+    /** Appuis du joystick vus sur les médias : seuls les premiers vont au journal. */
+    private var appuisMedias = 0
+    private const val JOURNAL_MEDIAS = 10
     private var mode: DriveMode? = null
     /** Cases d'information (issue #229) : signaux relus toutes les [SIGNAUX_MS], mots de la langue choisie. */
     private val signaux = mutableMapOf<String, Any?>()
@@ -311,22 +316,52 @@ internal object ClusterModuleOverlay {
     }
 
     /**
-     * Raccourci « Module suivant » (2026-11-20) : le module suivant de la liste de l'onglet affiché
-     * pour le profil en cours. Plus de nom en pastille sur le combiné (issue #268, 2026-11-22).
-     * Un seul module ou aucun : un mot au journal.
+     * Joystick droit, Bas ([pas] = 1) ou Haut (−1) : le module suivant ou précédent de l'onglet affiché
+     * pour le profil en cours, si la voiture dit que le joystick commande l'écran conducteur
+     * ([ClusterJoystick.moves]). Tout est relu à cet instant : l'onglet a pu changer depuis le dernier
+     * relevé. Au volant, il remplace le raccourci « Module suivant » (2026-11-29).
      */
-    fun nextModule(ctx: Context) {
+    fun joystick(ctx: Context, pas: Int) {
         val app = ctx.applicationContext
         lecteur.post {
-            val tab = ongletMontre
-            val liste = ClusterModuleSettings.modulesFor(app, tab)
-            if (liste.size < 2) {
-                AppLogger.i(TAG, "module suivant : ${liste.size} module(s) sur l'onglet ${tab.name}, rien à faire")
+            if (!enMarche || !ClusterModuleSettings.isEnabled(app)) return@post
+            val focus = SwcFocus.lire()
+            val tab = ongletActuel()
+            val modules = tab?.let { ClusterModuleSettings.modulesFor(app, it).size } ?: 0
+            val bouge = ClusterJoystick.moves(focus.mode, tab, modules, moduleShown = !dernierPreClim && !session.active)
+            val m = if (bouge && tab != null) ClusterModuleSettings.stepModule(app, tab, pas) else null
+            // Joystick sur les médias : les premiers appuis seulement, pour ne pas noyer le journal sous le volume.
+            if (focus.mode != 0 || appuisMedias++ < JOURNAL_MEDIAS) AppLogger.i(TAG,
+                "joystick ${if (pas > 0) "bas" else "haut"} : ${focus.detail}, onglet ${tab?.name ?: "inconnu"}, $modules module(s) → " +
+                    (m?.let { "« ${it.name} »" } ?: "rien"))
+            if (m != null) { lecteur.removeCallbacks(tic); lecteur.post(tic) }
+        }
+    }
+
+    /** L'onglet choisi à cet instant ; illisible, celui du dernier relevé. Fil du lecteur. */
+    private fun ongletActuel(): ClusterTab? {
+        val lu = runCatching { ClusterTabReader.onglet() }.getOrNull() ?: return ongletMontre
+        return ClusterTab.fromValue(lu)
+    }
+
+    /**
+     * Bulle ou automatisation : le module suivant ([pas] = 1) ou précédent (−1) de l'onglet affiché pour le
+     * profil en cours. Sans condition sur le joystick ; il faut deux modules sur l'onglet.
+     */
+    fun step(ctx: Context, pas: Int) {
+        val app = ctx.applicationContext
+        lecteur.post {
+            val tab = ongletActuel()
+            val modules = tab?.let { ClusterModuleSettings.modulesFor(app, it).size } ?: 0
+            val sens = if (pas > 0) "suivant" else "précédent"
+            if (!enMarche || !ClusterModuleSettings.isEnabled(app) || tab == null || modules < 2) {
+                AppLogger.i(TAG, "module $sens : $modules module(s) sur l'onglet ${tab?.name ?: "inconnu"}, rien à faire")
                 return@post
             }
-            val m = ClusterModuleSettings.nextModule(app, tab) ?: return@post
-            AppLogger.i(TAG, "module suivant (onglet ${tab.name}) → « ${m.name} »")
-            if (enMarche) { lecteur.removeCallbacks(tic); lecteur.post(tic) }
+            val m = ClusterModuleSettings.stepModule(app, tab, pas) ?: return@post
+            AppLogger.i(TAG, "module $sens (onglet ${tab.name}) → « ${m.name} »")
+            lecteur.removeCallbacks(tic)
+            lecteur.post(tic)
         }
     }
 

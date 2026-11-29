@@ -1197,8 +1197,8 @@
     <string name="cluster_tyres_none">Sem leitura</string>
     <string name="cluster_layout_tyre_unit">Unidade de pressão</string>
     <string name="cluster_tabs_title">Separadores do painel de instrumentos</string>
-    <string name="cluster_tab_note_many">O n.º 1 é mostrado; o atalho «Módulo seguinte» passa ao seguinte e depois volta ao primeiro.</string>
-    <string name="cluster_tab_note_one">Adicione um 2.º módulo para alternar entre eles com o atalho.</string>
+    <string name="cluster_tab_note_many">O n.º 1 é mostrado. Joystick direito no ecrã do condutor: Baixo = módulo seguinte, Cima = anterior.</string>
+    <string name="cluster_tab_note_one">Adicione um 2.º módulo para alternar entre eles com o joystick direito.</string>
     <string name="cluster_tab_note_none">Nenhum módulo: a página original do separador continua visível.</string>
     <string name="cluster_tab_add">+ Adicionar</string>
     <string name="cluster_tab_pick_title">Adicionar um módulo ao separador</string>
@@ -1223,6 +1223,9 @@
     <string name="cluster_module_copy">%1$s Cópia</string>
     <string name="cluster_module_subtitle">Módulo «%1$s»</string>
     <string name="shortcuts_action_cluster_next">Módulo seguinte (ecrã do condutor)</string>
+    <string name="shortcuts_action_cluster_prev">Módulo anterior (ecrã do condutor)</string>
+    <string name="cluster_joystick_notice_title">Módulo seguinte: novo funcionamento</string>
+    <string name="cluster_joystick_notice_msg">Os módulos do ecrã do condutor mudam-se agora com o joystick direito do volante, como as páginas originais do carro.\n\n1. Passe o joystick para o ecrã do condutor com o botão de comutação do volante.\n2. No separador Navegação ou Música: Baixo para o módulo seguinte, Cima para o anterior.\n\nO separador precisa de pelo menos dois módulos. O botão do volante que usava este atalho ficou livre; continua disponível para os botões flutuantes e as automatizações.</string>
     <string name="settings_cluster_graph">Gráfico</string>
     <string name="cluster_graph_info_consumption">Consumo</string>
     <string name="cluster_graph_info_regen">Regeneração</string>

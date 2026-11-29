@@ -74,15 +74,17 @@ class ClusterModulesTest {
         assertEquals(150, cfg.powerMax)
     }
 
-    /** Raccourci « Module suivant » : par profil et par onglet ; nouveau profil = premier, retour = dernier vu. */
+    /** Module affiché : par profil et par onglet ; nouveau profil = premier, retour = dernier vu. */
     @Test
     fun `the shortcut cycles per profile and tab`() {
         val r = ClusterRotation()
         assertEquals(0, r.index("paul", ClusterTab.NAVIGATION, 3))
-        assertEquals(1, r.next("paul", ClusterTab.NAVIGATION, 3))
-        assertEquals(2, r.next("paul", ClusterTab.NAVIGATION, 3))
-        assertEquals(0, r.next("paul", ClusterTab.NAVIGATION, 3))
-        r.next("paul", ClusterTab.NAVIGATION, 3)
+        assertEquals(1, r.step("paul", ClusterTab.NAVIGATION, 3, 1))
+        assertEquals(2, r.step("paul", ClusterTab.NAVIGATION, 3, 1))
+        assertEquals(0, r.step("paul", ClusterTab.NAVIGATION, 3, 1))
+        // Précédent : en boucle dans l'autre sens.
+        assertEquals(2, r.step("paul", ClusterTab.NAVIGATION, 3, -1))
+        assertEquals(1, r.step("paul", ClusterTab.NAVIGATION, 3, -1))
         // Autre profil : le premier ; autre onglet : le premier.
         assertEquals(0, r.index("marie", ClusterTab.NAVIGATION, 3))
         assertEquals(0, r.index("paul", ClusterTab.MEDIA, 2))
@@ -90,7 +92,7 @@ class ClusterModulesTest {
         assertEquals(1, r.index("paul", ClusterTab.NAVIGATION, 3))
         // Liste raccourcie : le rang reste dans la liste.
         assertEquals(1, r.index("paul", ClusterTab.NAVIGATION, 2))
-        assertEquals(0, r.next("x", ClusterTab.NAVIGATION, 0))
+        assertEquals(0, r.step("x", ClusterTab.NAVIGATION, 0, 1))
         r.reset()
         assertEquals(0, r.index("paul", ClusterTab.NAVIGATION, 3))
         assertNull(null)

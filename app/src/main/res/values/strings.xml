@@ -1216,8 +1216,8 @@
     <string name="cluster_tyres_none">Pas de relevé</string>
     <string name="cluster_layout_tyre_unit">Unité de pression</string>
     <string name="cluster_tabs_title">Onglets du combiné</string>
-    <string name="cluster_tab_note_many">Le n° 1 s’affiche ; le raccourci « Module suivant » passe au suivant, puis revient au premier.</string>
-    <string name="cluster_tab_note_one">Ajoutez un 2e module pour passer de l’un à l’autre avec le raccourci.</string>
+    <string name="cluster_tab_note_many">Le n° 1 s’affiche. Joystick droit sur l’écran conducteur : Bas = module suivant, Haut = précédent.</string>
+    <string name="cluster_tab_note_one">Ajoutez un 2e module pour passer de l’un à l’autre avec le joystick droit.</string>
     <string name="cluster_tab_note_none">Aucun module : la page d’origine de l’onglet reste affichée.</string>
     <string name="cluster_tab_add">+ Ajouter</string>
     <string name="cluster_tab_pick_title">Ajouter un module à l’onglet</string>
@@ -1242,6 +1242,9 @@
     <string name="cluster_module_copy">%1$s Copie</string>
     <string name="cluster_module_subtitle">Module « %1$s »</string>
     <string name="shortcuts_action_cluster_next">Module suivant (écran conducteur)</string>
+    <string name="shortcuts_action_cluster_prev">Module précédent (écran conducteur)</string>
+    <string name="cluster_joystick_notice_title">Module suivant : nouveau fonctionnement</string>
+    <string name="cluster_joystick_notice_msg">Les modules de l’écran conducteur se changent maintenant avec le joystick droit du volant, comme les pages d’origine de la voiture.\n\n1. Donnez le joystick à l’écran conducteur, avec le bouton de bascule du volant.\n2. Sur l’onglet Navigation ou Musique : Bas pour le module suivant, Haut pour le précédent.\n\nIl faut au moins deux modules sur l’onglet. Le bouton du volant qui utilisait ce raccourci a été libéré ; il reste disponible pour les boutons flottants et les automatisations.</string>
     <string name="settings_cluster_graph">Graphique</string>
     <string name="cluster_graph_info_consumption">Consommation</string>
     <string name="cluster_graph_info_regen">Récupération</string>

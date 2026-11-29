@@ -33,6 +33,7 @@ import com.mg4.control.util.FirmwareInfo
 import com.mg4.control.util.FullScreen
 import com.mg4.control.util.LocaleHelper
 import com.mg4.control.util.NavSide
+import com.mg4.control.util.RemovedShortcuts
 import com.mg4.control.util.ThemeHelper
 
 class MainActivity : AppCompatActivity() {
@@ -109,6 +110,22 @@ class MainActivity : AppCompatActivity() {
         if (depuisPopup != null) UpdateDialogManager.show(this, depuisPopup)
         else checkForUpdates()
         checkProfileRestore()
+        annoncerJoystick()
+    }
+
+    /**
+     * « Module suivant » retiré des boutons du volant (2026-11-29) : à qui l'utilisait, une fois, ce qui le remplace. Rien à
+     * annuler : la fenêtre attend son bouton, et revient tant qu'on ne l'a pas touché.
+     */
+    private fun annoncerJoystick() {
+        if (!RemovedShortcuts.noticePending(this)) return
+        AppDialog.confirmer(this,
+            titre = getString(R.string.cluster_joystick_notice_title),
+            message = getString(R.string.cluster_joystick_notice_msg),
+            icone = R.drawable.ic_sym_info,
+            oui = getString(R.string.preclim_unlimited_ok),
+            annulable = false,
+            onOui = { RemovedShortcuts.noticeSeen(this) })
     }
 
     /**
