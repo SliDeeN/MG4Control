@@ -3376,12 +3376,7 @@
           '<div class="a-desc">' + esc(S('settings_cluster_refresh_desc')) + '</div>' +
           '<div class="a-sub">' + esc(S('settings_cluster_animation')) + '</div>' +
           '<div class="a-row set-level">' + range('clusterAnim', 2, 20, anim) + '<span class="a-val" data-out="clusterAnim">' + esc(fmtS(cfg.clusterAnim) + ' s') + '</span></div>' +
-          '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div>' +
-          // Halo de freinage (issue #278) : coupé par défaut ; l'activer demande d'accepter l'avertissement.
-          '<div class="a-row" data-hl="s-cluster-brake"><span class="lbl">' + esc(S('settings_cluster_brake_glow')) + '</span>' + sw(!!state.settings.brakeGlow, 'clBrake') + '</div>' +
-          '<div class="' + (state.settings.brakeGlow ? '' : 'cls-off') + '">' + line(S('settings_cluster_brake_intensity'), seg('clBrakeInt', state.settings.brakeInt || 'medium',
-            [['soft', 'settings_cluster_brake_soft'], ['medium', 'settings_cluster_brake_medium'], ['strong', 'settings_cluster_brake_strong']])) + '</div>' +
-          '<div class="a-desc">' + esc(S('settings_cluster_brake_desc')) + '</div></div>' : '');
+          '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div></div>' : '');
       return h + '<div class="cls-set cls-lib"><div class="a-sub">' + esc(S('cluster_tabs_title')) + '</div><div class="cls-group" data-hl="s-cluster-tabs">' +
         tabRow('nav', 'settings_cluster_row_nav') + tabRow('media', 'settings_cluster_row_media') + '</div>' + lib + commonBox + '</div></div>';
     }
@@ -6061,8 +6056,6 @@
               scIcoSvg(a) + '<b>' + esc(S(ACTION_KEY[a])) + '</b></button>').join('') : '<div class="mw-imempty">' + esc(S('dialog_search_none')) + '</div>') + '</div>' +
             '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('pick_action_none'), 'actPickNone') + '</div>', '', 'act-pick');
         }
-        case 'brakeWarn':
-          return confirm({ tone: 'warn', title: S('settings_cluster_brake_glow'), msg: S('settings_cluster_brake_warn_msg'), yes: S('settings_cluster_brake_warn_ok'), no: S('profile_cancel'), yesAct: 'clBrakeOk' });
         case 'pcCamp': {
           // Avertissement montré à chaque choix de la tuile « Camping » (PreClimatePopupOverlay.montrerAvertCamping).
           const row = (ico, t) => '<div class="mw-unl"><span class="mw-badge warn">' + ico + '</span><div><span>' + esc(t) + '</span></div></div>';
@@ -6887,9 +6880,6 @@
           const fake = { value: a === 'actPickNone' ? 'NONE' : v, getAttribute: (k) => (k in d0.attrs ? d0.attrs[k] : null) };
           this.change(d0.c, fake); return this.render();
         }
-        case 'clBrake': if (state.settings.brakeGlow) { state.settings.brakeGlow = false; return commit(); } u.dialog = { type: 'brakeWarn' }; return r();
-        case 'clBrakeOk': state.settings.brakeGlow = true; u.dialog = null; return commit();
-        case 'clBrakeInt': if (state.settings.brakeGlow) { state.settings.brakeInt = v; commit(); } return;
         case 'clSel': {
           const sel = u.clSel || [], i = sel.indexOf(v);
           if (i >= 0) { if (sel.length > 1) sel.splice(i, 1); } else sel.push(v);
@@ -7634,12 +7624,6 @@
           if (name === 'clusterLayout') return this.act('clLayOpen');
           return;
         // ── Nouveautés de la 2.7.1 (suite, 2026-11-26) ──
-        case 'brakeGlow': {
-          // Halo de freinage : réglage dans les réglages communs de la carte Écran conducteur.
-          u.screen = 'settings'; u.tabs.set = 1; u.clSel = null; u.clAdv = true;
-          if (!caps().cluster) { this.toast(clusterUnavailable(), 3600); return commit(); }
-          clSet('cluster', true); commit(); return this.highlight('s-cluster-brake');
-        }
         case 'winPulse': u.winOpen = true; auto(3); return this.highlight('win-pulse');
         case 'ruleShare': auto('rules'); return this.highlight('rule-share');
         case 'actionPicker': {
@@ -8639,16 +8623,6 @@
    * l'écran pendant le glissement), kw et kmh, avgWh, regenWh, pill, charge, et id (préfixe des
    * découpes, unique dans la page).
    */
-  /** Halo de freinage (#278) : le pourtour s'éclaire en rouge, fondu vers l'intérieur ; trois intensités. */
-  function clGlowSvg(kind) {
-    const [alpha, width] = { soft: [0.42, 15], medium: [0.62, 21], strong: [0.85, 28] }[kind] || [0.62, 21];
-    let h = '';
-    for (let i = 0; i < width; i++) {
-      const t = i / width, a = alpha * Math.exp(-3.4 * t) * (1 - t) * (1 - t / 2);
-      h += '<rect x="' + (i + 0.5) + '" y="' + (i + 0.5) + '" width="' + (259 - 2 * i) + '" height="' + (259 - 2 * i) + '" rx="' + Math.max(0, 12 - i) + '" fill="none" stroke="#FF2D2D" stroke-opacity="' + a.toFixed(3) + '"/>';
-    }
-    return h;
-  }
   function clusterSvg(g) {
     const h = '<rect width="260" height="260" fill="' + CL.bg + '"/>';
     if (g.preclim) return h + clPreclimSvg(g.preclim);
@@ -9083,9 +9057,7 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
         st: target, part: shown.part, value: shown.value, kw: smoothed, kmh: speed,
         avgWh, regenWh: trip.regenKwh * 1000, charge: clChargeInfo('clw'),
         mi, full: clPowerFull(), preclim: pcClusterInfo() },
-        clLayoutArgs(clLayoutOf(s), { avgWh, regenWh: trip.regenKwh * 1000, km: trip.km, kwh: trip.kwh, kw: smoothed, kmh: speed, mi }))) +
-        // Freinage du véhicule virtuel : le halo, s'il est activé (pas pendant la charge ni le Garde-voiture).
-        (s.brakeGlow && boost && boost.to < boost.from && !car().charge && !pcClusterInfo() ? clGlowSvg(s.brakeInt) : '');
+        clLayoutArgs(clLayoutOf(s), { avgWh, regenWh: trip.regenKwh * 1000, km: trip.km, kwh: trip.kwh, kw: smoothed, kmh: speed, mi })));
     }
 
     /** Nouveau relevé : la jauge et le chiffre partent de ce qui est à l'écran (ClusterGaugeView.montrer). */

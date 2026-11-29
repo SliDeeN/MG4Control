@@ -2152,8 +2152,6 @@
 .rv-air .b.air { min-height: 84px; }
 .mw-bkstats { margin: 12px 4px 0; }
 
-/* Halo de freinage : intensité grisée tant que le halo est coupé. */
-.cls-off { opacity: .45; pointer-events: none; }
 /* Écran conducteur : pictogramme choisi pour une case « Icône + valeur » (2026-11-26). */
 .cll-icrow { display: flex; align-items: center; gap: 8px; }
 .cll-icrow .b { flex: 1; }
