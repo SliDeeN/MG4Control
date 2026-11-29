@@ -92,4 +92,28 @@ object TyrePressure {
         code == 6 && autre != 6 -> Alert.LONE_SIX
         else -> Alert.ALERT
     }
+
+    /** Ce que dit la phrase en bas de la fenêtre, du plus important au moins important. */
+    enum class Reason { ALERT, AXLE, LONE_SIX, NO_VALUE }
+
+    /** La phrase en bas de la fenêtre : [reason], et les pneus concernés (rangs, dans l'ordre avant gauche…). */
+    data class Note(val reason: Reason, val wheels: List<Int>)
+
+    /**
+     * Une seule phrase (variante A, 2026-11-29) : la plus importante, pour tous les pneus dans ce cas ;
+     * `null` quand les quatre sont normaux.
+     */
+    fun note(kpa: List<Int?>, codes: List<Int?>): Note? {
+        val autre = intArrayOf(1, 0, 3, 2)
+        val raisons = kpa.indices.map { i ->
+            when (alert(codes[i], codes[autre[i]], valide(kpa[i]) != null)) {
+                Alert.NORMAL -> null
+                Alert.ALERT -> if (codes[i] == 6) Reason.AXLE else Reason.ALERT
+                Alert.LONE_SIX -> Reason.LONE_SIX
+                Alert.NO_VALUE -> Reason.NO_VALUE
+            }
+        }
+        val raison = raisons.filterNotNull().minOrNull() ?: return null
+        return Note(raison, raisons.indices.filter { raisons[it] == raison })
+    }
 }

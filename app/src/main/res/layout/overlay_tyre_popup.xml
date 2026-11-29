@@ -155,15 +155,15 @@
 
         </LinearLayout>
 
-        <!-- ── Pied : rappel sur la pression à chaud (pas de minuterie : fermé à la main) ── -->
+        <!-- ── Pied : ce que signale la voiture, sinon le rappel sur la pression à chaud (pas de minuterie : fermé à la main) ── -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
-
             <TextView
+                android:id="@+id/tyre_note"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -171,7 +171,8 @@
                 android:text="@string/tyre_popup_hint"
                 android:textColor="@color/text_secondary"
                 android:textSize="15sp"
-                android:maxLines="1"
+                android:drawablePadding="8dp"
+                android:maxLines="2"
                 android:ellipsize="end" />
 
         </LinearLayout>

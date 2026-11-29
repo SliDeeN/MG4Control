@@ -12,6 +12,8 @@ import com.mg4.control.hardware.TyreProbe
 import com.mg4.control.hardware.TyreProbe.Roue
 import com.mg4.control.model.TyrePressure.PressureUnit
 import com.mg4.control.shortcut.ShortcutAction
+import com.mg4.control.util.LocaleHelper
+import com.mg4.control.util.TextSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,13 +68,10 @@ class TyrePopupLayoutTest {
         assertEquals("bar", v.cartes.getValue(Roue.ARRIERE_DROITE).unite.text.toString())
         assertEquals("16 °C", v.cartes.getValue(Roue.AVANT_DROITE).temp.text.toString())
         assertEquals(loc.getString(R.string.tyre_state_normal), v.cartes.getValue(Roue.AVANT_DROITE).etat.text.toString())
-        assertEquals(View.GONE, v.cartes.getValue(Roue.AVANT_DROITE).pourquoi.visibility)
         val ag = v.cartes.getValue(Roue.ARRIERE_GAUCHE)
         assertEquals(loc.getString(R.string.tyre_state_alert, 3), ag.etat.text.toString())
-        assertEquals(loc.getString(R.string.tyre_why_alert), ag.pourquoi.text.toString())
         val avg = v.cartes.getValue(Roue.AVANT_GAUCHE)
         assertEquals(loc.getString(R.string.tyre_state_code, 6), avg.etat.text.toString())
-        assertEquals(loc.getString(R.string.tyre_why_lone_six), avg.pourquoi.text.toString())
 
         TyrePopupOverlay.peindre(v, releve(), PressureUnit.PSI)
         assertEquals("37", avg.valeur.text.toString())
@@ -84,12 +83,10 @@ class TyrePopupLayoutTest {
         val essieu = TyreProbe.Pneus(releve().roues + (Roue.AVANT_DROITE to TyreProbe.Pneu(248, 16, 6)), 0)
         TyrePopupOverlay.peindre(v, essieu, PressureUnit.BAR)
         assertEquals(loc.getString(R.string.tyre_state_alert, 6), avg.etat.text.toString())
-        assertEquals(loc.getString(R.string.tyre_why_axle), avg.pourquoi.text.toString())
         TyrePopupOverlay.peindre(v, releve(TyreProbe.Pneu(null, null, null)), PressureUnit.BAR)
         val ad = v.cartes.getValue(Roue.ARRIERE_DROITE)
         assertEquals("–", ad.valeur.text.toString())
         assertEquals("– °C", ad.temp.text.toString())
-        assertEquals(loc.getString(R.string.tyre_why_none), ad.pourquoi.text.toString())
     }
 
     @Test
@@ -108,31 +105,83 @@ class TyrePopupLayoutTest {
         assertEquals(ShortcutAction.TYRE_POPUP, ShortcutAction.fromId(55))
     }
 
+    private fun pneus(vararg p: TyreProbe.Pneu) = TyreProbe.Pneus(Roue.entries.zip(p.toList()).toMap(), 0)
+    private val ok = TyreProbe.Pneu(250, 16, 0)
+    private val bas = TyreProbe.Pneu(198, 16, 3)
+    private val six = TyreProbe.Pneu(252, 16, 6)
+    private val rien = TyreProbe.Pneu(null, null, null)
+
+    /** Variante A (2026-11-29) : une seule phrase en bas, la plus importante, avec les pneus concernés. */
     @Test
+    fun `the bottom line tells the most important thing`() {
+        val loc = localise("fr")
+        val (_, v) = prepare(loc)
+        val orange = v.themed.getColor(R.color.dash_warn)
+        val gris = v.themed.getColor(R.color.text_secondary)
+        fun t(id: Int) = loc.getString(id)
+        fun voir(p: TyreProbe.Pneus?, texte: String, couleur: Int, icone: Boolean = true) {
+            TyrePopupOverlay.peindre(v, p, PressureUnit.BAR)
+            assertEquals(texte, v.pied.text.toString())
+            assertEquals(texte, couleur, v.pied.currentTextColor)
+            assertEquals(texte, icone, v.pied.compoundDrawables[0] != null)
+        }
+        val ag = t(R.string.win_front_left); val ad = t(R.string.win_front_right)
+        val rg = t(R.string.win_rear_left); val rd = t(R.string.win_rear_right)
+        voir(null, t(R.string.tyre_popup_hint), gris, icone = false)
+        voir(pneus(ok, ok, bas, ok), "$rg · " + t(R.string.tyre_why_alert), orange)
+        voir(pneus(bas, ok, bas, ok), "$ag, $rg · " + t(R.string.tyre_why_alert), orange)
+        voir(pneus(six, six, ok, ok), "$ag, $ad · " + t(R.string.tyre_why_axle), orange)
+        voir(pneus(six, six, ok, bas), "$rd · " + t(R.string.tyre_why_alert), orange)
+        voir(pneus(six, ok, ok, rien), "$ag · " + t(R.string.tyre_why_lone_six), gris)
+        voir(pneus(ok, ok, rien, ok), "$rg · " + t(R.string.tyre_why_none), gris)
+        // Tout redevient normal : le rappel sur la pression à chaud revient, sans pictogramme.
+        voir(pneus(ok, ok, ok, ok), t(R.string.tyre_popup_hint), gris, icone = false)
+    }
+
+    /**
+     * Dans la fenêtre de la voiture (Android 9, 1920 × 720, échelle réelle), les trois tailles de texte et
+     * les dix langues : rien n'est coupé, ni dans les cartes ni en bas. On compare la hauteur du TEXTE à
+     * celle de sa vue : une LinearLayout trop pleine rétrécit sa dernière ligne, qui « finit » quand même
+     * dans la carte — le test d'avant ne voyait pas la phrase coupée.
+     */
+    @Test
+    @Config(sdk = [28], qualifiers = "w1920dp-h720dp-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `the cards fit in long languages and larger text`() {
-        for (echelle in listOf(1f, 1.125f, 1.25f)) for (langue in listOf("fr", "de", "tr", "pt", "es", "it", "cs", "pl", "nb")) {
-            val loc = localise(langue, echelle)
-            val (vue, v) = prepare(loc)
-            TyrePopupOverlay.peindre(v, releve(TyreProbe.Pneu(null, null, null)), PressureUnit.KPA)
-            val d = loc.resources.displayMetrics.density
-            vue.measure(
-                View.MeasureSpec.makeMeasureSpec((1300 * d).toInt(), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec((560 * d).toInt(), View.MeasureSpec.EXACTLY))
-            vue.layout(0, 0, vue.measuredWidth, vue.measuredHeight)
-            v.cartes.forEach { (r, c) ->
-                val carte = c.racine as ViewGroup
-                val dernier = (0 until carte.childCount).map { carte.getChildAt(it) }.last { it.visibility == View.VISIBLE }
-                val bas = carte.height - carte.paddingBottom
-                assertTrue("$langue ×$echelle $r : finit à ${dernier.bottom} px pour $bas", dernier.bottom <= bas)
-                assertEquals("$langue ×$echelle $r", 0, (c.etat as TextView).layout?.getEllipsisCount(0) ?: 0)
-                val large = carte.width - carte.paddingStart - carte.paddingEnd
-                assertTrue("$langue ×$echelle $r : pression + température débordent (${c.rangee.width} px pour $large)",
-                    c.rangee.width <= large && c.temp.right <= c.rangee.width)
-                assertTrue("$langue ×$echelle $r : pastille trop large", c.etat.width <= large)
+    fun `nothing is cut in any language or text size`() {
+        val cas = listOf(pneus(ok, ok, ok, ok), pneus(ok, ok, bas, ok), pneus(bas, bas, bas, ok), pneus(bas, bas, bas, bas),
+            pneus(six, six, ok, ok), pneus(six, six, six, six), pneus(six, ok, six, ok), pneus(ok, ok, rien, ok), pneus(rien, rien, rien, rien))
+        val mal = mutableListOf<String>()
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+            TextSize.set(app, taille)
+            LocaleHelper.setLanguage(app, langue)
+            val k = OverlayKit.contextes(app, 760f, 470f)
+            assertEquals(langue, k.localized.resources.configuration.locales[0].language)
+            val (vue, v) = TyrePopupOverlay.preparer(k.themed, k.localized)
+            for ((n, p) in cas.withIndex()) {
+                TyrePopupOverlay.peindre(v, p, PressureUnit.KPA)
+                vue.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY))
+                vue.layout(0, 0, 1920, 720)
+                val ou = "${taille.name} $langue cas $n"
+                fun entier(nom: String, t: TextView) {
+                    val l = t.layout ?: return
+                    if (l.height > t.height - t.compoundPaddingTop - t.compoundPaddingBottom) mal += "$ou : $nom coupé (${l.height} px pour ${t.height}) « ${t.text} »"
+                    if ((0 until l.lineCount).any { l.getEllipsisCount(it) > 0 }) mal += "$ou : $nom avec « … » « ${t.text} »"
+                }
+                entier("bas", v.pied)
+                v.cartes.forEach { (r, c) ->
+                    for ((nom, t) in listOf("nom" to c.nom, "pression" to c.valeur, "unité" to c.unite, "température" to c.temp, "pastille" to c.etat)) entier("$r $nom", t)
+                    val carte = c.racine as ViewGroup
+                    val large = carte.width - carte.paddingStart - carte.paddingEnd
+                    if (carte.getChildAt(0).top < carte.paddingTop || c.etat.bottom > carte.height - carte.paddingBottom) mal += "$ou : $r déborde de sa carte"
+                    if (c.rangee.width > large || c.temp.right > c.rangee.width) mal += "$ou : $r pression + température débordent (${c.rangee.width} px pour $large)"
+                    if (c.etat.width > large) mal += "$ou : $r pastille trop large"
+                }
             }
         }
+        TextSize.set(app, TextSize.STANDARD)
+        assertTrue(mal.size.toString() + " défauts\n" + mal.take(20).joinToString("\n"), mal.isEmpty())
     }
+
     /** Capture pour comparer à la maquette : `CAPTURE_DIR=… gradlew test…`. */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

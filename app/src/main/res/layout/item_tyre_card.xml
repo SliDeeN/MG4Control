@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Un pneu de la fenêtre Pression des pneus (maquette du 2026-11-20, resserrée le 2026-11-21) :
-     nom, pression dans l'unité choisie avec la température à côté, pastille d'état, puis une phrase
-     quand l'état n'est pas normal. Rempli par TyrePopupOverlay ; tout est tourné vers la voiture
+     nom, pression dans l'unité choisie avec la température à côté, pastille d'état ; la phrase qui
+     l'explique est en bas de la fenêtre. Rempli par TyrePopupOverlay ; tout est tourné vers la voiture
      (colonne de gauche alignée à droite par le code, température passée devant la pression). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -74,16 +74,5 @@
         android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end" />
-
-    <TextView
-        android:id="@+id/tyre_card_why"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:visibility="gone" />
 
 </LinearLayout>

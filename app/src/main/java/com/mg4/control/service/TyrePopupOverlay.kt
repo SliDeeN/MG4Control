@@ -40,6 +40,11 @@ object TyrePopupOverlay {
     /** Carte de base de overlay_tyre_popup.xml, agrandie comme les autres pop-ups. */
     private const val LARGEUR_DP = 760f
     private const val HAUTEUR_DP = 470f
+
+    private val NOMS = mapOf(
+        Roue.AVANT_GAUCHE to R.string.win_front_left, Roue.AVANT_DROITE to R.string.win_front_right,
+        Roue.ARRIERE_GAUCHE to R.string.win_rear_left, Roue.ARRIERE_DROITE to R.string.win_rear_right,
+    )
     private const val MARGE_FENETRE_DP = 12f
     private const val RELEVE_MS = 2_000L
 
@@ -159,7 +164,6 @@ object TyrePopupOverlay {
         val unite: TextView = racine.findViewById(R.id.tyre_card_unit)
         val temp: TextView = racine.findViewById(R.id.tyre_card_temp)
         val etat: TextView = racine.findViewById(R.id.tyre_card_state)
-        val pourquoi: TextView = racine.findViewById(R.id.tyre_card_why)
         val rangee: LinearLayout = racine.findViewById(R.id.tyre_card_value_row)
     }
 
@@ -168,6 +172,8 @@ object TyrePopupOverlay {
         val locale: Locale = loc.resources.configuration.locales[0]
         val fermer: ImageView = racine.findViewById(R.id.tyre_close)
         val voiture: TyreCarView = racine.findViewById(R.id.tyre_car)
+        /** Bas de la fenêtre : ce que signale la voiture, sinon le rappel ([peindrePied]). */
+        val pied: TextView = racine.findViewById(R.id.tyre_note)
         val unites: Map<TyrePressure.PressureUnit, TextView> = mapOf(
             TyrePressure.PressureUnit.BAR to racine.findViewById(R.id.tyre_unit_bar),
             TyrePressure.PressureUnit.PSI to racine.findViewById(R.id.tyre_unit_psi),
@@ -202,18 +208,13 @@ object TyrePopupOverlay {
             t.text = u.label
             t.setOnClickListener { v.surUnite(u) }
         }
-        val noms = mapOf(
-            Roue.AVANT_GAUCHE to R.string.win_front_left, Roue.AVANT_DROITE to R.string.win_front_right,
-            Roue.ARRIERE_GAUCHE to R.string.win_rear_left, Roue.ARRIERE_DROITE to R.string.win_rear_right,
-        )
         v.cartes.forEach { (r, c) ->
-            c.nom.text = localized.getString(noms.getValue(r))
+            c.nom.text = localized.getString(NOMS.getValue(r))
             // Tout tourné vers la voiture (2026-11-21) : la colonne de gauche s'aligne à droite et
             // sa température passe devant la pression, pour que la pression touche la voiture.
             if (!c.droite) {
                 (c.racine as LinearLayout).gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 c.nom.gravity = Gravity.END
-                c.pourquoi.gravity = Gravity.END
                 c.rangee.removeView(c.temp)
                 c.rangee.addView(c.temp, 0)
                 (c.temp.layoutParams as LinearLayout.LayoutParams).apply {
@@ -275,19 +276,45 @@ object TyrePopupOverlay {
             c.etat.layoutDirection = View.LAYOUT_DIRECTION_LTR
             c.etat.setCompoundDrawables(dessin, null, null, null)
 
-            val pourquoi = when (alerte) {
-                Alert.NORMAL -> null
-                Alert.ALERT -> if (w?.etat == 6) R.string.tyre_why_axle else R.string.tyre_why_alert
-                Alert.LONE_SIX -> R.string.tyre_why_lone_six
-                Alert.NO_VALUE -> R.string.tyre_why_none
-            }
-            c.pourquoi.visibility = if (pourquoi == null) View.GONE else View.VISIBLE
-            pourquoi?.let { c.pourquoi.text = v.loc.getString(it) }
             OverlayKit.fond(c.racine, v.themed.getColor(R.color.dash_section),
                 trait = if (alerte == Alert.ALERT) couleur else v.themed.getColor(R.color.dash_border),
                 epaisseur = OverlayKit.dp(v.themed, if (alerte == Alert.ALERT) 2f else 1f),
                 rayon = OverlayKit.dp(v.themed, 16f).toFloat())
         }
         v.voiture.couleurs = couleurs
+        peindrePied(v, p)
+    }
+
+    /**
+     * Le bas de la fenêtre (variante A, 2026-11-29) : la phrase la plus importante, avec le nom des pneus
+     * concernés — dans les cartes, elle était coupée. Rien à signaler, ou rien lu : le rappel sur la
+     * pression à chaud.
+     */
+    private fun peindrePied(v: Vues, p: TyreProbe.Pneus?) {
+        val roues = Roue.entries
+        val note = p?.let { TyrePressure.note(roues.map { r -> it.roues[r]?.pression }, roues.map { r -> it.roues[r]?.etat }) }
+        if (note == null) {
+            v.pied.text = v.loc.getString(R.string.tyre_popup_hint)
+            v.pied.setTextColor(v.cTexte2)
+            v.pied.gravity = Gravity.END
+            v.pied.setCompoundDrawables(null, null, null, null)
+            return
+        }
+        val (phrase, icone) = when (note.reason) {
+            TyrePressure.Reason.ALERT -> R.string.tyre_why_alert to R.drawable.ic_sym_warning
+            TyrePressure.Reason.AXLE -> R.string.tyre_why_axle to R.drawable.ic_sym_warning
+            TyrePressure.Reason.LONE_SIX -> R.string.tyre_why_lone_six to R.drawable.ic_sym_info
+            TyrePressure.Reason.NO_VALUE -> R.string.tyre_why_none to R.drawable.ic_sym_help
+        }
+        val alerte = note.reason == TyrePressure.Reason.ALERT || note.reason == TyrePressure.Reason.AXLE
+        val couleur = v.themed.getColor(if (alerte) R.color.dash_warn else R.color.text_secondary)
+        val taille = OverlayKit.dp(v.themed, 20f)
+        v.pied.text = note.wheels.joinToString(", ") { v.loc.getString(NOMS.getValue(roues[it])) } + " · " + v.loc.getString(phrase)
+        v.pied.setTextColor(couleur)
+        v.pied.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        v.pied.setCompoundDrawables(v.themed.getDrawable(icone)?.mutate()?.apply {
+            setBounds(0, 0, taille, taille)
+            setTintList(ColorStateList.valueOf(couleur))
+        }, null, null, null)
     }
 }

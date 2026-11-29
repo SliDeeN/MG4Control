@@ -88,4 +88,19 @@ class TyrePressureTest {
                 if (it.name.startsWith("TYRE_TEMP")) assertNull(BubbleInfo.pressure(it, 16.0, PressureUnit.BAR, Locale.FRANCE))
             }
     }
+
+    @Test
+    fun `the note keeps the most important reason and every tyre it concerns`() {
+        fun note(vararg codes: Int?) = TyrePressure.note(codes.map { if (it == null) null else 250 }, codes.toList())
+        assertEquals(null, note(0, 1, 0, 1))
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.ALERT, listOf(0, 2)), note(3, 0, 2, 0))
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.AXLE, listOf(2, 3)), note(0, 6, 6, 6))
+        // Un pneu en alerte passe avant un essieu, un essieu avant un 6 seul, un 6 seul avant « pas de valeur ».
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.ALERT, listOf(3)), note(6, 6, 0, 4))
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.LONE_SIX, listOf(1)), note(0, 6, null, null))
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.NO_VALUE, listOf(2, 3)), note(0, 0, null, null))
+        // Une pression hors bornes n'est pas une valeur ; un code lu sans pression compte.
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.NO_VALUE, listOf(0)), TyrePressure.note(listOf(9_999, 250, 250, 250), listOf(null, 0, 0, 0)))
+        assertEquals(TyrePressure.Note(TyrePressure.Reason.ALERT, listOf(0)), TyrePressure.note(listOf(null, 250, 250, 250), listOf(3, 0, 0, 0)))
+    }
 }
