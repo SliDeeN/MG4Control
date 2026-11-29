@@ -327,9 +327,12 @@ object PreClimatePlan {
         return (0.3f + kotlin.math.abs(setC - outsideC!!) / TREND_FULL_C).coerceAtMost(1f)
     }
 
-    /** Les particules : clim en marche, jamais en surveillance ni en camping (qui a sa lanterne et ses étoiles). */
-    fun showsAir(req: PreClimateRequest, step: Step?): Boolean =
-        step is Step.Running && !req.surveillance && req.camping == null
+    /**
+     * Les particules : clim en marche, jamais en surveillance. En camping, seulement avec une image
+     * importée ([custom]) : celle d'origine a sa lanterne et ses étoiles.
+     */
+    fun showsAir(req: PreClimateRequest, step: Step?, custom: Boolean): Boolean =
+        step is Step.Running && !req.surveillance && (req.camping == null || custom)
 
     // ── Consigne changée pendant le programme ────────────────────────────────
 

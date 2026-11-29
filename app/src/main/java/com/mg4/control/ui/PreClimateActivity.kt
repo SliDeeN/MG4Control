@@ -31,6 +31,7 @@ import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.CampingScreen
 import com.mg4.control.model.ClimateSnapshot
+import com.mg4.control.model.KeeperMode
 import com.mg4.control.model.PreClimateEnd
 import com.mg4.control.model.PreClimateMode
 import com.mg4.control.model.PreClimatePlan
@@ -45,6 +46,7 @@ import com.mg4.control.ui.widget.KeeperNightView
 import com.mg4.control.ui.widget.KeeperWatchView
 import com.mg4.control.ui.widget.PreClimateRingView
 import com.mg4.control.util.FullScreen
+import com.mg4.control.util.KeeperImageStore
 import com.mg4.control.util.PreClimateSettings
 import java.util.Calendar
 import java.util.Locale
@@ -66,7 +68,11 @@ class PreClimateActivity : Activity() {
     private var dialogue: AlertDialog? = null
     /** Contexte des fenêtres : celui de l'activité (sans son jeton, Android refuse la fenêtre), au thème de l'écran. */
     private lateinit var contexteDialogue: Context
-    private var photoAffichee = 0
+    /** Ce que montre la photo : une image importée ([KeeperImageStore.Image]) ou une ressource d'origine. */
+    private var photoAffichee: Any? = null
+    /** L'image importée affichée ; `null` : celle d'origine, avec ses animations. */
+    private var imagePerso: KeeperImageStore.Image? = null
+    private var persoIllisible: KeeperImageStore.Image? = null
     private var eveilJusqua = 0L
     /** Voile posé : (atténuer, mode) — repeint seulement quand l'un change. */
     private var attenue: Pair<Boolean, PreClimateScreenMode>? = null
@@ -226,13 +232,8 @@ class PreClimateActivity : Activity() {
         val froid = themed.getColor(R.color.keeper_cool)
         val encre = themed.getColor(R.color.keeper_ink)
         fun dp(x: Float) = OverlayKit.dp(themed, x)
-        val camera = pictogramme(R.drawable.ic_preclim_cctv, danger, CAMERA_DP)
-        val attention = pictogramme(R.drawable.ic_dialog_warning, alerte, 22f)
-
-        private fun pictogramme(id: Int, couleur: Int, cote: Float) = themed.getDrawable(id)?.mutate()?.apply {
-            setTint(couleur)
-            setBounds(0, 0, dp(cote), dp(cote))
-        }
+        val camera = KeeperScene.pictogramme(themed, R.drawable.ic_preclim_cctv, danger, KeeperScene.CAMERA_DP)
+        val attention = KeeperScene.pictogramme(themed, R.drawable.ic_dialog_warning, alerte, 22f)
 
         fun s(id: Int, vararg args: Any): String = if (args.isEmpty()) loc.getString(id) else loc.getString(id, *args)
     }
@@ -395,13 +396,15 @@ class PreClimateActivity : Activity() {
      * leur couleur. Rien sous le voile, où on ne les verrait pas.
      */
     private fun peindreAir(e: PreClimate.Etat) {
-        val air = e.phase == PreClimate.Phase.ACTIVE && PreClimatePlan.showsAir(e.req, e.step)
+        val air = e.phase == PreClimate.Phase.ACTIVE && PreClimatePlan.showsAir(e.req, e.step, imagePerso != null)
         val tendance = PreClimatePlan.trend(e.req.tempC, e.outsideC)
         v.air.tendance = tendance
         v.air.intensite = PreClimatePlan.intensity(e.req.tempC, e.outsideC)
         v.air.actif = air && v.voile.visibility != View.VISIBLE
-        v.veille.actif = e.phase == PreClimate.Phase.ACTIVE && e.req.surveillance && v.voile.visibility != View.VISIBLE
-        v.nuit.actif = e.phase == PreClimate.Phase.ACTIVE && e.req.camping != null && v.voile.visibility != View.VISIBLE
+        v.veille.actif = e.phase == PreClimate.Phase.ACTIVE && e.req.surveillance && imagePerso == null &&
+            v.voile.visibility != View.VISIBLE
+        v.nuit.actif = e.phase == PreClimate.Phase.ACTIVE && e.req.camping != null && imagePerso == null &&
+            v.voile.visibility != View.VISIBLE
         v.degrees.setTextColor(when {
             !air -> v.encre
             tendance == PreClimateTrend.HEATING -> v.chaud
@@ -460,12 +463,18 @@ class PreClimateActivity : Activity() {
             e.req.dog -> R.drawable.keeper_dog to R.string.preclim_dog
             else -> R.drawable.keeper_warm to R.string.preclim_title
         }
-        if (photoAffichee != image) {
-            v.photo.setImageResource(image)
-            photoAffichee = image
+        val perso = KeeperImageStore.image(this, KeeperMode.of(e.req))
+        // Une image importée illisible n'est pas retentée chaque seconde : [persoIllisible].
+        val cle: Any = perso?.takeIf { it != persoIllisible } ?: image
+        if (photoAffichee != cle) {
+            val bitmap = (cle as? KeeperImageStore.Image)?.let { KeeperImageStore.charger(it) }
+            if (cle is KeeperImageStore.Image && bitmap == null) persoIllisible = cle
+            imagePerso = if (bitmap != null) perso else null
+            if (bitmap != null) v.photo.setImageDrawable(KeeperScene.drawable(this, bitmap)) else v.photo.setImageResource(image)
+            photoAffichee = if (bitmap != null) perso else image
             // Surveillance : photo vers la droite, pour dégager le grand titre ; camping : la tente. Le voile suit
             // et cache le bord.
-            val decalage = v.dp(when { surveillance -> DECALAGE_SURV_DP; camp != null -> DECALAGE_CAMP_DP; else -> 0f }).toFloat()
+            val decalage = v.dp(when { imagePerso != null -> 0f; surveillance -> DECALAGE_SURV_DP; camp != null -> DECALAGE_CAMP_DP; else -> 0f }).toFloat()
             for (vue in listOf(v.photo, v.voilePhoto, v.nuit, v.veille)) vue.translationX = decalage
             cadrerPhoto()
         }
@@ -522,9 +531,11 @@ class PreClimateActivity : Activity() {
     /** La phrase destinée aux passants : plus grande que le reste du texte. */
     private fun grand(texte: String) = SpannableStringBuilder().append(texte, RelativeSizeSpan(1.25f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
-    /** Camping : la photo garde la lune et le ciel ; les autres sont centrées. */
+    /** Image importée : son cadrage. Camping : la photo garde la lune et le ciel ; les autres sont centrées. */
     private fun cadrerPhoto() {
         val photo = v.photo
+        imagePerso?.let { KeeperScene.placer(photo, it.cadrage); return }
+        photo.clearColorFilter()
         if (photoAffichee != R.drawable.keeper_camp) { photo.scaleType = ImageView.ScaleType.CENTER_CROP; return }
         val largeur = photo.drawable?.intrinsicWidth ?: return
         if (photo.width == 0 || photo.height == 0 || largeur <= 0) return
@@ -532,17 +543,8 @@ class PreClimateActivity : Activity() {
         photo.imageMatrix = KeeperNightView.cadrage(photo.width, photo.height).matrice(largeur)
     }
 
-    private fun peindreTitre(texte: String, rouge: Boolean, icone: Boolean, taille: Float) {
-        v.title.text = texte
-        v.title.setTextColor(if (rouge) v.danger else v.encre)
-        v.title.setTypeface(null, if (rouge) Typeface.BOLD else Typeface.NORMAL)
-        v.title.setCompoundDrawablesRelative(if (icone) v.camera else null, null, null, null)
-        // Sur une ligne si un léger rétrécissement suffit (« KAMERAÜBERWACHUNG » en Très grand était coupé).
-        v.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, taille)
-        val place = v.dp(LARGEUR_TEXTE_DP) - (if (icone) v.dp(CAMERA_DP) + v.title.compoundDrawablePadding else 0) - 1
-        val reduction = 0.97f * place / v.title.paint.measureText(texte)
-        if (reduction < 1f) v.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, taille * reduction.coerceAtLeast(REDUCTION_MIN))
-    }
+    private fun peindreTitre(texte: String, rouge: Boolean, icone: Boolean, taille: Float) =
+        KeeperScene.titre(v.title, texte, rouge, if (icone) v.camera else null, taille)
 
     /** La ligne sous la température : où en est le programme, et quand il finit. */
     private fun etatDuProgramme(e: PreClimate.Etat, maintenant: Long): String {
@@ -728,10 +730,6 @@ class PreClimateActivity : Activity() {
         const val PART_HAUTEUR = 0.95f
         const val MARGE_DP = 8f
         const val LARGEUR_CONSIGNE_DP = 520f
-        /** Colonne des textes (preclim_scene.xml). */
-        const val LARGEUR_TEXTE_DP = 640f
-        const val REDUCTION_MIN = 0.75f
-        const val CAMERA_DP = 52f
         const val DECALAGE_SURV_DP = 80f
         const val DECALAGE_CAMP_DP = 52f
         /** Allumé ce temps à l'ouverture et après un toucher, puis atténué selon le réglage. */

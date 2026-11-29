@@ -191,6 +191,10 @@ class ShortcutsFragment : Fragment() {
     /** Relit l'appli caméra de la carte du Garde-voiture (installée ou retirée entre-temps). */
     private var rafraichirCamera: (() -> Unit)? = null
 
+    /** Carte des images du Garde-voiture, et le sélecteur de fichiers d'Android. */
+    private val imagesCard: KeeperImagesCard = KeeperImagesCard { choisirImage.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
+    private val choisirImage: androidx.activity.result.ActivityResultLauncher<Array<String>> = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { imagesCard.surFichier(it) }
 
     override fun onResume() {
         super.onResume()
@@ -216,6 +220,7 @@ class ShortcutsFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        imagesCard.unbind()
         // Le listener est statique : ne pas le liberer retiendrait ce Fragment detruit.
         KeyCaptureService.listener = null
         wheelPage.detacher()
@@ -1055,6 +1060,7 @@ class ShortcutsFragment : Fragment() {
         }
         peindre()
         setupCameraCard(view)
+        imagesCard.bind(view.findViewById(R.id.group_preclim_images))
     }
 
     /**

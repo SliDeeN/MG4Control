@@ -21,7 +21,7 @@ class PreClimateStringsTest {
     private fun textes(dossier: String): Map<String, String> {
         val fichier = listOf(File("src/main/res/$dossier/strings.xml"), File("app/src/main/res/$dossier/strings.xml"))
             .first { it.exists() }
-        val rx = Regex("""<string name="((?:shortcuts_[a-z]+_)?preclim[a-z_]*)"[^>]*>(.*?)</string>""")
+        val rx = Regex("""<string name="((?:shortcuts_[a-z]+_)?preclim[a-z_]*|keeper_img_[a-z_]+)"[^>]*>(.*?)</string>""")
         return rx.findAll(fichier.readText()).associate { m ->
             m.groupValues[1] to m.groupValues[2].replace("\\'", "'").replace("\\\"", "\"").replace("&amp;", "&")
         }

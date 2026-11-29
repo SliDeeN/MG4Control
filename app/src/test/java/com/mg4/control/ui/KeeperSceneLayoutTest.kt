@@ -325,6 +325,56 @@ class KeeperSceneLayoutTest {
     }
 
     @Test
+    fun `avec une image importee, les particules de la clim remplacent les autres effets`() {
+        regler()
+        val m = com.mg4.control.model.KeeperMode.entries
+        val b = android.graphics.Bitmap.createBitmap(1440, 1080, android.graphics.Bitmap.Config.ARGB_8888)
+        m.forEach { com.mg4.control.util.KeeperImageStore.enregistrer(ctx, it, com.mg4.control.util.KeeperImageStore.Lue(b, "x.jpg"),
+            com.mg4.control.model.KeeperFraming(dim = 30)) }
+        try {
+            for ((c, e) in cas()) ouvrir(e) { _, r ->
+                fun actif(id: Int) = r.findViewById<com.mg4.control.ui.widget.KeeperEffectView>(id).actif
+                assertTrue("$c : lanterne", !actif(R.id.keeper_night))
+                assertTrue("$c : ondes", !actif(R.id.keeper_watch_fx))
+                // Les lucioles : partout où la clim tourne, avertissement du camping compris.
+                assertEquals("$c : particules", !c.startsWith("surveillance") && !c.startsWith("attente"), actif(R.id.keeper_air))
+                assertEquals("$c : cadre rouge", c.startsWith("surveillance"), r.findViewById<View>(R.id.keeper_red_frame).isShown)
+                val photo = r.findViewById<ImageView>(R.id.keeper_photo)
+                assertEquals("$c : photo décalée", 0f, photo.translationX, 0f)
+                assertTrue("$c : assombrie", photo.colorFilter != null)
+                // L'image remplit sa place.
+                val coins = android.graphics.RectF(0f, 0f, photo.drawable.intrinsicWidth.toFloat(), photo.drawable.intrinsicHeight.toFloat())
+                photo.imageMatrix.mapRect(coins)
+                assertTrue("$c : $coins", coins.left <= 0.5f && coins.top <= 0.5f && coins.right >= photo.width - 0.5f && coins.bottom >= photo.height - 0.5f)
+            }
+            // Camping : la consigne prend la couleur des particules, même sur l'avertissement.
+            ouvrir(cas().getValue("camping caméra")) { a, r ->
+                assertEquals(a.getColor(R.color.keeper_heat), r.findViewById<TextView>(R.id.keeper_degrees).currentTextColor)
+            }
+        } finally {
+            m.forEach { com.mg4.control.util.KeeperImageStore.retablir(ctx, it) }
+        }
+    }
+
+    @Test
+    fun `une image importee illisible laisse celle d'origine et ses animations`() {
+        regler()
+        val camp = com.mg4.control.model.KeeperMode.CAMP
+        val b = android.graphics.Bitmap.createBitmap(1440, 720, android.graphics.Bitmap.Config.ARGB_8888)
+        com.mg4.control.util.KeeperImageStore.enregistrer(ctx, camp, com.mg4.control.util.KeeperImageStore.Lue(b, "x.jpg"), com.mg4.control.model.KeeperFraming())
+        com.mg4.control.util.KeeperImageStore.image(ctx, camp)!!.fichier.writeText("abîmée")
+        try {
+            ouvrir(cas().getValue("camping suivi")) { _, r ->
+                PreClimate.ecouteur!!.invoke(PreClimate.etat!!)
+                assertTrue(r.findViewById<KeeperNightView>(R.id.keeper_night).actif)
+                assertTrue(r.findViewById<ImageView>(R.id.keeper_photo).let { it.drawable != null && it.colorFilter == null })
+            }
+        } finally {
+            com.mg4.control.util.KeeperImageStore.retablir(ctx, camp)
+        }
+    }
+
+    @Test
     fun `la flamme vacille sans jamais s'eteindre`() {
         val nuit = KeeperNightView(ctx)
         val forces = List(2_000) { nuit.avancer(0.04f); nuit.flamme() }

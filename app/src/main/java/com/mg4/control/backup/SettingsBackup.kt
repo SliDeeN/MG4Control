@@ -14,7 +14,8 @@ import java.io.File
  * Ce qui n'est jamais dans le fichier (décision du 2026-11-23) :
  * - sensible : comptes ABRP et accord pour la position, raccourcis perso Webhook ;
  * - propre à cette voiture ou à cet instant : valeurs détectées ou apprises, historiques (sauf les
- *   Statistiques, sur demande), état des mises à jour, journal des automatisations, sons MP3.
+ *   Statistiques, sur demande), état des mises à jour, journal des automatisations, sons MP3,
+ *   images des écrans du Garde-voiture.
  * À l'import, ce qui n'est pas dans le fichier reste tel quel sur l'écran ; le reste est remplacé.
  *
  * Format : `{format, app, firmware, date, stats, prefs: {fichier: {clé: {t, v}}}, files: {nom: texte}}`,
