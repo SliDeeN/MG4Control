@@ -2142,12 +2142,12 @@
 .cll-name { width: 100%; margin-bottom: 4px; }
 
 /* ── 2.7.1 · Pop-up Pression des pneus (sans minuterie) ── */
-.typ { width: 760px; }
+.typ { width: 760px; height: 470px; box-sizing: border-box; display: flex; flex-direction: column; }
 .typ-units { width: 240px; height: 40px; margin-right: 12px; }
 .typ-units > button { font-size: calc(14px * var(--ts, 1)); }
-.typ-body { display: grid; grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr); grid-template-rows: auto auto; gap: 12px 16px; align-items: stretch; padding: 0; }
-.typ-car { grid-column: 2; grid-row: 1 / 3; width: 120px; height: 300px; justify-self: center; align-self: center; }
-.typ-card { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 160px; box-sizing: border-box; padding: 12px 18px; border-radius: 16px; background: var(--dash-section); border: 1px solid var(--dash-border); }
+.typ-body { display: grid; grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; align-items: stretch; padding: 0; flex: 1; min-height: 0; }
+.typ-car { grid-column: 2; grid-row: 1 / 3; width: 200px; height: 100%; min-height: 0; justify-self: center; align-self: center; }
+.typ-card { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 0; box-sizing: border-box; padding: 12px 18px; border-radius: 16px; background: var(--dash-section); border: 1px solid var(--dash-border); }
 .typ-card.fl { grid-column: 1; grid-row: 1; }
 .typ-card.fr { grid-column: 3; grid-row: 1; }
 .typ-card.rl { grid-column: 1; grid-row: 2; }
@@ -2167,8 +2167,11 @@
 .typ-st.ok { color: var(--dash-eco); background: var(--dash-eco-dim); }
 .typ-st.alert { color: var(--dash-warn); background: var(--dash-warn-dim); }
 .typ-card.al { border: 2px solid var(--dash-warn); }
-.typ-why { font-size: calc(14px * var(--ts, 1)); color: var(--text-secondary); }
 .typ-hint { margin-top: 10px; text-align: right; color: var(--text-secondary); font-size: calc(15px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Ce que signale la voiture : deux lignes au plus, orange pour une alerte. */
+.typ-hint.msg { display: flex; align-items: center; gap: 8px; text-align: left; white-space: normal; line-height: 1.2; }
+.typ-hint.msg .mw-ico { width: 20px; height: 20px; flex: none; }
+.typ-hint.msg.al { color: var(--dash-warn); }
 
 /* ── 2.7.1 · Pop-up de charge : verrou de la prise, marche / arrêt, courant AC, sans charge ── */
 .cgp-btn {

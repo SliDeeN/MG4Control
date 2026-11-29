@@ -4412,17 +4412,35 @@
       const card = (w, pos) => {
         const [p, t, st] = c.tyres[w], a = tyreAlert(w);
         const label = a === 'none' ? S('tyre_state_none') : a === 'ok' ? S('tyre_state_normal') : a === 'alert' ? S('tyre_state_alert', st) : S('tyre_state_code', st);
-        const why = a === 'alert' ? S(st === 6 ? 'tyre_why_axle' : 'tyre_why_alert') : a === 'six' ? S('tyre_why_lone_six') : a === 'none' ? S('tyre_why_none') : '';
         const ico = a === 'ok' ? '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3,12 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M8,12.2 L11,15 L16.2,9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' :
           a === 'alert' ? MW.warning : a === 'six' ? MW.info : MW.question;
         return '<div class="typ-card ' + pos + (a === 'alert' ? ' al' : '') + '"><small>' + esc(S(WIN_KEY[w])) + '</small><div class="typ-row"><span class="typ-v"><b>' + esc(tyreFmt(p, u)) + '</b><span>' +
-          esc(TYRE_UNITS[u]) + '</span></span><em>' + (t == null ? '–' : t) + ' °C</em></div><div class="typ-st ' + a + '">' + ico + '<span>' + esc(label) + '</span></div>' + (why ? '<div class="typ-why">' + esc(why) + '</div>' : '') + '</div>';
+          esc(TYRE_UNITS[u]) + '</span></span><em>' + (t == null ? '–' : t) + ' °C</em></div><div class="typ-st ' + a + '">' + ico + '<span>' + esc(label) + '</span></div></div>';
       };
-      const svg = '<svg class="typ-car" viewBox="0 0 120 300" aria-hidden="true">' + tyreCarSvg(30, 10, 60, 280, (w) => (tyreAlert(w) === 'alert' ? '#F59E0B' : '#5B6577')) + '</svg>';
+      // La voiture de TyreCarView, dans sa boîte 200 × 400 : les roues ont la couleur de leur état.
+      const pal = TYRE_PAL_POPUP, wheel = (w) => ({ alert: 'var(--dash-warn)', ok: 'var(--dash-eco)' }[tyreAlert(w)] || 'var(--dash-text-lo)');
+      const svg = '<svg class="typ-car" viewBox="0 0 200 400" aria-hidden="true">' +
+        [['FL', 14, 62], ['FR', 156, 62], ['RL', 14, 266], ['RR', 156, 266]].map(([w, x, y]) => '<rect x="' + x + '" y="' + y + '" width="30" height="72" rx="10" style="fill:' + wheel(w) + '"/>').join('') +
+        '<rect x="32" y="14" width="136" height="372" rx="58" fill="' + pal.body + '" stroke="' + pal.line + '" stroke-width="4"/>' +
+        '<path d="M50 118 Q100 92 150 118 L142 168 Q100 156 58 168 Z" fill="' + pal.win + '"/><rect x="58" y="176" width="84" height="120" rx="14" fill="' + pal.roof + '"/>' +
+        '<path d="M60 304 Q100 312 140 304 L148 340 Q100 356 52 340 Z" fill="' + pal.win + '"/></svg>';
       return '<div class="a-scrim" data-a="tyBg"><div class="ov-card typ" data-hl="tyre-popup"><div class="ov-head">' + MW.target + '<div class="ov-title">' + esc(S('tyre_popup_title')) + '</div>' + units +
         '<button class="ov-x" data-a="tyClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
         '<div class="typ-body">' + card('FL', 'fl') + svg + card('FR', 'fr') + card('RL', 'rl') + card('RR', 'rr') + '</div>' +
-        '<div class="typ-hint">' + esc(S('tyre_popup_hint')) + '</div></div></div>';
+        this.tyreNoteHtml() + '</div></div>';
+    }
+    /**
+     * Le bas de la fenêtre (TyrePopupOverlay.peindrePied) : une seule phrase, la plus importante — un pneu
+     * en alerte, un essieu, un code 6 seul, un pneu sans valeur —, avec les pneus concernés ; sinon le
+     * rappel sur la pression à chaud.
+     */
+    tyreNoteHtml() {
+      const why = (w) => { const a = tyreAlert(w); return a === 'alert' && car().tyres[w][2] === 6 ? 'axle' : a; };
+      const k = ['alert', 'axle', 'six', 'none'].find((x) => TYRES.some((w) => why(w) === x));
+      if (!k) return '<div class="typ-hint">' + esc(S('tyre_popup_hint')) + '</div>';
+      const al = k === 'alert' || k === 'axle';
+      return '<div class="typ-hint msg' + (al ? ' al' : '') + '">' + (al ? MW.warning : k === 'six' ? MW.info : MW.question) + '<span>' +
+        esc(TYRES.filter((w) => why(w) === k).map((w) => S(WIN_KEY[w])).join(', ') + ' · ' + S({ alert: 'tyre_why_alert', axle: 'tyre_why_axle', six: 'tyre_why_lone_six', none: 'tyre_why_none' }[k])) + '</span></div>';
     }
     /** En-tête du pop-up de charge : verrou de la prise, puis marche / arrêt (variante A). */
     cgButtons(ch) {
