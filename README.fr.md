@@ -25,7 +25,7 @@
   <b>🇫🇷 Français</b> · <a href="README.md">🇬🇧 English</a>
 </p>
 
-![Le tableau de bord de MG4Control : mode de conduite et régénération](docs/assets/readme/tableau-de-bord.png)
+![Visite de MG4Control, interface en anglais : conduite, profils, pop-up de climatisation, automatisations, charge, statistiques, écran conducteur et Garde-voiture](docs/assets/readme/en/demo.gif)
 
 ## En bref
 
