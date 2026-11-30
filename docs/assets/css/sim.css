@@ -603,6 +603,7 @@
 .dash-aeb { grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1fr); }
 .dash-elk { grid-template-columns: minmax(0, .8fr) repeat(2, minmax(0, 1fr)); }
 .dash-heating { grid-template-columns: minmax(0, .65fr) repeat(2, minmax(0, 1fr)); }
+.dash-heating.no-wheel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dash-centered { display: flex; flex: 1; align-items: center; justify-content: center; }
 .dash-esc > * + * { margin-top: 9px; }
 .dash-climate { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -1654,6 +1655,13 @@
 .pcs-ll > div:first-child { display: flex; align-items: center; gap: 17px; margin-bottom: 7px; white-space: nowrap; }
 .pcs-ll .pcs-rec { position: static; flex: none; margin-right: 4px; padding: 5px 14px; font-size: 17px; font-weight: 400; background: #4C0519; text-shadow: none; }
 .pcs-bs { flex: none; display: flex; gap: 10px; }
+/* Les boutons s'effacent au bout de 10 s : effacés, ou sous le voile, rien n'en part. */
+.pcs-bs.out { pointer-events: none; opacity: 0; animation: pcs-out .8s linear backwards; }
+.pcs-bs.in { animation: pcs-in .3s linear backwards; }
+.pcs-bs.off { pointer-events: none; }
+.pcs-bs.tight .pcs-b { padding: 0 14px; }
+@keyframes pcs-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pcs-in { from { opacity: 0; } to { opacity: 1; } }
 .pcs-b { height: 49px; padding: 0 19px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.5); border-radius: 12px; background: rgba(38,48,57,.9); color: #fff; font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pcs-frame { position: absolute; inset: 0; border: 8px solid #F43F5E; pointer-events: none; z-index: 4; }
 /* Fenêtres par-dessus l'écran du Garde-voiture. */

@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="../assets/css/sim.css?v=d34f823b">
+  <link rel="stylesheet" href="../assets/css/sim.css?v=5abec819">
   <link rel="stylesheet" href="../assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,7 +138,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.1</span>
-        <b><span data-l="en">28 new things in this release</span></b>
+        <b><span data-l="en">29 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
@@ -169,6 +169,7 @@
         <a href="#f-hideapps" data-feature="f-hideapps"><span data-l="en">🙈 Bubbles hidden in chosen apps</span></a>
         <a href="#f-stopwatch" data-feature="f-stopwatch"><span data-l="en">⏱️ Time since READY as a stopwatch</span></a>
         <a href="#f-turnsignal" data-feature="f-turnsignal"><span data-l="en">↪️ The turn signal in automations</span></a>
+        <a href="#f-heatcheck" data-feature="f-heatcheck"><span data-l="en">♨️ Heated seats and wheel, depending on the car</span></a>
         <a href="#f-replacehvac" data-feature="f-replacehvac"><span data-l="en">❄️ Stock climate window replaced</span></a>
       </div>
     </div>
@@ -349,12 +350,12 @@
     <p data-l="en">Seats, wheel and climate in one place. These settings are never blocked by the speed lock.</p>
   </div>
   <div class="points three">
-    <div class="pt" data-hl-key="heat" data-go="dashboard:2">
-      <h3><span data-l="en">Heated seats and wheel</span></h3>
-      <p data-l="en">Wheel On/Off and seats on 3 levels, on equipped trims.</p>
-      <div class="fw-tags" data-fw="SWI133,SWI68,SWI165"></div>
+    <div class="pt is-new" id="f-heatcheck" data-hl-key="heat" data-demo="heatCheck">
+      <h3><span data-l="en">Heated seats and wheel</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">Shown if the car has them, on every firmware: the app now asks the car itself instead of relying on its firmware number.</p>
+      <div class="fw-tags" data-fw="SWI133,SWI68,SWI165,SWI69,SWI131,SWI132"></div>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">The card only shows on equipped trims: SWI69 and SWI131 (Standard/SE versions) as well as SWI132 don't display it. A seat shortcut moves one step per press, in the car's own order: Off, 3, 2, 1, Off. Choosing a level on screen reaches it without running a full cycle.</p>
+        <p data-l="en">So a SWI69 Luxury finally gets them, and a car without heated seats or wheel no longer shows their settings: card, profiles, HVAC pop-up, Quick settings, bubbles and automations. The app follows the rules of the stock climate screen, at each start and each time the screen opens. Wheel On/Off; seats on 3 levels, or On/Off on SWI69, SWI131, SWI132 and SWI173 cars whose seats have no levels; on SWI173, seats only. On those four firmwares, an existing profile leaves the heating alone until you save it with those settings in view. In the mockup, the equipment is chosen in the virtual vehicle. A seat shortcut moves one step per press, in the car's own order: Off, 3, 2, 1, Off. Choosing a level on screen reaches it without running a full cycle.</p>
       </details>
     </div>
     <div class="pt" data-hl-key="clim" data-go="dashboard:2">
@@ -651,7 +652,7 @@
       <h3><span data-l="en">HVAC pop-up</span></h3>
       <p data-l="en">Climate in one move, on top of the current screen: the right joystick sets temperature and fan speed.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">A shortcut action opens the window, including when Android Auto or CarPlay fills the screen and hides the climate bar. Here the joystick moves no focus: up/down change the temperature, left/right the fan speed, the centre toggles AUTO mode (adjusting the fan speed leaves it) and, held for 1 s, steps the airflow in AUTO. At fan level 1, pressing left turns the climate off (the fan shows “OFF”); while it is off, left does nothing, and right turns it back on as it was before, at the same level or in AUTO, like changing the temperature does. The “Climate: fan +” shortcut does the same. A hint at the top of the window recalls these gestures, and a gauge shows the temperature between its two limits. A/C, recirculation and the air direction (face, feet, front and rear screen) are chosen by touch; on equipped firmwares (SWI133, SWI68, SWI165), a column adds the heated steering wheel and the seats, whose level is picked with one tap, one colour per level: green, orange, red. The window closes by itself after the set delay (10 s by default) without action, on a second press of the shortcut or with its cross. The joystick needs the accessibility service; without it, the window still works by touch. In the mockup, the right ★ of the virtual vehicle opens and closes it.</p>
+        <p data-l="en">A shortcut action opens the window, including when Android Auto or CarPlay fills the screen and hides the climate bar. Here the joystick moves no focus: up/down change the temperature, left/right the fan speed, the centre toggles AUTO mode (adjusting the fan speed leaves it) and, held for 1 s, steps the airflow in AUTO. At fan level 1, pressing left turns the climate off (the fan shows “OFF”); while it is off, left does nothing, and right turns it back on as it was before, at the same level or in AUTO, like changing the temperature does. The “Climate: fan +” shortcut does the same. A hint at the top of the window recalls these gestures, and a gauge shows the temperature between its two limits. A/C, recirculation and the air direction (face, feet, front and rear screen) are chosen by touch; on equipped cars, a column adds the heated steering wheel and the seats, whose level is picked with one tap, one colour per level: green, orange, red. The window closes by itself after the set delay (10 s by default) without action, on a second press of the shortcut or with its cross. The joystick needs the accessibility service; without it, the window still works by touch. In the mockup, the right ★ of the virtual vehicle opens and closes it.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-tyres" data-hl-key="tyre-popup" data-demo="tyres">
@@ -876,7 +877,7 @@
       <h3><span data-l="en">Camping mode</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
       <p data-l="en">Sleep in the car with the heating or the climate on: a Car keeper mode with no time limit as long as the doors stay locked (#194).</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">A “Camping” tile next to dog mode and surveillance, in “Now”, READY or not; picking it shows a warning every time. Its settings replace the durations: delay before activation (10 s to 10 min), minimum battery, video recording (if the camera app can be driven), night screen (dimmed, full or off), “Video surveillance on” and “eCall on” messages. On the right, its own climate: temperature, AUTO or manual fan, A/C, recirculation. These settings are kept for the next night; choosing camping never is. On start, the car must switch to READY at least once (foot on the brake): if it isn't, the “Switch to READY” screen waits, with no time limit and only Cancel. After that READY is no longer watched: the delay runs, the doors lock (always), and the car stays on, heating and climate included, as long as they stay locked. Unlocking stops camping and puts the climate back as it was; it also stops below the minimum battery or if the car moves. Switch the lights and wipers to OFF yourself.</p>
+        <p data-l="en">A “Camping” tile next to dog mode and surveillance, in “Now”, READY or not; picking it shows a warning every time. Its settings replace the durations: delay before activation (10 s to 10 min), minimum battery, video recording (if the camera app can be driven), night screen (dimmed, full or off), “Video surveillance on” and “eCall on” messages. On the right, its own climate: temperature, AUTO or manual fan, A/C, recirculation. These settings are kept for the next night; choosing camping never is. During the night, “Temperature” changes the setpoint without stopping camping, for the current night only, and AUTO stays in AUTO. On start, the car must switch to READY at least once (foot on the brake): if it isn't, the “Switch to READY” screen waits, with no time limit and only Cancel. After that READY is no longer watched: the delay runs, the doors lock (always), and the car stays on, heating and climate included, as long as they stay locked. Unlocking stops camping and puts the climate back as it was; it also stops below the minimum battery or if the car moves. Switch the lights and wipers to OFF yourself.</p>
       </details>
     </div>
     <div class="pt" id="f-dogmode" data-hl-key="preclim-popup" data-demo="dogMode">
@@ -911,7 +912,7 @@
       <h3><span data-l="en">A photo screen for each mode</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
       <p data-l="en">Each of the four Car keeper modes has its own screen: a photo, an animation, and the essentials readable from afar.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">Full screen and always dark, so as not to dazzle at night. Pre-conditioning and dog mode: orange particles rise when the climate heats, blue ones fall when it cools, the livelier the further the setpoint is from the outside temperature; the setpoint takes their colour. Surveillance: blue waves around the car and breathing lights. Camping: the tent's lantern flickers and the stars twinkle. Everything stops when the screen dims. The setpoint can be changed while the program runs (during a pause between two cycles, it waits for the next one), “Cycles” shows where they are, “Turn screen off” makes it black when camping, and “Stop” asks for confirmation.</p>
+        <p data-l="en">Full screen and always dark, so as not to dazzle at night. Pre-conditioning and dog mode: orange particles rise when the climate heats, blue ones fall when it cools, the livelier the further the setpoint is from the outside temperature; the setpoint takes their colour. Surveillance: blue waves around the car and breathing lights. Camping: the tent's lantern flickers and the stars twinkle. Everything stops when the screen dims. The setpoint can be changed while the program runs, camping included (during a pause between two cycles, it waits for the next one), “Cycles” shows where they are, “Turn screen off” makes it black when camping, and “Stop” asks for confirmation. The buttons fade out after 10 s without a touch, in every mode; a touch anywhere brings them back, and does nothing else.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-keeper-images" data-hl-key="sc-preclim-img" data-demo="keeperImages">
@@ -925,7 +926,7 @@
       <h3><span data-l="en">Follow-up screen</span></h3>
       <p data-l="en">Full screen: setpoint, outside temperature, fan level, time left and end time, current cycle, lock state and battery threshold.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">While waiting, the screen stays normal, dims (the default) or turns off (fully black); a touch lights it for 10 s, surveillance can follow this setting (off by default) and dog mode always stays on, and Hide / Stop stay within reach. On SWI133, SWI68 and SWI165, a card on the driver display also shows the countdown, the time left and the setpoint, or the surveillance in progress (switch on the Car keeper page of the Shortcuts tab).</p>
+        <p data-l="en">While waiting, the screen stays normal, dims (the default) or turns off (fully black); a touch lights it for 10 s, surveillance can follow this setting (off by default) and dog mode always stays on. The buttons fade out at the same time; the first touch only brings them back, so that nothing starts from a button you cannot see. On SWI133, SWI68 and SWI165, a card on the driver display also shows the countdown, the time left and the setpoint, or the surveillance in progress (switch on the Car keeper page of the Shortcuts tab).</p>
       </details>
     </div>
     <div class="pt" id="f-preclim-watts" data-hl-key="preclim-screen" data-demo="preclimRun">
@@ -1822,7 +1823,7 @@
           <tr><td><span data-l="en">Forward collision (AEB)</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="en">Lane keeping (ELK)</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="p"><span data-l="en">✓ no emergency, + sound/vibration</span></td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="en">ESC · drowsiness · sensitivity</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
-          <tr><td><span data-l="en">Heated seats and wheel</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="n">✕</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="n">✕</td><td data-col="SWI131" class="n">✕</td><td data-col="SWI165" class="y">✓</td></tr>
+          <tr><td><span data-l="en">Heated seats and wheel</span></td><td data-col="SWI133" class="p"><span data-l="en">✓ depends on the car</span></td><td data-col="SWI132" class="p"><span data-l="en">✓ depends on the car</span></td><td data-col="SWI68" class="p"><span data-l="en">✓ depends on the car</span></td><td data-col="SWI69" class="p"><span data-l="en">✓ depends on the car</span></td><td data-col="SWI131" class="p"><span data-l="en">✓ depends on the car</span></td><td data-col="SWI165" class="p"><span data-l="en">✓ depends on the car</span></td></tr>
           <tr><td><span data-l="en">Climate (setpoint, fan, modes)</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="en">Screen brightness</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="en">Volume drop when leaving (Automation)</span></td><td data-col="SWI133" class="p"><span data-l="en">✓ doors</span></td><td data-col="SWI132" class="p"><span data-l="en">✓ doors</span></td><td data-col="SWI68" class="p">✓ READY</td><td data-col="SWI69" class="p">✓ READY</td><td data-col="SWI131" class="p">✓ READY</td><td data-col="SWI165" class="p">✓ READY</td></tr>
@@ -1844,7 +1845,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note" data-l="en"><b>SWI173 in the mockup.</b> Use the SWI131 column for the features in the table, with the driver display module also available on the variant with the SAIC app that supplies the image.</p>
+    <p class="note" data-l="en"><b>SWI173 in the mockup.</b> Use the SWI131 column for the features in the table (without the heated wheel), with the driver display module also available on the variant with the SAIC app that supplies the image.</p>
     <p class="note" data-l="en"><b>SWI133, SWI68, SWI165</b> use the older SAIC SDK, <b>SWI69, SWI131, SWI132</b> the “A9” family. <b>SWI173</b> (Asian market) is recognised since 2.7.0 and handled as SWI131 (#175). MG4Control uses several paths (Android Automotive Car API, direct binder, firmware ADAS services) and falls back automatically if one fails.</p>
   </div>
 </section>
@@ -1918,7 +1919,7 @@
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
 <script src="../assets/js/strings.js?v=a0380d11"></script>
-<script src="../assets/js/sim.js?v=69001686"></script>
+<script src="../assets/js/sim.js?v=bb4a91ba"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

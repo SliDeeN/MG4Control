@@ -97,6 +97,8 @@
       regenOn: true,
       // Réglages du mode Personnalisé (null = non configuré) et bloc climatisation
       customPower: null, customSteer: null, customPedal: null,
+      // Chauffages vus dans l'éditeur sur une voiture A9 : sans cette marque, le profil n'y touche pas.
+      heatChosen: false,
       hvac: { enabled: false, power: true, ac: true, auto: false, temp: 21, fan: 4, loop: null, air: null, eco: null, autoVol: null }
     }, o);
   }
@@ -164,6 +166,9 @@
         elkMode: ELK.EMERGENCY, elkLast: ELK.EMERGENCY, elkSen: 2, elkSound: true, elkVib: true,
         esc: true, dms: true, dmsSen: 2,
         steering: false, seatL: 0, seatR: 0,
+        // Chauffages déclarés par la voiture (HeatEquipment), un choix par famille de firmware : none, seats
+        // (3 niveaux, sans volant), onoff (A9 : sièges allumés ou éteints, et volant), full.
+        heatEq: { a9: 'none', old: 'full' },
         clim: { power: true, ac: true, auto: true, temp: 21, fan: 3, loop: LOOP.AUTO, defF: false, defR: false, eco: false, autoVol: 1, tMin: 16, tMax: 32, fMin: 1, fMax: 10,
                 air: { face: true, feet: false, ws: false } },
         brightness: 70, volume: 14, volMax: 30, prevVolume: null,
@@ -305,11 +310,14 @@
     const g = gen();
     const known = g !== 'UNKNOWN';
     const vsm = ['SWI68', 'SWI69', 'SWI131', 'SWI132', 'SWI165'].includes(g);
-    const s132 = g === 'SWI132';
+    const s132 = g === 'SWI132', a9 = ['SWI69', 'SWI131', 'SWI132'].includes(g);
+    // Sièges et volant chauffants : ce que la voiture déclare, pas le firmware. Jamais de volant sur SWI173.
+    const eq = known ? car().heatEq[a9 ? 'a9' : 'old'] : 'none';
+    const heatSeat = eq !== 'none', heatWheel = heatSeat && eq !== 'seats' && state.fw !== 'SWI173';
     return {
       g, known, vsm, s132,
       twoAlerts: !vsm || s132,                         // survitesse + changement de limite
-      heat: ['SWI133', 'SWI68', 'SWI165'].includes(g), // sièges + volant chauffants
+      heat: heatSeat || heatWheel, heatSeat, heatWheel, seatOnOff: eq === 'onoff',
       clim: known, esc: known, bri: known, power: known,
       replaceHvac: ['SWI133', 'SWI165', 'SWI68'].includes(g),
       // Track mode (#202) : l'écran d'entretien SAIC ne le propose que sur ces deux firmwares.
@@ -319,7 +327,7 @@
       counters: g === 'SWI132' || g === 'SWI133',      // compteurs d'énergie du véhicule ; sinon l'énergie est calculée
       doorSensor: g === 'SWI132' || g === 'SWI133',    // portes lisibles ; sinon sortie de READY
       cluster: state.fw === 'SWI173' || ['SWI133', 'SWI68', 'SWI165'].includes(g), // caripk sur l'image SWI173 référencée
-      a9: ['SWI69', 'SWI131', 'SWI132'].includes(g),       // FirmwareInfo.isA9 : pas de musique en ligne
+      a9,                                              // FirmwareInfo.isA9 : pas de musique en ligne
       fifth: (!vsm || s132) ? 'adas_ica' : 'adas_tja'
     };
   }
@@ -612,9 +620,9 @@
       }
     }
     // Le confort n'est jamais bloqué par le verrou de vitesse.
-    if (comfort && k.heat) {
-      if (p.steeringApply) c.steering = p.steeringOn;
-      if (p.seatApply) { c.seatL = p.seatL; c.seatR = p.seatR; }
+    if (comfort && k.heat && (!k.a9 || p.heatChosen)) {
+      if (p.steeringApply && k.heatWheel) c.steering = p.steeringOn;
+      if (p.seatApply && k.heatSeat) { c.seatL = seatShown(p.seatL); c.seatR = seatShown(p.seatR); }
     }
     if (comfort && k.beam && p.beam != null) c.highBeam = p.beam;
     if (comfort && p.hvac && p.hvac.enabled && k.clim) applyProfileClimate(p.hvac);
@@ -1106,6 +1114,7 @@
   // clim vaut une minute, une seconde d'attente (« À une heure ») dix minutes.
   let pcTimer = null;
   const PC_TICK = 250;
+  const PC_DIALOGS = ['pcStopQ', 'pcRuns', 'pcSetTemp'];
   const PC_DAY = 1440;
   const pcMinute = () => { const t = new Date(); return t.getHours() * 60 + t.getMinutes() + t.getSeconds() / 60; };
   const pcClock = (minute) => {
@@ -1186,7 +1195,7 @@
     // Pas d'écran de fin (2026-11-29) : il se ferme, avec sa fenêtre ouverte.
     state.pc = null;
     const u = (activeSim() || {}).ui;
-    if (u && u.dialog && ['pcStopQ', 'pcRuns', 'pcSetTemp'].includes(u.dialog.type)) u.dialog = null;
+    if (u && u.dialog && PC_DIALOGS.includes(u.dialog.type)) u.dialog = null;
     commit();
   }
   /** La fiche du combiné (ClusterGaugeView.PreClim) : seulement sur les firmwares qui l'affichent. */
@@ -1293,8 +1302,13 @@
   const adasLabel = (i) => S(['adas_off', 'adas_limiteur_short', 'adas_auto', 'adas_acc', caps().fifth][i] || 'adas_off');
   const regenName = (l) => S({ OFF: 'regen_off', LOW: 'regen_low', MEDIUM: 'regen_medium', HIGH: 'regen_high', ADAPTIVE: 'regen_adaptive', ONE_PEDAL: 'regen_one_pedal' }[l]);
   const levelName = (n) => (n ? S('climate_level_' + n) : S('climate_off'));
+  /** Sièges sans niveaux : allumé = 3, éteint = 0 (SeatHeat.shown). */
+  const seatShown = (n) => (n && caps().seatOnOff ? 3 : n);
+  const seatNext = (n) => (caps().seatOnOff ? (n ? 0 : 3) : (n + 3) % 4);
+  const seatOpts = () => (caps().seatOnOff ? [0, 3] : [0, 1, 2, 3]);
+  const seatTile = (n) => (n && caps().seatOnOff ? S('climate_on') : levelName(n));
   /** Niveau d'un siège chauffant en mots (AndroidRuleWords.seatLevel, 2026-11-24) : Arrêt, Faible, Moyen, Fort. */
-  const seatWord = (n) => S(['rule_seat_off', 'rule_level_low', 'rule_level_medium', 'rule_level_high'][n] || 'rule_seat_off');
+  const seatWord = (n) => n && caps().seatOnOff ? S('climate_on') : S(['rule_seat_off', 'rule_level_low', 'rule_level_medium', 'rule_level_high'][n] || 'rule_seat_off');
   const sensName = (n) => S(['sens_low', 'sens_medium', 'sens_high'][n - 1] || 'sens_medium');
   const loopName = (n) => S(['clim_loop_inner', 'clim_loop_outside', 'clim_loop_auto'][n]);
 
@@ -1340,11 +1354,11 @@
       case 'ESC_TOGGLE': { const v = !c.esc; if (W.esc(v)) msg = 'ESC → ' + onOff(v) + (v ? '' : L(' (anticollision avant coupée aussi)', ' (forward collision also off)')); break; }
       case 'DROWSINESS_TOGGLE': { const v = !c.dms; if (W.bool('dms', v)) msg = S('safety_drowsiness') + ' → ' + onOff(v); break; }
       case 'DROWSINESS_SEN_CYCLE': { const v = c.dmsSen % 3 + 1; if (W.dmsSen(v)) msg = S('safety_drowsiness_sensitivity') + ' → ' + sensName(v); break; }
-      case 'SEAT_HEAT_LEFT_CYCLE': if (!k.heat) { msg = L('Sans effet : pas de sièges chauffants sur ce firmware', 'No effect: no heated seats on this firmware'); break; }
-        c.seatL = (c.seatL + 3) % 4; msg = S('climate_seat_left') + ' → ' + seatWord(c.seatL); break;   // un cran descend : Off → 3 → 2 → 1 → Off
-      case 'SEAT_HEAT_RIGHT_CYCLE': if (!k.heat) { msg = L('Sans effet : pas de sièges chauffants sur ce firmware', 'No effect: no heated seats on this firmware'); break; }
-        c.seatR = (c.seatR + 3) % 4; msg = S('climate_seat_right') + ' → ' + seatWord(c.seatR); break;
-      case 'STEERING_HEAT_TOGGLE': if (!k.heat) { msg = L('Sans effet : pas de volant chauffant sur ce firmware', 'No effect: no heated steering wheel on this firmware'); break; }
+      case 'SEAT_HEAT_LEFT_CYCLE': if (!k.heatSeat) { msg = L('Sans effet : pas de sièges chauffants sur cette voiture', 'No effect: no heated seats on this car'); break; }
+        c.seatL = seatNext(c.seatL); msg = S('climate_seat_left') + ' → ' + seatWord(c.seatL); break;   // un cran descend : Off → 3 → 2 → 1 → Off
+      case 'SEAT_HEAT_RIGHT_CYCLE': if (!k.heatSeat) { msg = L('Sans effet : pas de sièges chauffants sur cette voiture', 'No effect: no heated seats on this car'); break; }
+        c.seatR = seatNext(c.seatR); msg = S('climate_seat_right') + ' → ' + seatWord(c.seatR); break;
+      case 'STEERING_HEAT_TOGGLE': if (!k.heatWheel) { msg = L('Sans effet : pas de volant chauffant sur cette voiture', 'No effect: no heated steering wheel on this car'); break; }
         c.steering = !c.steering; msg = S('climate_steering_heat') + ' → ' + onOff(c.steering); break;
       case 'HVAC_TOGGLE': c.clim.power = !c.clim.power; msg = S('clim_card_title') + ' → ' + onOff(c.clim.power); break;
       case 'HVAC_AC_TOGGLE': c.clim.ac = !c.clim.ac; msg = S('clim_ac') + ' → ' + onOff(c.clim.ac); break;
@@ -1642,13 +1656,13 @@
         done = up; break;
       case 'seat_heat_left': case 'seat_heat_right': {
         const f = key === 'seat_heat_left' ? 'seatL' : 'seatR';
-        if (!k.heat) return log(false, 'IGNORÉ SET ' + key + ' : pas de sièges chauffants sur ce firmware');
-        const v = isCycle ? cyc(c[f], 0, 3) : parseInt(raw, 10);
+        if (!k.heatSeat) return log(false, 'IGNORÉ SET ' + key + ' : pas de sièges chauffants sur cette voiture');
+        const v = isCycle ? (k.seatOnOff ? seatNext(c[f]) : cyc(c[f], 0, 3)) : parseInt(raw, 10);
         if (!(v >= 0 && v <= 3)) return log(false, 'REFUS SET ' + key + ' : valeur de 0 à 3 attendue');
-        c[f] = v; done = String(v); break;
+        c[f] = seatShown(v); done = String(v); break;
       }
       case 'steering_heat': {
-        if (!k.heat) return log(false, 'IGNORÉ SET steering_heat : pas de volant chauffant sur ce firmware');
+        if (!k.heatWheel) return log(false, 'IGNORÉ SET steering_heat : pas de volant chauffant sur cette voiture');
         const v = parseBool(c.steering); if (v === undefined) return log(false, 'REFUS SET steering_heat : 0/1 ou true/false attendu');
         c.steering = v; done = onOff(v); break;
       }
@@ -1688,8 +1702,8 @@
     const def = state.profiles.find((p) => p.id === state.defaultId);
     return {
       drive_mode: c.driveMode, regen: c.regen,
-      seat_heat_left: k.heat ? c.seatL : null, seat_heat_right: k.heat ? c.seatR : null,
-      steering_heat: k.heat ? (c.steering ? 1 : 0) : null,
+      seat_heat_left: k.heatSeat ? c.seatL : null, seat_heat_right: k.heatSeat ? c.seatR : null,
+      steering_heat: k.heatWheel ? (c.steering ? 1 : 0) : null,
       speed_kmh: c.speed, outside_temp_c: c.outside,
       tsr: k.known ? (c.tsr ? 1 : 0) : null, energy_saving: k.known ? (c.energy ? 1 : 0) : null,
       aeb_enabled: k.known ? (c.aebOn ? 1 : 0) : null, firmware: gen(),
@@ -1744,9 +1758,9 @@
     RECIRC: { key: 'quick_tile_recirc', ok: (k) => k.clim, opts: () => [[0, S('recirc_inner')], [1, S('recirc_outside')], [2, S('recirc_auto')]], get: () => car().clim.loop, set: (v) => { car().clim.loop = v; return true; } },
     DEFROST_FRONT: { key: 'quick_tile_defrost_front', ok: (k) => k.clim, opts: ynOpts, get: () => car().clim.defF, set: (v) => { car().clim.defF = v; return true; } },
     DEFROST_REAR: { key: 'quick_tile_defrost_rear', ok: (k) => k.clim, opts: ynOpts, get: () => car().clim.defR, set: (v) => { car().clim.defR = v; return true; } },
-    SEAT_LEFT: { key: 'quick_tile_seat_left', ok: (k) => k.heat, opts: () => [0, 1, 2, 3].map((n) => [n, levelName(n)]), get: () => car().seatL, set: (v) => { car().seatL = v; return true; } },
-    SEAT_RIGHT: { key: 'quick_tile_seat_right', ok: (k) => k.heat, opts: () => [0, 1, 2, 3].map((n) => [n, levelName(n)]), get: () => car().seatR, set: (v) => { car().seatR = v; return true; } },
-    STEERING_HEAT: { key: 'quick_tile_steering', ok: (k) => k.heat, opts: ynOpts, get: () => car().steering, set: (v) => { car().steering = v; return true; } },
+    SEAT_LEFT: { key: 'quick_tile_seat_left', ok: (k) => k.heatSeat, opts: () => seatOpts().map((n) => [n, seatTile(n)]), get: () => car().seatL, set: (v) => { car().seatL = v; return true; } },
+    SEAT_RIGHT: { key: 'quick_tile_seat_right', ok: (k) => k.heatSeat, opts: () => seatOpts().map((n) => [n, seatTile(n)]), get: () => car().seatR, set: (v) => { car().seatR = v; return true; } },
+    STEERING_HEAT: { key: 'quick_tile_steering', ok: (k) => k.heatWheel, opts: ynOpts, get: () => car().steering, set: (v) => { car().steering = v; return true; } },
     BRIGHTNESS: { key: 'quick_tile_brightness', ok: (k) => k.bri, opts: () => [20, 40, 60, 80, 100].map((n) => [n, n + ' %']), get: () => car().brightness, set: (v) => { car().brightness = v; return true; } }
   };
   const QT_GROUPS = [
@@ -1804,7 +1818,7 @@
     regen: { opts: ['OFF', ...REGEN_SELECTABLE], ok: anyFirmware, run: W.regen },
     one_pedal: { bool: true, label: 'rule_sig_one_pedal', ok: anyFirmware, run: (v) => W.regen(v ? 'ONE_PEDAL' : car().regen === 'ONE_PEDAL' ? car().regenPrev || 'MEDIUM' : car().regen) },
     energy_saving: { bool: true, label: 'rule_sig_energy_saving', ok: anyFirmware, run: W.energy },
-    seat_left: { k: 'seatL', opts: [0, 1, 2, 3], ok: anyFirmware }, seat_right: { k: 'seatR', opts: [0, 1, 2, 3], ok: anyFirmware },
+    seat_left: { k: 'seatL', get opts() { return seatOpts(); }, ok: anyFirmware }, seat_right: { k: 'seatR', get opts() { return seatOpts(); }, ok: anyFirmware },
     steering: { k: 'steering', bool: true, ok: anyFirmware }, hvac: { k: 'clim.power', bool: true, ok: (k) => k.clim },
     ac: { k: 'clim.ac', bool: true, ok: (k) => k.clim }, hvac_auto: { k: 'clim.auto', bool: true, ok: (k) => k.clim },
     hvac_eco: { k: 'clim.eco', bool: true, label: 'rule_sig_hvac_eco', ok: (k) => k.clim },
@@ -1877,9 +1891,9 @@
     RECIRC: ruleText('rule_key_recirc', 'climate', () => ['INNER', 'OUTSIDE', 'AUTO'][car().clim.loop], ruleRecirc, 'clim'),
     DEFROST_FRONT: ruleBool('rule_key_defrost_front', 'climate', () => car().clim.defF, 'clim'),
     DEFROST_REAR: ruleBool('rule_key_defrost_rear', 'climate', () => car().clim.defR, 'clim'),
-    SEAT_HEAT_LEFT: ruleNum('rule_key_seat_left', 'comfort', () => caps().heat ? car().seatL : null, [0, 3, 0, 1], null, true),
-    SEAT_HEAT_RIGHT: ruleNum('rule_key_seat_right', 'comfort', () => caps().heat ? car().seatR : null, [0, 3, 0, 1], null, true),
-    STEERING_HEAT: ruleBool('rule_key_steering', 'comfort', () => caps().heat ? car().steering : null),
+    SEAT_HEAT_LEFT: ruleNum('rule_key_seat_left', 'comfort', () => caps().heatSeat ? car().seatL : null, [0, 3, 0, 1], null, true),
+    SEAT_HEAT_RIGHT: ruleNum('rule_key_seat_right', 'comfort', () => caps().heatSeat ? car().seatR : null, [0, 3, 0, 1], null, true),
+    STEERING_HEAT: ruleBool('rule_key_steering', 'comfort', () => caps().heatWheel ? car().steering : null),
     AEB: ruleBool('rule_sig_aeb', 'adas', () => car().aebOn),
     TSR: ruleBool('rule_sig_tsr', 'adas', () => car().tsr),
     ESC: ruleBool('rule_sig_esc', 'adas', () => car().esc, 'esc'),
@@ -1958,9 +1972,9 @@
     temp_above: { cat: 'car', def: { v: 28 }, name: () => S('rule_sig_outside_temp') + ' · ' + lc(S('rule_op_above')), txt: (t) => S('rule_sig_outside_temp') + ' ' + lc(S('rule_op_above')) + ' ' + t.v + ' °C', val: (t) => car().outside > t.v },
     alt_below: { cat: 'places', def: { v: 500 }, name: () => S('rule_sig_altitude') + ' · ' + lc(S('rule_op_below')), txt: (t) => S('rule_sig_altitude') + ' ' + lc(S('rule_op_below')) + ' ' + t.v + ' m', val: (t) => altM() < t.v },
     alt_above: { cat: 'places', def: { v: 1000 }, name: () => S('rule_sig_altitude') + ' · ' + lc(S('rule_op_above')), txt: (t) => S('rule_sig_altitude') + ' ' + lc(S('rule_op_above')) + ' ' + t.v + ' m', val: (t) => altM() > t.v },
-    steering_for: { cat: 'car', ok: (k) => k.heat, def: { min: 15 }, name: () => S('rule_yes_fmt', S('rule_key_steering')) + ' · ' + S('rule_for_title').replace(/ ?\?$/, ''),
+    steering_for: { cat: 'car', ok: (k) => k.heatWheel, def: { min: 15 }, name: () => S('rule_yes_fmt', S('rule_key_steering')) + ' · ' + S('rule_for_title').replace(/ ?\?$/, ''),
       txt: (t) => S('rule_yes_fmt', S('rule_key_steering')) + ' · ' + S('rule_minutes_fmt', t.min), val: () => car().steering, hold: (t) => t.min * 60 },
-    seat_for: { cat: 'car', ok: (k) => k.heat, def: { min: 20 }, name: () => S('rule_key_seat_left') + ' > ' + S('rule_seat_off').toLowerCase(),
+    seat_for: { cat: 'car', ok: (k) => k.heatSeat, def: { min: 20 }, name: () => S('rule_key_seat_left') + ' > ' + S('rule_seat_off').toLowerCase(),
       txt: (t) => S('rule_key_seat_left') + ' > ' + S('rule_seat_off').toLowerCase() + ' · ' + S('rule_minutes_fmt', t.min), val: () => car().seatL > 0, hold: (t) => t.min * 60 },
     time: { cat: 'time', def: { h: 7, m: 30 }, name: () => S('rule_trg_time'), txt: (t) => S('rule_at_fmt', hm(t.h, t.m)) },
     every: { cat: 'time', def: { min: 15 }, name: () => S('rule_trg_every'), txt: (t) => S('rule_every_fmt', t.min) },
@@ -1976,11 +1990,11 @@
     door_change: { ok: (k) => k.doorSensor, name: () => S('rule_sig_front_door'), txt: () => S('rule_changes_fmt', S('rule_sig_front_door')), chg: () => !!(car().doors.L || car().doors.R) },
     soc_above: { def: { v: 80 }, name: () => S('rule_sig_soc'), txt: (t) => S('rule_sig_soc') + ' ' + lc(S('rule_op_above')) + ' ' + t.v + ' %', val: (t) => car().soc > t.v },
     charging_change: { name: () => S('rule_sig_charging'), txt: () => S('rule_changes_fmt', S('rule_sig_charging')), chg: () => !!car().charge },
-    steering_on: { ok: (k) => k.heat, name: () => S('rule_key_steering'), txt: () => S('rule_yes_fmt', S('rule_key_steering')), val: () => !!car().steering },
-    steering_off: { ok: (k) => k.heat, name: () => S('rule_key_steering'), txt: () => S('rule_no_fmt', S('rule_key_steering')), val: () => !car().steering },
-    steering_change: { ok: (k) => k.heat, name: () => S('rule_key_steering'), txt: () => S('rule_changes_fmt', S('rule_key_steering')), chg: () => !!car().steering },
-    seat_above: { ok: (k) => k.heat, def: { v: 0 }, name: () => S('rule_key_seat_left'), txt: (t) => S('rule_key_seat_left') + ' ' + lc(S('rule_op_above')) + ' ' + t.v, val: (t) => car().seatL > t.v },
-    seat_below: { ok: (k) => k.heat, def: { v: 1 }, name: () => S('rule_key_seat_left'), txt: (t) => S('rule_key_seat_left') + ' ' + lc(S('rule_op_below')) + ' ' + t.v, val: (t) => car().seatL < t.v }
+    steering_on: { ok: (k) => k.heatWheel, name: () => S('rule_key_steering'), txt: () => S('rule_yes_fmt', S('rule_key_steering')), val: () => !!car().steering },
+    steering_off: { ok: (k) => k.heatWheel, name: () => S('rule_key_steering'), txt: () => S('rule_no_fmt', S('rule_key_steering')), val: () => !car().steering },
+    steering_change: { ok: (k) => k.heatWheel, name: () => S('rule_key_steering'), txt: () => S('rule_changes_fmt', S('rule_key_steering')), chg: () => !!car().steering },
+    seat_above: { ok: (k) => k.heatSeat, def: { v: 0 }, name: () => S('rule_key_seat_left'), txt: (t) => S('rule_key_seat_left') + ' ' + lc(S('rule_op_above')) + ' ' + t.v, val: (t) => car().seatL > t.v },
+    seat_below: { ok: (k) => k.heatSeat, def: { v: 1 }, name: () => S('rule_key_seat_left'), txt: (t) => S('rule_key_seat_left') + ' ' + lc(S('rule_op_below')) + ' ' + t.v, val: (t) => car().seatL < t.v }
   };
   const rSunLabel = (key, offset) => S(key) + (offset ? ' ' + (offset > 0 ? '+' : '−') + S('rule_minutes_fmt', Math.abs(offset)) : '');
   const rGroups = { all: 'rule_cond_group_all', any: 'rule_cond_group_any', not: 'rule_cond_group_not' };
@@ -2247,14 +2261,14 @@
       { id: 'blank', name: S('rule_tpl_blank'), trg: [], cond: [], act: [] },
       { id: 'startup', name: S('rule_tpl_startup'), trg: [{ k: 'app_start' }], cond: [], act: [{ k: 'notify', msg: S('rule_tpl_startup_msg') }] },
       { id: 'morning', name: S('rule_tpl_morning'), trg: [{ k: 'time', h: 7, m: 30 }], cond: [{ k: 'days', d: [1, 2, 3, 4, 5] }, { k: 'temp_below', v: 5 }],
-        act: [{ k: 'set', key: 'hvac', v: true }, { k: 'set', key: 'hvac_temp', v: 22 }].concat(caps().heat ? [{ k: 'set', key: 'seat_left', v: 2 }] : []).concat([{ k: 'notify', msg: S('rule_tpl_morning_msg') }]) },
+        act: [{ k: 'set', key: 'hvac', v: true }, { k: 'set', key: 'hvac_temp', v: 22 }].concat(caps().heatSeat ? [{ k: 'set', key: 'seat_left', v: caps().seatOnOff ? 3 : 2 }] : []).concat([{ k: 'notify', msg: S('rule_tpl_morning_msg') }]) },
       { id: 'hot', name: S('rule_tpl_hot'), trg: [{ k: 'temp_above', v: 28 }], cond: [{ k: 'ready', is: true }], act: [{ k: 'set', key: 'ac', v: true }, { k: 'notify', msg: S('rule_tpl_hot_msg') }] },
-      { id: 'steering', name: S('rule_tpl_steering_timer'), trg: [{ k: 'steering_on', for: 900 }], cond: [], act: [{ k: 'set', key: 'steering', v: false }, { k: 'notify', msg: S('rule_tpl_steering_timer_msg') }], heat: true },
-      { id: 'seat', name: S('rule_tpl_seat_timer'), trg: [{ k: 'seat_above', v: 0, for: 1200 }], cond: [], act: [{ k: 'set', key: 'seat_left', v: 0 }, { k: 'notify', msg: S('rule_tpl_seat_timer_msg') }], heat: true },
+      { id: 'steering', name: S('rule_tpl_steering_timer'), trg: [{ k: 'steering_on', for: 900 }], cond: [], act: [{ k: 'set', key: 'steering', v: false }, { k: 'notify', msg: S('rule_tpl_steering_timer_msg') }], need: 'heatWheel' },
+      { id: 'seat', name: S('rule_tpl_seat_timer'), trg: [{ k: 'seat_above', v: 0, for: 1200 }], cond: [], act: [{ k: 'set', key: 'seat_left', v: 0 }, { k: 'notify', msg: S('rule_tpl_seat_timer_msg') }], need: 'heatSeat' },
       { id: 'sun', name: S('rule_tpl_brightness_sun'), trg: [{ k: 'sunrise' }, { k: 'sunset' }, { k: 'ready' }], cond: [],
         act: [{ k: 'if', c: { k: 'sun_up', is: true }, then: [{ k: 'brightness', v: 80 }], else: [{ k: 'brightness', v: 25 }] }] },
       p0 ? { id: 'profile', name: S('rule_subject_profile') + ' · ' + p0.name, trg: [{ k: 'manual' }], cond: [], act: [{ k: 'profile', id: p0.id }] } : null
-    ].filter((t) => t && !(t.heat && !caps().heat));
+    ].filter((t) => t && !(t.need && !caps()[t.need]));
   }
   function rNew(tpl) {
     return { id: uid(), name: tpl.id === 'blank' ? S('rule_name_default_fmt', state.rules.list.length + 1) : tpl.name, on: true, trg: rClone(tpl.trg), cond: rClone(tpl.cond), act: rClone(tpl.act),
@@ -2427,7 +2441,7 @@
     switch (a.k) {
       case 'set': {
         const d = SET_KEYS[a.key]; if (!d || !d.ok(caps())) return false;
-        if (['seat_left', 'seat_right', 'steering'].includes(a.key) && !caps().heat) return false;
+        if ((['seat_left', 'seat_right'].includes(a.key) && !caps().heatSeat) || (a.key === 'steering' && !caps().heatWheel)) return false;
         const value = a.variable ? (Object.hasOwn(state.rules.variables, a.variable) ? state.rules.variables[a.variable] : null) : a.v;
         if (value == null) return false;
         let v = value;
@@ -2795,6 +2809,13 @@
       const k = r.camp, cam = !!(r.surv || (r.camping && k.msgCam)), ecall = !!(r.camping && k.msgEcall);
       // Le voile : jamais en mode chien ; en surveillance si le réglage le demande ; le camping suit son propre choix.
       const mode = r.dog ? 'normal' : r.surv ? (r.survScreen ? r.screen : 'normal') : r.camping ? { dim: 'dim', off: 'off', full: 'normal' }[k.screen] : r.screen;
+      // Les boutons s'effacent au bout de 10 s ; un toucher les ramène et ne fait rien d'autre. Fenêtre
+      // ouverte, ils restent, et les 10 s repartent à sa fermeture.
+      const now = Date.now();
+      if ([...instances].some((i) => i.ui.dialog && PC_DIALOGS.includes(i.ui.dialog.type))) pc.wake = now;
+      const shown = now - pc.wake <= 10000;
+      if (pc.btnShown !== shown) { pc.btnAt = pc.btnShown == null ? 0 : now; pc.btnShown = shown; }
+      const age = now - pc.btnAt;
       const veil = pc.sleep ? ' black' : mode !== 'normal' && !u.dialog && Date.now() - pc.wake > 10000 ? (mode === 'off' ? ' black' : ' dim') : '';
       const trend = r.temp > c.outside + 0.5 ? 'heat' : r.temp < c.outside - 0.5 ? 'cool' : 'hold', temp = r.camping ? k.temp : r.temp;
       const campTrend = r.camping ? (k.temp > c.outside + 0.5 ? 'heat' : k.temp < c.outside - 0.5 ? 'cool' : 'hold') : trend;
@@ -2818,7 +2839,9 @@
       const rs = Math.round(pc.min * 60);
       const btn = (label, a) => '<button class="pcs-b" data-a="' + a + '">' + esc(label) + '</button>';
       return pcScene({
-        m, img, fx, veil, frame: r.surv, hl: true, wake: !!veil || pc.sleep,
+        m, img, fx, veil, frame: r.surv, hl: true, wake: true,
+        // L'écran est redessiné à chaque relevé : le fondu reprend où il en était.
+        bs: (r.camping ? ' tight' : '') + (veil ? ' off' : '') + (!shown ? ' out' : age < 300 ? ' in' : ''), bsAge: Math.min(age, 5000),
         title: S(r.surv ? 'preclim_surv_screen_title' : cam ? 'preclim_camp_msg_cam' : ecall ? 'preclim_camp_msg_ecall' : r.camping ? 'preclim_scene_night' : r.dog ? 'preclim_scene_dog' : 'preclim_scene_warm'),
         red: cam || ecall, cam, size: r.surv ? 42 : ecall && !cam ? 55 : 38, msg,
         temp: r.surv ? null : temp, tempCls: (air ? campTrend === 'heat' ? ' heat' : ' cool' : '') + (r.dog ? ' dog' : cam && ecall ? ' sm' : ''),
@@ -2828,7 +2851,7 @@
         rec: pc.rec ? S('preclim_surv_rec', two(Math.floor(rs / 3600)) + ':' + two(Math.floor(rs / 60) % 60) + ':' + two(rs % 60)) : '',
         low: S('preclim_lock_ok'), low2: S('preclim_scene_threshold', r.camping ? k.soc : r.soc), hint: S(r.surv || r.camping ? 'preclim_scene_unlock' : 'preclim_hint'),
         tele: [S('preclim_battery', c.soc + ' %'), S('preclim_power', pcPowerW()), pcClock(Math.floor(pc.started + pc.min))].join('  ·  '),
-        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (r.surv ? '' : r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : btn(S('preclim_temp'), 'pcSetTemp')) +
+        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (r.surv ? '' : btn(S('preclim_temp'), 'pcSetTemp')) + (r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : '') +
           btn(S('preclim_hide'), 'pcHide') + btn(S('preclim_stop'), 'pcStop'),
       });
     }
@@ -3000,13 +3023,14 @@
       if (k.heat) {
         const seat = (side, lvl) => {
           const b = (n, key) => '<button class="b' + (lvl === n ? ' on' : '') + '" data-a="seat' + side + '" data-v="' + n + '">' + esc(S(key)) + '</button>';
-          return '<div class="a-grid g2 dash-stacked">' + b(0, 'climate_off') + b(2, 'climate_level_2') + b(1, 'climate_level_1') + b(3, 'climate_level_3') + '</div>';
+          return '<div class="a-grid g2 dash-stacked">' + (k.seatOnOff ? b(0, 'climate_off') + b(3, 'climate_on')
+            : b(0, 'climate_off') + b(2, 'climate_level_2') + b(1, 'climate_level_1') + b(3, 'climate_level_3')) + '</div>';
         };
         h += this.dashCard('heat', 'card_climate',
-          this.dashPanel('climate_steering_heat', '<div class="dash-centered">' + sw(c.steering, 'steer') + '</div>', 'heat-steer') +
-          this.dashPanel('climate_seat_left', seat('L', c.seatL), 'heat-seats') +
-          this.dashPanel('climate_seat_right', seat('R', c.seatR), 'heat-seats'),
-          'dash-heating');
+          (k.heatWheel ? this.dashPanel('climate_steering_heat', '<div class="dash-centered">' + sw(c.steering, 'steer') + '</div>', 'heat-steer') : '') +
+          (k.heatSeat ? this.dashPanel('climate_seat_left', seat('L', seatShown(c.seatL)), 'heat-seats') +
+            this.dashPanel('climate_seat_right', seat('R', seatShown(c.seatR)), 'heat-seats') : ''),
+          'dash-heating' + (k.heatWheel ? '' : ' no-wheel'));
       }
       if (k.beam) {
         const hb = (on, key) => '<button class="b' + (c.highBeam === on ? ' on' : '') + '" data-a="highBeam" data-v="' + (on ? 1 : 0) + '">' + esc(S(key)) + '</button>';
@@ -3117,6 +3141,9 @@
     startEdit(p) {
       this.ui.edit = p ? Object.assign({}, p, { hvac: Object.assign({}, p.hvac), cat: Object.assign({ drive: true, safety: true, comfort: true }, p.cat), _new: false, _default: p.id === state.defaultId })
         : Object.assign(mkProfile({ name: '' }), { _new: true, _default: state.profiles.length === 0 });
+      // A9 : des chauffages jamais vus dans l'éditeur s'ouvrent décochés (DrivingProfile.forHeatChoice).
+      const k = caps(), e = this.ui.edit;
+      if (k.a9 && k.heat && !e.heatChosen && !e._new) { e.steeringApply = false; e.seatApply = false; }
       this.ui.tabs.edit = 0;
     }
     editHtml() {
@@ -3195,14 +3222,15 @@
       let h = '';
       if (k.heat) {
         const b = (a, v, cur, key, dis) => '<button class="b' + (cur === v ? ' on' : '') + (dis ? ' dis' : '') + '" data-a="' + a + '" data-v="' + v + '"' + (dis ? ' disabled' : '') + '>' + esc(S(key)) + '</button>';
-        h += '<div class="a-sec" data-hl="p-heat"><div class="a-row pe-section-title"><span class="lbl">' + esc(S('climate_steering_heat')) + '</span>' + sw(e.steeringApply, 'eSteerApply') + '</div>' +
+        if (k.heatWheel) h += '<div class="a-sec" data-hl="p-heat"><div class="a-row pe-section-title"><span class="lbl">' + esc(S('climate_steering_heat')) + '</span>' + sw(e.steeringApply, 'eSteerApply') + '</div>' +
           '<div class="a-grid g2">' + b('eSteer', 0, e.steeringOn ? 1 : 0, 'climate_off', !e.steeringApply) + b('eSteer', 1, e.steeringOn ? 1 : 0, 'climate_on', !e.steeringApply) + '</div></div>';
         const seat = (label, action, cur) => {
-          const lv = (v, key) => b(action, v, cur, key, !e.seatApply);
+          const lv = (v, key) => b(action, v, seatShown(cur), key, !e.seatApply);
           return '<div><div class="a-h">' + esc(S(label)) + '</div><div class="a-grid g2">' +
-            lv(0, 'climate_off') + lv(1, 'climate_level_1') + lv(2, 'climate_level_2') + lv(3, 'climate_level_3') + '</div></div>';
+            (k.seatOnOff ? lv(0, 'climate_off') + lv(3, 'climate_on')
+              : lv(0, 'climate_off') + lv(1, 'climate_level_1') + lv(2, 'climate_level_2') + lv(3, 'climate_level_3')) + '</div></div>';
         };
-        h += '<div class="a-sec" data-hl="p-heat"><div class="a-row pe-section-title"><span class="lbl">' + esc(S('climate_seat_heat')) + '</span>' + sw(e.seatApply, 'eSeatApply') + '</div>' +
+        if (k.heatSeat) h += '<div class="a-sec" data-hl="p-heat"><div class="a-row pe-section-title"><span class="lbl">' + esc(S('climate_seat_heat')) + '</span>' + sw(e.seatApply, 'eSeatApply') + '</div>' +
           '<div class="pe-seats">' + seat('climate_seat_left', 'eSeatL', e.seatL) + seat('climate_seat_right', 'eSeatR', e.seatR) + '</div></div>';
       }
       if (k.beam) {
@@ -4639,12 +4667,12 @@
         // Une couleur par niveau de siège, pour le lire d'un coup d'œil : éteint en gris, puis vert,
         // orange, rouge. Le niveau se choisit d'un toucher.
         const LV = ['', '--dash-eco', '--dash-warn', '--dash-danger'], ON = ['', '--hvac-on-eco', '--hvac-on-heat', '--text-active'];
-        const seat = (side, v, key) => '<div class="hvp-seat"><b>' + esc(S(key)) + '</b><span' + (v ? ' style="color:var(' + LV[v] + ')"' : '') + '>' + esc(S(v ? 'climate_level_' + v : 'climate_off')) + '</span></div>' +
-          '<div class="ov-seg">' + [0, 1, 2, 3].map((lv) => '<button' + (lv === v ? ' class="on"' + (lv ? ' style="background:var(' + LV[lv] + ');color:var(' + ON[lv] + ')"' : '') : '') +
+        const seat = (side, v, key) => '<div class="hvp-seat"><b>' + esc(S(key)) + '</b><span' + (v ? ' style="color:var(' + LV[v] + ')"' : '') + '>' + esc(seatTile(v)) + '</span></div>' +
+          '<div class="ov-seg">' + seatOpts().map((lv) => '<button' + (lv === v ? ' class="on"' + (lv ? ' style="background:var(' + LV[lv] + ');color:var(' + ON[lv] + ')"' : '') : '') +
             ' data-a="hpSeat" data-v="' + side + ':' + lv + '">' + (lv ? MW['heat' + lv] : esc(S('climate_off'))) + '</button>').join('') + '</div>';
-        // Sièges et volant chauffants : colonne de gauche, sur les firmwares équipés seulement.
-        const heat = heatOn ? '<div class="ov-pan hvp-heat"><div class="ov-cap">' + esc(S('hvac_popup_heating')) + '</div>' + seat('L', c.seatL, 'climate_seat_left') + seat('R', c.seatR, 'climate_seat_right') +
-          '<i></i><button class="ov-tile hvp-wheel' + (c.steering ? ' lit' : '') + '" data-a="hpWheel">' + HEAT_WHEEL + '<span>' + esc(S('climate_steering_heat')) + '</span><em></em></button></div>' : '';
+        // Sièges et volant chauffants : colonne de gauche, sur les voitures équipées seulement.
+        const heat = heatOn ? '<div class="ov-pan hvp-heat"><div class="ov-cap">' + esc(S('hvac_popup_heating')) + '</div>' + (k.heatSeat ? seat('L', seatShown(c.seatL), 'climate_seat_left') + seat('R', seatShown(c.seatR), 'climate_seat_right') : '') +
+          '<i></i>' + (!k.heatWheel ? '' : '<button class="ov-tile hvp-wheel' + (c.steering ? ' lit' : '') + '" data-a="hpWheel">' + HEAT_WHEEL + '<span>' + esc(S('climate_steering_heat')) + '</span><em></em></button>') + '</div>' : '';
         // Jauge de température (ArcGaugeView) : un arc de 270°, ouvert vers le bas.
         const gw = 196, gh = 186, r = Math.min(gw / 2 - 10, (gh - 38) / 1.7071), cx = gw / 2, cy = 10 + r, e = r * 0.7071;
         const part = clamp((cl.temp - cl.tMin) / (cl.tMax - cl.tMin), 0, 1), ang = (135 + 270 * part) * Math.PI / 180;
@@ -4690,7 +4718,7 @@
     togglePreclim() {
       const o = this.ui.overlay;
       if (o && o.type === 'preclim') return this.closeOverlay();
-      if (state.pc) { state.pc.hidden = false; return commit(); }
+      if (state.pc) { Object.assign(state.pc, { hidden: false, wake: Date.now(), btnShown: null }); return commit(); }
       if (!caps().clim) return this.toast(S('preclim_clim_unreachable'));
       this.closeOverlay();
       // Toujours sur « Maintenant » ; l'heure du premier cycle est recalculée à l'ouverture.
@@ -6712,6 +6740,7 @@
           if (!name) return this.toast(S('profile_name_required'));
           if (!['drive', 'safety', 'comfort'].some((c2) => catOn(e, c2))) return this.toast(S('profile_cat_none_enabled'));
           const p = Object.assign({}, e, { name });
+          if (caps().a9 && caps().heat) p.heatChosen = true;
           const isDef = p._default; delete p._new; delete p._default;
           const i = state.profiles.findIndex((x) => x.id === p.id);
           if (i >= 0) state.profiles[i] = p;
@@ -6887,12 +6916,13 @@
         case 'pcStopYes': u.dialog = null; if (state.pc) pcEnd('stopped'); return r();
         case 'pcSleep': if (state.pc) state.pc.sleep = true; return r();
         case 'pcRuns': u.dialog = { type: 'pcRuns' }; return r();
-        case 'pcSetTemp': if (state.pc) u.dialog = { type: 'pcSetTemp', v: state.pc.req.temp }; return r();
+        case 'pcSetTemp': if (state.pc) u.dialog = { type: 'pcSetTemp', v: state.pc.req.camping ? state.pc.req.camp.temp : state.pc.req.temp }; return r();
         case 'pcSetTempStep': u.dialog.v = clamp(u.dialog.v + n, c.clim.tMin, c.clim.tMax); return r();
         // Pendant une pause entre deux cycles, la consigne attend le cycle suivant.
         case 'pcSetTempOk': {
           const pc = state.pc, t = u.dialog.v; u.dialog = null;
-          if (pc) { pc.req.temp = t; pc.wake = Date.now(); if (pc.plan.some(([a, b]) => pc.min >= a && pc.min < b)) c.clim.temp = t; }
+          // Camping : la nuit en cours seulement, la température réglée avant le départ reste.
+          if (pc) { if (pc.req.camping) pc.req.camp.temp = t; else pc.req.temp = t; pc.wake = Date.now(); if (pc.plan.some(([a, b]) => pc.min >= a && pc.min < b)) c.clim.temp = t; }
           return commit();
         }
         case 'kiImport': u.dialog = { type: 'kiImport', m: v, src: 'usb' }; return r();
@@ -7756,6 +7786,15 @@
           const pc = state.pc; pc.req.screen = 'normal'; pc.phase = 'live'; pc.left = 0; pc.min = 2; pc.wake = Date.now(); car().locked = true; commit();
           return this.highlight('preclim-screen');
         }
+        case 'heatCheck': {
+          // Voiture A9 non équipée au départ : on la montre équipée, comme une SWI69 Luxury.
+          if (caps().known && !caps().heat) {
+            car().heatEq[caps().a9 ? 'a9' : 'old'] = caps().a9 ? 'onoff' : 'full';
+            this.toast(L('Voiture équipée simulée. À changer dans le véhicule virtuel : « Sièges et volant chauffants ».', 'Equipped car simulated. Change it in the virtual vehicle: “Heated seats and wheel”.'), 3600);
+          }
+          u.screen = 'dashboard'; u.tabs.dash = 2; commit();
+          return this.highlight('heat');
+        }
         case 'keeperImages': {
           this.demo('preclimCfg'); if (u.screen !== 'shortcuts' || u.tabs.sc !== 'preclim') return true;
           if (!state.preclim.img.dog) state.preclim.img.dog = { f: 'cat', zoom: 100, x: 50, y: 50, dim: 15 };
@@ -7986,7 +8025,7 @@
       (o.temp == null ? '' : '<div class="pcs-th"><b class="pcs-deg' + o.tempCls + '">' + esc(S('preclim_value_celsius', o.temp)) + '</b><span><i>' + esc(o.setpoint) + '</i>' + (o.outside ? '<i>' + esc(o.outside) + '</i>' : '') + '</span></div>') +
       (o.bar == null ? '' : '<div class="pcs-bar"><i style="width:' + (o.bar * 100).toFixed(1) + '%"></i></div>') + '<div class="pcs-stat">' + o.status + '</div></div>' +
       '<div class="pcs-low"><div class="pcs-ll"><div>' + (o.rec ? '<span class="pcs-rec" data-hl="preclim-rec"><i></i>' + esc(o.rec) + '</span>' : '') + '<span>' + esc(o.low) + '</span><span>' + esc(o.low2) + '</span></div><div>' + esc(o.hint) + '</div></div>' +
-      '<div class="pcs-bs">' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame"></div>' : '') + '</div>';
+      '<div class="pcs-bs' + (o.bs || '') + '"' + (o.bsAge != null ? ' style="animation-delay:-' + o.bsAge + 'ms"' : '') + '>' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame"></div>' : '') + '</div>';
   }
   // Les animations sont des fonctions du temps : la maquette redessine tout à chaque relevé, elles
   // reprennent donc où elles en étaient. 25 images par seconde, seulement tant qu'un écran en a une.
@@ -8422,6 +8461,9 @@
       '<label class="dock-f"><span>MG4Dash</span><select data-d="mg4Dash">' +
       '<option value="absent">' + L('Non installé', 'Not installed') + '</option><option value="outdated">' + L('Ancienne version', 'Older version') + '</option>' +
       '<option value="compatible">' + L('Version compatible', 'Compatible version') + '</option></select></label>' +
+      '<label class="dock-f"><span>' + L('Sièges et volant chauffants', 'Heated seats and wheel') + '</span><select data-d="heatEq">' +
+      '<option value="none">' + L('Aucun', 'None') + '</option><option value="onoff">' + L('Sièges On/Off et volant', 'On/Off seats and wheel') + '</option>' +
+      '<option value="full">' + L('Sièges 3 niveaux et volant', '3-level seats and wheel') + '</option><option value="seats">' + L('Sièges 3 niveaux seuls', '3-level seats only') + '</option></select></label>' +
       '<label class="dock-f"><span>' + L('Côté du volant', 'Steering wheel side') + '</span><select data-d="driverSide">' +
       '<option value="left">' + L('Gauche', 'Left') + '</option><option value="right">' + L('Droite', 'Right') + '</option></select></label>' +
       '</div>' +
@@ -8436,6 +8478,12 @@
     const q = (s) => el.querySelector(s);
     q('[data-d=fw]').addEventListener('change', (e) => setFirmware(e.target.value));
     q('[data-d=mg4Dash]').addEventListener('change', (e) => { car().mg4Dash = e.target.value; commit(); });
+    q('[data-d=heatEq]').addEventListener('change', (e) => {
+      const c = car();
+      c.heatEq[caps().a9 ? 'a9' : 'old'] = e.target.value;
+      c.seatL = seatShown(c.seatL); c.seatR = seatShown(c.seatR);
+      commit();
+    });
     q('[data-d=driverSide]').addEventListener('change', (e) => { car().rhd = e.target.value === 'right'; commit(); });
     q('[data-d=speed]').addEventListener('input', (e) => {
       const c = car();
@@ -8532,6 +8580,14 @@
       q('[data-d=fw]').value = state.fw;
       q('[data-hvac-panel]').hidden = !caps().replaceHvac;
       q('[data-d=mg4Dash]').value = c.mg4Dash;
+      q('[data-d=heatEq]').value = c.heatEq[k.a9 ? 'a9' : 'old'];
+      q('[data-d=heatEq]').disabled = !k.known;
+      // Des sièges sans niveaux : famille A9 seulement. SWI173 n'a jamais de volant chauffant.
+      const wheel = state.fw !== 'SWI173', heatTxt = (v, t) => { q('[data-d=heatEq] [value=' + v + ']').textContent = t; };
+      q('[data-d=heatEq] [value=onoff]').hidden = !k.a9;
+      q('[data-d=heatEq] [value=seats]').hidden = !wheel;
+      heatTxt('onoff', wheel ? L('Sièges On/Off et volant', 'On/Off seats and wheel') : L('Sièges On/Off', 'On/Off seats'));
+      heatTxt('full', wheel ? L('Sièges 3 niveaux et volant', '3-level seats and wheel') : L('Sièges 3 niveaux', '3-level seats'));
       q('[data-d=driverSide]').value = c.rhd ? 'right' : 'left';
       q('[data-d=speed]').value = c.speed; q('[data-o=speed]').textContent = c.speed + ' km/h';
       el.querySelectorAll('[data-d=park]').forEach((b) => {
@@ -8914,7 +8970,7 @@
   function clInfoChoices() {
     const k = caps(), CLIM = ['HVAC_ON', 'AC_ON', 'HVAC_AUTO', 'HVAC_ECO', 'HVAC_TEMP', 'FAN', 'RECIRC', 'DEFROST_FRONT', 'DEFROST_REAR'];
     return CL_INFOS.filter((i) => !(CLIM.includes(i) && !k.clim) && !(['ESC', 'DROWSINESS'].includes(i) && !k.esc) && !(i === 'BRIGHTNESS' && !k.bri) &&
-      !(i === 'BATTERY_HEAT' && !k.batHeat) && !(i === 'FRONT_DOOR' && !k.doorSensor) && !(['SEAT_HEAT_LEFT', 'SEAT_HEAT_RIGHT', 'STEERING_HEAT'].includes(i) && !k.heat));
+      !(i === 'BATTERY_HEAT' && !k.batHeat) && !(i === 'FRONT_DOOR' && !k.doorSensor) && !(['SEAT_HEAT_LEFT', 'SEAT_HEAT_RIGHT'].includes(i) && !k.heatSeat) && !(i === 'STEERING_HEAT' && !k.heatWheel));
   }
   /** Nom (AndroidRuleWords.signalRes) et valeur (BubbleInfo.format) des signaux venus des automatisations. */
   const clOnOff = (v) => [S(v ? 'rule_on' : 'rule_off'), null];

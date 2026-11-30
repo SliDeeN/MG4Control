@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="assets/css/sim.css?v=d34f823b">
+  <link rel="stylesheet" href="assets/css/sim.css?v=5abec819">
   <link rel="stylesheet" href="assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,7 +138,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span>
-        <b><span data-l="fr">28 nouveautés dans cette version</span></b>
+        <b><span data-l="fr">29 nouveautés dans cette version</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span></button>
       </div>
       <div class="wn-list">
@@ -169,6 +169,7 @@
         <a href="#f-hideapps" data-feature="f-hideapps"><span data-l="fr">🙈 Bulles masquées dans certaines applications</span></a>
         <a href="#f-stopwatch" data-feature="f-stopwatch"><span data-l="fr">⏱️ Temps depuis READY en chronomètre</span></a>
         <a href="#f-turnsignal" data-feature="f-turnsignal"><span data-l="fr">↪️ Le clignotant dans les automatisations</span></a>
+        <a href="#f-heatcheck" data-feature="f-heatcheck"><span data-l="fr">♨️ Sièges et volant chauffants selon la voiture</span></a>
         <a href="#f-replacehvac" data-feature="f-replacehvac"><span data-l="fr">❄️ Fenêtre clim d'origine remplacée</span></a>
       </div>
     </div>
@@ -349,12 +350,12 @@
     <p data-l="fr">Sièges, volant et climatisation au même endroit. Ces réglages ne sont jamais bloqués par le verrou de vitesse.</p>
   </div>
   <div class="points three">
-    <div class="pt" data-hl-key="heat" data-go="dashboard:2">
-      <h3><span data-l="fr">Sièges et volant chauffants</span></h3>
-      <p data-l="fr">Volant On/Off et sièges sur 3 niveaux, sur les finitions équipées.</p>
-      <div class="fw-tags" data-fw="SWI133,SWI68,SWI165"></div>
+    <div class="pt is-new" id="f-heatcheck" data-hl-key="heat" data-demo="heatCheck">
+      <h3><span data-l="fr">Sièges et volant chauffants</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span></h3>
+      <p data-l="fr">Affichés si la voiture en a, sur tous les firmwares : c'est elle que l'application interroge, plus son numéro de firmware.</p>
+      <div class="fw-tags" data-fw="SWI133,SWI68,SWI165,SWI69,SWI131,SWI132"></div>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">La carte n'apparaît que sur les finitions équipées : SWI69 et SWI131 (versions Standard/SE) ainsi que SWI132 ne l'affichent pas. Un raccourci de siège avance d'un cran à chaque appui, dans l'ordre de la voiture : Off, 3, 2, 1, Off. Choisir un niveau à l'écran y mène sans faire un tour complet.</p>
+        <p data-l="fr">Une SWI69 Luxury les a donc enfin, et une voiture sans sièges ou sans volant chauffants n'en montre plus les réglages : carte, profils, pop-up HVAC, Réglages rapides, bulles et automatisations. L'application applique les règles de l'écran de climatisation d'origine, à chaque démarrage et à chaque ouverture de l'écran. Volant On/Off ; sièges sur 3 niveaux, ou On/Off sur les voitures SWI69, SWI131, SWI132 et SWI173 dont les sièges n'ont pas de niveaux ; sur SWI173, les sièges seulement. Sur ces quatre firmwares, un profil existant ne touche pas aux chauffages tant que vous ne l'avez pas enregistré en les voyant. Dans la maquette, l'équipement se choisit dans le véhicule virtuel. Un raccourci de siège avance d'un cran à chaque appui, dans l'ordre de la voiture : Off, 3, 2, 1, Off. Choisir un niveau à l'écran y mène sans faire un tour complet.</p>
       </details>
     </div>
     <div class="pt" data-hl-key="clim" data-go="dashboard:2">
@@ -651,7 +652,7 @@
       <h3><span data-l="fr">Pop-up HVAC</span></h3>
       <p data-l="fr">La clim en un geste, par-dessus l'écran en cours : le joystick droit règle la température et la ventilation.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Une action de raccourci ouvre la fenêtre, y compris quand Android Auto ou CarPlay occupe tout l'écran et masque le bandeau clim. Ici le joystick ne déplace pas de focus : haut/bas changent la température, gauche/droite la ventilation, le centre bascule le mode AUTO (régler la ventilation en fait sortir) et, tenu 1 s, fait avancer le débit en AUTO. Au cran 1, un appui à gauche éteint la clim (la ventilation affiche « OFF ») ; éteinte, gauche ne la rallume pas, et droite la rallume telle qu'elle était avant l'arrêt, au même cran ou en AUTO, comme quand on change la température. Le raccourci « Clim : ventilation + » fait de même. Un repère en haut de la fenêtre rappelle ces gestes, et une jauge montre la température entre ses deux bornes. L'A/C, la recirculation et le sens de l'air (visage, pieds, pare-brise avant et arrière) se choisissent au doigt ; sur les firmwares équipés (SWI133, SWI68, SWI165), une colonne ajoute le volant chauffant et les sièges, dont le niveau se choisit d'un toucher — une couleur par niveau : vert, orange, rouge. La fenêtre se referme seule après le délai réglé (10 s par défaut) sans action, d'un second appui sur le raccourci ou par sa croix. Le joystick nécessite le service d'accessibilité ; sans lui, la fenêtre reste utilisable au doigt. Dans la maquette, la ★ droite du véhicule virtuel l'ouvre et la referme.</p>
+        <p data-l="fr">Une action de raccourci ouvre la fenêtre, y compris quand Android Auto ou CarPlay occupe tout l'écran et masque le bandeau clim. Ici le joystick ne déplace pas de focus : haut/bas changent la température, gauche/droite la ventilation, le centre bascule le mode AUTO (régler la ventilation en fait sortir) et, tenu 1 s, fait avancer le débit en AUTO. Au cran 1, un appui à gauche éteint la clim (la ventilation affiche « OFF ») ; éteinte, gauche ne la rallume pas, et droite la rallume telle qu'elle était avant l'arrêt, au même cran ou en AUTO, comme quand on change la température. Le raccourci « Clim : ventilation + » fait de même. Un repère en haut de la fenêtre rappelle ces gestes, et une jauge montre la température entre ses deux bornes. L'A/C, la recirculation et le sens de l'air (visage, pieds, pare-brise avant et arrière) se choisissent au doigt ; sur les voitures équipées, une colonne ajoute le volant chauffant et les sièges, dont le niveau se choisit d'un toucher — une couleur par niveau : vert, orange, rouge. La fenêtre se referme seule après le délai réglé (10 s par défaut) sans action, d'un second appui sur le raccourci ou par sa croix. Le joystick nécessite le service d'accessibilité ; sans lui, la fenêtre reste utilisable au doigt. Dans la maquette, la ★ droite du véhicule virtuel l'ouvre et la referme.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-tyres" data-hl-key="tyre-popup" data-demo="tyres">
@@ -876,7 +877,7 @@
       <h3><span data-l="fr">Mode camping</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span></h3>
       <p data-l="fr">Dormir dans la voiture avec le chauffage ou la clim : un mode du Garde-voiture, sans limite de durée tant que les portes restent verrouillées (#194).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Tuile « Camping » à côté du mode chien et de la surveillance, en « Maintenant », READY ou non ; la choisir affiche à chaque fois un avertissement. Ses réglages remplacent les durées : délai avant activation (10 s à 10 min), batterie minimum, enregistrement vidéo (si l'application caméra se pilote), écran la nuit (atténué, plein ou éteint), messages « Surveillance vidéo active » et « eCall actif ». À droite, sa propre clim : température, AUTO ou ventilation manuelle, A/C, recirculation. Ces réglages sont retenus pour la nuit suivante ; le choix du camping, jamais. Au lancement, la voiture doit passer au moins une fois en READY (pied sur le frein) : si elle n'y est pas, l'écran « Passez en READY » attend, sans limite, avec seulement Annuler. Ensuite READY n'est plus surveillé : le délai s'écoule, les portes se verrouillent (toujours), et la voiture reste allumée, chauffage et clim compris, tant qu'elles restent verrouillées. Déverrouiller arrête le camping et remet la clim comme avant ; il s'arrête aussi sous la batterie minimum ou si la voiture roule. Mettez vous-même les feux et les essuie-glaces sur OFF.</p>
+        <p data-l="fr">Tuile « Camping » à côté du mode chien et de la surveillance, en « Maintenant », READY ou non ; la choisir affiche à chaque fois un avertissement. Ses réglages remplacent les durées : délai avant activation (10 s à 10 min), batterie minimum, enregistrement vidéo (si l'application caméra se pilote), écran la nuit (atténué, plein ou éteint), messages « Surveillance vidéo active » et « eCall actif ». À droite, sa propre clim : température, AUTO ou ventilation manuelle, A/C, recirculation. Ces réglages sont retenus pour la nuit suivante ; le choix du camping, jamais. Pendant la nuit, « Température » change la consigne sans arrêter le camping, pour la nuit en cours seulement, et AUTO reste en AUTO. Au lancement, la voiture doit passer au moins une fois en READY (pied sur le frein) : si elle n'y est pas, l'écran « Passez en READY » attend, sans limite, avec seulement Annuler. Ensuite READY n'est plus surveillé : le délai s'écoule, les portes se verrouillent (toujours), et la voiture reste allumée, chauffage et clim compris, tant qu'elles restent verrouillées. Déverrouiller arrête le camping et remet la clim comme avant ; il s'arrête aussi sous la batterie minimum ou si la voiture roule. Mettez vous-même les feux et les essuie-glaces sur OFF.</p>
       </details>
     </div>
     <div class="pt" id="f-dogmode" data-hl-key="preclim-popup" data-demo="dogMode">
@@ -911,7 +912,7 @@
       <h3><span data-l="fr">Un écran en photo pour chaque mode</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span></h3>
       <p data-l="fr">Les quatre modes du Garde-voiture ont leur écran : une photo, une animation, et l'essentiel lisible de loin.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Plein écran et toujours sombre, pour ne pas éblouir la nuit. Pré-climatisation et mode chien : des particules orange montent quand la clim chauffe, bleues descendent quand elle refroidit, d'autant plus vives que la consigne est loin de la température extérieure ; la consigne prend leur couleur. Surveillance : des ondes bleues autour de la voiture et des feux qui respirent. Camping : la lanterne de la tente vacille et les étoiles scintillent. Tout s'arrête quand l'écran s'atténue. La consigne se change pendant le programme (pendant une pause entre deux cycles, elle attend le suivant), « Cycles » montre où ils en sont, « Éteindre l'écran » le rend noir en camping, et « Arrêter » demande confirmation.</p>
+        <p data-l="fr">Plein écran et toujours sombre, pour ne pas éblouir la nuit. Pré-climatisation et mode chien : des particules orange montent quand la clim chauffe, bleues descendent quand elle refroidit, d'autant plus vives que la consigne est loin de la température extérieure ; la consigne prend leur couleur. Surveillance : des ondes bleues autour de la voiture et des feux qui respirent. Camping : la lanterne de la tente vacille et les étoiles scintillent. Tout s'arrête quand l'écran s'atténue. La consigne se change pendant le programme, camping compris (pendant une pause entre deux cycles, elle attend le suivant), « Cycles » montre où ils en sont, « Éteindre l'écran » le rend noir en camping, et « Arrêter » demande confirmation. Les boutons s'effacent en fondu après 10 s sans toucher, dans tous les modes ; un toucher n'importe où les ramène, et ne fait rien d'autre.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-keeper-images" data-hl-key="sc-preclim-img" data-demo="keeperImages">
@@ -925,7 +926,7 @@
       <h3><span data-l="fr">Écran de suivi</span></h3>
       <p data-l="fr">En plein écran : consigne, température extérieure, ventilation, temps restant et heure de fin, cycle en cours, état des portes et seuil de batterie.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Pendant l'attente, l'écran reste normal, s'atténue (par défaut) ou s'éteint (noir complet) ; un toucher le rallume 10 s, la surveillance peut suivre ce réglage (non par défaut) et le mode chien reste toujours allumé, et Masquer / Arrêter restent à portée. Sur SWI133, SWI68 et SWI165, une fiche sur l'écran conducteur montre aussi le décompte, le temps restant et la consigne, ou la surveillance en cours (interrupteur dans la page Garde-voiture de l'onglet Raccourcis).</p>
+        <p data-l="fr">Pendant l'attente, l'écran reste normal, s'atténue (par défaut) ou s'éteint (noir complet) ; un toucher le rallume 10 s, la surveillance peut suivre ce réglage (non par défaut) et le mode chien reste toujours allumé. Les boutons s'effacent en même temps ; le premier toucher ne fait que les ramener, pour que rien ne parte d'un bouton qu'on ne voit pas. Sur SWI133, SWI68 et SWI165, une fiche sur l'écran conducteur montre aussi le décompte, le temps restant et la consigne, ou la surveillance en cours (interrupteur dans la page Garde-voiture de l'onglet Raccourcis).</p>
       </details>
     </div>
     <div class="pt" id="f-preclim-watts" data-hl-key="preclim-screen" data-demo="preclimRun">
@@ -1822,7 +1823,7 @@
           <tr><td><span data-l="fr">Anticollision avant (AEB)</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="fr">Sortie de voie (ELK)</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="p"><span data-l="fr">✓ sans urgence, + son/vibration</span></td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="fr">ESC · somnolence · sensibilité</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
-          <tr><td><span data-l="fr">Sièges et volant chauffants</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="n">✕</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="n">✕</td><td data-col="SWI131" class="n">✕</td><td data-col="SWI165" class="y">✓</td></tr>
+          <tr><td><span data-l="fr">Sièges et volant chauffants</span></td><td data-col="SWI133" class="p"><span data-l="fr">✓ selon la voiture</span></td><td data-col="SWI132" class="p"><span data-l="fr">✓ selon la voiture</span></td><td data-col="SWI68" class="p"><span data-l="fr">✓ selon la voiture</span></td><td data-col="SWI69" class="p"><span data-l="fr">✓ selon la voiture</span></td><td data-col="SWI131" class="p"><span data-l="fr">✓ selon la voiture</span></td><td data-col="SWI165" class="p"><span data-l="fr">✓ selon la voiture</span></td></tr>
           <tr><td><span data-l="fr">Climatisation (consigne, ventilation, modes)</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="fr">Luminosité de l'écran</span></td><td data-col="SWI133" class="y">✓</td><td data-col="SWI132" class="y">✓</td><td data-col="SWI68" class="y">✓</td><td data-col="SWI69" class="y">✓</td><td data-col="SWI131" class="y">✓</td><td data-col="SWI165" class="y">✓</td></tr>
           <tr><td><span data-l="fr">Baisse du volume en quittant (Automatisation)</span></td><td data-col="SWI133" class="p"><span data-l="fr">✓ portes</span></td><td data-col="SWI132" class="p"><span data-l="fr">✓ portes</span></td><td data-col="SWI68" class="p">✓ READY</td><td data-col="SWI69" class="p">✓ READY</td><td data-col="SWI131" class="p">✓ READY</td><td data-col="SWI165" class="p">✓ READY</td></tr>
@@ -1844,7 +1845,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note" data-l="fr"><b>SWI173 dans la maquette.</b> Utilisez la colonne SWI131 pour les fonctions du tableau, avec le module sur l'écran conducteur en plus sur la variante équipée de l'application SAIC qui fournit l'image.</p>
+    <p class="note" data-l="fr"><b>SWI173 dans la maquette.</b> Utilisez la colonne SWI131 pour les fonctions du tableau (sans le volant chauffant), avec le module sur l'écran conducteur en plus sur la variante équipée de l'application SAIC qui fournit l'image.</p>
     <p class="note" data-l="fr"><b>SWI133, SWI68, SWI165</b> utilisent l'ancien SDK SAIC, <b>SWI69, SWI131, SWI132</b> la famille « A9 ». <b>SWI173</b> (marché asiatique) est reconnu depuis la 2.7.0 et traité comme SWI131 (#175). MG4Control passe par plusieurs voies (API Car d'Android Automotive, binder direct, services ADAS du firmware) et se replie automatiquement si l'une échoue.</p>
   </div>
 </section>
@@ -1918,7 +1919,7 @@
 <button type="button" class="to-top" aria-label="Revenir en haut de la page" title="Revenir en haut de la page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
 <script src="assets/js/strings.js?v=a0380d11"></script>
-<script src="assets/js/sim.js?v=69001686"></script>
+<script src="assets/js/sim.js?v=bb4a91ba"></script>
 <script src="assets/js/site.js?v=a3c1886a"></script>
 <script src="assets/js/explorer.js?v=16d44a4f"></script>
 </body>
