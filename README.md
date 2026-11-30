@@ -25,7 +25,7 @@
   <a href="README.fr.md">🇫🇷 Français</a> · <b>🇬🇧 English</b>
 </p>
 
-![The MG4Control dashboard: drive mode and regeneration](docs/assets/readme/en/tableau-de-bord.png)
+![Tour of MG4Control: driving, profiles, climate pop-up, automations, charging, statistics, driver display and Car keeper](docs/assets/readme/en/demo.gif)
 
 ## In short
 
