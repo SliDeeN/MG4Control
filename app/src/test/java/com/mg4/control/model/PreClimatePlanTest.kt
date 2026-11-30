@@ -101,14 +101,37 @@ class PreClimatePlanTest {
 
     // ── Consigne changée pendant le programme ────────────────────────────────
 
-    @Test fun `la consigne se change en pre-clim et en mode chien seulement, dans les bornes`() {
+    @Test fun `la consigne se change partout sauf en surveillance, dans les bornes`() {
         val r = PreClimateRequest(PreClimateMode.NOW, 60, 0, 15, 1, 5, 21, 4)
         assertTrue(PreClimatePlan.canChangeTemp(r, 16, 16..30))
         assertTrue(PreClimatePlan.canChangeTemp(r.copy(dog = true), 30, 16..30))
         assertFalse(PreClimatePlan.canChangeTemp(r, 15, 16..30))
         assertFalse(PreClimatePlan.canChangeTemp(r, 31, 16..30))
         assertFalse(PreClimatePlan.canChangeTemp(r.copy(surveillance = true), 21, 16..30))
-        assertFalse(PreClimatePlan.canChangeTemp(r.copy(camping = CampingConfig()), 21, 16..30))
+        val camp = r.copy(camping = CampingConfig())
+        assertTrue(PreClimatePlan.canChangeTemp(camp, 18, 16..30))
+        assertFalse(PreClimatePlan.canChangeTemp(camp, 31, 16..30))
+    }
+
+    @Test fun `la nouvelle consigne sert aussi aux relances du camping, sans toucher a ses autres reglages`() {
+        val r = PreClimateRequest(PreClimateMode.NOW, 60, 0, 15, 1, 5, 21, 4)
+        assertEquals(r.copy(tempC = 18), PreClimatePlan.withTemp(r, 18))
+        val c = CampingConfig(tempC = 21, fan = 3, ac = false, auto = true, eco = true)
+        assertEquals(r.copy(tempC = 18, camping = c.copy(tempC = 18)), PreClimatePlan.withTemp(r.copy(camping = c), 18))
+    }
+
+    @Test fun `apres la consigne, l'A-C du camping est remis en manuel et clim en marche seulement`() {
+        val r = PreClimateRequest(PreClimateMode.NOW, 60, 0, 15, 1, 5, 21, 4)
+        fun ac(c: CampingConfig?, power: Boolean? = true, auto: Boolean? = false) =
+            PreClimatePlan.acAfterTemp(r.copy(camping = c), power, auto)
+        assertEquals(false, ac(CampingConfig(ac = false)))
+        assertEquals(true, ac(CampingConfig(ac = true)))
+        assertEquals("camping en AUTO", null, ac(CampingConfig(ac = false, auto = true)))
+        assertEquals("AUTO mis depuis l'écran de la voiture", null, ac(CampingConfig(ac = false), auto = true))
+        assertEquals("AUTO illisible", null, ac(CampingConfig(ac = false), auto = null))
+        assertEquals("clim coupée", null, ac(CampingConfig(ac = false), power = false))
+        assertEquals("clim illisible", null, ac(CampingConfig(ac = false), power = null))
+        assertEquals("hors camping", null, ac(null))
     }
 
     @Test fun `pendant une pause la consigne attend le cycle suivant`() {

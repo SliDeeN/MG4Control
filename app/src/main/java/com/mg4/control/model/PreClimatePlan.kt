@@ -334,9 +334,20 @@ object PreClimatePlan {
 
     // ── Consigne changée pendant le programme ────────────────────────────────
 
-    /** Permise en pré-climatisation et en mode chien, dans les bornes de la voiture. */
+    /** Permise sauf en surveillance, où la clim est coupée, dans les bornes de la voiture. */
     fun canChangeTemp(req: PreClimateRequest, celsius: Int, range: IntRange): Boolean =
-        !req.surveillance && req.camping == null && celsius in range
+        !req.surveillance && celsius in range
+
+    /** La demande avec sa nouvelle consigne : celle du camping aussi, que reprend une relance de la clim. */
+    fun withTemp(req: PreClimateRequest, celsius: Int): PreClimateRequest =
+        req.copy(tempC = celsius, camping = req.camping?.copy(tempC = celsius))
+
+    /**
+     * L'A/C du camping à remettre après la consigne, que la voiture change parfois d'elle-même (#208) ;
+     * `null` : ne pas y toucher. En AUTO, un appui en sortirait ; clim coupée, il la rallumerait.
+     */
+    fun acAfterTemp(req: PreClimateRequest, power: Boolean?, auto: Boolean?): Boolean? =
+        req.camping?.takeIf { !it.auto && power == true && auto == false }?.ac
 
     /** Écrite tout de suite si la clim tourne ; pendant une pause, elle attend le cycle suivant. */
     fun writesTempNow(req: PreClimateRequest, step: Step?): Boolean =

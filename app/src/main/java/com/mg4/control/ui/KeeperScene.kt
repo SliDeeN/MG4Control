@@ -33,6 +33,8 @@ internal object KeeperScene {
     /** Colonne des textes (preclim_scene.xml). */
     const val LARGEUR_TEXTE_DP = 640f
     private const val REDUCTION_MIN = 0.75f
+    private const val BORD_DP = 20f
+    private const val BORD_CAMP_DP = 14f
     const val CAMERA_DP = 52f
 
     /** L'écran entier, dans le repère de la mise en page : 1920 × 720 px à l'échelle de la voiture. */
@@ -75,6 +77,12 @@ internal object KeeperScene {
     fun pictogramme(ctx: Context, id: Int, couleur: Int, coteDp: Float): Drawable? = ctx.getDrawable(id)?.mutate()?.apply {
         setTint(couleur)
         setBounds(0, 0, OverlayKit.dp(ctx, coteDp), OverlayKit.dp(ctx, coteDp))
+    }
+
+    /** Camping : quatre boutons, plus étroits, à côté de REC, du verrouillage et du seuil. */
+    fun serrer(boutons: List<View>, camping: Boolean) = boutons.forEach {
+        val bord = OverlayKit.dp(it.context, if (camping) BORD_CAMP_DP else BORD_DP)
+        it.setPadding(bord, it.paddingTop, bord, it.paddingBottom)
     }
 
     /** Le grand titre, sur une ligne si un léger rétrécissement suffit (« KAMERAÜBERWACHUNG » en Très grand était coupé). */
@@ -140,9 +148,12 @@ internal object KeeperScene {
         texte(R.id.keeper_lock, s(R.string.preclim_lock_ok))
         texte(R.id.keeper_threshold, s(R.string.preclim_scene_threshold, 30))
         texte(R.id.keeper_unlock, s(R.string.preclim_scene_unlock))
-        for ((id, t) in listOf(R.id.keeper_action to (if (m == KeeperMode.CAMP) R.string.preclim_scene_sleep else R.string.preclim_temp),
+        for ((id, t) in listOf(R.id.keeper_action to R.string.preclim_temp, R.id.keeper_sleep to R.string.preclim_scene_sleep,
             R.id.keeper_hide to R.string.preclim_hide, R.id.keeper_stop to R.string.preclim_stop)) texte(id, s(t))
         voir(R.id.keeper_action, !surv)
+        voir(R.id.keeper_sleep, m == KeeperMode.CAMP)
+        serrer(listOf(R.id.keeper_action, R.id.keeper_sleep, R.id.keeper_hide, R.id.keeper_stop).map { racine.findViewById(it) },
+            camping = m == KeeperMode.CAMP)
         voir(R.id.keeper_cycles, false)
         // Avec une image importée : l'air de la clim, sauf en surveillance.
         racine.findViewById<KeeperAirView>(R.id.keeper_air).apply {

@@ -270,10 +270,18 @@ object PreClimate {
                 return@post
             }
             AppLogger.i(TAG, "consigne changée pendant le programme : ${e.req.tempC} → $celsius °C")
-            val suite = e.copy(req = e.req.copy(tempC = celsius))
+            val suite = e.copy(req = PreClimatePlan.withTemp(e.req, celsius))
             etat = suite
             publier(suite)
+            if (suite.req.camping?.auto == false) remettreAcCamping(suite.req)
         }
+    }
+
+    /** La voiture a pu changer l'A/C avec la consigne (#208) : celui du camping est relu et remis. */
+    private fun remettreAcCamping(req: PreClimateRequest) {
+        SystemClock.sleep(AC_RECHECK_MS)
+        val lu = MG4Hardware.etatAc()
+        PreClimatePlan.acAfterTemp(req, lu?.power, lu?.auto)?.let { ecrire(ClimateStep.Ac(it)) }
     }
 
     /** « Annuler » pendant le décompte : rien n'a été verrouillé. */

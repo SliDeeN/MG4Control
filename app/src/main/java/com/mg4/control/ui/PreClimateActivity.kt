@@ -203,6 +203,7 @@ class PreClimateActivity : Activity() {
         val lock: TextView = racine.findViewById(R.id.keeper_lock)
         val threshold: TextView = racine.findViewById(R.id.keeper_threshold)
         val action: TextView = racine.findViewById(R.id.keeper_action)
+        val sleep: TextView = racine.findViewById(R.id.keeper_sleep)
         val hide: TextView = racine.findViewById(R.id.keeper_hide)
         val stop: TextView = racine.findViewById(R.id.keeper_stop)
         val rec: TextView = racine.findViewById(R.id.keeper_rec)
@@ -238,12 +239,10 @@ class PreClimateActivity : Activity() {
                 oui = v.s(R.string.preclim_stop), non = v.s(R.string.preclim_cancel),
                 onOui = { if (PreClimate.etat?.startMs == session) PreClimate.arreter() }) }
         }
-        v.action.setOnClickListener {
-            val e = PreClimate.etat ?: return@setOnClickListener
-            if (e.req.camping == null) choisirConsigne(e) else {
-                sommeilManuel = true
-                attenuer(true, PreClimateScreenMode.OFF)
-            }
+        v.action.setOnClickListener { PreClimate.etat?.let { choisirConsigne(it) } }
+        v.sleep.setOnClickListener {
+            sommeilManuel = true
+            attenuer(true, PreClimateScreenMode.OFF)
         }
         // Surveillance (issue #180) : cadre rouge FIXE sur tout l'écran.
         OverlayKit.fond(v.cadreRouge, Color.TRANSPARENT, v.danger, v.dp(8f))
@@ -488,7 +487,8 @@ class PreClimateActivity : Activity() {
         v.dehors.text = v.s(R.string.preclim_outside, temperatureDehors(e))
         v.cycles.visibility = if (e.req.mode == PreClimateMode.AT_TIME) View.VISIBLE else View.GONE
         v.action.visibility = if (surveillance) View.GONE else View.VISIBLE
-        v.action.text = v.s(if (camp != null) R.string.preclim_scene_sleep else R.string.preclim_temp)
+        v.sleep.visibility = if (camp != null) View.VISIBLE else View.GONE
+        KeeperScene.serrer(listOf(v.action, v.sleep, v.hide, v.stop), camping = camp != null)
         v.threshold.text = v.s(R.string.preclim_scene_threshold, e.minSoc)
         peindreVerrou(e)
         val chronometre = camp == null && !surveillance && !e.req.dog && step != null

@@ -480,6 +480,37 @@ class KeeperSceneLayoutTest {
     }
 
     @Test
+    fun `en camping la consigne se regle aussi, et l'ecran s'eteint toujours`() {
+        regler()
+        ouvrir(cas().getValue("camping nuit")) { _, racine ->
+            assertEquals("Température", texte(racine, R.id.keeper_action))
+            assertEquals("Éteindre l’écran", texte(racine, R.id.keeper_sleep))
+            racine.findViewById<View>(R.id.keeper_action).performClick()
+            val d = ShadowDialog.getLatestDialog()
+            assertEquals("22 °C", d.findViewById<TextView>(R.id.keeper_temp_value).text.toString())
+            d.findViewById<View>(R.id.keeper_temp_cancel).performClick()
+            racine.findViewById<View>(R.id.keeper_sleep).performClick()
+            val voile = racine.findViewById<View>(R.id.preclim_dim)
+            assertEquals(View.VISIBLE, voile.visibility)
+            assertEquals("noir complet", 1f, voile.alpha, 0.001f)
+        }
+        for (c in cas().keys) ouvrir(cas().getValue(c)) { _, racine ->
+            assertEquals(c, !c.startsWith("surveillance"), racine.findViewById<View>(R.id.keeper_action).isShown)
+            assertEquals(c, c.startsWith("camping"), racine.findViewById<View>(R.id.keeper_sleep).isShown)
+        }
+    }
+
+    @Test
+    fun `en camping, les quatre boutons laissent le seuil de batterie sur une ligne`() {
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+            regler(taille = taille, langue = langue)
+            ouvrir(cas().getValue("camping caméra + eCall"), rec = true) { _, racine ->
+                assertEquals("$langue ${taille.name}", 1, racine.findViewById<TextView>(R.id.keeper_threshold).lineCount)
+            }
+        }
+    }
+
+    @Test
     fun `les cycles disent ou ils en sont`() {
         regler()
         ouvrir(cas().getValue("cycle en marche")) { _, racine ->
