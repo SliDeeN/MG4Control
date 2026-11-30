@@ -168,7 +168,7 @@ object ProfileApplier {
                 }
             }
 
-            // Volant et sièges chauffants, chacun si la voiture l'a (SWI69 : selon la finition).
+            // Volant et sièges chauffants, chacun si la voiture l'a.
             if (FirmwareInfo.hasHeatFeatures()) {
                 val chauffages = profile.forHeatChoice(FirmwareInfo.heatNeedsChoice())
                 // Chauffages décochés dans le profil = on NE TOUCHE À RIEN (ni allumer, ni éteindre),

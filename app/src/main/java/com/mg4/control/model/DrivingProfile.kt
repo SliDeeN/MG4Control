@@ -18,7 +18,7 @@ data class DrivingProfile(
     // null se lit « activé » via les accesseurs ci-dessous → aucune migration, aucune régression.
     val steeringHeatEnabled: Boolean? = null,
     val seatHeatEnabled: Boolean? = null,
-    // SWI69 : profil enregistré en voyant les réglages de chauffage (2026-11-30). NULLABLE À DESSEIN,
+    // A9 : profil enregistré en voyant les réglages de chauffage (2026-11-30). NULLABLE À DESSEIN,
     // comme les deux du dessus. Voir [forHeatChoice].
     val heatChosen: Boolean? = null,
     // ADAS SWI133 (Katman4) — valeurs par défaut OFF pour compatibilité profils existants
@@ -167,7 +167,7 @@ data class DrivingProfile(
     val appliesDrowsinessSensitivity: Int get() = drowsinessSensitivity ?: 2
 
     /**
-     * SWI69 ([needed]) : l'éditeur y masquait les chauffages, mais les enregistrait « pris en compte,
+     * A9 ([needed]) : l'éditeur y masquait les chauffages, mais les enregistrait « pris en compte,
      * éteints ». Un profil d'avant éteindrait donc les sièges et le volant : tant que ces réglages n'ont
      * pas été vus dans l'éditeur ([heatChosen]), ils comptent comme décochés. Marque portée par le profil,
      * et non une migration : elle vaut aussi pour un profil restauré ou importé plus tard.

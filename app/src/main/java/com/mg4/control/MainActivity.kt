@@ -323,11 +323,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * SWI69 : sièges et volant chauffants selon ce que la voiture déclare ([HeatEquipmentReader]). Au
-     * premier lancement la connexion n'est pas prête : l'activité se recrée une fois, la lecture faite.
+     * Sièges et volant chauffants selon ce que la voiture déclare ([HeatEquipmentReader]). Au premier
+     * lancement la connexion n'est pas prête : l'activité se recrée une fois, la lecture faite.
      */
     private fun suivreChauffages() {
-        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI69) return
         val app = applicationContext
         val avant = HeatEquipmentReader.current
         CoroutineScope(Dispatchers.IO).launch {

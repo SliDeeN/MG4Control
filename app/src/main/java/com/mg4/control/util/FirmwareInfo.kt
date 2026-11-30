@@ -12,9 +12,9 @@ import com.mg4.control.model.HeatEquipment
  * SWI132 : "SWI132-xxxxx" — ADAS via CarVehicleSettingClient (acc/tja getAccTjaState), alertes via binder
  *                            direct IVehicleSettingService (TX 0x128/0x12a), même section UI que SWI68
  * SWI68  : "SWI68-xxxxx"  — ADAS via VehicleSettingManager (acc/tja), sièges+volant chauffants
- * SWI69  : "SWI69-xxxxx"  — ADAS via VehicleSettingManager "nouvelle gen", sièges/volant chauffants selon la finition
- *                            (Luxury : [HeatEquipmentReader])
- * SWI131 : "SWI131-xxxxx" — Identique SWI69 (même package, même API), sans sièges/volant chauffants
+ * SWI69  : "SWI69-xxxxx"  — ADAS via VehicleSettingManager "nouvelle gen", sièges/volant chauffants
+ *                            selon la voiture ([HeatEquipmentReader], comme tous les firmwares)
+ * SWI131 : "SWI131-xxxxx" — Identique SWI69 (même package, même API)
  * SWI173 : "SWI173-xxxxx" — traité en SWI131 (issue #175, extraction SWI173-29958-1100R08 du
  *                            2026-11-02) : famille A9, finition Standard/Comfort sans sièges/volant
  *                            chauffants. Comparé aux SWI69 et SWI131 : les 85 méthodes carapi
@@ -170,29 +170,30 @@ object FirmwareInfo {
     }
 
     /**
-     * SWI133, SWI68 et SWI165 ont les sièges chauffants et le volant chauffant. SWI131 et SWI173 sont des
-     * finitions Standard/SE/Comfort sans ces équipements. SWI69 a les deux sortes de voitures : c'est ce
-     * que la voiture déclare qui compte ([HeatEquipmentReader], 2026-11-30).
+     * Sièges et volant chauffants : ce que LA VOITURE déclare, sur tous les firmwares (2026-11-30,
+     * [HeatEquipmentReader]). Sur SWI133/68/165, seule une absence déclarée les masque.
      */
-    fun hasSeatHeat(): Boolean = heatOnAllTrims() ||
-        getGeneration() == Gen.SWI69 && HeatEquipmentReader.current.seats != HeatEquipment.Seats.NONE
+    fun hasSeatHeat(): Boolean = HeatEquipmentReader.current.seats != HeatEquipment.Seats.NONE
 
-    fun hasSteeringHeat(): Boolean = heatOnAllTrims() ||
-        getGeneration() == Gen.SWI69 && HeatEquipmentReader.current.wheel
+    fun hasSteeringHeat(): Boolean = HeatEquipmentReader.current.wheel
 
     /** Au moins l'un des deux. */
     fun hasHeatFeatures(): Boolean = hasSeatHeat() || hasSteeringHeat()
 
-    /** Sièges sans niveaux, comme sur l'écran Clim d'origine : allumé ou éteint. */
-    fun seatHeatOnOff(): Boolean =
-        getGeneration() == Gen.SWI69 && HeatEquipmentReader.current.seats == HeatEquipment.Seats.ON_OFF
+    /** Sièges sans niveaux, comme sur l'écran Clim d'origine (A9) : allumé ou éteint. */
+    fun seatHeatOnOff(): Boolean = HeatEquipmentReader.current.seats == HeatEquipment.Seats.ON_OFF
 
-    /** Profils d'avant les chauffages, à ne pas appliquer tels quels : DrivingProfile.forHeatChoice. */
-    fun heatNeedsChoice(): Boolean = getGeneration() == Gen.SWI69
+    /** Profils d'avant les chauffages (A9), à ne pas appliquer tels quels : DrivingProfile.forHeatChoice. */
+    fun heatNeedsChoice(): Boolean = isA9()
 
-    private fun heatOnAllTrims(): Boolean {
-        val gen = getGeneration()
-        return gen == Gen.SWI133 || gen == Gen.SWI68 || gen == Gen.SWI165
+    fun heatFamily(): HeatEquipment.Family = heatFamily(getGeneration(), detectedString)
+
+    /** [version] : la chaîne de la voiture, pour reconnaître SWI173, traité en SWI131 partout ailleurs. */
+    fun heatFamily(gen: Gen, version: String?): HeatEquipment.Family = when (gen) {
+        Gen.SWI133, Gen.SWI68, Gen.SWI165 -> HeatEquipment.Family.OLD_SDK
+        Gen.SWI69, Gen.SWI131, Gen.SWI132 ->
+            if (version?.trim()?.uppercase()?.startsWith("SWI173") == true) HeatEquipment.Family.A9_NO_WHEEL else HeatEquipment.Family.A9
+        Gen.UNKNOWN -> HeatEquipment.Family.NONE
     }
 
     /**

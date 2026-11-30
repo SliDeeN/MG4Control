@@ -14,8 +14,7 @@ import com.mg4.control.hardware.HeatEquipmentReader
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.DrivingProfile
-import com.mg4.control.model.HeatEquipment
-import com.mg4.control.model.HeatEquipment.Seats
+import com.mg4.control.model.HeatEquipment.Bytes
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.HvacPopupSkin
@@ -36,32 +35,33 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/** Chauffages du SWI69 à l'écran : seulement ce que la voiture déclare (2026-11-30). */
+/** Chauffages à l'écran : seulement ce que la voiture déclare (2026-11-30). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "fr-w1920dp-h720dp-mdpi")
 class HeatTrimScreensTest {
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
-    private val niveaux = HeatEquipment(Seats.LEVELS, true)
-    private val onOff = HeatEquipment(Seats.ON_OFF, true)
+    private val niveaux = Bytes(seats = 4, wheel = 0, keys = 0)
+    private val onOff = Bytes(seats = 1, wheel = 0, keys = 0)
 
     private fun attendre(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     @Before
     @After
     fun neuf() {
-        HeatEquipmentReader.current = HeatEquipment.NONE
+        HeatEquipmentReader.bytes = Bytes()
         ctx.getSharedPreferences("mg4_heat", 0).edit().clear().commit()
         ctx.getSharedPreferences("mg4_profiles", 0).edit().clear().commit()
         ctx.getSharedPreferences("mg4_settings", 0).edit().remove("forced_firmware_gen").commit()
     }
 
-    private fun sur(gen: Gen, e: HeatEquipment) {
+    private fun sur(gen: Gen, b: Bytes) {
         LocaleHelper.setLanguage(ctx, "fr")
         ctx.getSharedPreferences("mg4_settings", 0).edit()
             .putBoolean("auto_check_update", false).putBoolean("restore_prompt_dismissed", true).commit()
         FirmwareInfo.forceGeneration(ctx, gen)
-        HeatEquipmentReader.current = e
+        ctx.getSharedPreferences("mg4_heat", 0).edit().clear().commit()
+        HeatEquipmentReader.keep(ctx, b)
     }
 
     private fun ouvrir(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get().also { attendre(400) }
@@ -73,13 +73,15 @@ class HeatTrimScreensTest {
 
     @Test
     fun `le tableau de bord montre chaque chauffage separement`() {
-        for (s in Seats.entries) for (v in listOf(false, true)) {
-            sur(Gen.SWI69, HeatEquipment(s, v))
+        for (gen in listOf(Gen.SWI69, Gen.SWI133)) for (sieges in listOf(true, false)) for (volant in listOf(true, false)) {
+            // A9 : volant par 0x21704211 ; ancien SDK : par le module de touches.
+            sur(gen, Bytes(seats = if (sieges) 4 else 2, wheel = if (volant) 0 else 1, keys = if (volant) 0 else 1))
             val a = ouvrir()
-            assertEquals("$s $v", s != Seats.NONE || v, a.la(R.id.climate_card))
-            assertEquals("$s $v", v, a.la(R.id.climate_cell_steering))
-            assertEquals("$s $v", s != Seats.NONE, a.la(R.id.climate_cell_seat_left))
-            assertEquals("$s $v", s != Seats.NONE, a.la(R.id.climate_cell_seat_right))
+            val cas = "$gen sièges=$sieges volant=$volant"
+            assertEquals(cas, sieges || volant, a.la(R.id.climate_card))
+            assertEquals(cas, volant, a.la(R.id.climate_cell_steering))
+            assertEquals(cas, sieges, a.la(R.id.climate_cell_seat_left))
+            assertEquals(cas, sieges, a.la(R.id.climate_cell_seat_right))
             a.finish()
         }
     }
@@ -95,7 +97,8 @@ class HeatTrimScreensTest {
         }
         a.finish()
         for (gen in listOf(Gen.SWI69, Gen.SWI133)) {
-            sur(gen, niveaux)
+            // Le code 1 d'une SWI133 garde ses trois niveaux : « allumé / éteint » n'existe que sur A9.
+            sur(gen, if (gen == Gen.SWI133) onOff else niveaux)
             val b = ouvrir()
             assertTrue("$gen", b.la(R.id.btn_seat_left_1))
             assertEquals("$gen", ctx.getString(R.string.climate_level_3), b.findViewById<TextView>(R.id.btn_seat_left_3).text.toString())
@@ -172,7 +175,7 @@ class HeatTrimScreensTest {
 
     @Test
     fun `sans equipement, l'editeur ne marque pas le profil`() {
-        sur(Gen.SWI69, HeatEquipment.NONE)
+        sur(Gen.SWI69, Bytes())
         ProfileManager(ctx).save(profil())
         val a = ouvrir()
         editer(a)
@@ -183,7 +186,7 @@ class HeatTrimScreensTest {
 
     @Test
     fun `l'editeur montre les sections de l'equipement seulement, sans niveaux s'il n'y en a pas`() {
-        sur(Gen.SWI69, HeatEquipment(Seats.ON_OFF, false))
+        sur(Gen.SWI69, Bytes(seats = 1, wheel = 1))
         ProfileManager(ctx).save(profil(chauffage = true))
         val a = ouvrir()
         editer(a)
@@ -201,7 +204,7 @@ class HeatTrimScreensTest {
 
     @Test
     fun `sur SWI133, un profil s'ouvre et s'enregistre comme avant`() {
-        sur(Gen.SWI133, HeatEquipment.NONE)
+        sur(Gen.SWI133, Bytes())
         ProfileManager(ctx).save(profil())
         val a = ouvrir()
         editer(a)

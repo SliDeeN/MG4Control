@@ -51,7 +51,7 @@ object SeatHeat {
         return ((actuel - cible) % CYCLE + CYCLE) % CYCLE
     }
 
-    /** Niveau à montrer : sans niveaux ([onOff], SWI69), un siège allumé est au maximum. */
+    /** Niveau à montrer : sans niveaux ([onOff], A9), un siège allumé est au maximum. */
     fun shown(lu: Int, onOff: Boolean): Int = if (onOff && lu > 0) MAX_LEVEL else lu
 
     /** Crans pour allumer ou éteindre un siège sans niveaux ; null si [actuel] est illisible. */

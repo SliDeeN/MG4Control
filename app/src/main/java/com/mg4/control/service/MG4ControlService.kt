@@ -63,7 +63,7 @@ import kotlinx.coroutines.sync.withLock
 class MG4ControlService : Service() {
 
     companion object {
-        /** Lecture de l'équipement de chauffage (SWI69) : la voiture peut ne pas répondre tout de suite. */
+        /** Lecture de l'équipement de chauffage : la voiture peut ne pas répondre tout de suite. */
         private const val CHAUFFAGES_ESSAIS = 5
         private const val CHAUFFAGES_PAUSE_MS = 3_000L
         private const val TAG          = "MG4_SVC"
@@ -1380,16 +1380,15 @@ class MG4ControlService : Service() {
 
     // ── Listener IGNITION_STATE (Katman5) ────────────────────────────────────
 
-    /** SWI69 : sièges et volant chauffants déclarés par la voiture, dès que la connexion est prête. */
+    /** Sièges et volant chauffants déclarés par la voiture, dès que la connexion est prête. */
     private fun lireChauffages() {
-        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI69) return
         MG4Hardware.whenKatman1Ready {
             CoroutineScope(Dispatchers.IO).launch {
                 repeat(CHAUFFAGES_ESSAIS) { essai ->
                     if (essai > 0) delay(CHAUFFAGES_PAUSE_MS)
                     if (com.mg4.control.hardware.HeatEquipmentReader.refresh(applicationContext)) return@launch
                 }
-                AppLogger.w(TAG, "chauffages : équipement illisible")
+                AppLogger.w(TAG, "chauffages : équipement illisible, dernier état connu gardé")
             }
         }
     }

@@ -258,8 +258,7 @@ object HvacPopupOverlay {
 
     /**
      * Même règle que la carte des chauffages du tableau de bord ([FirmwareInfo.hasHeatFeatures]) :
-     * SWI133, SWI68 et SWI165 (et leurs équivalents de distributeur, DBI…), et SWI69 selon l'équipement
-     * DÉCLARÉ par la voiture. Ailleurs → null.
+     * l'équipement DÉCLARÉ par la voiture. Sans aucun → null.
      *
      * Ne PAS se fier à une simple réponse de la voiture : essayé le 2026-10-30 (fork sensoyg), la colonne
      * apparaissait sur SWI69, qui répond à ces lectures sans avoir les équipements.

@@ -441,7 +441,7 @@ class DashboardFragment : Fragment() {
         // AEB déplacé sur page 1 pour tous les firmwares
         view.findViewById<View>(R.id.aeb_group).visibility           = View.GONE
         view.findViewById<View>(R.id.climate_card).visibility        = if (hasClimate) View.VISIBLE else View.GONE
-        // SWI69 : seulement ce que la voiture a, et sans niveaux si ses sièges n'en ont pas.
+        // Seulement ce que la voiture a, et sans niveaux si ses sièges n'en ont pas.
         view.findViewById<View>(R.id.climate_cell_steering).visibility = if (FirmwareInfo.hasSteeringHeat()) View.VISIBLE else View.GONE
         for (id in intArrayOf(R.id.climate_cell_seat_left, R.id.climate_cell_seat_right))
             view.findViewById<View>(id).visibility = if (FirmwareInfo.hasSeatHeat()) View.VISIBLE else View.GONE

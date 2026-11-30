@@ -225,7 +225,7 @@ internal class HvacPopupSkin(
         auto.maxLines = 2
     }
 
-    /** Voiture sans niveaux de siège (SWI69) : « On » au lieu du niveau 3. */
+    /** Voiture sans niveaux de siège (A9) : « On » au lieu du niveau 3. */
     private var toutOuRien = false
 
     /** Masque de la colonne ce que la voiture n'a pas, et les niveaux d'un siège qui n'en a pas. */

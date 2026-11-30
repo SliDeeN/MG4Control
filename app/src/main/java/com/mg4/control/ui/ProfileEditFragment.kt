@@ -300,7 +300,7 @@ class ProfileEditFragment : Fragment() {
             view.findViewById<MaterialButton>(R.id.btn_sr_2_d),
             view.findViewById<MaterialButton>(R.id.btn_sr_3_d)
         )
-        // Sièges sans niveaux (SWI69) : Off et On, sur une rangée. Un niveau 1 ou 2 se lit « On ».
+        // Sièges sans niveaux (A9) : Off et On, sur une rangée. Un niveau 1 ou 2 se lit « On ».
         val seatOnOff = FirmwareInfo.seatHeatOnOff()
         fun seatValues(btns: List<MaterialButton>) =
             if (seatOnOff) listOf(btns[0] to 0, btns[1] to com.mg4.control.model.SeatHeat.MAX_LEVEL)
@@ -825,7 +825,7 @@ class ProfileEditFragment : Fragment() {
                 seatHeatRight  = seatRight,
                 steeringHeatEnabled = steeringEnabled,
                 seatHeatEnabled     = seatHeatEnabled,
-                // SWI69 : marqué seulement si ces réglages étaient visibles ici (forHeatChoice).
+                // A9 : marqué seulement si ces réglages étaient visibles ici (forHeatChoice).
                 heatChosen          = if (FirmwareInfo.heatNeedsChoice() && FirmwareInfo.hasHeatFeatures()) true else existing?.heatChosen,
                 overspeedAlarm = overspeedAlarm,
                 speedLimitTone = speedLimitTone,

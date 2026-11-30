@@ -85,7 +85,7 @@ object VehicleCommands {
             ExternalApi.cycleStep(cur, min, max, dir).toString()
         fun flip(cur: Boolean?): String? = cur?.let { if (it) "0" else "1" }
 
-        // Sans niveaux (SWI69), NEXT et PREV basculent tous deux.
+        // Sans niveaux (A9), NEXT et PREV basculent tous deux.
         fun siege(lu: Int?): String? = lu?.let {
             if (!com.mg4.control.util.FirmwareInfo.seatHeatOnOff()) step(it, 0, 3) else if (it > 0) "0" else "3"
         }
