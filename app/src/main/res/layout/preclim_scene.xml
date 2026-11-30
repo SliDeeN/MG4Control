@@ -187,72 +187,79 @@
                     android:textSize="16sp"
                     android:includeFontPadding="false" />
             </LinearLayout>
-            <Button
-                android:id="@+id/keeper_cycles"
+            <!-- La rangée s'efface en fondu après 10 s, un toucher la ramène. -->
+            <LinearLayout
+                android:id="@+id/keeper_buttons"
                 android:layout_width="wrap_content"
-                android:layout_height="52dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_keeper_button"
-                android:minWidth="0dp"
-                android:paddingHorizontal="20dp"
-                android:stateListAnimator="@null"
-                android:text="@string/preclim_runs"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp" />
-            <Button
-                android:id="@+id/keeper_action"
-                android:layout_width="wrap_content"
-                android:layout_height="52dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_keeper_button"
-                android:minWidth="0dp"
-                android:paddingHorizontal="20dp"
-                android:stateListAnimator="@null"
-                android:text="@string/preclim_temp"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp" />
-            <Button
-                android:id="@+id/keeper_sleep"
-                android:layout_width="wrap_content"
-                android:layout_height="52dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_keeper_button"
-                android:minWidth="0dp"
-                android:paddingHorizontal="20dp"
-                android:stateListAnimator="@null"
-                android:text="@string/preclim_scene_sleep"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp"
-                android:visibility="gone" />
-            <Button
-                android:id="@+id/keeper_hide"
-                android:layout_width="wrap_content"
-                android:layout_height="52dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_keeper_button"
-                android:minWidth="0dp"
-                android:paddingHorizontal="20dp"
-                android:stateListAnimator="@null"
-                android:text="@string/preclim_hide"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp" />
-            <Button
-                android:id="@+id/keeper_stop"
-                android:layout_width="wrap_content"
-                android:layout_height="52dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_keeper_button"
-                android:minWidth="0dp"
-                android:paddingHorizontal="20dp"
-                android:stateListAnimator="@null"
-                android:text="@string/preclim_stop"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp" />
+                android:layout_height="wrap_content"
+                android:baselineAligned="false">
+                <Button
+                    android:id="@+id/keeper_cycles"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_runs"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+                <Button
+                    android:id="@+id/keeper_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_temp"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+                <Button
+                    android:id="@+id/keeper_sleep"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_scene_sleep"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:visibility="gone" />
+                <Button
+                    android:id="@+id/keeper_hide"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_hide"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+                <Button
+                    android:id="@+id/keeper_stop"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_stop"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

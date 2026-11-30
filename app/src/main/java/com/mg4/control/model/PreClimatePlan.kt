@@ -332,6 +332,12 @@ object PreClimatePlan {
     fun showsAir(req: PreClimateRequest, step: Step?, custom: Boolean): Boolean =
         step is Step.Running && !req.surveillance && (req.camping == null || custom)
 
+    /**
+     * Les boutons de l'écran (2026-11-30, sa demande) : effacés passé [untilMs] sans toucher, sauf
+     * fenêtre ouverte.
+     */
+    fun showsButtons(nowMs: Long, untilMs: Long, dialog: Boolean): Boolean = dialog || nowMs <= untilMs
+
     // ── Consigne changée pendant le programme ────────────────────────────────
 
     /** Permise sauf en surveillance, où la clim est coupée, dans les bornes de la voiture. */

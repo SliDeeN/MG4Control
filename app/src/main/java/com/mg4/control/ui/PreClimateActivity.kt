@@ -20,6 +20,7 @@ import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
@@ -70,6 +71,11 @@ class PreClimateActivity : Activity() {
     private var imagePerso: KeeperImageStore.Image? = null
     private var persoIllisible: KeeperImageStore.Image? = null
     private var eveilJusqua = 0L
+    /** Boutons affichés ou effacés, le fondu compris ; geste avalé, qui ne fait que les ramener. */
+    private var boutonsMontres = true
+    private var boutonsJusqua = 0L
+    private var gesteAvale = false
+    private var sceneAffichee = false
     /** Voile posé : (atténuer, mode) — repeint seulement quand l'un change. */
     private var attenue: Pair<Boolean, PreClimateScreenMode>? = null
     private val ecoute: (PreClimate.Etat) -> Unit = { e -> peindre(e) }
@@ -204,6 +210,7 @@ class PreClimateActivity : Activity() {
         val threshold: TextView = racine.findViewById(R.id.keeper_threshold)
         val action: TextView = racine.findViewById(R.id.keeper_action)
         val sleep: TextView = racine.findViewById(R.id.keeper_sleep)
+        val boutons: View = racine.findViewById(R.id.keeper_buttons)
         val hide: TextView = racine.findViewById(R.id.keeper_hide)
         val stop: TextView = racine.findViewById(R.id.keeper_stop)
         val rec: TextView = racine.findViewById(R.id.keeper_rec)
@@ -255,7 +262,10 @@ class PreClimateActivity : Activity() {
         dialogue?.dismiss()
         dialogue = ouvrir().apply {
             window?.let { FullScreen.apply(it, true) }
-            setOnDismissListener { eveilJusqua = SystemClock.elapsedRealtime() + EVEIL_MS }
+            setOnDismissListener {
+                eveilJusqua = SystemClock.elapsedRealtime() + EVEIL_MS
+                boutonsJusqua = eveilJusqua
+            }
         }
     }
 
@@ -304,7 +314,35 @@ class PreClimateActivity : Activity() {
     fun eveiller() {
         sommeilManuel = false
         eveilJusqua = SystemClock.elapsedRealtime() + EVEIL_MS
+        boutonsJusqua = eveilJusqua
+        montrerBoutons(true)
         attenuer(false, attenue?.second ?: PreClimateSettings.screenMode(v.loc))
+    }
+
+    /**
+     * Chaque toucher relance les 10 s. Boutons effacés, en train de l'être, ou sous l'écran atténué ou
+     * noir, il ne fait QUE les ramener : rien ne doit partir d'un bouton qu'on ne voit pas.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && sceneAffichee) {
+            gesteAvale = !boutonsMontres || v.voile.visibility == View.VISIBLE
+            eveiller()
+        }
+        if (!gesteAvale) return super.dispatchTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) gesteAvale = false
+        return true
+    }
+
+    /** En fondu, jamais d'un coup ; effacés, ils gardent leur place. */
+    private fun montrerBoutons(oui: Boolean) {
+        if (boutonsMontres == oui) return
+        boutonsMontres = oui
+        val fondu = v.boutons.animate()
+        fondu.cancel()
+        if (oui) {
+            v.boutons.visibility = View.VISIBLE
+            fondu.alpha(1f).setDuration(FONDU_RETOUR_MS).withEndAction(null).start()
+        } else fondu.alpha(0f).setDuration(FONDU_DEPART_MS).withEndAction { v.boutons.visibility = View.INVISIBLE }.start()
     }
 
     /**
@@ -356,6 +394,10 @@ class PreClimateActivity : Activity() {
         v.fondPhoto.visibility = v.scene.visibility
         if (!actif) v.cadreRouge.visibility = View.GONE
         if (actif) peindreScene(e, maintenant) else peindreDecompte(e, maintenant)
+        // Les 10 s des boutons partent de l'écran, pas du décompte qui le précède.
+        if (actif && !sceneAffichee) boutonsJusqua = maintenant + EVEIL_MS
+        sceneAffichee = actif
+        montrerBoutons(!actif || PreClimatePlan.showsButtons(maintenant, boutonsJusqua, dialogue?.isShowing == true))
         if (sommeilManuel && actif && camp) attenuer(true, PreClimateScreenMode.OFF)
         else attenuer(actif && maintenant > eveilJusqua && dialogue?.isShowing != true &&
             (camp || PreClimateScreenMode.mayDim(chien, surv, PreClimateSettings.survFollowsScreen(v.loc))),
@@ -656,6 +698,8 @@ class PreClimateActivity : Activity() {
         const val DECALAGE_CAMP_DP = 52f
         /** Allumé ce temps à l'ouverture et après un toucher, puis atténué selon le réglage. */
         const val EVEIL_MS = 10_000L
+        const val FONDU_DEPART_MS = 800L
+        const val FONDU_RETOUR_MS = 300L
         const val VOILE_ATTENUE = 0.6f
         /** « Éteint » : noir complet (2026-11-13, 97 % avant), luminosité au minimum ([LUMINOSITE_MIN]). */
         const val VOILE_ETEINT = 1f
