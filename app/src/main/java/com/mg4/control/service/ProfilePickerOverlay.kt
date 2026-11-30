@@ -33,6 +33,7 @@ import com.mg4.control.model.ProfileSections
 import com.mg4.control.profile.ActiveProfile
 import com.mg4.control.profile.ProfileApplier
 import com.mg4.control.profile.ProfileManager
+import com.mg4.control.ui.AndroidRuleWords
 import com.mg4.control.util.FirmwareInfo
 import com.mg4.control.util.LocaleHelper
 import com.mg4.control.util.PopupDelay
@@ -556,7 +557,7 @@ object ProfilePickerOverlay {
             mode.setTextColor(texte)
             OverlayKit.fond(mode, fond, rayon = p.rayonPastille)
             resume.text = localized.getString(R.string.drive_section_regen) + " " +
-                if (profile.appliesRegen) profile.regenLevel.label else localized.getString(R.string.regen_unchanged)
+                if (profile.appliesRegen) AndroidRuleWords(localized).regen(profile.regenLevel) else localized.getString(R.string.regen_unchanged)
         } else {
             mode.visibility = View.INVISIBLE
             resume.text = ProfileSections.summary(
@@ -564,6 +565,7 @@ object ProfilePickerOverlay {
                 driveName   = localized.getString(R.string.profile_cat_drive),
                 safetyName  = localized.getString(R.string.profile_cat_safety),
                 comfortName = localized.getString(R.string.profile_cat_comfort),
+                regenName = AndroidRuleWords(localized).regen(profile.regenLevel),
                 regenUnchanged = localized.getString(R.string.regen_unchanged_short))
         }
 

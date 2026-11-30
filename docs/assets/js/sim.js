@@ -3050,7 +3050,7 @@
       if (k.g === 'SWI133') a = ['ADAS Off', 'Lim.', 'Auto', 'ACC', 'ICA'][p.adas];
       else if (k.vsm) a = p.adas === 3 ? 'ACC' : p.adas === 4 ? 'TJA' : 'ADAS Off';
       const parts = [];
-      if (catOn(p, 'drive')) parts.push(DRIVE_LABEL[p.driveMode], p.regenOn !== false ? REGEN_LABEL[p.regen] : S('regen_unchanged_short'));
+      if (catOn(p, 'drive')) parts.push(DRIVE_LABEL[p.driveMode], p.regenOn !== false ? regenName(p.regen) : S('regen_unchanged_short'));
       if (catOn(p, 'safety') && a) parts.push(a);
       // Rien à citer : le résumé nomme les catégories actives.
       if (!parts.length) ['drive', 'safety', 'comfort'].forEach((c) => { if (catOn(p, c)) parts.push(S('profile_cat_' + c)); });
@@ -4609,7 +4609,7 @@
           const on = p.id === state.activeProfileId;
           // Rien sur un réglage que le profil n'écrira pas : sans la catégorie Conduite, ni mode ni
           // régénération, et le résumé nomme les catégories qu'il applique.
-          const sum = catOn(p, 'drive') ? S('drive_section_regen') + ' ' + (p.regenOn !== false ? REGEN_LABEL[p.regen] : S('regen_unchanged'))
+          const sum = catOn(p, 'drive') ? S('drive_section_regen') + ' ' + (p.regenOn !== false ? regenName(p.regen) : S('regen_unchanged'))
             : ['safety', 'comfort'].filter((x) => catOn(p, x)).map((x) => S('profile_cat_' + x)).join(' · ');
           return '<button class="pkp-card' + (on ? ' on' : '') + kf('p:' + p.id) + '" style="width:' + w + 'px" data-a="pkProfile" data-v="' + p.id + '"' + at('p:' + p.id) + '>' +
             '<span class="pkp-top">' + modePill(p) + '<i></i>' + (on ? '<span class="mw-pill line">' + esc(S('overlay_profile_active')) + '</span>' : '') + '</span>' +
