@@ -85,11 +85,14 @@ object VehicleCommands {
             ExternalApi.cycleStep(cur, min, max, dir).toString()
         fun flip(cur: Boolean?): String? = cur?.let { if (it) "0" else "1" }
 
+        // Sans niveaux (SWI69), NEXT et PREV basculent tous deux.
+        fun siege(lu: Int?): String? = lu?.let {
+            if (!com.mg4.control.util.FirmwareInfo.seatHeatOnOff()) step(it, 0, 3) else if (it > 0) "0" else "3"
+        }
+
         when (key) {
-            ExternalApi.SET_SEAT_HEAT_LEFT  ->
-                return MG4Hardware.getSeatHeatLeftOrNull()?.let { step(it, 0, 3) }
-            ExternalApi.SET_SEAT_HEAT_RIGHT ->
-                return MG4Hardware.getSeatHeatRightOrNull()?.let { step(it, 0, 3) }
+            ExternalApi.SET_SEAT_HEAT_LEFT  -> return siege(MG4Hardware.getSeatHeatLeftOrNull())
+            ExternalApi.SET_SEAT_HEAT_RIGHT -> return siege(MG4Hardware.getSeatHeatRightOrNull())
             ExternalApi.SET_STEERING_HEAT   ->
                 return flip(MG4Hardware.getSteeringHeatOrNull())
         }

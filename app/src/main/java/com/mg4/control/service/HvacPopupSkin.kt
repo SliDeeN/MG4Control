@@ -225,6 +225,19 @@ internal class HvacPopupSkin(
         auto.maxLines = 2
     }
 
+    /** Voiture sans niveaux de siège (SWI69) : « On » au lieu du niveau 3. */
+    private var toutOuRien = false
+
+    /** Masque de la colonne ce que la voiture n'a pas, et les niveaux d'un siège qui n'en a pas. */
+    fun equiper(sieges: Boolean, volant: Boolean, toutOuRien: Boolean) {
+        this.toutOuRien = toutOuRien
+        for (s in listOf(siegeGauche, siegeDroit)) {
+            for (v in listOf(s.etat.parent as View, s.selecteur)) v.visibility = if (sieges) View.VISIBLE else View.GONE
+            for (n in 1 until SeatHeat.MAX_LEVEL) s.cases[n].visibility = if (toutOuRien) View.GONE else View.VISIBLE
+        }
+        this.volant.visibility = if (volant) View.VISIBLE else View.GONE
+    }
+
     /** À appeler une fois, avant le premier [peindre]. [avecChauffages] rend leur colonne visible. */
     fun brancher(gestes: Gestes, avecChauffages: Boolean) {
         // Même chemin au doigt qu'au joystick : mêmes bornes, même anti-rebond.
@@ -488,7 +501,7 @@ internal class HvacPopupSkin(
     /** Siège chauffant : la case de son niveau s'allume, dans la couleur de ce niveau. */
     private fun peindreSiege(siege: Siege, lu: Int?) {
         val niveau = lu?.coerceIn(0, SeatHeat.MAX_LEVEL)
-        siege.etat.text = niveau?.let { localized.getString(niveaux[it]) } ?: "--"
+        siege.etat.text = niveau?.let { localized.getString(if (toutOuRien && it > 0) R.string.climate_on else niveaux[it]) } ?: "--"
         siege.etat.setTextColor(if (niveau != null && niveau > 0) fondNiveau[niveau] else texteSecondaire)
         siege.cases.forEachIndexed { rang, vue ->
             val teinte = if (rang == niveau) {

@@ -212,6 +212,7 @@ class ProfileFragment : Fragment() {
                     name          = "",
                     driveMode     = MG4Hardware.getDriveMode()  ?: DriveMode.NORMAL,
                     regenLevel    = MG4Hardware.getRegenLevel() ?: RegenLevel.MEDIUM,
+                    heatChosen    = if (hasHeat) true else null,
                     steeringHeat  = if (hasHeat) MG4Hardware.isSteeringHeatOn() else false,
                     seatHeatLeft  = if (hasHeat) MG4Hardware.getSeatHeatLeft().coerceAtLeast(0) else 0,
                     seatHeatRight = if (hasHeat) MG4Hardware.getSeatHeatRight().coerceAtLeast(0) else 0,

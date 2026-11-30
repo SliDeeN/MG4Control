@@ -15,6 +15,7 @@ import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import com.google.android.material.button.MaterialButton
 import com.mg4.control.debug.AppLogger
+import com.mg4.control.hardware.HeatEquipmentReader
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.MG4ControlService
@@ -90,6 +91,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_main)
         placerMenu()
+        suivreChauffages()
         // Libellés trop longs : deux lignes s'il y a la place, sinon une, puis « … ».
         com.mg4.control.util.ButtonLines.suivre(window.decorView)
 
@@ -316,6 +318,27 @@ class MainActivity : AppCompatActivity() {
                     if (!isFinishing && !isDestroyed) recreate()
                 }
                 return@launch
+            }
+        }
+    }
+
+    /**
+     * SWI69 : sièges et volant chauffants selon ce que la voiture déclare ([HeatEquipmentReader]). Au
+     * premier lancement la connexion n'est pas prête : l'activité se recrée une fois, la lecture faite.
+     */
+    private fun suivreChauffages() {
+        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI69) return
+        val app = applicationContext
+        val avant = HeatEquipmentReader.current
+        CoroutineScope(Dispatchers.IO).launch {
+            repeat(LECTURES_COTE) { essai ->
+                if (essai > 0) delay(LECTURE_COTE_PAUSE_MS)
+                val lu = HeatEquipmentReader.refresh(app)
+                if (HeatEquipmentReader.current != avant) {
+                    withContext(Dispatchers.Main) { if (!isFinishing && !isDestroyed) recreate() }
+                    return@launch
+                }
+                if (lu) return@launch
             }
         }
     }

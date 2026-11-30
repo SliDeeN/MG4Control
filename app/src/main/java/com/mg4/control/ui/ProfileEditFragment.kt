@@ -120,8 +120,9 @@ class ProfileEditFragment : Fragment() {
         var selectedRegen   = data.regenLevel
         var regenEnabledSel = data.appliesRegen   // issue #140 : coupé = régénération inchangée
         var steeringOn      = data.steeringHeat
-        var steeringEnabled = data.appliesSteeringHeat
-        var seatHeatEnabled = data.appliesSeatHeat
+        val chauffages      = data.forHeatChoice(com.mg4.control.util.FirmwareInfo.heatNeedsChoice())
+        var steeringEnabled = chauffages.appliesSteeringHeat
+        var seatHeatEnabled = chauffages.appliesSeatHeat
         var seatLeft        = data.seatHeatLeft
         var seatRight       = data.seatHeatRight
         var hvacEnabledSel  = data.hvacEnabled
@@ -299,8 +300,21 @@ class ProfileEditFragment : Fragment() {
             view.findViewById<MaterialButton>(R.id.btn_sr_2_d),
             view.findViewById<MaterialButton>(R.id.btn_sr_3_d)
         )
-        bindGroup(seatLeftBtns.mapIndexed  { i, b -> b to i }, seatLeft)  { seatLeft = it }
-        bindGroup(seatRightBtns.mapIndexed { i, b -> b to i }, seatRight) { seatRight = it }
+        // Sièges sans niveaux (SWI69) : Off et On, sur une rangée. Un niveau 1 ou 2 se lit « On ».
+        val seatOnOff = FirmwareInfo.seatHeatOnOff()
+        fun seatValues(btns: List<MaterialButton>) =
+            if (seatOnOff) listOf(btns[0] to 0, btns[1] to com.mg4.control.model.SeatHeat.MAX_LEVEL)
+            else btns.mapIndexed { i, b -> b to i }
+        if (seatOnOff) {
+            seatLeft  = com.mg4.control.model.SeatHeat.shown(seatLeft, onOff = true)
+            seatRight = com.mg4.control.model.SeatHeat.shown(seatRight, onOff = true)
+            for (b in listOf(seatLeftBtns, seatRightBtns)) {
+                b[1].setText(R.string.climate_on)
+                (b[2].parent as View).visibility = View.GONE
+            }
+        }
+        bindGroup(seatValues(seatLeftBtns), seatLeft)   { seatLeft = it }
+        bindGroup(seatValues(seatRightBtns), seatRight) { seatRight = it }
 
         val swSeatHeat = view.findViewById<Switch>(R.id.sw_seat_heat_enabled)
         swSeatHeat.isChecked = seatHeatEnabled
@@ -436,10 +450,10 @@ class ProfileEditFragment : Fragment() {
         view.findViewById<View>(R.id.section_hvac)?.visibility =
             if (MG4Hardware.hasClimateControl()) View.VISIBLE else View.GONE
 
-        // ── Sections Climat — masquées si pas de chauffage (SWI69/SWI131) ────
-        val hasHeat = FirmwareInfo.hasHeatFeatures()
-        val heatVis = if (hasHeat) View.VISIBLE else View.GONE
-        view.findViewById<View>(R.id.section_steering_dialog)?.visibility = heatVis
+        // ── Sections Climat — masquées si la voiture n'a pas l'équipement ────
+        val heatVis = if (FirmwareInfo.hasSeatHeat()) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.section_steering_dialog)?.visibility =
+            if (FirmwareInfo.hasSteeringHeat()) View.VISIBLE else View.GONE
         // section_seats_dialog est desormais A L'INTERIEUR de section_seats_header : masquer
         // l'entete suffit. On garde les deux pour rester robuste a un futur deplacement.
         view.findViewById<View>(R.id.section_seats_header)?.visibility    = heatVis
@@ -811,6 +825,8 @@ class ProfileEditFragment : Fragment() {
                 seatHeatRight  = seatRight,
                 steeringHeatEnabled = steeringEnabled,
                 seatHeatEnabled     = seatHeatEnabled,
+                // SWI69 : marqué seulement si ces réglages étaient visibles ici (forHeatChoice).
+                heatChosen          = if (FirmwareInfo.heatNeedsChoice() && FirmwareInfo.hasHeatFeatures()) true else existing?.heatChosen,
                 overspeedAlarm = overspeedAlarm,
                 speedLimitTone = speedLimitTone,
                 adasMode       = adasMode,

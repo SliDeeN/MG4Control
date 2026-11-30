@@ -111,7 +111,8 @@ object QuickTiles {
             QuickTile.AUTO_HIGH_BEAM -> MG4Hardware.hasAutoHighBeam()
             QuickTile.BATTERY_HEAT -> MG4Hardware.hasBatteryHeating()
             QuickTile.AC, QuickTile.RECIRC, QuickTile.DEFROST_FRONT, QuickTile.DEFROST_REAR -> MG4Hardware.hasClimateControl()
-            QuickTile.SEAT_LEFT, QuickTile.SEAT_RIGHT, QuickTile.STEERING_HEAT -> FirmwareInfo.hasHeatFeatures()
+            QuickTile.SEAT_LEFT, QuickTile.SEAT_RIGHT -> FirmwareInfo.hasSeatHeat()
+            QuickTile.STEERING_HEAT -> FirmwareInfo.hasSteeringHeat()
             QuickTile.BRIGHTNESS -> MG4Hardware.hasBrightnessControl()
             else -> connu
         }
@@ -136,7 +137,9 @@ object QuickTiles {
             .map { (m, l) -> Option(m.value, l) }
         QuickTile.RECIRC -> listOf(Option(MG4Hardware.LoopMode.INNER, R.string.recirc_inner),
             Option(MG4Hardware.LoopMode.OUTSIDE, R.string.recirc_outside), Option(MG4Hardware.LoopMode.AUTO, R.string.recirc_auto))
-        QuickTile.SEAT_LEFT, QuickTile.SEAT_RIGHT -> listOf(Option(0, R.string.rule_seat_off), Option(1, R.string.quick_level_1),
+        QuickTile.SEAT_LEFT, QuickTile.SEAT_RIGHT -> if (FirmwareInfo.seatHeatOnOff())
+            listOf(Option(0, R.string.rule_seat_off), Option(3, R.string.climate_on))
+        else listOf(Option(0, R.string.rule_seat_off), Option(1, R.string.quick_level_1),
             Option(2, R.string.quick_level_2), Option(3, R.string.quick_level_3))
         QuickTile.BRIGHTNESS -> listOf(20, 40, 60, 80, 100).map { Option(it, R.string.quick_tile_brightness) }
         else -> OUI_NON

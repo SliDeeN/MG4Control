@@ -68,7 +68,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
         0 -> t(R.string.rule_seat_off)
         1 -> t(R.string.rule_level_low)
         2 -> t(R.string.rule_level_medium)
-        3 -> t(R.string.rule_level_high)
+        3 -> t(if (com.mg4.control.util.FirmwareInfo.seatHeatOnOff()) R.string.climate_on else R.string.rule_level_high)
         else -> null
     }
 

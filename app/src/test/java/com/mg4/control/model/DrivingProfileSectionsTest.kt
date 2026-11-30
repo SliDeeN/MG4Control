@@ -128,4 +128,31 @@ class DrivingProfileSectionsTest {
         assertTrue(p.hvacEnabled)
         assertEquals(true, p.autoHighBeam)
     }
+
+    // ── Chauffages sur SWI69 (2026-11-30) ────────────────────────────────────
+
+    @Test
+    fun `sur SWI69, un profil d'avant n'ecrit aucun chauffage`() {
+        // L'éditeur y masquait les chauffages mais les enregistrait « pris en compte, éteints ».
+        for (p in listOf(profil(), profil(steeringHeatEnabled = true, seatHeatEnabled = true))) {
+            val lu = p.forHeatChoice(needed = true)
+            assertFalse(lu.writesSteeringHeat)
+            assertFalse(lu.writesSeatHeat)
+        }
+    }
+
+    @Test
+    fun `une fois choisis dans l'editeur, les chauffages sont appliques`() {
+        val p = profil(steeringHeatEnabled = true, seatHeatEnabled = false).copy(heatChosen = true)
+        assertEquals(p, p.forHeatChoice(needed = true))
+        assertTrue(p.forHeatChoice(needed = true).writesSteeringHeat)
+        assertFalse(p.forHeatChoice(needed = true).writesSeatHeat)
+    }
+
+    @Test
+    fun `sur les autres firmwares rien ne change`() {
+        val p = profil()
+        assertEquals(p, p.forHeatChoice(needed = false))
+        assertTrue(p.forHeatChoice(needed = false).writesSteeringHeat)
+    }
 }

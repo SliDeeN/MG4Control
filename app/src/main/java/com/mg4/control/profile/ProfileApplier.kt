@@ -168,17 +168,18 @@ object ProfileApplier {
                 }
             }
 
-            // Volant + Sièges chauffants — uniquement SWI133 et SWI68 (SWI69/SWI131 n'ont pas ces équipements)
+            // Volant et sièges chauffants, chacun si la voiture l'a (SWI69 : selon la finition).
             if (FirmwareInfo.hasHeatFeatures()) {
+                val chauffages = profile.forHeatChoice(FirmwareInfo.heatNeedsChoice())
                 // Chauffages décochés dans le profil = on NE TOUCHE À RIEN (ni allumer, ni éteindre),
                 // sinon appliquer un profil écraserait un réglage que le conducteur vient de faire.
-                if (profile.writesSteeringHeat) {
+                if (chauffages.writesSteeringHeat && FirmwareInfo.hasSteeringHeat()) {
                     val shOk = MG4Hardware.setSteeringHeat(profile.steeringHeat)
                     AppLogger.i(TAG, "  SteeringHeat=${profile.steeringHeat} → $shOk")
                 } else {
                     AppLogger.i(TAG, "  SteeringHeat non pris en compte par ce profil — inchangé")
                 }
-                if (profile.writesSeatHeat) {
+                if (chauffages.writesSeatHeat && FirmwareInfo.hasSeatHeat()) {
                     val slOk = MG4Hardware.setSeatHeatLeft(profile.seatHeatLeft)
                     AppLogger.i(TAG, "  SeatHeatLeft=${profile.seatHeatLeft} → $slOk")
                     val srOk = MG4Hardware.setSeatHeatRight(profile.seatHeatRight)

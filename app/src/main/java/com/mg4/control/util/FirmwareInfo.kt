@@ -2,6 +2,8 @@ package com.mg4.control.util
 
 import android.annotation.SuppressLint
 import android.content.Context
+import com.mg4.control.hardware.HeatEquipmentReader
+import com.mg4.control.model.HeatEquipment
 
 /**
  * Détecte la génération de firmware à partir de ro.build.mt2712.version.
@@ -10,7 +12,8 @@ import android.content.Context
  * SWI132 : "SWI132-xxxxx" — ADAS via CarVehicleSettingClient (acc/tja getAccTjaState), alertes via binder
  *                            direct IVehicleSettingService (TX 0x128/0x12a), même section UI que SWI68
  * SWI68  : "SWI68-xxxxx"  — ADAS via VehicleSettingManager (acc/tja), sièges+volant chauffants
- * SWI69  : "SWI69-xxxxx"  — ADAS via VehicleSettingManager "nouvelle gen", sans sièges/volant chauffants
+ * SWI69  : "SWI69-xxxxx"  — ADAS via VehicleSettingManager "nouvelle gen", sièges/volant chauffants selon la finition
+ *                            (Luxury : [HeatEquipmentReader])
  * SWI131 : "SWI131-xxxxx" — Identique SWI69 (même package, même API), sans sièges/volant chauffants
  * SWI173 : "SWI173-xxxxx" — traité en SWI131 (issue #175, extraction SWI173-29958-1100R08 du
  *                            2026-11-02) : famille A9, finition Standard/Comfort sans sièges/volant
@@ -51,6 +54,7 @@ object FirmwareInfo {
      * suivant (service, écran) refera la lecture.
      */
     fun initWithContext(context: Context) {
+        HeatEquipmentReader.load(context)
         val prefs = runCatching {
             context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         }.getOrNull() ?: return
@@ -166,10 +170,27 @@ object FirmwareInfo {
     }
 
     /**
-     * SWI133, SWI68 et SWI165 ont les sièges chauffants et le volant chauffant.
-     * SWI69, SWI131 et SWI173 sont des finitions Standard/SE/Comfort sans ces équipements.
+     * SWI133, SWI68 et SWI165 ont les sièges chauffants et le volant chauffant. SWI131 et SWI173 sont des
+     * finitions Standard/SE/Comfort sans ces équipements. SWI69 a les deux sortes de voitures : c'est ce
+     * que la voiture déclare qui compte ([HeatEquipmentReader], 2026-11-30).
      */
-    fun hasHeatFeatures(): Boolean {
+    fun hasSeatHeat(): Boolean = heatOnAllTrims() ||
+        getGeneration() == Gen.SWI69 && HeatEquipmentReader.current.seats != HeatEquipment.Seats.NONE
+
+    fun hasSteeringHeat(): Boolean = heatOnAllTrims() ||
+        getGeneration() == Gen.SWI69 && HeatEquipmentReader.current.wheel
+
+    /** Au moins l'un des deux. */
+    fun hasHeatFeatures(): Boolean = hasSeatHeat() || hasSteeringHeat()
+
+    /** Sièges sans niveaux, comme sur l'écran Clim d'origine : allumé ou éteint. */
+    fun seatHeatOnOff(): Boolean =
+        getGeneration() == Gen.SWI69 && HeatEquipmentReader.current.seats == HeatEquipment.Seats.ON_OFF
+
+    /** Profils d'avant les chauffages, à ne pas appliquer tels quels : DrivingProfile.forHeatChoice. */
+    fun heatNeedsChoice(): Boolean = getGeneration() == Gen.SWI69
+
+    private fun heatOnAllTrims(): Boolean {
         val gen = getGeneration()
         return gen == Gen.SWI133 || gen == Gen.SWI68 || gen == Gen.SWI165
     }

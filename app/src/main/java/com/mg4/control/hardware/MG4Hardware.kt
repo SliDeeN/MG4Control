@@ -1920,12 +1920,10 @@ object MG4Hardware {
             val depuis = android.os.SystemClock.elapsedRealtime() - (sLastHvacClick[propId] ?: 0L)
             if (depuis < SeatHeat.READBACK_MS) pauseHvac(SeatHeat.READBACK_MS - depuis)
             var crans = 0
-            val ok = SeatHeat.reach(
-                cible    = targetLevel,
-                lire     = { getIntPropertyHvac(propId, areaId) },
-                cran     = { crans++; clickHvac(propId, areaId) },
-                attendre = { pauseHvac(it) },
-            )
+            val lire = { getIntPropertyHvac(propId, areaId) }
+            val cran: () -> Unit = { crans++; clickHvac(propId, areaId) }
+            val ok = if (FirmwareInfo.seatHeatOnOff()) SeatHeat.reachOnOff(targetLevel > 0, lire, cran, ::pauseHvac)
+            else SeatHeat.reach(targetLevel, lire, cran, ::pauseHvac)
             if (!ok) AppLogger.w(TAG, "HVAC 0x${Integer.toHexString(propId)} : niveau $targetLevel non confirmé " +
                 "($crans cran(s) envoyé(s), lu=${getIntPropertyHvac(propId, areaId)})")
             else if (logEnabled) AppLogger.i(TAG, "HVAC 0x${Integer.toHexString(propId)} : niveau $targetLevel atteint " +
@@ -1938,8 +1936,14 @@ object MG4Hardware {
      * pour « niveau suivant » (pop-up HVAC, raccourci siège chauffant). Le niveau obtenu est
      * [SeatHeat.next] : éteint → 3 → 2 → 1 → éteint.
      */
-    private fun stepHvacLevel(propId: Int, areaId: Int): Boolean =
-        synchronized(hvacClickLock(propId)) { clickHvac(propId, areaId) }
+    private fun stepHvacLevel(propId: Int, areaId: Int): Boolean {
+        // Sans niveaux (SWI69), le « niveau suivant » est l'autre état.
+        if (FirmwareInfo.seatHeatOnOff()) {
+            val lu = getIntPropertyHvac(propId, areaId)
+            return lu >= 0 && setHvacLevelWithToggle(propId, areaId, if (lu > 0) 0 else SeatHeat.MAX_LEVEL)
+        }
+        return synchronized(hvacClickLock(propId)) { clickHvac(propId, areaId) }
+    }
 
     /** Dernier cran envoyé, par propriété : sert à les espacer et à savoir quand relire. */
     private val sLastHvacClick = java.util.concurrent.ConcurrentHashMap<Int, Long>()
@@ -2238,8 +2242,8 @@ object MG4Hardware {
         return ok
     }
 
-    fun getSeatHeatLeft(): Int  = getIntPropertyHvac(PROP_SEAT_HEAT_L, AREA_HVAC).coerceAtLeast(0)
-    fun getSeatHeatRight(): Int = getIntPropertyHvac(PROP_SEAT_HEAT_R, AREA_HVAC).coerceAtLeast(0)
+    fun getSeatHeatLeft(): Int  = seatHeat(PROP_SEAT_HEAT_L).coerceAtLeast(0)
+    fun getSeatHeatRight(): Int = seatHeat(PROP_SEAT_HEAT_R).coerceAtLeast(0)
     fun isSteeringHeatOn(): Boolean = getIntPropertyHvac(PROP_STEERING_HEAT, AREA_HVAC) > 0
 
     /**
@@ -2252,11 +2256,13 @@ object MG4Hardware {
      * propriété est muette produirait un cycle bloqué à 1, et si le siège est réellement à 3
      * l'utilisateur appuie pour monter et voit la valeur descendre.
      */
-    fun getSeatHeatLeftOrNull(): Int? =
-        getIntPropertyHvac(PROP_SEAT_HEAT_L, AREA_HVAC).takeIf { it >= 0 }
+    fun getSeatHeatLeftOrNull(): Int? = seatHeat(PROP_SEAT_HEAT_L).takeIf { it >= 0 }
 
-    fun getSeatHeatRightOrNull(): Int? =
-        getIntPropertyHvac(PROP_SEAT_HEAT_R, AREA_HVAC).takeIf { it >= 0 }
+    fun getSeatHeatRightOrNull(): Int? = seatHeat(PROP_SEAT_HEAT_R).takeIf { it >= 0 }
+
+    /** Niveau à montrer : sur un siège sans niveaux (SWI69), allumé vaut le maximum. */
+    private fun seatHeat(propId: Int): Int =
+        SeatHeat.shown(getIntPropertyHvac(propId, AREA_HVAC), FirmwareInfo.seatHeatOnOff())
 
     fun getSteeringHeatOrNull(): Boolean? =
         getIntPropertyHvac(PROP_STEERING_HEAT, AREA_HVAC).takeIf { it >= 0 }?.let { it > 0 }

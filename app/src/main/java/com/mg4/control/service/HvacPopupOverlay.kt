@@ -257,11 +257,11 @@ object HvacPopupOverlay {
     }
 
     /**
-     * Même règle que la carte des chauffages du tableau de bord : SWI133, SWI68 et SWI165 (et leurs
-     * équivalents de distributeur, DBI…). Ailleurs (finitions sans ces équipements, ou firmware sans
-     * commande connue) → null.
+     * Même règle que la carte des chauffages du tableau de bord ([FirmwareInfo.hasHeatFeatures]) :
+     * SWI133, SWI68 et SWI165 (et leurs équivalents de distributeur, DBI…), et SWI69 selon l'équipement
+     * DÉCLARÉ par la voiture. Ailleurs → null.
      *
-     * Ne PAS se fier à une réponse de la voiture : essayé le 2026-10-30 (fork sensoyg), la colonne
+     * Ne PAS se fier à une simple réponse de la voiture : essayé le 2026-10-30 (fork sensoyg), la colonne
      * apparaissait sur SWI69, qui répond à ces lectures sans avoir les équipements.
      */
     private fun lireChauffages(): HvacPopupSkin.Chauffages? {
@@ -306,6 +306,7 @@ object HvacPopupOverlay {
             val gonflee = LayoutInflater.from(themed).inflate(R.layout.overlay_hvac_popup, null)
             val presentation = HvacPopupSkin(gonflee, themed, localized)
             gonflee.findViewById<View>(R.id.hvac_backdrop).setOnClickListener { fermer() }
+            presentation.equiper(FirmwareInfo.hasSeatHeat(), FirmwareInfo.hasSteeringHeat(), FirmwareInfo.seatHeatOnOff())
             presentation.brancher(gestes, avecChauffages = chauds != null)
             presentation.repereJoystick(utilisable = KeyCaptureService.isEnabled(context))
             presentation.peindre(lu, chauds)

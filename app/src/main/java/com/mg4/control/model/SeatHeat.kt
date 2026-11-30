@@ -51,6 +51,38 @@ object SeatHeat {
         return ((actuel - cible) % CYCLE + CYCLE) % CYCLE
     }
 
+    /** Niveau à montrer : sans niveaux ([onOff], SWI69), un siège allumé est au maximum. */
+    fun shown(lu: Int, onOff: Boolean): Int = if (onOff && lu > 0) MAX_LEVEL else lu
+
+    /** Crans pour allumer ou éteindre un siège sans niveaux ; null si [actuel] est illisible. */
+    fun onOffSteps(actuel: Int, on: Boolean): Int? = when {
+        actuel !in 0..MAX_LEVEL -> null
+        !on -> actuel
+        actuel > 0 -> 0
+        else -> 1
+    }
+
+    /** Comme [reach], pour un siège sans niveaux : compter une fois, envoyer, puis seulement relire. */
+    fun reachOnOff(on: Boolean, lire: () -> Int, cran: () -> Unit, attendre: (Long) -> Unit): Boolean {
+        val crans = onOffSteps(lire(), on) ?: return false
+        return send(crans, cran, attendre) { lire().let { it >= 0 && (it > 0) == on } }
+    }
+
+    private fun send(crans: Int, cran: () -> Unit, attendre: (Long) -> Unit, arrive: () -> Boolean): Boolean {
+        if (crans == 0) return true
+        repeat(crans) { rang ->
+            if (rang > 0) attendre(CLICK_INTERVAL_MS)
+            cran()
+        }
+        var patience = 0L
+        while (patience < VERIFY_TIMEOUT_MS) {
+            attendre(VERIFY_POLL_MS)
+            patience += VERIFY_POLL_MS
+            if (arrive()) return true
+        }
+        return false
+    }
+
     /**
      * Amène le siège à [cible] : une lecture, le nombre de crans qui convient, puis une
      * vérification qui ne fait que LIRE.
@@ -69,17 +101,6 @@ object SeatHeat {
      */
     fun reach(cible: Int, lire: () -> Int, cran: () -> Unit, attendre: (Long) -> Unit): Boolean {
         val crans = steps(lire(), cible) ?: return false
-        if (crans == 0) return true
-        repeat(crans) { rang ->
-            if (rang > 0) attendre(CLICK_INTERVAL_MS)
-            cran()
-        }
-        var patience = 0L
-        while (patience < VERIFY_TIMEOUT_MS) {
-            attendre(VERIFY_POLL_MS)
-            patience += VERIFY_POLL_MS
-            if (lire() == cible) return true
-        }
-        return false
+        return send(crans, cran, attendre) { lire() == cible }
     }
 }

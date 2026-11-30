@@ -1566,6 +1566,8 @@ class SettingsFragment : Fragment() {
         // (Standard LFP sans, Confort NMC avec — même firmware SWI69).
         com.mg4.control.hardware.BatteryTypeConfig.journaliser()
         com.mg4.control.hardware.DriverSide.journaliser()
+        // Sièges et volant chauffants déclarés par la voiture : décident de leur affichage sur SWI69.
+        com.mg4.control.hardware.HeatEquipmentReader.journaliser()
         // Énergie par tranche de 1 % apprise pendant les charges vues (issue #156).
         com.mg4.control.service.ChargeMonitor.journaliserApprentissage(ctx)
 

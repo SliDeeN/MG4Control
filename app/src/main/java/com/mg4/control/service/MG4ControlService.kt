@@ -63,6 +63,9 @@ import kotlinx.coroutines.sync.withLock
 class MG4ControlService : Service() {
 
     companion object {
+        /** Lecture de l'équipement de chauffage (SWI69) : la voiture peut ne pas répondre tout de suite. */
+        private const val CHAUFFAGES_ESSAIS = 5
+        private const val CHAUFFAGES_PAUSE_MS = 3_000L
         private const val TAG          = "MG4_SVC"
         private const val CHANNEL_ID   = "mg4_control_channel"
         private const val NOTIF_ID     = 1
@@ -212,6 +215,7 @@ class MG4ControlService : Service() {
         GarageMode.migrateIfNeeded(applicationContext)
         startForeground(NOTIF_ID, buildNotification())
         MG4Hardware.init(applicationContext)
+        lireChauffages()
         // ⚠️ Le helper audio A9 n'était lié que par MainActivity. Résultat : le raccourci
         // « Volume + / - » ne faisait rien tant que l'utilisateur n'avait pas ouvert
         // l'application au moins une fois depuis le démarrage — signalé sur SWI131, et
@@ -1375,6 +1379,20 @@ class MG4ControlService : Service() {
     }
 
     // ── Listener IGNITION_STATE (Katman5) ────────────────────────────────────
+
+    /** SWI69 : sièges et volant chauffants déclarés par la voiture, dès que la connexion est prête. */
+    private fun lireChauffages() {
+        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI69) return
+        MG4Hardware.whenKatman1Ready {
+            CoroutineScope(Dispatchers.IO).launch {
+                repeat(CHAUFFAGES_ESSAIS) { essai ->
+                    if (essai > 0) delay(CHAUFFAGES_PAUSE_MS)
+                    if (com.mg4.control.hardware.HeatEquipmentReader.refresh(applicationContext)) return@launch
+                }
+                AppLogger.w(TAG, "chauffages : équipement illisible")
+            }
+        }
+    }
 
     /**
      * Enregistre le listener Katman5 sur les changements d'état d'allumage.

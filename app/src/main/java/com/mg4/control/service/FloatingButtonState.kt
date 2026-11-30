@@ -104,7 +104,7 @@ object FloatingButtonState {
         // Faible / Moyen / Fort, comme les bulles d'information et les automatisations (2026-11-24).
         1 -> loc.getString(R.string.rule_level_low)
         2 -> loc.getString(R.string.rule_level_medium)
-        3 -> loc.getString(R.string.rule_level_high)
+        3 -> loc.getString(if (com.mg4.control.util.FirmwareInfo.seatHeatOnOff()) R.string.climate_on else R.string.rule_level_high)
         else -> null
     }
 }
