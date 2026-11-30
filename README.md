@@ -178,7 +178,7 @@ Available actions — those depending on the firmware do not show up on the othe
 | Comfort | Left seat heating · Right seat heating · Heated steering · Climate ON/OFF · Climate: A/C ON/OFF · Climate: temperature ± · Climate: fan ± · Front defrost · Rear defrost · Recirculation · Airflow in AUTO (cycle) · Automatic high beam ON/OFF · Brightness ± · HVAC pop-up |
 | Windows | Open all windows · Close all windows · Open all windows by pulse · Close all windows by pulse |
 | Media | Play / Pause · Next track · Previous track · Volume + · Volume - · Audio source cycle |
-| App and vehicle | Apply a profile · Profile picker · Profile cycle · Charging pop-up · Tyre pressure pop-up · Car keeper · Android Auto / CarPlay · Open MG4Control · Launch an app · Custom shortcut · Run an automation · Quick settings pop-up · Next module (driver display) · Track mode (circuit) · Android settings · Power the car off |
+| App and vehicle | Apply a profile · Profile picker · Profile cycle · Charging pop-up · Tyre pressure pop-up · Car keeper · Android Auto / CarPlay · Open MG4Control · Launch an app · Custom shortcut · Run an automation · Quick settings pop-up · Next / Previous module (driver display; floating buttons and automations only) · Track mode (circuit) · Android settings · Power the car off |
 
 Comfort and safety actions **re-read the state from the vehicle on every press** instead of
 remembering their own: the user also acts from the stock screen, so a remembered state would drift
@@ -801,9 +801,14 @@ there, and the card does not appear in the settings.
   previous settings into modules without changing anything on screen. The module follows the tab
   shown on the cluster (`IPK_CLUSTER_TAB_BTN_STS`); trip computer, tyre pressure and settings are
   drawn by the cluster itself and keep their page
-- **Next module**: the *Next module (driver display)* shortcut cycles through the modules of the tab
-  shown, then back to the first, with nothing drawn on top (#268). The module chosen is kept per
-  profile and per tab until the next start-up
+- **Modules with the right joystick**: once the joystick is switched to the driver display with the
+  steering wheel's switch button (`SWC_FUNCTION_CHANGE_SWA` = 1), Down shows the next module of the
+  Navigation or Music tab and Up the previous one, in a loop, when the tab has at least two modules;
+  nothing is drawn on top (#268). The key is only observed, so no accessibility service is needed, and
+  an advanced shortcut on a single press of that key keeps priority. The module chosen is kept per
+  profile and per tab until the next start-up. *Next module* and *Previous module* are offered to
+  floating buttons and automations, whatever the joystick controls; they are no longer offered to
+  steering wheel buttons: those that used *Next module* are freed, and a message explains it at launch
 - **Graph module** (#217): 10 to 50 points (50 by default, each at least 200 m) over the last 20, 50
   or 100 km, the latest on the right, as bars or a rounded line (monotone smoothing, never beyond the
   minimum or maximum): consumption (the module's unit, blue below zero), regeneration, average speed,
@@ -1267,6 +1272,7 @@ MG4Control/
 │   │   │   ├── ClusterGauge.kt        # Driver display: gauge scales, square placement, trip average
 │   │   │   ├── ClusterLayout.kt       # Driver display: layout (gauge + 4 slots), information, units, horsepower
 │   │   │   ├── ClusterModules.kt      # Driver display: module library, tab lists, next-module rank
+│   │   │   ├── ClusterJoystick.kt     # Driver display: module changes with the right joystick
 │   │   │   ├── ClusterHistory.kt      # Graph module: 200 m slices, axis and bars
 │   │   │   ├── SmoothCurve.kt         # Monotone smoothing of the graph line
 │   │   │   ├── TripPeriod.kt          # Trip counters: since READY, start-up or last charge
@@ -1313,6 +1319,7 @@ MG4Control/
 │   │   │   ├── SaicVoice.kt           # The car's voice (SAIC engine com.saicmotor.voicetts)
 │   │   │   ├── StatsCollector.kt      # Statistics readings (only when turned on)
 │   │   │   ├── ClusterTabReader.kt    # Tab shown on the cluster
+│   │   │   ├── SwcFocus.kt            # What the right joystick controls (media, driver display, climate)
 │   │   │   ├── BatteryTypeConfig.kt   # Battery type (A9): charge limit adjustable or not
 │   │   │   ├── ChargeProbe.kt         # Charging diagnostic probe (MG4_CHARGE log)
 │   │   │   ├── DriverSide.kt          # Steering wheel side read from the car (menu side)
@@ -1441,6 +1448,7 @@ MG4Control/
 │   │   ├── util/
 │   │   │   ├── FirmwareInfo.kt        # Firmware detection + forced mode
 │   │   │   ├── ClusterModuleSettings.kt # Driver display: on/off, module per tab, style, layout, units, refresh, animation
+│   │   │   ├── RemovedShortcuts.kt    # Frees the wheel buttons that used "Next module", message at launch
 │   │   │   ├── DistanceSetting.kt     # General distance unit: Auto / km / miles
 │   │   │   ├── ChargePopupSettings.kt # Charging pop-up: on or off
 │   │   │   ├── AndroidSettings.kt     # Opens the Android settings (button and shortcut)
@@ -2096,7 +2104,7 @@ Actions disponibles — celles qui dépendent du firmware n'apparaissent pas sur
 | Confort | Siège chauffant gauche · Siège chauffant droit · Volant chauffant · Clim ON/OFF · Clim : A/C ON/OFF · Clim : température ± · Clim : ventilation ± · Dégivrage avant · Dégivrage arrière · Recirculation · Débit en AUTO (cycle) · Feux de route automatiques ON/OFF · Luminosité ± · Pop-up HVAC |
 | Vitres | Ouvrir toutes les vitres · Fermer toutes les vitres · Ouvrir toutes les vitres par impulsion · Fermer toutes les vitres par impulsion |
 | Média | Lecture / Pause · Piste suivante · Piste précédente · Volume + · Volume - · Cycle de sources audio |
-| Application et véhicule | Lancer un profil · Sélecteur de profils · Cycle de profils · Pop-up de charge · Pop-up Pression des pneus · Garde-voiture · Android Auto / CarPlay · Ouvrir MG4Control · Lancer une application · Raccourci perso · Lancer une automatisation · Pop-up Réglages rapides · Module suivant (écran conducteur) · Track mode (circuit) · Paramètres Android · Éteindre la voiture |
+| Application et véhicule | Lancer un profil · Sélecteur de profils · Cycle de profils · Pop-up de charge · Pop-up Pression des pneus · Garde-voiture · Android Auto / CarPlay · Ouvrir MG4Control · Lancer une application · Raccourci perso · Lancer une automatisation · Pop-up Réglages rapides · Module suivant / précédent (écran conducteur ; boutons flottants et automatisations seulement) · Track mode (circuit) · Paramètres Android · Éteindre la voiture |
 
 Les actions de confort et de sécurité **relisent l'état sur le véhicule à chaque pression** au lieu
 de mémoriser le leur : l'utilisateur agit aussi depuis l'écran d'origine, un état gardé en mémoire
@@ -2756,9 +2764,15 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   changer à l'écran. Le module suit l'onglet affiché sur le combiné (`IPK_CLUSTER_TAB_BTN_STS`) ;
   ordinateur de bord, pression des pneus et réglages sont dessinés par le combiné lui-même et
   gardent leur page
-- **Module suivant** : le raccourci *Module suivant (écran conducteur)* fait défiler les modules de
-  l'onglet affiché, puis revient au premier, sans rien dessiner par-dessus (#268). Le module choisi
-  est retenu par profil et par onglet jusqu'au prochain démarrage
+- **Modules au joystick droit** : une fois le joystick basculé sur l'écran conducteur avec le bouton de
+  bascule du volant (`SWC_FUNCTION_CHANGE_SWA` = 1), Bas affiche le module suivant de l'onglet
+  Navigation ou Musique et Haut le précédent, en boucle, si l'onglet a au moins deux modules ; rien
+  n'est dessiné par-dessus (#268). La touche est seulement observée : le service d'accessibilité n'est
+  pas nécessaire, et un raccourci avancé posé sur l'appui simple de cette touche garde la main. Le
+  module choisi est retenu par profil et par onglet jusqu'au prochain démarrage. *Module suivant* et
+  *Module précédent* sont proposés aux boutons flottants et aux automatisations, quel que soit l'écran
+  que commande le joystick ; ils ne le sont plus aux boutons du volant : ceux qui portaient *Module
+  suivant* sont libérés, et un message l'explique au lancement
 - **Module Graphique** (#217) : 10 à 50 points (50 par défaut, chacun d'au moins 200 m) sur les
   derniers 20, 50 ou 100 km, le plus récent à droite, en barres ou en courbe arrondie (lissage
   monotone, jamais au-delà du minimum ou du maximum) : consommation (unité du module, en bleu sous
@@ -3245,6 +3259,7 @@ MG4Control/
 │   │   │   ├── ClusterGauge.kt        # Écran conducteur : échelles des jauges, place du carré, moyenne du trajet
 │   │   │   ├── ClusterLayout.kt       # Écran conducteur : disposition (jauge + 4 cases), informations, unités, chevaux
 │   │   │   ├── ClusterModules.kt      # Écran conducteur : bibliothèque de modules, listes par onglet, rang du module suivant
+│   │   │   ├── ClusterJoystick.kt     # Écran conducteur : changement de module au joystick droit
 │   │   │   ├── ClusterHistory.kt      # Module Graphique : tranches de 200 m, axe et barres
 │   │   │   ├── SmoothCurve.kt         # Lissage monotone de la courbe du graphique
 │   │   │   ├── TripPeriod.kt          # Compteurs de trajet : depuis READY, le démarrage ou la dernière charge
@@ -3291,6 +3306,7 @@ MG4Control/
 │   │   │   ├── SaicVoice.kt           # Voix de la voiture (moteur SAIC com.saicmotor.voicetts)
 │   │   │   ├── StatsCollector.kt      # Relevés des statistiques (seulement si elles sont activées)
 │   │   │   ├── ClusterTabReader.kt    # Onglet affiché sur le combiné
+│   │   │   ├── SwcFocus.kt            # Ce que commande le joystick droit (médias, écran conducteur, clim)
 │   │   │   ├── BatteryTypeConfig.kt   # Type de batterie (A9) : limite de charge réglable ou non
 │   │   │   ├── ChargeProbe.kt         # Sonde de diagnostic de la charge (journal MG4_CHARGE)
 │   │   │   ├── DriverSide.kt          # Côté du volant lu sur la voiture (côté du menu)
@@ -3419,6 +3435,7 @@ MG4Control/
 │   │   ├── util/
 │   │   │   ├── FirmwareInfo.kt        # Détection firmware + mode forcé
 │   │   │   ├── ClusterModuleSettings.kt # Écran conducteur : activation, module par onglet, style, disposition, unités, actualisation, animation
+│   │   │   ├── RemovedShortcuts.kt    # Libère les boutons du volant qui portaient « Module suivant », message au lancement
 │   │   │   ├── DistanceSetting.kt     # Unité de distance générale : Auto / km / miles
 │   │   │   ├── ChargePopupSettings.kt # Pop-up de charge : activé ou non
 │   │   │   ├── AndroidSettings.kt     # Ouverture des paramètres Android (bouton et raccourci)

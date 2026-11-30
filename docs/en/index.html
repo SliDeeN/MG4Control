@@ -143,7 +143,7 @@
       </div>
       <div class="wn-list">
         <a href="#f-cluster-library" data-feature="f-cluster-library"><span data-l="en">🧩 Driver display: your own modules</span></a>
-        <a href="#f-cluster-next" data-feature="f-cluster-next"><span data-l="en">⏭️ Next module, from a wheel button</span></a>
+        <a href="#f-cluster-next" data-feature="f-cluster-next"><span data-l="en">🕹️ Modules with the wheel joystick</span></a>
         <a href="#f-cluster-graph" data-feature="f-cluster-graph"><span data-l="en">📊 Graph of the last kilometres</span></a>
         <a href="#f-cluster-tyres" data-feature="f-cluster-tyres"><span data-l="en">🛞 Tyres on the driver display</span></a>
         <a href="#f-tripperiod" data-feature="f-tripperiod"><span data-l="en">🗓️ Counters since READY, start-up or charge</span></a>
@@ -799,7 +799,7 @@
           <tr><td><span data-l="en">Safety</span></td><td data-l="en">ESC · Drowsiness · Drowsiness: sensitivity · Collision system (mode alternation) · ADAS (alternation) · Traffic signs (TSR) · Overspeed alert · Speed-limit change alert · Sound</td></tr>
           <tr><td><span data-l="en">Comfort</span></td><td data-l="en">Left / right heated seat (cycle) · Heated wheel · Climate ON/OFF · Climate: A/C · Climate: temperature ± · Climate: fan ± · Front / rear defrost · Recirculation (cycle) · Airflow in AUTO (cycle) · Brightness ± (10% steps) · Automatic high beam · HVAC pop-up</td></tr>
           <tr><td><span data-l="en">Media</span></td><td data-l="en">Play / Pause · Next track · Previous track · Volume + · Volume − · Audio source cycle</td></tr>
-          <tr><td><span data-l="en">App and vehicle</span></td><td data-l="en">Apply a profile · Profile picker (popup) · Profile cycle · Charging pop-up · Tyre pressure pop-up · Next module (driver display) · Track mode · Car keeper · Android Auto / CarPlay · Open MG4Control · Launch an app · Custom shortcut · Run an automation · Quick settings pop-up · Android settings · Power the car off</td></tr>
+          <tr><td><span data-l="en">App and vehicle</span></td><td data-l="en">Apply a profile · Profile picker (popup) · Profile cycle · Charging pop-up · Tyre pressure pop-up · Next or previous module (driver display: floating buttons and automations) · Track mode · Car keeper · Android Auto / CarPlay · Open MG4Control · Launch an app · Custom shortcut · Run an automation · Quick settings pop-up · Android settings · Power the car off</td></tr>
         </tbody>
       </table>
     </div>
@@ -1303,7 +1303,7 @@
       <button type="button" data-demo-btn="cluster" data-hl="s-cluster"><span data-l="en">Turn the module on</span></button>
       <button type="button" data-demo-btn="clusterDiscreet" data-hl="s-cluster-style"><span data-l="en">Discreet style</span></button>
       <button type="button" data-demo-btn="clusterGraph" data-hl="s-cluster-library"><span data-l="en">Graph module</span></button>
-      <button type="button" data-demo-btn="clusterNext" data-hl="s-cluster-tabs"><span data-l="en">Next module</span></button>
+      <button type="button" data-demo-btn="clusterNext" data-hl="s-cluster-tabs"><span data-l="en">With the joystick</span></button>
     </div>
   </div>
   <div class="points three">
@@ -1336,10 +1336,10 @@
       </details>
     </div>
     <div class="pt is-new" id="f-cluster-next" data-hl-key="s-cluster-tabs" data-demo="clusterNext">
-      <h3><span data-l="en">Next module, from a button</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
-      <p data-l="en">The new “Next module (driver display)” shortcut cycles through the modules of the tab shown, then goes back to the first, with nothing shown on top (#268).</p>
+      <h3><span data-l="en">Modules with the joystick</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">Like the car's own pages: once the right joystick is switched to the driver display, Down goes to the next module and Up to the previous one, in a loop, with nothing shown on top (#268).</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">Number 1 of each tab shows at start-up. The chosen module is kept per profile: another profile starts from its own module, and going back to the previous profile brings back the last module opened. With a single module, the card suggests adding a second one. In the preview below the cards, pick the tab then “Next module”.</p>
+        <p data-l="en">Number 1 of each tab shows at start-up. The chosen module is kept per profile: another profile starts from its own module, and going back to the previous profile brings back the last module opened. The Navigation or Music tab needs two modules; with a single one, the card suggests adding a second. The accessibility service isn't needed, and in this mode the joystick changes neither the volume nor the track. An advanced shortcut set on a single press of that direction keeps priority. The “Next module” and “Previous module” actions are still offered to floating buttons and automations, wherever the joystick is. In the preview below the cards, pick the tab, put the joystick on the driver display, then Up or Down. Seen on SWI133; to be confirmed on SWI68 and SWI165.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-cluster-graph" data-hl-key="s-cluster-library" data-demo="clusterGraph">
@@ -1430,7 +1430,7 @@
   </div>
   <div class="widget" id="apercu-module">
     <h3><span data-l="en">Module preview</span></h3>
-    <p class="sub" data-l="en">The module as it shows in the cluster's central square, with the modules, style, units, information slots and animation set in the mockup. Driving is simulated: pick the tab, move to the next module, accelerate, brake, or plug in a charger.</p>
+    <p class="sub" data-l="en">The module as it shows in the cluster's central square, with the modules, style, units, information slots and animation set in the mockup. Driving is simulated: pick the tab, change modules with the joystick, accelerate, brake, or plug in a charger.</p>
     <div class="cl" data-cluster></div>
   </div>
 </section>
@@ -1917,8 +1917,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=6954fb0b"></script>
-<script src="../assets/js/sim.js?v=dfb3f392"></script>
+<script src="../assets/js/strings.js?v=a0380d11"></script>
+<script src="../assets/js/sim.js?v=69001686"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

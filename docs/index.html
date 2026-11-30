@@ -143,7 +143,7 @@
       </div>
       <div class="wn-list">
         <a href="#f-cluster-library" data-feature="f-cluster-library"><span data-l="fr">🧩 Écran conducteur : vos propres modules</span></a>
-        <a href="#f-cluster-next" data-feature="f-cluster-next"><span data-l="fr">⏭️ Module suivant, d'un bouton du volant</span></a>
+        <a href="#f-cluster-next" data-feature="f-cluster-next"><span data-l="fr">🕹️ Modules au joystick du volant</span></a>
         <a href="#f-cluster-graph" data-feature="f-cluster-graph"><span data-l="fr">📊 Graphique des derniers kilomètres</span></a>
         <a href="#f-cluster-tyres" data-feature="f-cluster-tyres"><span data-l="fr">🛞 Les pneus sur l'écran conducteur</span></a>
         <a href="#f-tripperiod" data-feature="f-tripperiod"><span data-l="fr">🗓️ Compteurs depuis READY, le démarrage ou la charge</span></a>
@@ -799,7 +799,7 @@
           <tr><td><span data-l="fr">Sécurité</span></td><td data-l="fr">ESC · Somnolence · Somnolence : sensibilité · Système anticollision (alternance de mode) · ADAS (alternance) · Panneaux (TSR) · Alerte survitesse · Alerte changement de limite · Son</td></tr>
           <tr><td><span data-l="fr">Confort</span></td><td data-l="fr">Siège chauffant gauche / droit (cycle) · Volant chauffant · Clim ON/OFF · Clim : A/C · Clim : température ± · Clim : ventilation ± · Dégivrage avant / arrière · Recirculation (cycle) · Débit en AUTO (cycle) · Luminosité ± (pas de 10 %) · Feux de route automatiques · Pop-up HVAC</td></tr>
           <tr><td><span data-l="fr">Média</span></td><td data-l="fr">Lecture / Pause · Piste suivante · Piste précédente · Volume + · Volume − · Cycle de sources audio</td></tr>
-          <tr><td><span data-l="fr">Application et véhicule</span></td><td data-l="fr">Lancer un profil · Sélecteur de profil (popup) · Cycle de profils · Pop-up de charge · Pop-up Pression des pneus · Module suivant (écran conducteur) · Track mode · Garde-voiture · Android Auto / CarPlay · Ouvrir MG4Control · Lancer une application · Raccourci perso · Lancer une automatisation · Pop-up Réglages rapides · Paramètres Android · Éteindre la voiture</td></tr>
+          <tr><td><span data-l="fr">Application et véhicule</span></td><td data-l="fr">Lancer un profil · Sélecteur de profil (popup) · Cycle de profils · Pop-up de charge · Pop-up Pression des pneus · Module suivant ou précédent (écran conducteur : boutons flottants et automatisations) · Track mode · Garde-voiture · Android Auto / CarPlay · Ouvrir MG4Control · Lancer une application · Raccourci perso · Lancer une automatisation · Pop-up Réglages rapides · Paramètres Android · Éteindre la voiture</td></tr>
         </tbody>
       </table>
     </div>
@@ -1303,7 +1303,7 @@
       <button type="button" data-demo-btn="cluster" data-hl="s-cluster"><span data-l="fr">Activer le module</span></button>
       <button type="button" data-demo-btn="clusterDiscreet" data-hl="s-cluster-style"><span data-l="fr">Style discret</span></button>
       <button type="button" data-demo-btn="clusterGraph" data-hl="s-cluster-library"><span data-l="fr">Module Graphique</span></button>
-      <button type="button" data-demo-btn="clusterNext" data-hl="s-cluster-tabs"><span data-l="fr">Module suivant</span></button>
+      <button type="button" data-demo-btn="clusterNext" data-hl="s-cluster-tabs"><span data-l="fr">Au joystick</span></button>
     </div>
   </div>
   <div class="points three">
@@ -1336,10 +1336,10 @@
       </details>
     </div>
     <div class="pt is-new" id="f-cluster-next" data-hl-key="s-cluster-tabs" data-demo="clusterNext">
-      <h3><span data-l="fr">Module suivant, d'un bouton</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span></h3>
-      <p data-l="fr">Le nouveau raccourci « Module suivant (écran conducteur) » fait défiler les modules de l'onglet affiché, puis revient au premier, sans rien afficher par-dessus (#268).</p>
+      <h3><span data-l="fr">Les modules au joystick</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span></h3>
+      <p data-l="fr">Comme les pages d'origine : une fois le joystick droit basculé sur l'écran conducteur, Bas passe au module suivant et Haut au précédent, en boucle, sans rien afficher par-dessus (#268).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Le n° 1 de chaque onglet s'affiche au démarrage. Le module choisi est retenu par profil : un autre profil repart de son propre module, et en revenant au profil d'avant, on retrouve le dernier module ouvert. Avec un seul module, la carte propose d'en ajouter un deuxième. Dans l'aperçu sous les cartes, choisissez l'onglet puis « Module suivant ».</p>
+        <p data-l="fr">Le n° 1 de chaque onglet s'affiche au démarrage. Le module choisi est retenu par profil : un autre profil repart de son propre module, et en revenant au profil d'avant, on retrouve le dernier module ouvert. Il faut deux modules sur l'onglet Navigation ou Musique ; avec un seul, la carte propose d'en ajouter un deuxième. Le service d'accessibilité n'est pas nécessaire, et dans ce mode le joystick ne touche ni au volume ni à la piste. Un raccourci avancé posé sur l'appui simple de cette direction garde la main. Les actions « Module suivant » et « Module précédent » restent proposées aux boutons flottants et aux automatisations, où que soit le joystick. Dans l'aperçu sous les cartes, choisissez l'onglet, mettez le joystick sur l'écran conducteur, puis Haut ou Bas. Vu sur SWI133 ; à confirmer sur SWI68 et SWI165.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-cluster-graph" data-hl-key="s-cluster-library" data-demo="clusterGraph">
@@ -1430,7 +1430,7 @@
   </div>
   <div class="widget" id="apercu-module">
     <h3><span data-l="fr">Aperçu du module</span></h3>
-    <p class="sub" data-l="fr">Le module tel qu'il s'affiche dans le carré central du combiné, avec les modules, le style, les unités, les cases d'information et l'animation réglés dans la maquette. La conduite est simulée : choisissez l'onglet, passez au module suivant, accélérez, freinez, ou branchez une borne.</p>
+    <p class="sub" data-l="fr">Le module tel qu'il s'affiche dans le carré central du combiné, avec les modules, le style, les unités, les cases d'information et l'animation réglés dans la maquette. La conduite est simulée : choisissez l'onglet, changez de module au joystick, accélérez, freinez, ou branchez une borne.</p>
     <div class="cl" data-cluster></div>
   </div>
 </section>
@@ -1917,8 +1917,8 @@
 <div class="dock" aria-label="Véhicule virtuel"></div>
 <button type="button" class="to-top" aria-label="Revenir en haut de la page" title="Revenir en haut de la page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="assets/js/strings.js?v=6954fb0b"></script>
-<script src="assets/js/sim.js?v=dfb3f392"></script>
+<script src="assets/js/strings.js?v=a0380d11"></script>
+<script src="assets/js/sim.js?v=69001686"></script>
 <script src="assets/js/site.js?v=a3c1886a"></script>
 <script src="assets/js/explorer.js?v=16d44a4f"></script>
 </body>
