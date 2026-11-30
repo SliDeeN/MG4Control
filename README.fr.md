@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <sub>🇬🇧 English: <a href="https://slideen.github.io/MG4Control/en/">interactive demo</a> · <a href="TECHNICAL.md">full documentation</a></sub>
+  <b>🇫🇷 Français</b> · <a href="README.md">🇬🇧 English</a>
 </p>
 
 ![Le tableau de bord de MG4Control : mode de conduite et régénération](docs/assets/readme/tableau-de-bord.png)
@@ -94,7 +94,7 @@
 ![Le pop-up de climatisation](docs/assets/readme/climatisation.png)
 
 Le joystick droit règle directement : haut et bas pour la température, gauche et droite pour la
-ventilation, le centre pour AUTO.
+ventilation, le centre pour AUTO. Il demande le service d'accessibilité.
 
 > 📍 **Pour commencer** : donnez l'action *Pop-up HVAC* à un bouton du volant ou à une bulle. Les
 > mêmes réglages sont sur le tableau de bord, onglet *Confort*.
@@ -222,7 +222,7 @@ ou affiche une information : température, autonomie, consommation, pression d'u
 
 **« Quand » quelque chose arrive, « et si » une condition est vraie, « alors » la voiture s'en occupe.**
 
-![Trois automatisations](docs/assets/readme/automatisations.png)
+![Des automatisations](docs/assets/readme/automatisations.png)
 
 Quelques idées :
 
