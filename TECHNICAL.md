@@ -111,7 +111,19 @@ on SWI133, like SystemUI, directly elsewhere.
 
 ### Comfort
 - **Heated steering wheel**: On / Off
-- **Heated seats (left & right)**: Off / Level 1 / 2 / 3
+- **Heated seats (left & right)**: Off / Level 1 / 2 / 3, or Off / On on cars whose seats have no levels
+- **Shown according to the car**, not to its firmware: the app reads the equipment the car declares and
+  follows the rules of the stock climate screen, at each service start and each time the screen opens.
+  An unreadable value keeps the last known state. The diagnostic report has a `MG4_HEAT` line with the
+  bytes read and the outcome
+
+  | Firmware | Seats | Steering wheel |
+  |---|---|---|
+  | SWI69, SWI131, SWI132 | `0x21704202`: 2, 255 or unreadable = none, 4 = three levels, other = Off / On | `0x21704211` = 0 (unreadable = none) |
+  | SWI173 | same | never |
+  | SWI133, SWI68, SWI165 | hidden if `0x21704202` = 2 | hidden if `0x21704246` = 1 |
+
+  Seen in a car on SWI133 and SWI69; the other firmwares follow the decoded screens
 - **Climate control**: temperature setpoint, fan speed, power, A/C, AUTO, recirculation
   (inner / outside / auto), front and rear defrost
 - **Climate ECO mode**: On / Off — on the Dashboard, in profiles (On / Off / Unchanged) and in the
@@ -262,7 +274,7 @@ the app sends the power-on command instead of writing a level. The "Climate: fan
 follows the same rule. A hint in the header
 recalls these gestures, or warns that the joystick is inactive until the accessibility service is
 enabled — the window then still works by touch. Chosen by touch: A/C, recirculation, air direction
-and, on equipped firmwares (SWI133, SWI68, SWI165), the heated steering wheel and each seat's
+and, on cars that have them, the heated steering wheel and each seat's
 level, one colour per level (green, orange, red). The window closes on a second press of the
 shortcut, with its cross, or by itself after the pop-up delay.
 
@@ -385,7 +397,8 @@ car must be in P, checked before anything else.
   READY is then no longer watched: the delay runs, the doors **always** lock, and the car stays on,
   heating and climate included, as long as they stay locked. Unlocking stops camping and puts the
   climate back as it was; it also stops below the minimum battery or if the car moves. The video is
-  restarted every 115 min, before the camera app's 120 min cap
+  restarted every 115 min, before the camera app's 120 min cap. *Temperature*, on the camping screen,
+  changes the setpoint for the current night only, without leaving AUTO
 - **Dog mode** (*Now* only): climate for 2 h, screen never dimmed, with a reassuring message for
   passers-by and the setpoint in very large type. A warning reminds you to check regularly that the mode is still running.
 - **Surveillance mode**: a dashcam app is needed
@@ -434,10 +447,15 @@ doors did not lock):
 Particles are **orange and rise when the climate heats, blue and fall when it cools** — setpoint against
 outside temperature, the cabin one being unreadable —, only while it runs; the setpoint takes their
 colour. Animations stop when the screen dims. *Temperature* changes the setpoint while the program runs
-(pre-conditioning and dog mode; during a pause, it waits for the next cycle), *Cycles* shows where they
+(not in surveillance; during a pause, it waits for the next cycle), *Cycles* shows where they
 are, *Turn screen off* makes the screen black when camping, *Hide* leaves the program running and *Stop*
 asks for confirmation. When the program ends, the screen simply closes: a short message appears only if
 the car could not be switched off.
+
+The **buttons fade out** (0.8 s) after 10 s without a touch, in every mode, counted from the screen and
+not from the countdown before it. Any touch brings them back (0.3 s) and does nothing else, also when
+the screen is dimmed or black: nothing starts from a button that cannot be seen. They stay while a
+window is open.
 
 **Your own images** — *Shortcuts → Car keeper*, **Screen images** card: one image per mode, the same in
 every profile, from a USB drive, Downloads or the Android file picker. JPG, PNG or WebP (checked by
@@ -685,7 +703,7 @@ T-Box's `fused` provider, then GPS. Garage mode suspends every rule.
 ### Profile Management
 - Save up to **10 custom profiles** (5 before 2.6.9)
 - Instant one-tap profile application
-- Automatic default profile application **on vehicle startup**
+- Automatic default profile application **on vehicle startup**, at **READY**, or both
 - **Bluetooth pairing**: a profile can be tied to a device and applied when it connects
 - **Automatic backup into the vehicle's storage**: it survives uninstalling the app, and on
   reinstall a window lists the profiles found and offers to restore them
@@ -942,8 +960,9 @@ Screen organised into **four tabs**:
   for the statistics, the driver display and the information bubbles; the CSV export stays in km),
   **tyre pressure unit** (bar, PSI or kPa — also in the pop-up), **bubbles hidden in chosen apps**
   (#261), **module on the driver display** (see above)
-- **Advanced**: **Garage mode** (see below), return to the default profile each time the car
-  enters READY (option, off by default), **what AUTO controls**, **keep the A/C off**, **phone
+- **Advanced**: **Garage mode** (see below), **when the profile applies** (see
+  [Applying a Profile](#applying-a-profile)), return to the default profile each time the car
+  enters READY (option, off by default; no effect when the profile applies at start-up only), **what AUTO controls**, **keep the A/C off**, **phone
   re-detection for Android Auto / CarPlay** (see the shortcuts), **full-screen apps** (see below),
   **hide the stock HVAC panel at start-up** and, once on, **open the MG4Control HVAC pop-up instead
   of the stock panel** (SWI133, SWI68, SWI165, off by default: the stock panel opened by the physical
@@ -1047,7 +1066,7 @@ moment:
 |---|---|
 | Classic shortcuts | The key goes back to the launcher |
 | Advanced shortcuts | Claimed keys are **released**: the accessibility service consumes nothing |
-| Profile at startup and at ignition | Bluetooth resolution included |
+| Profile at startup, at ignition and at READY | Bluetooth resolution included |
 | Temperature automations | Profile and climate alike |
 | Media when leaving the car | |
 | My automations | No rule runs, even started from a key |
@@ -1126,7 +1145,8 @@ fails, a message says so and the old path is still available.
   out, and both the list and the picker show it ("Regen unchanged"). Existing profiles keep their
   regeneration
 - Heated steering wheel and seats have an **apply** switch: unchecked, the profile leaves the
-  setting alone instead of turning it off
+  setting alone instead of turning it off. On SWI69, SWI131, SWI132 and SWI173, a profile never saved
+  with these settings in view counts as unchecked (`heatChosen`)
 - **Automatic high beam**: same switch, unchecked by default — existing profiles leave it alone
 - **Air conditioning**: an optional block in the Comfort tab, unchecked by default, carrying the
   Dashboard's own controls — on/off, A/C, auto fan, setpoint, fan speed, recirculation, defrosters,
@@ -1157,7 +1177,8 @@ firmwares.
 > carries a climate block, the temperature automation does nothing and logs it. Without this rule
 > both would write over each other at ignition, in an order nothing guarantees. At start-up, when a
 > saved profile sets the climate, the automation waits for the start-up profile to be applied —
-> about ten seconds at most — before deciding: the previous trip's profile does not count.
+> about ten seconds at most — before deciding: the previous trip's profile does not count. When the
+> profile applies at READY only, the automation waits for READY instead.
 
 ### Unknown firmware (UNKNOWN)
 - Warning window at startup when the firmware is not recognised, showing the version read from the
@@ -1242,7 +1263,7 @@ BootReceiver.onReceive()
 MG4ControlService.onCreate()
   └─ MG4Hardware.init()
   └─ Katman1 / Katman4 service discovery
-  └─ Apply default profile (if enabled)
+  └─ Apply default profile (unless Garage mode, or READY only)
        │
        ▼
 MainActivity (UI)
@@ -1287,6 +1308,7 @@ MG4Control/
 │   │   │   ├── ChargePopupModel.kt    # Charging pop-up: limit, curve scale, charge log
 │   │   │   ├── KeeperImages.kt       # Car keeper: modes, rules and framing of imported images
 │   │   │   ├── PreClimatePlan.kt      # Car keeper: cycles, endings, climate snapshot and restore
+│   │   │   ├── HeatEquipment.kt       # Heated seats and wheel: rules of the stock climate screens
 │   │   │   ├── FloatingButtons.kt     # Floating buttons: list, sizes, position (+ FloatingSet, FloatingButtonStyle)
 │   │   │   ├── CustomShortcut.kt      # Custom shortcuts: types, validation, refused targets
 │   │   │   ├── SoundAutomationRules.kt # Sounds: moments, audio source to restore
@@ -1312,6 +1334,7 @@ MG4Control/
 │   │   │   ├── SpeedAlertWatch.kt     # Speed alerts watched after a profile (SWI133)
 │   │   │   ├── ProfileManager.kt      # Profile CRUD (SharedPreferences + Gson)
 │   │   │   ├── ProfileApplier.kt      # Applies settings to the vehicle (async)
+│   │   │   ├── ProfileTriggers.kt     # When the profile applies: start-up, ignition, actual READY
 │   │   │   └── ProfileBackupManager.kt# Backup / restore in vehicle storage
 │   │   │
 │   │   ├── hardware/
@@ -1323,6 +1346,7 @@ MG4Control/
 │   │   │   ├── BatteryTypeConfig.kt   # Battery type (A9): charge limit adjustable or not
 │   │   │   ├── ChargeProbe.kt         # Charging diagnostic probe (MG4_CHARGE log)
 │   │   │   ├── DriverSide.kt          # Steering wheel side read from the car (menu side)
+│   │   │   ├── HeatEquipmentReader.kt # Heated seats and wheel declared by the car
 │   │   │   ├── UsbPhoneKick.kt        # Phone re-detection: USB announcement and port reset (#251)
 │   │   │   ├── TyreProbe.kt           # Tyre pressure, temperature and status readings
 │   │   │   └── VehicleWriteGate.kt    # Speed lock, enforced inside the write primitives
@@ -1593,6 +1617,20 @@ rows of five. A version older than 2.6.9 reads and applies all ten, but creates 
 the vehicle backup.
 
 ### Applying a Profile
+
+**When** (*Settings → Advanced*, `ProfileTriggers.kt`). `IGNITION_RUN` (Katman5) is **not** READY: it
+arrives when the ignition comes on, with the screen. The actual READY is `SENSOR_EPTRDY`
+(`ReadyWatcher`, read every second). On SWI133, going READY sends CRANK then a second RUN 0.4 to 0.7 s
+earlier; no second RUN has been seen on SWI68.
+
+| Choice | The profile applies |
+|---|---|
+| **Start-up and READY** (default) | at service start, then at each `IGNITION_RUN` — unchanged |
+| **Start-up** | at service start and at each waking `IGNITION_RUN`; a RUN following a RUN (through CRANK) is ignored |
+| **READY** | at each actual READY, or at its first reading when the car is already there; if READY cannot be read 30 s after RUN, the profile is applied anyway |
+
+It covers the whole chain (manual, temperature, Bluetooth, default). Unknown firmware: the choice is
+hidden and the default behaviour applies.
 
 `ProfileApplier.apply()` executes hardware calls in the following order on `Dispatchers.IO`:
 1. Drive mode (fast — binder call)
@@ -2033,7 +2071,20 @@ les six firmwares : par le `VehiclePropertyManager` en SWI133, comme SystemUI, d
 
 ### Confort
 - **Volant chauffant** : On / Off
-- **Sièges chauffants gauche et droit** : Off / Niveau 1 / 2 / 3
+- **Sièges chauffants gauche et droit** : Off / Niveau 1 / 2 / 3, ou Off / On sur les voitures dont les
+  sièges n'ont pas de niveaux
+- **Affichés selon la voiture**, pas selon son firmware : l'application lit l'équipement que la voiture
+  déclare et suit les règles de l'écran de climatisation d'origine, à chaque démarrage du service et à
+  chaque ouverture de l'écran. Une valeur illisible garde le dernier état connu. Le rapport de diagnostic
+  a une ligne `MG4_HEAT` avec les octets lus et la décision
+
+  | Firmware | Sièges | Volant |
+  |---|---|---|
+  | SWI69, SWI131, SWI132 | `0x21704202` : 2, 255 ou illisible = aucun, 4 = trois niveaux, autre = Off / On | `0x21704211` = 0 (illisible = aucun) |
+  | SWI173 | idem | jamais |
+  | SWI133, SWI68, SWI165 | masqués si `0x21704202` = 2 | masqué si `0x21704246` = 1 |
+
+  Vu en voiture sur SWI133 et SWI69 ; les autres firmwares suivent les écrans décodés
 - **Climatisation** : consigne de température, ventilation, marche/arrêt, A/C, AUTO,
   recirculation (intérieur / extérieur / auto), dégivrage avant et arrière
 - **Mode ECO de la clim** : On / Off — sur le Dashboard, dans les profils (Activé / Désactivé /
@@ -2194,8 +2245,8 @@ température : l'application envoie l'ordre « allumer » au lieu d'écrire un c
 « Clim : ventilation + » suit la même règle. Un repère dans
 l'en-tête rappelle ces gestes, ou prévient que le joystick est inactif tant que le service
 d'accessibilité n'est pas activé — la fenêtre reste alors utilisable au doigt. Se choisissent au
-doigt : l'A/C, la recirculation, le sens de l'air et, sur les firmwares équipés (SWI133, SWI68,
-SWI165), le volant chauffant et le niveau de chaque siège, avec une couleur par niveau (vert,
+doigt : l'A/C, la recirculation, le sens de l'air et, sur les voitures qui en ont,
+le volant chauffant et le niveau de chaque siège, avec une couleur par niveau (vert,
 orange, rouge). La fenêtre se referme d'un second appui sur le raccourci, par sa croix, ou seule
 après le délai des pop-ups.
 
@@ -2322,7 +2373,9 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
   surveillé : le délai s'écoule, les portes se verrouillent **toujours**, et la voiture reste allumée,
   chauffage et clim compris, tant qu'elles restent verrouillées. Déverrouiller arrête le camping et
   remet la clim comme avant ; il s'arrête aussi sous la batterie minimum ou si la voiture roule. La
-  vidéo est relancée toutes les 115 min, avant le plafond de 120 min de l'application caméra
+  vidéo est relancée toutes les 115 min, avant le plafond de 120 min de l'application caméra.
+  *Température*, sur l'écran du camping, change la consigne pour la nuit en cours seulement, sans quitter
+  AUTO
 - **Mode chien** (*Maintenant* seulement) : clim pendant 2 h, écran jamais atténué, avec un message
   rassurant pour les passants et la consigne en très grand. Un avertissement rappelle de vérifier régulièrement que le mode tourne toujours.
 - **Mode Surveillance** : il faut une application dashcam
@@ -2374,11 +2427,16 @@ si les portes ne se sont pas verrouillées) :
 Les particules sont **orange et montent quand la clim chauffe, bleues et descendent quand elle refroidit**
 — consigne comparée à l'extérieur, la température de l'habitacle n'étant pas lisible —, seulement quand
 elle tourne ; la consigne prend leur couleur. Les animations s'arrêtent quand l'écran s'atténue.
-*Température* change la consigne pendant le programme (pré-climatisation et mode chien ; pendant une
+*Température* change la consigne pendant le programme (sauf en surveillance ; pendant une
 pause, elle attend le cycle suivant), *Cycles* montre où ils en sont, *Éteindre l'écran* le rend noir en
 camping, *Masquer* laisse le programme tourner et *Arrêter* demande confirmation. À la fin du
 programme, l'écran se ferme simplement : un court message n'apparaît que si la voiture n'a pas pu être
 éteinte.
+
+Les **boutons s'effacent en fondu** (0,8 s) après 10 s sans toucher, dans tous les modes, comptées depuis
+l'écran et non depuis le décompte qui le précède. N'importe quel toucher les ramène (0,3 s) et ne fait
+rien d'autre, y compris écran atténué ou noir : rien ne part d'un bouton qu'on ne voit pas. Ils restent
+tant qu'une fenêtre est ouverte.
 
 **Vos propres images** — *Raccourcis → Garde-voiture*, carte **Images des écrans** : une image par mode,
 la même dans tous les profils, depuis une clé USB, les Téléchargements ou le sélecteur d'Android. JPG,
@@ -2643,7 +2701,7 @@ suspend toutes les règles.
 ### Gestion de profils
 - Sauvegarde jusqu'à **10 profils** personnalisés (5 avant la 2.6.9)
 - Application instantanée d'un profil en un clic
-- Application automatique du profil par défaut **au démarrage du véhicule**
+- Application automatique du profil par défaut **au démarrage du véhicule**, au **READY**, ou les deux
 - **Association Bluetooth** : un profil peut être lié à un appareil et s'applique à sa connexion
 - **Sauvegarde automatique dans la mémoire du véhicule** : elle survit à la désinstallation de
   l'application, et à la réinstallation une fenêtre liste les profils retrouvés et propose de les
@@ -2915,8 +2973,9 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
   conducteur et les bulles d'information ; l'export CSV reste en km), **unité de pression des
   pneus** (bar, PSI ou kPa — aussi dans le pop-up), **bulles masquées dans certaines applications**
   (#261), **module sur l'écran conducteur** (cf. ci-dessus)
-- **Réglages avancés** : **Mode Garage** (cf. ci-dessous), retour au profil par défaut à chaque
-  passage en READY (option, décochée), **ce que règle AUTO**, **garder l'A/C coupé**, **nouvelle
+- **Réglages avancés** : **Mode Garage** (cf. ci-dessous), **moment d'application du profil** (cf.
+  [Application d'un profil](#application-dun-profil)), retour au profil par défaut à chaque
+  passage en READY (option, décochée ; sans effet si le profil s'applique au démarrage seul), **ce que règle AUTO**, **garder l'A/C coupé**, **nouvelle
   détection du téléphone pour Android Auto / CarPlay** (cf. raccourcis), **applications en plein
   écran** (cf. ci-dessous), **masquer le panneau clim d'origine au démarrage** puis, une fois
   activé, **ouvrir le pop-up HVAC de MG4Control au lieu du panneau d'origine** (SWI133, SWI68,
@@ -3026,7 +3085,7 @@ sur le moment :
 |---|---|
 | Raccourcis classiques | La touche repart au launcher |
 | Raccourcis avancés | Les touches réclamées sont **rendues** : le service d'accessibilité ne consomme plus rien |
-| Profil au démarrage et au contact | Y compris la résolution Bluetooth |
+| Profil au démarrage, au contact et au READY | Y compris la résolution Bluetooth |
 | Automatisations par température | Profil comme climatisation |
 | Média en quittant la voiture | |
 | Mes automatisations | Aucune règle ne part, même lancée par une touche |
@@ -3108,7 +3167,8 @@ ancienne est refusée ; en cas d'échec, un message le dit et l'ancienne voie re
   de niveau se grisent, et la liste comme le sélecteur l'indiquent (« Régén. inchangée »). Les
   profils déjà créés gardent leur régénération
 - Volant et sièges chauffants disposent d'un interrupteur de **prise en compte** : décoché, le
-  profil ne touche pas au réglage au lieu de l'éteindre
+  profil ne touche pas au réglage au lieu de l'éteindre. Sur SWI69, SWI131, SWI132 et SWI173, un profil
+  jamais enregistré avec ces réglages affichés compte comme décoché (`heatChosen`)
 - **Gestion automatique des feux de route** : même interrupteur, décoché par défaut — un profil
   existant n'y touche donc pas
 - **Climatisation** : bloc facultatif de l'onglet Confort, décoché par défaut, reprenant les
@@ -3141,7 +3201,7 @@ autres firmwares.
 > journalise. Sans cette règle les deux s'écriraient dessus au contact, dans un ordre que rien ne
 > garantit. Au démarrage, quand un profil enregistré règle la climatisation, l'automatisation attend
 > que le profil du démarrage soit appliqué — une dizaine de secondes au plus — avant de décider : le
-> profil du trajet précédent ne compte pas.
+> profil du trajet précédent ne compte pas. Si le profil s'applique au READY seul, elle attend le READY.
 
 ### Compatibilité firmware inconnue (UNKNOWN)
 - Fenêtre d'avertissement au démarrage si le firmware n'est pas reconnu, avec la version lue sur
@@ -3227,7 +3287,7 @@ BootReceiver.onReceive()
 MG4ControlService.onCreate()
   └─ MG4Hardware.init()
   └─ Découverte des services Katman1 / Katman4
-  └─ Application du profil par défaut (si activé)
+  └─ Application du profil par défaut (sauf Mode Garage, ou READY seul)
        │
        ▼
 MainActivity (IHM)
@@ -3273,6 +3333,7 @@ MG4Control/
 │   │   │   ├── ChargeModule.kt        # Module de charge du combiné : cible, temps restant, énergie
 │   │   │   ├── ChargePopupModel.kt    # Pop-up de charge : limite, échelle de la courbe, relevés de la charge
 │   │   │   ├── KeeperImages.kt       # Garde-voiture : modes, règles et cadrage des images importées
+│   │   │   ├── HeatEquipment.kt       # Sièges et volant chauffants : règles des écrans d'origine
 │   │   │   ├── PreClimatePlan.kt      # Garde-voiture : cycles, fins, instantané et rétablissement de la clim
 │   │   │   ├── FloatingButtons.kt     # Boutons flottants : liste, tailles, place (+ FloatingSet, FloatingButtonStyle)
 │   │   │   ├── CustomShortcut.kt      # Raccourcis perso : types, validation, cibles refusées
@@ -3299,6 +3360,7 @@ MG4Control/
 │   │   │   ├── SpeedAlertWatch.kt     # Alertes de vitesse surveillées après un profil (SWI133)
 │   │   │   ├── ProfileManager.kt      # CRUD profils (SharedPreferences + Gson)
 │   │   │   ├── ProfileApplier.kt      # Application des réglages au véhicule (async)
+│   │   │   ├── ProfileTriggers.kt     # Quand le profil s'applique : démarrage, contact, vrai READY
 │   │   │   └── ProfileBackupManager.kt# Sauvegarde / restauration en mémoire véhicule
 │   │   │
 │   │   ├── hardware/
@@ -3310,6 +3372,7 @@ MG4Control/
 │   │   │   ├── BatteryTypeConfig.kt   # Type de batterie (A9) : limite de charge réglable ou non
 │   │   │   ├── ChargeProbe.kt         # Sonde de diagnostic de la charge (journal MG4_CHARGE)
 │   │   │   ├── DriverSide.kt          # Côté du volant lu sur la voiture (côté du menu)
+│   │   │   ├── HeatEquipmentReader.kt # Sièges et volant chauffants déclarés par la voiture
 │   │   │   ├── UsbPhoneKick.kt        # Nouvelle détection du téléphone : annonce USB et remise à zéro de la prise (#251)
 │   │   │   ├── TyreProbe.kt           # Relevés de pression, température et état des pneus
 │   │   │   └── VehicleWriteGate.kt    # Verrou de vitesse posé dans les primitives d'écriture
@@ -3587,6 +3650,20 @@ passe sur deux rangées de cinq. Une version antérieure à la 2.6.9 lit et appl
 restaure que cinq depuis la sauvegarde du véhicule.
 
 ### Application d'un profil
+
+**Quand** (*Réglages → Avancé*, `ProfileTriggers.kt`). `IGNITION_RUN` (Katman5) n'est **pas** le READY :
+il arrive au contact, avec l'écran. Le vrai READY est `SENSOR_EPTRDY` (`ReadyWatcher`, lu chaque seconde).
+Sur SWI133, le passage en READY envoie CRANK puis un second RUN 0,4 à 0,7 s plus tôt ; sur SWI68, aucun
+second RUN n'a été observé.
+
+| Choix | Le profil s'applique |
+|---|---|
+| **Démarrage et READY** (par défaut) | au démarrage du service, puis à chaque `IGNITION_RUN` — inchangé |
+| **Démarrage** | au démarrage du service et à chaque `IGNITION_RUN` de réveil ; un RUN qui suit un RUN (par CRANK) est ignoré |
+| **READY** | à chaque vrai READY, ou dès sa première lecture si la voiture y est déjà ; si le READY reste illisible 30 s après RUN, le profil s'applique quand même |
+
+Le choix vaut pour toute la chaîne (manuel, température, Bluetooth, défaut). Firmware inconnu : le choix
+est masqué et le comportement par défaut s'applique.
 
 `ProfileApplier.apply()` exécute les appels matériels dans l'ordre suivant sur `Dispatchers.IO` :
 1. Mode de conduite (rapide — binder)

@@ -697,6 +697,11 @@
 .papi-app .b { flex: none; height: 52px; padding: 0 18px; }
 .set-row + .set-row { border-top: 1px solid var(--dash-border); margin-top: 10px; padding-top: 10px; }
 .set-advanced .set-row .a-desc { margin-top: 6px; }
+.set-row .a-grid.g3 { margin-top: 6px; }
+/* Rangée sans effet : grisée, son trait de séparation reste. */
+.set-row + .set-dim { border-top: 1px solid var(--dash-border); margin-top: 10px; padding-top: 10px; }
+.set-dim > .set-row { opacity: .45; }
+.set-dim + .set-row { border-top: 1px solid var(--dash-border); margin-top: 10px; padding-top: 10px; }
 .set-speed { margin-top: 6px; }
 .set-speed .a-input { flex: none; width: 72px; font-size: calc(19px * var(--ts, 1)); text-align: center; }
 .set-info > .b { margin-top: 8px; }

@@ -189,7 +189,7 @@
       defaultId: daily.id,
       lastManual: null,
       settings: { ...CL_DEFAULTS, defaultScreen: 'dashboard', theme: 'auto', api: false, autoUpdate: true, beta: false, gate: false, gateMax: 30,
-                  garage: false, textSize: 'standard', updOverlay: true, readyDefault: false, popupDelay: 10,
+                  garage: false, textSize: 'standard', updOverlay: true, profMoment: 'both', readyDefault: false, popupDelay: 10,
                   // Pop-up de charge (ChargePopupSettings) : désactivé par défaut depuis la 2.6.10,
                   // comme la zone clim pendant la projection.
                   chargePopup: false, tyreUnit: 'bar', hideApps: false, hideAppsList: ['Waze', 'ABRP'],
@@ -828,6 +828,8 @@
       if (trace) trace.push(L('Batterie sous le seuil → popup de confirmation', 'Battery below threshold → confirmation popup'));
     }
   }
+  /** Moment d'application du profil ; firmware inconnu : le READY ne se lit pas, comportement d'origine. */
+  const profMoment = () => (caps().known ? state.settings.profMoment : 'both');
   function ignition() {
     const c = car();
     // Branchée, la voiture n'est pas en READY : y revenir débranche, et le pop-up se ferme.
@@ -849,14 +851,17 @@
     // Profil choisi à la main pendant le trajet : réappliqué (ReadyProfilePolicy), sauf si l'option
     // « Revenir au profil par défaut à chaque passage en READY » le fait oublier — la chaîne
     // habituelle décide alors : température, Bluetooth, puis profil par défaut.
+    // Moment d'application (ProfileMoment) : « Démarrage » seul, un simple retour en READY n'applique rien.
+    const when = profMoment(), skipped = when === 'start' && wasOn && !wasReady;
     let manual = state.lastManual && state.profiles.find((x) => x.id === state.lastManual);
-    if (manual && state.settings.readyDefault) {
+    if (manual && state.settings.readyDefault && when !== 'start') {
       trace.push(L('Choix manuel « ', 'Manual choice “') + manual.name + L(' » oublié (option « Revenir au profil par défaut »)', '” forgotten (“Return to the default profile” option)'));
       state.lastManual = null; manual = null;
     }
     const a = state.auto.p;
     const p = state.profiles.find((x) => x.id === a.profileId);
-    if (manual) {
+    if (skipped) trace.push(L('Passage en READY : aucun profil appliqué (réglage « Démarrage »)', 'Switch to READY: no profile applied (“Start-up” setting)'));
+    else if (manual) {
       trace.push(L('Choix manuel du trajet : « ', 'Manual choice of this trip: “') + manual.name + L(' » réappliqué', '” re-applied'));
       applyProfile(manual, { via: L('choix manuel', 'manual choice') });
     } else if (p && tempDecision(a, c.outside)) {
@@ -3456,7 +3461,12 @@
       let h = '<div class="a-sec set-advanced"><div class="a-h">' + esc(S('settings_auto_apply')) + '</div>' +
         row('s-garage s-autoapply', S('settings_garage_mode'), S('settings_garage_mode_desc'), sw(s.garage, 'garage'), true) +
         row('s-rescue s-garage', S('settings_rescue_shortcut'), S('settings_rescue_shortcut_desc'), sw(s.rescue, 'rescue'), true) +
-        row('s-readydefault', S('settings_ready_default'), S('settings_ready_default_desc'), sw(s.readyDefault, 'readyDefault'), true) +
+        (!k.known ? '' : '<div class="set-row" data-hl="s-profmoment"><div class="a-row"><span class="lbl">' + esc(S('settings_profile_moment')) + '</span></div>' +
+          '<div class="a-grid g3">' + ['both', 'start', 'ready'].map((v) => '<button class="b' + (s.profMoment === v ? ' on' : '') + '" data-a="profMoment" data-v="' + v + '">' + esc(S('settings_profile_moment_' + v)) + '</button>').join('') + '</div>' +
+          '<div class="a-desc">' + esc(S('settings_profile_moment_' + s.profMoment + '_desc')) + '</div></div>') +
+        (profMoment() === 'start'
+          ? '<div class="set-dim">' + row('s-readydefault', S('settings_ready_default'), S('settings_ready_default_off'), sw(s.readyDefault, 'readyDefault', true), true) + '</div>'
+          : row('s-readydefault', S('settings_ready_default'), S('settings_ready_default_desc'), sw(s.readyDefault, 'readyDefault'), true)) +
         row('s-api', S('settings_external_api'), S('settings_external_api_warn'), sw(s.api, 'api'), true) + this.profileApiRow() +
         row('s-update', S('settings_auto_update_desc'), '', sw(s.autoUpdate, 'autoUpdate')) +
         row('s-updoverlay', S('settings_update_overlay'), S('settings_update_overlay_desc'), sw(s.updOverlay && s.autoUpdate, 'updOverlay', !s.autoUpdate), true) +
@@ -7017,6 +7027,7 @@
           return this.render();
         }
         case 'garage': s.garage = !s.garage; return r();
+        case 'profMoment': s.profMoment = v; return r();
         case 'readyDefault': s.readyDefault = !s.readyDefault; return r();
         case 'cluster': return this.clEditSet('cluster', !(u.clSel?.length ? u.clSel.every((id) => clCfg(id).cluster) : s.cluster));
         case 'clusterUnit': return this.clEditSet('clusterUnit', v);

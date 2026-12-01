@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="../assets/css/sim.css?v=5abec819">
+  <link rel="stylesheet" href="../assets/css/sim.css?v=07b14e0c">
   <link rel="stylesheet" href="../assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,7 +138,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.1</span>
-        <b><span data-l="en">29 new things in this release</span></b>
+        <b><span data-l="en">30 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
@@ -170,6 +170,7 @@
         <a href="#f-stopwatch" data-feature="f-stopwatch"><span data-l="en">⏱️ Time since READY as a stopwatch</span></a>
         <a href="#f-turnsignal" data-feature="f-turnsignal"><span data-l="en">↪️ The turn signal in automations</span></a>
         <a href="#f-heatcheck" data-feature="f-heatcheck"><span data-l="en">♨️ Heated seats and wheel, depending on the car</span></a>
+        <a href="#f-profilemoment" data-feature="f-profilemoment"><span data-l="en">🚦 When the profile applies</span></a>
         <a href="#f-replacehvac" data-feature="f-replacehvac"><span data-l="en">❄️ Stock climate window replaced</span></a>
       </div>
     </div>
@@ -492,7 +493,7 @@
       <h3><span data-l="en">Bluetooth pairing</span></h3>
       <p data-l="en">At start-up, if the paired phone is connected, its profile applies.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">The app checks the connected phones when the infotainment starts and every time the car switches to READY. Connecting a phone mid-trip applies nothing: its profile will apply at the next switch to READY. In the virtual vehicle, connect “Pixel 8” then simulate a start-up: the “Motorway” profile gets applied.</p>
+        <p data-l="en">The app checks the connected phones when the infotainment starts and every time the car switches to READY, or at only one of the two depending on the <a href="#f-profilemoment">setting</a>. Connecting a phone mid-trip applies nothing: its profile will apply at the next switch to READY. In the virtual vehicle, connect “Pixel 8” then simulate a start-up: the “Motorway” profile gets applied.</p>
       </details>
     </div>
     <div class="pt" id="f-phvac" data-hl-key="p-hvac" data-demo="editHvac">
@@ -520,7 +521,7 @@
 
   <div class="widget" data-precedence>
     <h3><span data-l="en">Which profile at start-up?</span></h3>
-    <p class="sub" data-l="en">When the infotainment starts and every time the car switches to READY, MG4Control picks a single profile following this precedence. Tick the situations to see which one wins.</p>
+    <p class="sub" data-l="en">When the infotainment starts and every time the car switches to READY, MG4Control picks a single profile following this precedence. <a href="#f-profilemoment">When</a> is up to you: both, start-up only or READY only. Tick the situations to see which one wins.</p>
     <div class="prec">
       <div class="prec-ctl">
         <label class="tog"><input type="checkbox" name="auto" checked><span class="t"></span><span><span data-l="en">Garage mode off</span></span></label>
@@ -1491,6 +1492,7 @@
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
         <ul data-l="en">
           <li><a href="#garage">Garage mode</a>, replacing the old automatic-application switch.</li>
+          <li><a href="#f-profilemoment">When the profile applies</a>: start-up and READY, start-up only or READY only.</li>
           <li><a href="#f-readydefault">Return to the default profile each time the car enters READY</a>, to forget a hand-picked profile.</li>
           <li><a href="#api">External API</a>, with explicit confirmation when enabling.</li>
           <li>Update check at launch, <a href="#mises-a-jour">alert on the vehicle screen</a> and beta channel.</li>
@@ -1505,11 +1507,18 @@
         <p data-l="en">On an app's first request, a window offers Allow or Deny; you have to answer. The answer is kept with the app's signature: another app installed later under the same name is blocked. Settings › Advanced › Profiles API lists the apps and their answer; “Remove” forgets it, and the app will ask again. It gives access to no other command, and works even when the external API is off. <a href="#api">Developer reference</a>.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-profilemoment" data-hl-key="s-profmoment" data-go="settings:2">
+      <h3><span data-l="en">When the profile applies</span><span class="badge-new"><span data-l="en">New</span> · 2.7.1</span></h3>
+      <p data-l="en">Start-up and READY (as before), Start-up only or READY only: your choice.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">“Start-up and READY”, the default, changes nothing: the profile applies when MG4Control starts, then each time the ignition comes on — on SWI133, just before READY too. “READY”: nothing before the actual READY, then each time, even after a short stop; if the car is already there when MG4Control finishes starting, even while driving, the profile applies right away. “Start-up”: when MG4Control starts and when the car wakes up, no longer at READY. The choice covers every profile applied on its own: picked by hand, temperature, Bluetooth, default. While driving, the car still refuses to change forward collision, and ESC waits for a stop. Settings › Advanced. In the mockup: pick “Start-up”, then “Leave the car” and “Back to READY”.</p>
+      </details>
+    </div>
     <div class="pt" id="f-readydefault" data-hl-key="s-readydefault" data-go="settings:2">
       <h3><span data-l="en">Back to the default profile</span></h3>
       <p data-l="en">An option makes the app forget a hand-picked profile each time the car enters READY.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">By default, a hand-picked profile (picker, app, shortcut) stays in place until the car is switched off: it is re-applied each time the car enters READY. With the “Return to the default profile each time the car enters READY” option in Advanced settings, it is forgotten each time the car enters READY, including after a short stop, and the default profile is applied again. A profile tied to the outside temperature or to a Bluetooth phone keeps priority, as at start-up. In the mockup: apply a profile by hand, then “Leave the car” and “Back to READY”.</p>
+        <p data-l="en">By default, a hand-picked profile (picker, app, shortcut) stays in place until the car is switched off: it is re-applied each time the car enters READY. With the “Return to the default profile each time the car enters READY” option in Advanced settings, it is forgotten each time the car enters READY, including after a short stop, and the default profile is applied again. A profile tied to the outside temperature or to a Bluetooth phone keeps priority, as at start-up. No effect if the <a href="#f-profilemoment">profile applies</a> at “Start-up” only. In the mockup: apply a profile by hand, then “Leave the car” and “Back to READY”.</p>
       </details>
     </div>
     <div class="pt" data-hl-key="s-maint" data-go="settings:3">
@@ -1918,8 +1927,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=a0380d11"></script>
-<script src="../assets/js/sim.js?v=bb4a91ba"></script>
+<script src="../assets/js/strings.js?v=d789a1b1"></script>
+<script src="../assets/js/sim.js?v=a64674c1"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

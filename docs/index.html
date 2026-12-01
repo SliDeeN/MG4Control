@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="assets/css/sim.css?v=5abec819">
+  <link rel="stylesheet" href="assets/css/sim.css?v=07b14e0c">
   <link rel="stylesheet" href="assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,7 +138,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span>
-        <b><span data-l="fr">29 nouveautés dans cette version</span></b>
+        <b><span data-l="fr">30 nouveautés dans cette version</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span></button>
       </div>
       <div class="wn-list">
@@ -170,6 +170,7 @@
         <a href="#f-stopwatch" data-feature="f-stopwatch"><span data-l="fr">⏱️ Temps depuis READY en chronomètre</span></a>
         <a href="#f-turnsignal" data-feature="f-turnsignal"><span data-l="fr">↪️ Le clignotant dans les automatisations</span></a>
         <a href="#f-heatcheck" data-feature="f-heatcheck"><span data-l="fr">♨️ Sièges et volant chauffants selon la voiture</span></a>
+        <a href="#f-profilemoment" data-feature="f-profilemoment"><span data-l="fr">🚦 Le moment où le profil s'applique</span></a>
         <a href="#f-replacehvac" data-feature="f-replacehvac"><span data-l="fr">❄️ Fenêtre clim d'origine remplacée</span></a>
       </div>
     </div>
@@ -492,7 +493,7 @@
       <h3><span data-l="fr">Association Bluetooth</span></h3>
       <p data-l="fr">Au démarrage, si le téléphone associé est connecté, son profil s'applique.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">L'app regarde les téléphones connectés au démarrage de l'infodivertissement et à chaque passage en READY. Connecter un téléphone en cours de route n'applique rien : son profil s'appliquera au prochain passage en READY. Dans le véhicule virtuel, connectez « Pixel 8 » puis simulez un démarrage : le profil « Autoroute » s'applique.</p>
+        <p data-l="fr">L'app regarde les téléphones connectés au démarrage de l'infodivertissement et à chaque passage en READY, ou à un seul des deux selon le <a href="#f-profilemoment">réglage</a>. Connecter un téléphone en cours de route n'applique rien : son profil s'appliquera au prochain passage en READY. Dans le véhicule virtuel, connectez « Pixel 8 » puis simulez un démarrage : le profil « Autoroute » s'applique.</p>
       </details>
     </div>
     <div class="pt" id="f-phvac" data-hl-key="p-hvac" data-demo="editHvac">
@@ -520,7 +521,7 @@
 
   <div class="widget" data-precedence>
     <h3><span data-l="fr">Quel profil au démarrage ?</span></h3>
-    <p class="sub" data-l="fr">Au démarrage de l'infodivertissement et à chaque passage en READY, MG4Control choisit un seul profil selon cette précédence. Cochez les situations pour voir lequel gagne.</p>
+    <p class="sub" data-l="fr">Au démarrage de l'infodivertissement et à chaque passage en READY, MG4Control choisit un seul profil selon cette précédence. Le <a href="#f-profilemoment">moment</a> se règle : les deux, le démarrage seul ou le READY seul. Cochez les situations pour voir lequel gagne.</p>
     <div class="prec">
       <div class="prec-ctl">
         <label class="tog"><input type="checkbox" name="auto" checked><span class="t"></span><span><span data-l="fr">Mode Garage désactivé</span></span></label>
@@ -1491,6 +1492,7 @@
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
         <ul data-l="fr">
           <li><a href="#garage">Mode Garage</a>, qui remplace l'ancien interrupteur d'application automatique.</li>
+          <li><a href="#f-profilemoment">Moment d'application du profil</a> : démarrage et READY, démarrage seul ou READY seul.</li>
           <li><a href="#f-readydefault">Revenir au profil par défaut à chaque passage en READY</a>, pour oublier un profil choisi à la main.</li>
           <li><a href="#api">API externe</a>, avec confirmation explicite à l'activation.</li>
           <li>Vérification des mises à jour au lancement, <a href="#mises-a-jour">alerte sur l'écran du véhicule</a> et canal bêta.</li>
@@ -1505,11 +1507,18 @@
         <p data-l="fr">À la première demande d'une application, une fenêtre propose Autoriser ou Refuser ; il faut répondre. La réponse est retenue avec la signature de l'application : une autre, installée plus tard sous le même nom, est bloquée. Réglages › Avancé › API Profils liste les applications et leur réponse ; « Retirer » l'oublie, et l'application redemandera. Elle ne donne accès à aucune autre commande, et fonctionne même quand l'API externe est désactivée. <a href="#api">Référence pour les développeurs</a>.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-profilemoment" data-hl-key="s-profmoment" data-go="settings:2">
+      <h3><span data-l="fr">Moment d'application du profil</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.1</span></h3>
+      <p data-l="fr">Démarrage et READY (comme avant), Démarrage seul ou READY seul : à vous de choisir.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">« Démarrage et READY », par défaut, ne change rien : le profil s'applique au démarrage de MG4Control, puis à chaque contact — sur SWI133, juste avant le READY aussi. « READY » : rien avant le vrai READY, puis à chaque passage, même après un arrêt court ; si la voiture y est déjà quand MG4Control finit de démarrer, même en roulant, le profil s'applique aussitôt. « Démarrage » : au démarrage de MG4Control et au réveil de la voiture, plus au READY. Le choix vaut pour tous les profils appliqués seuls : choisi à la main, température, Bluetooth, par défaut. En roulant, la voiture refuse toujours de changer l'anticollision, et l'ESC attend l'arrêt. Réglages › Avancé. Dans la maquette : choisissez « Démarrage », puis « Quitter la voiture » et « Revenir en READY ».</p>
+      </details>
+    </div>
     <div class="pt" id="f-readydefault" data-hl-key="s-readydefault" data-go="settings:2">
       <h3><span data-l="fr">Retour au profil par défaut</span></h3>
       <p data-l="fr">Une option fait oublier le profil choisi à la main à chaque passage en READY.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Par défaut, un profil choisi à la main (sélecteur, application, raccourci) reste en place jusqu'à l'extinction de la voiture : il est réappliqué à chaque passage en READY. Avec l'option « Revenir au profil par défaut à chaque passage en READY » des Réglages avancés, il est oublié à chaque passage en READY, y compris après un arrêt court, et le profil par défaut est réappliqué. Un profil lié à la température extérieure ou à un téléphone Bluetooth garde la priorité, comme au démarrage. Dans la maquette : appliquez un profil à la main, puis « Quitter la voiture » et « Revenir en READY ».</p>
+        <p data-l="fr">Par défaut, un profil choisi à la main (sélecteur, application, raccourci) reste en place jusqu'à l'extinction de la voiture : il est réappliqué à chaque passage en READY. Avec l'option « Revenir au profil par défaut à chaque passage en READY » des Réglages avancés, il est oublié à chaque passage en READY, y compris après un arrêt court, et le profil par défaut est réappliqué. Un profil lié à la température extérieure ou à un téléphone Bluetooth garde la priorité, comme au démarrage. Sans effet si le <a href="#f-profilemoment">moment d'application</a> est « Démarrage ». Dans la maquette : appliquez un profil à la main, puis « Quitter la voiture » et « Revenir en READY ».</p>
       </details>
     </div>
     <div class="pt" data-hl-key="s-maint" data-go="settings:3">
@@ -1918,8 +1927,8 @@
 <div class="dock" aria-label="Véhicule virtuel"></div>
 <button type="button" class="to-top" aria-label="Revenir en haut de la page" title="Revenir en haut de la page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="assets/js/strings.js?v=a0380d11"></script>
-<script src="assets/js/sim.js?v=bb4a91ba"></script>
+<script src="assets/js/strings.js?v=d789a1b1"></script>
+<script src="assets/js/sim.js?v=a64674c1"></script>
 <script src="assets/js/site.js?v=a3c1886a"></script>
 <script src="assets/js/explorer.js?v=16d44a4f"></script>
 </body>
