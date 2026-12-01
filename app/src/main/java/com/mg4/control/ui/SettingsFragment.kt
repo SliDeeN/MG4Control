@@ -46,6 +46,7 @@ import com.mg4.control.hardware.EnergyProbe
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.hardware.VehicleDistanceUnit
 import com.mg4.control.hardware.VehicleWriteGate
+import com.mg4.control.profile.ProfileMoment
 import com.mg4.control.profile.ReadyProfilePolicy
 import com.mg4.control.update.ApkCleanup
 import com.mg4.control.update.UpdateChecker
@@ -962,6 +963,38 @@ class SettingsFragment : Fragment() {
         switchRetour.isChecked = ReadyProfilePolicy.isEnabled(requireContext())
         switchRetour.setOnCheckedChangeListener { _, checked ->
             ReadyProfilePolicy.setEnabled(requireContext(), checked)
+        }
+
+        // Moment d'application du profil : relu par le service à chaque événement.
+        val momentBtns = mapOf(
+            ProfileMoment.BOTH  to view.findViewById<MaterialButton>(R.id.btn_profile_moment_both),
+            ProfileMoment.START to view.findViewById(R.id.btn_profile_moment_start),
+            ProfileMoment.READY to view.findViewById(R.id.btn_profile_moment_ready))
+        fun peindreMoment(m: ProfileMoment) {
+            momentBtns.forEach { (choix, btn) ->
+                val active = choix == m
+                btn.backgroundTintList = ColorStateList.valueOf(if (active) accentDim else inactiveColor)
+                btn.setTextColor(if (active) textActive else textInactive)
+                btn.strokeColor = ColorStateList.valueOf(
+                    if (active) accentColor else requireContext().getColor(R.color.dash_border))
+            }
+            view.findViewById<TextView>(R.id.text_profile_moment_desc).setText(when (m) {
+                ProfileMoment.BOTH  -> R.string.settings_profile_moment_both_desc
+                ProfileMoment.START -> R.string.settings_profile_moment_start_desc
+                ProfileMoment.READY -> R.string.settings_profile_moment_ready_desc
+            })
+            // Sans READY, « revenir au profil par défaut à chaque READY » ne fait plus rien.
+            switchRetour.isEnabled = m.usesReady
+            view.findViewById<View>(R.id.row_ready_default).alpha = if (m.usesReady) 1f else 0.45f
+            view.findViewById<TextView>(R.id.text_ready_default_desc).setText(
+                if (m.usesReady) R.string.settings_ready_default_desc else R.string.settings_ready_default_off)
+        }
+        val momentVisible = if (ProfileMoment.available()) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.row_profile_moment).visibility = momentVisible
+        view.findViewById<View>(R.id.sep_profile_moment).visibility = momentVisible
+        peindreMoment(ProfileMoment.effective(requireContext()))
+        momentBtns.forEach { (choix, btn) ->
+            btn.setOnClickListener { ProfileMoment.save(requireContext(), choix); peindreMoment(choix) }
         }
 
         // ── Sécurité conduite (verrou d'écriture par vitesse) ────────────────

@@ -295,6 +295,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Ponownie wykrywaj telefon podłączony kablem</string>
     <string name="settings_projection_kick_desc">Przy uruchomieniu i wybudzeniu ekranu: jeśli telefon był już podłączony kablem, MG4Control ponownie zgłasza go samochodowi, aby Android Auto lub CarPlay uruchomiło się bez ponownego podłączania. Nic się nie dzieje, jeśli projekcja jest już otwarta.</string>
+    <string name="settings_profile_moment">Automatyczne stosowanie profilu</string>
+    <string name="settings_profile_moment_both">Start i READY</string>
+    <string name="settings_profile_moment_start">Start</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">Profil jest stosowany przy starcie MG4Control, a potem ponownie po włączeniu zapłonu, zależnie od auta tuż przed READY.</string>
+    <string name="settings_profile_moment_start_desc">Profil jest stosowany przy starcie MG4Control i po wybudzeniu samochodu. Przejście w READY niczego już nie zmienia.</string>
+    <string name="settings_profile_moment_ready_desc">Nic przed READY: profil jest stosowany przy każdym przejściu w READY. Jeśli samochód jest już w READY, gdy MG4Control startuje, nawet w czasie jazdy, profil jest stosowany od razu.</string>
+    <string name="settings_ready_default_off">Bez efektu: profil nie jest stosowany przy przejściu w READY.</string>
     <string name="settings_ready_default">Wracaj do profilu domyślnego za każdym razem, gdy samochód przechodzi w READY</string>
     <string name="settings_ready_default_desc">Domyślnie profil wybrany ręcznie pozostaje do wyłączenia samochodu. Z tą opcją jest zapominany przy każdym przejściu w READY, także po krótkim postoju, i ponownie stosowany jest profil domyślny. Jeśli ma zadziałać profil powiązany z temperaturą zewnętrzną lub telefonem Bluetooth, ma on pierwszeństwo, tak jak przy uruchomieniu.</string>
     <string name="notif_service_active">Usługa działa</string>

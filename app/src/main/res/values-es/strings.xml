@@ -295,6 +295,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Volver a detectar el teléfono conectado por cable</string>
     <string name="settings_projection_kick_desc">Al arrancar y al despertar la pantalla: si el teléfono ya estaba conectado por cable, MG4Control se lo vuelve a anunciar al coche para que Android Auto o CarPlay arranque sin volver a enchufarlo. No hace nada si la proyección ya está abierta.</string>
+    <string name="settings_profile_moment">Aplicación automática del perfil</string>
+    <string name="settings_profile_moment_both">Inicio y READY</string>
+    <string name="settings_profile_moment_start">Inicio</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">El perfil se aplica al iniciar MG4Control y de nuevo al dar el contacto, justo antes de READY según el coche.</string>
+    <string name="settings_profile_moment_start_desc">El perfil se aplica al iniciar MG4Control y al despertar el coche. El paso a READY ya no cambia nada.</string>
+    <string name="settings_profile_moment_ready_desc">Nada antes de READY: el perfil se aplica cada vez que el coche pasa a READY. Si ya lo está cuando MG4Control se inicia, incluso en marcha, se aplica enseguida.</string>
+    <string name="settings_ready_default_off">Sin efecto: el perfil no se aplica al pasar a READY.</string>
     <string name="settings_ready_default">Volver al perfil predeterminado cada vez que el coche pasa a READY</string>
     <string name="settings_ready_default_desc">De forma predeterminada, un perfil elegido a mano se mantiene hasta que se apaga el coche. Con esta opción, se olvida cada vez que el coche pasa a READY, incluso tras una parada corta, y se vuelve a aplicar el perfil predeterminado. Si debe aplicarse un perfil vinculado a la temperatura exterior o a un teléfono Bluetooth, conserva la prioridad, como al arrancar.</string>
     <string name="notif_service_active">Servicio activo</string>

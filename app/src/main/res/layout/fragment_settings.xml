@@ -2462,6 +2462,14 @@
                     android:layout_height="1dp"
                     android:background="@color/dash_border" />
 
+                <include layout="@layout/row_profile_moment" />
+
+                <View
+                    android:id="@+id/sep_profile_moment"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/dash_border" />
+
                 <!-- Retour au profil par défaut à chaque passage en READY. Sous le Mode Garage :
                      les deux décident du profil appliqué sans qu'on le demande. Décoché par
                      défaut — un profil choisi à la main reste alors en place jusqu'à l'extinction. -->
@@ -2496,6 +2504,7 @@
                     </LinearLayout>
 
                     <TextView
+                        android:id="@+id/text_ready_default_desc"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"

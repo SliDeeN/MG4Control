@@ -251,6 +251,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Znovu rozpoznat telefon připojený kabelem</string>
     <string name="settings_projection_kick_desc">Při spuštění a probuzení obrazovky: pokud je telefon již připojený, MG4Control jej vozu znovu ohlásí, aby se Android Auto nebo CarPlay spustilo bez odpojení a opětovného připojení kabelu. Pokud už projekce běží, nic se nestane.</string>
+    <string name="settings_profile_moment">Automatické použití profilu</string>
+    <string name="settings_profile_moment_both">Spuštění a READY</string>
+    <string name="settings_profile_moment_start">Spuštění</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">Profil se použije při spuštění MG4Control a znovu po zapnutí zapalování, podle vozu těsně před READY.</string>
+    <string name="settings_profile_moment_start_desc">Profil se použije při spuštění MG4Control a po probuzení vozu. Přechod do READY už nic nemění.</string>
+    <string name="settings_profile_moment_ready_desc">Před READY nic: profil se použije při každém přechodu vozu do READY. Pokud v něm vůz při spuštění MG4Control už je, i za jízdy, použije se hned.</string>
+    <string name="settings_ready_default_off">Bez účinku: profil se při přechodu do READY nepoužije.</string>
     <string name="settings_ready_default">Vrátit se k výchozímu profilu při každém přechodu vozu do READY</string>
     <string name="settings_ready_default_desc">Ve výchozím nastavení zůstává ručně zvolený profil aktivní až do vypnutí vozu. S touto volbou se při každém přechodu do READY, i po krátké zastávce, znovu použije výchozí profil. Profil určený venkovní teplotou nebo telefonem připojeným přes Bluetooth má nadále přednost, stejně jako při spuštění vozu.</string>
     <string name="notif_service_active">Služba běží</string>

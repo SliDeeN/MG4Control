@@ -295,6 +295,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Per Kabel angeschlossenes Telefon erneut erkennen</string>
     <string name="settings_projection_kick_desc">Beim Start und beim Aufwachen des Bildschirms: War das Telefon bereits per Kabel angeschlossen, meldet MG4Control es dem Fahrzeug erneut, damit Android Auto oder CarPlay ohne erneutes Einstecken startet. Läuft die Projektion bereits, passiert nichts.</string>
+    <string name="settings_profile_moment">Automatische Profilanwendung</string>
+    <string name="settings_profile_moment_both">Start und READY</string>
+    <string name="settings_profile_moment_start">Start</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">Das Profil wird beim Start von MG4Control angewendet, dann erneut beim Einschalten der Zündung, je nach Fahrzeug kurz vor READY.</string>
+    <string name="settings_profile_moment_start_desc">Das Profil wird beim Start von MG4Control und beim Aufwachen des Fahrzeugs angewendet. Der Wechsel in READY ändert nichts mehr.</string>
+    <string name="settings_profile_moment_ready_desc">Nichts vor READY: Das Profil wird bei jedem Wechsel in READY angewendet. Ist das Fahrzeug beim Start von MG4Control schon in READY, auch während der Fahrt, wird es sofort angewendet.</string>
+    <string name="settings_ready_default_off">Ohne Wirkung: Das Profil wird beim Wechsel in READY nicht angewendet.</string>
     <string name="settings_ready_default">Bei jedem Wechsel in READY zum Standardprofil zurückkehren</string>
     <string name="settings_ready_default_desc">Standardmäßig bleibt ein von Hand gewähltes Profil aktiv, bis das Fahrzeug ausgeschaltet wird. Mit dieser Option wird es bei jedem Wechsel in READY vergessen, auch nach einem kurzen Halt, und das Standardprofil wird erneut angewendet. Ein Profil, das an die Außentemperatur oder an ein Bluetooth-Telefon gebunden ist, behält wie beim Start den Vorrang.</string>
     <string name="notif_service_active">Dienst aktiv</string>

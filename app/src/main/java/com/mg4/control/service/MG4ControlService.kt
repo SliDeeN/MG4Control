@@ -42,6 +42,8 @@ import com.mg4.control.model.WindowCommand
 import com.mg4.control.profile.ActiveProfile
 import com.mg4.control.profile.ProfileApplier
 import com.mg4.control.profile.ProfileManager
+import com.mg4.control.profile.ProfileMoment
+import com.mg4.control.profile.ProfileTriggers
 import com.mg4.control.profile.ReadyProfilePolicy
 import com.mg4.control.shortcut.DriveModeCycle
 import com.mg4.control.shortcut.RegenCycle
@@ -183,6 +185,25 @@ class MG4ControlService : Service() {
 
     // ── Listener de cycle d'allumage (Katman5) ──────────────────────────────
     private var vehicleConditionListener: ((Int) -> Unit)? = null
+
+    /** Quand le profil s'applique tout seul : démarrage, contact, vrai READY (Réglages › Avancé). */
+    private val profileTriggers by lazy {
+        val main = Handler(Looper.getMainLooper())
+        ProfileTriggers(
+            moment                  = { ProfileMoment.effective(applicationContext) },
+            anyProfileWritesClimate = { ProfileManager(applicationContext).getAll().any { it.writesClimate } },
+            readyKnown              = { com.mg4.control.hardware.ReadyWatcher.ready != null },
+            later                   = { ms, action -> main.postDelayed(action, ms) },
+            apply                   = { origine ->
+                AppLogger.i(TAG, "$origine → application du profil")
+                applyDefaultProfileOnIgnition()
+            },
+            climate                 = { origine -> tryClimateAutomation(origine) },
+        )
+    }
+    private val profileReadyListener = com.mg4.control.hardware.ReadyWatcher.Listener { ready, firstRead ->
+        profileTriggers.onReady(ready, firstRead)
+    }
 
     // État par slot pour la détection d'appui long
     private val slotLongTriggered = mutableMapOf<String, Boolean>()
@@ -352,6 +373,7 @@ class MG4ControlService : Service() {
         super.onDestroy()
         vehicleConditionListener?.let { MG4Hardware.unregisterVehicleConditionListener(it) }
         vehicleConditionListener = null
+        com.mg4.control.hardware.ReadyWatcher.remove(profileReadyListener)
         hardkeyReceiver?.let { unregisterReceiver(it) }
         hardkeyReceiver = null
         btAclReceiver?.let { unregisterReceiver(it) }     // [BT-PROFILES]
@@ -384,7 +406,9 @@ class MG4ControlService : Service() {
         }
         if (handleAdvancedShortcutIntent(intent)) return START_STICKY
         if (handleExternalApiIntent(intent)) return START_STICKY
-        climateAutomationAtStart()
+        // Rejoué à chaque ouverture de l'application : une fois le profil appliqué, rien à attendre.
+        if (profileTriggers.climateAtServiceStart() || ActiveProfile.sessionId != null) climateAutomationAtStart()
+        else AppLogger.i(TAG, "Auto A/C (démarrage service) : un profil enregistré règle la climatisation et s'applique au READY — attente")
         scheduleDefaultProfileOnce()
         return START_STICKY
     }
@@ -1282,6 +1306,10 @@ class MG4ControlService : Service() {
             AppLogger.i(TAG, "Mode Garage — aucun profil au démarrage")
             return
         }
+        if (!profileTriggers.atServiceStart()) {
+            AppLogger.i(TAG, "Profil au READY seulement — rien au démarrage")
+            return
+        }
 
         // Automatisation température (précédence : après choix manuel, avant BT/défaut).
         tryTemperatureAutomation(onFallback = { resolveBtOrDefaultOnSchedule() })
@@ -1395,19 +1423,16 @@ class MG4ControlService : Service() {
 
     /**
      * Enregistre le listener Katman5 sur les changements d'état d'allumage.
-     * À chaque RUN (0x2), applique le profil par défaut.
+     * RUN (0x2) = contact mis, pas le vrai READY : [profileTriggers] décide de ce qui s'applique.
      */
     private fun registerIgnitionListener() {
         val vcListener: (Int) -> Unit = { state ->
+            profileTriggers.onIgnition(state)
             when (state) {
                 MG4Hardware.CarIgnitionItem.RUN -> {
-                    AppLogger.i(TAG, "Katman5 IGNITION_RUN → application du profil")
+                    AppLogger.i(TAG, "Katman5 IGNITION_RUN")
                     // Le combiné se rallume avec le contact : le module a pu s'y détacher.
                     ClusterModuleOverlay.verifierEtRecoller("IGNITION_RUN")
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        applyDefaultProfileOnIgnition()
-                        tryClimateAutomation("IGNITION_RUN")
-                    }, 500L)
                 }
                 MG4Hardware.CarIgnitionItem.OFF -> {
                     com.mg4.control.profile.OnePedalGuard.stopWatch("contact coupé")
@@ -1421,7 +1446,10 @@ class MG4ControlService : Service() {
         }
         vehicleConditionListener = vcListener
         MG4Hardware.registerVehicleConditionListener(vcListener)
-        AppLogger.i(TAG, "Listener Katman5 enregistré")
+        AppLogger.i(TAG, "Listener Katman5 enregistré (profil : ${ProfileMoment.effective(this).key})")
+        // Toujours abonné : le choix est relu à chaque événement. La première lecture dit si la voiture
+        // est DÉJÀ en READY (elle roulait avant la fin du démarrage).
+        com.mg4.control.hardware.ReadyWatcher.add(profileReadyListener)
     }
 
     /**
@@ -1632,7 +1660,7 @@ class MG4ControlService : Service() {
     }
 
     /**
-     * Applique le profil approprié suite à un événement IGNITION_STATE=RUN.
+     * Applique le profil approprié, au contact ou au vrai READY selon [ProfileMoment].
      * Priorité : choix manuel récent (popup/app) → profil BT associé → profil par défaut.
      */
     private fun applyDefaultProfileOnIgnition() {
@@ -1647,7 +1675,7 @@ class MG4ControlService : Service() {
         // L'utilisateur a explicitement sélectionné un profil depuis le démarrage : on le respecte,
         // SAUF s'il a demandé à revenir au profil par défaut à chaque passage en READY
         // ([ReadyProfilePolicy]) : le choix est alors oublié et la chaîne ci-dessous décide.
-        val retourDefaut = ReadyProfilePolicy.isEnabled(this)
+        val retourDefaut = ReadyProfilePolicy.isEnabled(this) && ProfileMoment.effective(this).usesReady
         if (ReadyProfilePolicy.forgetsManual(ProfileApplier.lastManualProfileId, retourDefaut)) {
             AppLogger.i(TAG, "IGNITION → choix manuel oublié (option « revenir au profil par défaut »)")
             ProfileApplier.lastManualProfileId = null

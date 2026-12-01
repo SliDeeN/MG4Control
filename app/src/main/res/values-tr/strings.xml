@@ -295,6 +295,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Kabloyla bağlı telefonu yeniden algıla</string>
     <string name="settings_projection_kick_desc">Açılışta ve ekran uyandığında: telefon zaten kabloyla takılıysa MG4Control onu araca yeniden bildirir, böylece Android Auto veya CarPlay kabloyu yeniden takmadan başlar. Yansıtma zaten açıksa hiçbir şey yapılmaz.</string>
+    <string name="settings_profile_moment">Profilin otomatik uygulanması</string>
+    <string name="settings_profile_moment_both">Başlangıç ve READY</string>
+    <string name="settings_profile_moment_start">Başlangıç</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">Profil, MG4Control başladığında ve kontak açıldığında (araca göre READY’den hemen önce) yeniden uygulanır.</string>
+    <string name="settings_profile_moment_start_desc">Profil, MG4Control başladığında ve araç uyandığında uygulanır. READY konumuna geçiş artık hiçbir şeyi değiştirmez.</string>
+    <string name="settings_profile_moment_ready_desc">READY’den önce hiçbir şey yapılmaz: profil, araç her READY konumuna geçtiğinde uygulanır. MG4Control başladığında araç zaten READY ise, sürüşte bile, hemen uygulanır.</string>
+    <string name="settings_ready_default_off">Etkisiz: profil READY konumuna geçişte uygulanmaz.</string>
     <string name="settings_ready_default">Araç her READY konumuna geçtiğinde varsayılan profile dön</string>
     <string name="settings_ready_default_desc">Varsayılan olarak, elle seçilen profil araç kapatılana kadar geçerli kalır. Bu seçenekle, kısa bir duruştan sonra bile araç her READY konumuna geçtiğinde unutulur ve varsayılan profil yeniden uygulanır. Dış sıcaklığa veya bir Bluetooth telefona bağlı bir profil uygulanacaksa, açılışta olduğu gibi önceliğini korur.</string>
     <string name="notif_service_active">Hizmet çalışıyor</string>

@@ -295,6 +295,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Voltar a detetar o telemóvel ligado por cabo</string>
     <string name="settings_projection_kick_desc">No arranque e ao acordar o ecrã: se o telemóvel já estava ligado por cabo, o MG4Control volta a anunciá-lo ao carro para que o Android Auto ou o CarPlay arranque sem voltar a ligá-lo. Nada acontece se a projeção já estiver aberta.</string>
+    <string name="settings_profile_moment">Aplicação automática do perfil</string>
+    <string name="settings_profile_moment_both">Arranque e READY</string>
+    <string name="settings_profile_moment_start">Arranque</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">O perfil é aplicado no arranque do MG4Control e de novo ao ligar a ignição, pouco antes de READY conforme o carro.</string>
+    <string name="settings_profile_moment_start_desc">O perfil é aplicado no arranque do MG4Control e quando o carro desperta. A passagem a READY já não altera nada.</string>
+    <string name="settings_profile_moment_ready_desc">Nada antes de READY: o perfil é aplicado sempre que o carro passa a READY. Se já lá estiver quando o MG4Control arranca, mesmo em andamento, é aplicado de imediato.</string>
+    <string name="settings_ready_default_off">Sem efeito: o perfil não é aplicado na passagem a READY.</string>
     <string name="settings_ready_default">Voltar ao perfil padrão sempre que o carro passa a READY</string>
     <string name="settings_ready_default_desc">Por predefinição, um perfil escolhido à mão mantém-se até o carro ser desligado. Com esta opção, é esquecido sempre que o carro passa a READY, mesmo após uma paragem curta, e o perfil padrão volta a ser aplicado. Se um perfil ligado à temperatura exterior ou a um telemóvel Bluetooth tiver de ser aplicado, mantém a prioridade, como no arranque.</string>
     <string name="notif_service_active">Serviço ativo</string>

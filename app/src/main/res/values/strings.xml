@@ -297,6 +297,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Relancer la détection du téléphone branché</string>
     <string name="settings_projection_kick_desc">Au démarrage et au réveil de l’écran : si le téléphone était déjà branché par câble, MG4Control le signale de nouveau à la voiture pour qu’Android Auto ou CarPlay démarre sans rebrancher. Rien ne se passe si une projection est déjà ouverte.</string>
+    <string name="settings_profile_moment">Application automatique du profil</string>
+    <string name="settings_profile_moment_both">Démarrage et READY</string>
+    <string name="settings_profile_moment_start">Démarrage</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">Le profil s’applique au démarrage de MG4Control, puis de nouveau au contact, juste avant le READY selon la voiture.</string>
+    <string name="settings_profile_moment_start_desc">Le profil s’applique au démarrage de MG4Control et au réveil de la voiture. Le passage en READY ne change plus rien.</string>
+    <string name="settings_profile_moment_ready_desc">Rien avant le READY : le profil s’applique à chaque passage en READY. Si la voiture y est déjà quand MG4Control démarre, même en roulant, il s’applique aussitôt.</string>
+    <string name="settings_ready_default_off">Sans effet : le profil ne s’applique pas au passage en READY.</string>
     <string name="settings_ready_default">Revenir au profil par défaut à chaque passage en READY</string>
     <string name="settings_ready_default_desc">Par défaut, un profil choisi à la main reste en place jusqu\'à l\'extinction de la voiture. Avec cette option, il est oublié à chaque passage en READY, y compris après un arrêt court, et le profil par défaut est réappliqué. Si un profil lié à la température extérieure ou à un téléphone Bluetooth doit s\'appliquer, il garde la priorité, comme au démarrage.</string>
     <string name="notif_service_active">Service actif</string>

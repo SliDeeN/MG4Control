@@ -297,6 +297,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Oppdag telefon tilkoblet med kabel på nytt</string>
     <string name="settings_projection_kick_desc">Ved oppstart og når skjermen våkner: hvis telefonen allerede var tilkoblet med kabel, melder MG4Control den til bilen på nytt slik at Android Auto eller CarPlay starter uten å koble til igjen. Ingenting skjer hvis projeksjonen allerede er åpen.</string>
+    <string name="settings_profile_moment">Automatisk bruk av profil</string>
+    <string name="settings_profile_moment_both">Oppstart og READY</string>
+    <string name="settings_profile_moment_start">Oppstart</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">Profilen brukes når MG4Control starter, og på nytt når tenningen slås på, rett før READY avhengig av bilen.</string>
+    <string name="settings_profile_moment_start_desc">Profilen brukes når MG4Control starter og når bilen våkner. Overgangen til READY endrer ikke lenger noe.</string>
+    <string name="settings_profile_moment_ready_desc">Ingenting før READY: profilen brukes hver gang bilen går inn i READY. Er den allerede der når MG4Control starter, også under kjøring, brukes profilen med en gang.</string>
+    <string name="settings_ready_default_off">Ingen effekt: profilen brukes ikke når bilen går inn i READY.</string>
     <string name="settings_ready_default">Gå tilbake til standardprofilen hver gang bilen går inn i READY</string>
     <string name="settings_ready_default_desc">Som standard forblir en profil valgt for hånd på plass til bilen slås av. Med dette alternativet glemmes det hver gang bilen går inn i READY, også etter et kort stopp, og standardprofilen brukes igjen. Hvis en profil knyttet til utetemperatur eller til en Bluetooth-telefon skulle gjelde, beholder den prioritet, som ved oppstart.</string>
     <string name="notif_service_active">Tjenesten kjører</string>

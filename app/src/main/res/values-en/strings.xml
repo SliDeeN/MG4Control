@@ -295,6 +295,14 @@
     <string name="settings_projection_title">Android Auto · CarPlay</string>
     <string name="settings_projection_kick">Re-detect a phone plugged in by cable</string>
     <string name="settings_projection_kick_desc">At startup and when the screen wakes up: if the phone was already plugged in, MG4Control announces it to the car again so Android Auto or CarPlay starts without replugging. Nothing happens if projection is already running.</string>
+    <string name="settings_profile_moment">Automatic profile application</string>
+    <string name="settings_profile_moment_both">Start-up and READY</string>
+    <string name="settings_profile_moment_start">Start-up</string>
+    <string name="settings_profile_moment_ready">READY</string>
+    <string name="settings_profile_moment_both_desc">The profile applies when MG4Control starts, then again when the ignition comes on, just before READY depending on the car.</string>
+    <string name="settings_profile_moment_start_desc">The profile applies when MG4Control starts and when the car wakes up. Switching to READY no longer changes anything.</string>
+    <string name="settings_profile_moment_ready_desc">Nothing before READY: the profile applies each time the car enters READY. If it is already there when MG4Control starts, even while driving, the profile applies right away.</string>
+    <string name="settings_ready_default_off">No effect: the profile does not apply when the car enters READY.</string>
     <string name="settings_ready_default">Return to the default profile each time the car enters READY</string>
     <string name="settings_ready_default_desc">By default, a profile chosen by hand stays in place until the car is switched off. With this option, it is forgotten each time the car enters READY, including after a short stop, and the default profile is applied again. If a profile tied to the outside temperature or to a Bluetooth phone should apply, it keeps priority, as at start-up.</string>
     <string name="notif_service_active">Service running</string>
