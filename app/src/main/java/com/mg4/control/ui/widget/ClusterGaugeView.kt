@@ -585,7 +585,8 @@ class ClusterGaugeView(context: Context) : View(context) {
 
     // ── Module « Pneus » (variante A, 2026-11-20) ────────────────────────────
 
-    // Contraste relevé comme la fenêtre Pression des pneus (issue #279, 2026-11-26) : tons moyens et contour.
+    // Contraste relevé comme la fenêtre Pression des pneus (issue #279, 2026-11-26) : tons moyens et contour,
+    // sur la carrosserie et, depuis le 2026-12-02, sur les roues.
     private val pneuCorps = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x3A, 0x3E, 0x48) }
     private val pneuContour = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -627,6 +628,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             pneuRoue.color = couleurRoue(i)
             pneuRect.set(x, y, x + 30f, y + 72f)
             canvas.drawRoundRect(pneuRect, 10f, 10f, pneuRoue)
+            canvas.drawRoundRect(pneuRect, 10f, 10f, pneuContour)
         }
         pneuRect.set(32f, 14f, 168f, 386f)
         canvas.drawRoundRect(pneuRect, 58f, 58f, pneuCorps)
