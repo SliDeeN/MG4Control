@@ -32,9 +32,18 @@ import com.mg4.control.util.ClimateAutoScope
 import com.mg4.control.util.FirmwareInfo
 import com.mg4.control.util.GarageMode
 import com.saicmotor.common.CommandParcelable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -264,7 +273,8 @@ object MG4Hardware {
     @Volatile private var sVcm: Any? = null
     @Volatile private var sVcmListener: Any? = null
     @Volatile private var sVcmCallbackRegistered = false
-    @Volatile private var sLastVcmIgnitionState = -1   // filtre les faux RUN répétés
+    private data class IgnitionEvent(val state: Int, val elapsedMs: Long)
+    @Volatile private var lastVcmIgnition: IgnitionEvent? = null
     private val vehicleConditionCallbacks = java.util.concurrent.CopyOnWriteArrayList<(Int) -> Unit>()
 
     /** Listeners notifiés dès que Katman1 (CPM + HVAC) est opérationnel. */
@@ -294,6 +304,18 @@ object MG4Hardware {
         if (ready) action() else katman4ReadyListeners.add(action)
     }
 
+    internal suspend fun awaitKatman4Ready() {
+        val ready = CompletableDeferred<Unit>()
+        val notifyReady: () -> Unit = { ready.complete(Unit) }
+        katman4ReadyListeners.add(notifyReady)
+        try {
+            if (isKatman4Ready()) ready.complete(Unit)
+            ready.await()
+        } finally {
+            katman4ReadyListeners.remove(notifyReady)
+        }
+    }
+
     /** Enregistre un callback invoqué à chaque changement d'état d'allumage (CarIgnitionItem). */
     fun registerVehicleConditionListener(callback: (Int) -> Unit) {
         vehicleConditionCallbacks.add(callback)
@@ -317,7 +339,7 @@ object MG4Hardware {
             val direct = runCatching { vcm.javaClass.getMethod("getVehicleIgnition").invoke(vcm) as? Int }.getOrNull()
             if (direct != null && direct >= 0) return direct
         }
-        if (sLastVcmIgnitionState >= 0) return sLastVcmIgnitionState
+        lastVcmIgnition?.state?.takeIf { it >= 0 }?.let { return it }
         val v0 = getIntPropertyCPM(PROP_IGNITION_STATE, 0)
         if (v0 > 0) return v0
         val v1 = getIntPropertyCPM(PROP_IGNITION_STATE, AREA_GLOBAL)
@@ -1898,12 +1920,10 @@ object MG4Hardware {
             val depuis = android.os.SystemClock.elapsedRealtime() - (sLastHvacClick[propId] ?: 0L)
             if (depuis < SeatHeat.READBACK_MS) pauseHvac(SeatHeat.READBACK_MS - depuis)
             var crans = 0
-            val ok = SeatHeat.reach(
-                cible    = targetLevel,
-                lire     = { getIntPropertyHvac(propId, areaId) },
-                cran     = { crans++; clickHvac(propId, areaId) },
-                attendre = { pauseHvac(it) },
-            )
+            val lire = { getIntPropertyHvac(propId, areaId) }
+            val cran: () -> Unit = { crans++; clickHvac(propId, areaId) }
+            val ok = if (FirmwareInfo.seatHeatOnOff()) SeatHeat.reachOnOff(targetLevel > 0, lire, cran, ::pauseHvac)
+            else SeatHeat.reach(targetLevel, lire, cran, ::pauseHvac)
             if (!ok) AppLogger.w(TAG, "HVAC 0x${Integer.toHexString(propId)} : niveau $targetLevel non confirmé " +
                 "($crans cran(s) envoyé(s), lu=${getIntPropertyHvac(propId, areaId)})")
             else if (logEnabled) AppLogger.i(TAG, "HVAC 0x${Integer.toHexString(propId)} : niveau $targetLevel atteint " +
@@ -1916,8 +1936,14 @@ object MG4Hardware {
      * pour « niveau suivant » (pop-up HVAC, raccourci siège chauffant). Le niveau obtenu est
      * [SeatHeat.next] : éteint → 3 → 2 → 1 → éteint.
      */
-    private fun stepHvacLevel(propId: Int, areaId: Int): Boolean =
-        synchronized(hvacClickLock(propId)) { clickHvac(propId, areaId) }
+    private fun stepHvacLevel(propId: Int, areaId: Int): Boolean {
+        // Sans niveaux (SWI69), le « niveau suivant » est l'autre état.
+        if (FirmwareInfo.seatHeatOnOff()) {
+            val lu = getIntPropertyHvac(propId, areaId)
+            return lu >= 0 && setHvacLevelWithToggle(propId, areaId, if (lu > 0) 0 else SeatHeat.MAX_LEVEL)
+        }
+        return synchronized(hvacClickLock(propId)) { clickHvac(propId, areaId) }
+    }
 
     /** Dernier cran envoyé, par propriété : sert à les espacer et à savoir quand relire. */
     private val sLastHvacClick = java.util.concurrent.ConcurrentHashMap<Int, Long>()
@@ -2207,14 +2233,17 @@ object MG4Hardware {
 
     fun setOnePedal(enabled: Boolean): Boolean {
         if (logEnabled) AppLogger.i(TAG, "setOnePedal → ${if (enabled) "On" else "Off"}")
+        // MG4Control coupe One Pedal (autre niveau de régénération, raccourci, automatisation,
+        // réglage rapide…) : la vérification du profil ne doit pas le remettre (issue #277).
+        if (!enabled) com.mg4.control.profile.OnePedalGuard.disarm("One Pedal coupé par MG4Control")
         val intVal = if (enabled) 1 else 0
         val ok = setIntPropertyCPM(PROP_ONE_PEDAL, AREA_GLOBAL, intVal)
         if (!ok) binderTransact(sVehicleBinder, DESCRIPTOR_VEHICLE, TX_SET_ONE_PEDAL, intVal)
         return ok
     }
 
-    fun getSeatHeatLeft(): Int  = getIntPropertyHvac(PROP_SEAT_HEAT_L, AREA_HVAC).coerceAtLeast(0)
-    fun getSeatHeatRight(): Int = getIntPropertyHvac(PROP_SEAT_HEAT_R, AREA_HVAC).coerceAtLeast(0)
+    fun getSeatHeatLeft(): Int  = seatHeat(PROP_SEAT_HEAT_L).coerceAtLeast(0)
+    fun getSeatHeatRight(): Int = seatHeat(PROP_SEAT_HEAT_R).coerceAtLeast(0)
     fun isSteeringHeatOn(): Boolean = getIntPropertyHvac(PROP_STEERING_HEAT, AREA_HVAC) > 0
 
     /**
@@ -2227,11 +2256,13 @@ object MG4Hardware {
      * propriété est muette produirait un cycle bloqué à 1, et si le siège est réellement à 3
      * l'utilisateur appuie pour monter et voit la valeur descendre.
      */
-    fun getSeatHeatLeftOrNull(): Int? =
-        getIntPropertyHvac(PROP_SEAT_HEAT_L, AREA_HVAC).takeIf { it >= 0 }
+    fun getSeatHeatLeftOrNull(): Int? = seatHeat(PROP_SEAT_HEAT_L).takeIf { it >= 0 }
 
-    fun getSeatHeatRightOrNull(): Int? =
-        getIntPropertyHvac(PROP_SEAT_HEAT_R, AREA_HVAC).takeIf { it >= 0 }
+    fun getSeatHeatRightOrNull(): Int? = seatHeat(PROP_SEAT_HEAT_R).takeIf { it >= 0 }
+
+    /** Niveau à montrer : sur un siège sans niveaux (SWI69), allumé vaut le maximum. */
+    private fun seatHeat(propId: Int): Int =
+        SeatHeat.shown(getIntPropertyHvac(propId, AREA_HVAC), FirmwareInfo.seatHeatOnOff())
 
     fun getSteeringHeatOrNull(): Boolean? =
         getIntPropertyHvac(PROP_STEERING_HEAT, AREA_HVAC).takeIf { it >= 0 }?.let { it > 0 }
@@ -2352,6 +2383,11 @@ object MG4Hardware {
             AppLogger.w(TAG, "  SWI132 overspeed: tous les paths ont échoué")
             return false
         }
+        // SWI133 : l'écran Réglages d'origine écrit cette alerte en « Recovery » (valeur mémorisée et
+        // renvoyée par la voiture) ; une écriture simple laissait la valeur mémorisée à ON, que la
+        // voiture remettait ensuite (2026-11-21 : survitesse relue ON après le profil).
+        if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133)
+            return setIntPropertyVpmRecovery(PROP_OVERSPEED_ALARM, if (on) 1 else 0)
         return setIntPropertyVpm(PROP_OVERSPEED_ALARM, if (on) 1 else 0)
     }
 
@@ -2382,6 +2418,9 @@ object MG4Hardware {
             AppLogger.w(TAG, "  SWI132 speedLimit: tous les paths ont échoué")
             return false
         }
+        // SWI133 : même écriture « Recovery » que l'écran d'origine (voir setOverspeedAlarm).
+        if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133)
+            return setIntPropertyVpmRecovery(PROP_SPEED_LIMIT_TONE, if (on) 1 else 0)
         return setIntPropertyVpm(PROP_SPEED_LIMIT_TONE, if (on) 1 else 0)
     }
 
@@ -2737,129 +2776,140 @@ object MG4Hardware {
         }
     }
 
-    /**
-     * Active/désactive l'ESC.
-     *
-     * ⚠️ L'écriture n'est PAS un « set » ordinaire : dans l'UI d'origine, l'interrupteur ET son
-     * dialogue de confirmation écrivent tous deux la valeur **1**. C'est la signature d'une
-     * bascule qui ignore son argument, comme les commandes clim SAIC (voir hvacCycleTo).
-     *
-     * On lit donc l'état courant et on n'écrit QUE s'il diffère de la cible. Le helper reste juste
-     * dans les deux hypothèses : si c'était en réalité un « set » où 1=ON, écrire 1 pour passer de
-     * OFF à ON donne le même résultat. [runSafetyDiag] tranche la question.
-     *
-     * Refuse plutôt que de deviner quand l'état courant est illisible : sur une bascule, partir
-     * d'un état supposé fait l'inverse de ce qui est demandé une fois sur deux.
-     */
-    /** Nombre de lectures concordantes exigées avant d'agir sur l'ESC. */
     private const val ESC_LECTURES = 3
-    /** Intervalle entre deux lectures, en ms. */
     private const val ESC_INTERVALLE_MS = 300L
-    /** Délai laissé au calculateur pour appliquer la bascule avant de constater l'effet. */
     private const val ESC_STABILISATION_MS = 600L
+    private const val ESC_SWI133_REVEIL_MS = 5_000L
+    private const val ESC_SWI133_INTERVALLE_MS = 500L
+    // Première relecture à 600 ms, puis sept autres jusqu'à 4,1 s.
+    private const val ESC_SWI133_RELECTURES = 8
+    private val escMutex = Mutex()
 
     /**
-     * État de l'ESC confirmé par [ESC_LECTURES] lectures concordantes, ou `null` si on ne peut
-     * pas conclure.
+     * ESC d'un profil, sur tous les firmwares depuis le 2026-11-25 (issue #277, SWI68 : ESC coupé au
+     * démarrage à chaud — même cause que SWI133, corrigé le 2026-11-18). L'écriture est une bascule :
+     * lue trop tôt, au réveil des calculateurs, la voiture peut annoncer un état transitoire et la
+     * bascule couperait l'ESC. On attend donc le cycle RUN courant plus [ESC_SWI133_REVEIL_MS].
+     * Un changement de contact invalide même une demande déjà en attente.
      *
-     * Deux raisons de renoncer, et la seconde est la plus importante :
-     *  • une lecture illisible — on ne devine pas ;
-     *  • des lectures **divergentes**, qui signifient que la voiture est en train d'agir sur
-     *    l'ESC à cet instant précis. C'est exactement le moment où il ne faut surtout pas
-     *    écrire : l'écriture est une bascule, elle s'ajouterait à celle du véhicule et
-     *    produirait l'inverse du résultat voulu.
+     * [debutMs] : départ de l'application du profil (temps monotone), repli si ce firmware n'a
+     * signalé aucun passage en RUN — l'allumage doit alors être relu en RUN.
      */
-    private fun lireEscStable(): Boolean? {
+    internal suspend fun setProfileEsc(on: Boolean, debutMs: Long): Boolean {
+        if (!hasDrowsinessAndEsc()) return false
+        val reveil = lastVcmIgnition?.takeIf { it.state == CarIgnitionItem.RUN }
+        val depuis = when {
+            reveil != null -> reveil.elapsedMs
+            lastVcmIgnition == null && getCurrentIgnitionState() == CarIgnitionItem.RUN -> {
+                AppLogger.i(SAFE_TAG, "ESC profil : aucun passage en RUN signalé par ce firmware, repli sur le départ du profil")
+                debutMs
+            }
+            else -> {
+                AppLogger.i(SAFE_TAG, "ESC profil : attente d'un passage en RUN, aucune bascule")
+                return false
+            }
+        }
+        val attente = ESC_SWI133_REVEIL_MS - (SystemClock.elapsedRealtime() - depuis)
+        if (attente > 0) {
+            AppLogger.i(SAFE_TAG, "ESC profil : ${attente} ms restantes avant la première lecture")
+            delay(attente)
+        }
+        return setEscConfirmed(on, profil = true, contexteValide = {
+            lastVcmIgnition === reveil && !GarageMode.isOn(appContext()) &&
+                getCurrentIgnitionState() == CarIgnitionItem.RUN
+        }, avantBascule = {
+            // Le conducteur peut déjà avoir quitté sa place de stationnement durant l'attente.
+            // Vitesse illisible : le levier en P suffit.
+            val vitesse = getVehicleSpeedKmh()
+            val arret = vitesse == 0f || (vitesse == null && isVehicleInPark() == true)
+            if (!arret) AppLogger.w(SAFE_TAG, "ESC profil : arrêt non confirmé (vitesse=$vitesse)")
+            arret
+        })
+    }
+
+    /** Renvoie une valeur uniquement si chaque lecture concorde, y compris la dernière. */
+    internal fun escConfirme(lectures: List<Boolean?>): Boolean? {
+        val premier = lectures.firstOrNull() ?: return null
+        return premier.takeIf { lectures.all { lu -> lu == premier } }
+    }
+
+    /** Exige trois lectures concordantes pour décider si l'unique bascule est nécessaire. */
+    /**
+     * [profil] : lectures espacées de 500 ms et relecture longue (≈ 4 s) — le chemin des profils sur
+     * tous les firmwares, et toutes les commandes sur SWI133, comme avant.
+     */
+    private suspend fun setEscConfirmed(
+        on: Boolean,
+        contexteValide: () -> Boolean,
+        avantBascule: () -> Boolean = { true },
+        profil: Boolean = false,
+    ): Boolean = escMutex.withLock {
+        val swi133 = profil || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133
+        val intervalle = if (swi133) ESC_SWI133_INTERVALLE_MS else ESC_INTERVALLE_MS
         val lectures = ArrayList<Boolean?>(ESC_LECTURES)
         repeat(ESC_LECTURES) { i ->
-            if (i > 0) try { Thread.sleep(ESC_INTERVALLE_MS) } catch (_: InterruptedException) {}
+            if (i > 0) delay(intervalle)
+            if (!contexteValide()) {
+                AppLogger.w(SAFE_TAG, "ESC : contexte véhicule changé pendant les lectures")
+                return@withLock false
+            }
             lectures.add(isEscOn())
         }
-        if (lectures.any { it == null }) {
-            AppLogger.w(SAFE_TAG, "ESC : lecture illisible ($lectures) — aucune action")
-            return null
+        val stable = escConfirme(lectures)
+        if (stable == null) {
+            AppLogger.w(SAFE_TAG, "ESC : lectures illisibles ou divergentes ($lectures)")
+            return@withLock false
         }
-        val distinctes = lectures.distinct()
-        if (distinctes.size > 1) {
-            AppLogger.w(SAFE_TAG, "ESC : lectures DIVERGENTES ($lectures) — la voiture agit " +
-                "en ce moment, on renonce plutôt que de s'ajouter à sa bascule")
-            return null
+        if (stable == on) {
+            AppLogger.i(SAFE_TAG, "ESC déjà ${if (on) "ON" else "OFF"} (confirmé $ESC_LECTURES fois)")
+            return@withLock true
         }
-        return distinctes.first()
+        if (!avantBascule() || !contexteValide()) return@withLock false
+        currentCoroutineContext().ensureActive()
+        AppLogger.i(SAFE_TAG, "ESC → ${if (on) "ON" else "OFF"} : état confirmé=$stable, bascule demandée")
+        if (!writeEscRaw(1)) return@withLock false
+
+        // Une commande déjà envoyée continue côté voiture. Garder le verrou ESC jusqu'à la
+        // relecture évite qu'une nouvelle demande interprète son état transitoire.
+        withContext(NonCancellable) {
+            val confirmations = ArrayList<Boolean?>()
+            val nombre = if (swi133) ESC_SWI133_RELECTURES else 1
+            repeat(nombre) { i ->
+                delay(if (i == 0) ESC_STABILISATION_MS else intervalle)
+                if (!contexteValide()) {
+                    AppLogger.w(SAFE_TAG, "ESC : contexte véhicule changé avant la confirmation")
+                    return@withContext false
+                }
+                confirmations.add(isEscOn())
+            }
+            val obtenu = escConfirme(confirmations.takeLast(2))
+            if (obtenu != on) {
+                AppLogger.w(SAFE_TAG, "ESC : cible=$on, relectures=$confirmations — aucune nouvelle bascule")
+            } else {
+                AppLogger.i(SAFE_TAG, "ESC conforme après écriture : $on (relectures=$confirmations)")
+            }
+            obtenu == on
+        }
     }
 
     /**
-     * Active ou désactive l'ESC.
-     *
-     * ⚠️ L'écriture est un CYCLE, pas une consigne : vérifié sur cinq chemins de l'UI d'origine,
-     * deux firmwares et deux API différentes — la valeur écrite est **toujours 1**, pour allumer
-     * comme pour éteindre. Il n'existe aucune voie à valeur absolue. C'est donc la lecture
-     * préalable, et elle seule, qui détermine le sens de l'action.
-     *
-     * D'où le protocole : on n'agit QUE si [ESC_LECTURES] lectures concordantes diffèrent de la
-     * cible. Toute incertitude — lecture illisible ou instable — vaut abstention. Le véhicule
-     * remet l'ESC sur ON à chaque démarrage ; ne rien faire est donc toujours sans danger,
-     * contrairement à une écriture au mauvais moment.
-     *
-     * ⚠️ BLOQUE environ une seconde : à n'appeler QUE hors du thread principal.
+     * Commande ESC hors profil. La lecture et la confirmation bloquent le thread appelant.
+     * La valeur écrite est une bascule, identique pour les deux cibles.
      */
     fun setEsc(on: Boolean): Boolean {
         if (!hasDrowsinessAndEsc()) return false
-        // Garde explicite : whenKatman4Ready republie ses écouteurs sur le Looper principal,
-        // donc un appelant distrait arriverait ici sur le thread UI et gèlerait l'écran.
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            AppLogger.w(SAFE_TAG, "setEsc refusé — appelé sur le thread UI alors qu'il attend " +
-                "~1 s. L'appelant doit basculer sur un contexte IO.")
+            AppLogger.w(SAFE_TAG, "setEsc refusé sur le thread UI")
             return false
         }
 
-        // ⚠️ GARDE D'ALLUMAGE — cause d'un ESC désactivé au démarrage, reproduite le 2026-08-26.
-        //
-        // Scénario : on monte dans la voiture alors que l'infodivertissement tourne déjà mais que
-        // le tableau de bord est encore éteint. Le service démarre et applique le profil, donc
-        // AVANT que le véhicule ne soit réveillé. À cet instant la propriété ESC ne reflète pas
-        // l'état réel — et comme l'écriture est une BASCULE pilotée par cette lecture, viser
-        // « ON » à partir d'un « OFF » erroné INVERSE un ESC qui était actif. Il est alors
-        // réellement désactivé, en silence.
-        //
-        // Le second passage (IGNITION_RUN, puis passage en D) relisait correctement et le
-        // remettait sur ON : d'où l'impression d'un réglage qui « revient tout seul ».
-        //
-        // On refuse donc d'agir sur un état d'allumage CONNU comme non-RUN. Un état illisible
-        // n'est pas un refus : sur un firmware où la propriété ne répond pas, bloquer priverait
-        // l'utilisateur du réglage sans rien protéger.
-        //
-        // Aucune fonction perdue : le véhicule remet l'ESC sur ON à chaque démarrage, et le
-        // profil est ré-appliqué 500 ms après IGNITION_RUN — un profil qui veut l'ESC sur OFF
-        // sera donc bien honoré, simplement un peu plus tard.
-        val allumage = getCurrentIgnitionState()
-        if (allumage == CarIgnitionItem.OFF || allumage == CarIgnitionItem.ACCESSORY ||
-            allumage == CarIgnitionItem.CRANK) {
-            AppLogger.w(SAFE_TAG, "ESC : véhicule pas en RUN (allumage=$allumage) — aucune " +
-                "action. Basculer maintenant partirait d'une lecture non fiable.")
-            return false
+        return runBlocking {
+            setEscConfirmed(on, contexteValide = {
+                val allumage = getCurrentIgnitionState()
+                allumage != CarIgnitionItem.OFF && allumage != CarIgnitionItem.ACCESSORY &&
+                    allumage != CarIgnitionItem.CRANK
+            })
         }
-
-        val stable = lireEscStable() ?: return false
-        if (stable == on) {
-            AppLogger.i(SAFE_TAG, "ESC déjà ${if (on) "ON" else "OFF"} (confirmé " +
-                "$ESC_LECTURES fois) — aucune écriture")
-            return true
-        }
-
-        AppLogger.i(SAFE_TAG, "ESC → ${if (on) "ON" else "OFF"} : état confirmé=$stable, " +
-            "bascule via ${nEscSet()} (écriture de 1)")
-        val ok = writeEscRaw(1)
-
-        try { Thread.sleep(ESC_STABILISATION_MS) } catch (_: InterruptedException) {}
-        val obtenu = isEscOn()
-        if (obtenu != on) {
-            AppLogger.w(SAFE_TAG, "⚠️ ESC : cible=${if (on) "ON" else "OFF"} mais état relu=" +
-                "${obtenu ?: "illisible"} — AUCUNE réécriture (elle ferait osciller)")
-        } else {
-            AppLogger.i(SAFE_TAG, "ESC conforme après écriture : ${if (on) "ON" else "OFF"}")
-        }
-        return ok && obtenu == on
     }
 
     // ── Sonde somnolence / sensibilité / ESC (bouton Diagnostic) ──────────────
@@ -3906,8 +3956,8 @@ object MG4Hardware {
         // (changement de rapport D/N/R, etc.) alors que la voiture est déjà en RUN.
         // Au journal aussi, seulement au changement : en roulant, l'événement arrive toutes les
         // 100 ms (plus de 200 lignes identiques sur les 30 dernières secondes d'un trajet, SWI133).
-        if (state == sLastVcmIgnitionState) return
-        sLastVcmIgnitionState = state
+        if (state == lastVcmIgnition?.state) return
+        lastVcmIgnition = IgnitionEvent(state, SystemClock.elapsedRealtime())
         AppLogger.i(TAG, "  Katman5 event: ignition=$state (${carIgnitionName(state)})")
         val toNotify = vehicleConditionCallbacks.toList()
         if (toNotify.isEmpty()) return
@@ -3952,12 +4002,18 @@ object MG4Hardware {
         val katman5Path = if (FirmwareInfo.isNewGenVsm() || gen == FirmwareInfo.Gen.SWI132)
             "ICarGeneralService" else "VehicleConditionMgr"
         sb.appendLine("Katman5 prêt : ${if (sVcmCallbackRegistered) "✓ ($katman5Path)" else "✗ ($katman5Path)"}")
-        sb.appendLine("Katman5 ign  : ${carIgnitionName(sLastVcmIgnitionState)} ($sLastVcmIgnitionState)")
+        val ignition = lastVcmIgnition?.state ?: -1
+        sb.appendLine("Katman5 ign  : ${carIgnitionName(ignition)} ($ignition)")
         sb.appendLine()
 
         // Sonde énergie : TOUS les relevés gardés, pas seulement le dernier — c'est leur
         // comparaison (avant et après un trajet, pendant et après une charge) qui répond.
         EnergyProbe.reports.forEach {
+            sb.appendLine(it)
+            sb.appendLine()
+        }
+        // Sonde pneus : tous les relevés gardés (Diagnostic et fenêtre Pneus), froids et chauds.
+        TyreProbe.reports.forEach {
             sb.appendLine(it)
             sb.appendLine()
         }
@@ -4255,6 +4311,48 @@ object MG4Hardware {
 
     private const val VOL_TAG = "MG4_VOL"
 
+    // ── Volume de navigation (canal Navigation des sons, 2026-11-24) ───────────
+    // Lu dans les firmwares. Ancien SDK (SWI133) : SmartSound VOL_TYPE_NAVIGATION = 4, que le
+    // service (ISmartSoundBinder.setVolume) traduit en usage 12 = USAGE_ASSISTANCE_NAVIGATION_GUIDANCE,
+    // celui du son. A9 (SWI69) : CarAdapterAudioManager.getGroupIdFromType REFUSE le type 4
+    // (« volume type is illegal ») ; le curseur de navigation des Réglages (« guidage vocal »,
+    // SoundSingleModel.onVolumeChanged) est le type 2, traduit en usage 11.
+    private const val VOL_TYPE_NAV_OLD_SDK = 4
+    private const val VOL_TYPE_NAV_A9      = 2
+
+    /** Max du volume de navigation ; -1 si indisponible (firmware sans voie SAIC). */
+    fun getNavVolumeMax(): Int {
+        val v = when {
+            isOldSdkSound() -> smartSoundGetInt("getMaxVolume", VOL_TYPE_NAV_OLD_SDK)
+            isA9Sound()     -> audioGetArg(AUDIO_GET_MAX_VOL, VOL_TYPE_NAV_A9)
+            else            -> -1
+        }
+        AppLogger.i(VOL_TAG, "getNavVolumeMax = $v [oldSdk=${isOldSdkSound()} a9=${isA9Sound()}]")
+        return v
+    }
+
+    /** Volume de navigation courant ; -1 si indisponible. */
+    fun getNavVolume(): Int {
+        val v = when {
+            isOldSdkSound() -> smartSoundGetInt("getVolume", VOL_TYPE_NAV_OLD_SDK)
+            isA9Sound()     -> audioGetArg(AUDIO_GET_VOLUME, VOL_TYPE_NAV_A9)
+            else            -> -1
+        }
+        AppLogger.i(VOL_TAG, "getNavVolume = $v")
+        return v
+    }
+
+    /** Fixe le volume de navigation. */
+    fun setNavVolume(level: Int): Boolean {
+        val ok = when {
+            isOldSdkSound() -> smartSoundSetVolume(level, VOL_TYPE_NAV_OLD_SDK)
+            isA9Sound()     -> audioSet3(AUDIO_SET_VOLUME, VOL_TYPE_NAV_A9, level, 0)
+            else            -> false
+        }
+        AppLogger.i(VOL_TAG, "setNavVolume($level) = $ok")
+        return ok
+    }
+
     /**
      * Voies du volume média, dans l'ordre : SAIC (ancien SDK ou A9), puis le CarAudioManager
      * d'Android Automotive, puis AudioManager — ces deux replis viennent du fork sensoyg (firmware
@@ -4382,12 +4480,12 @@ object MG4Hardware {
         return try { m.javaClass.getMethod(method, Int::class.javaPrimitiveType).invoke(m, arg) as? Int ?: -1 }
         catch (_: Exception) { -1 }
     }
-    private fun smartSoundSetVolume(level: Int): Boolean {
+    private fun smartSoundSetVolume(level: Int, type: Int = VOL_TYPE_MEDIA): Boolean {
         val m = sSmartSound ?: return false
         return try {
             m.javaClass.getMethod("setVolume", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-                .invoke(m, VOL_TYPE_MEDIA, level, 0); true
-        } catch (e: Exception) { AppLogger.w(TAG, "setMediaVolume oldSdk exc: ${e.message}"); false }
+                .invoke(m, type, level, 0); true
+        } catch (e: Exception) { AppLogger.w(TAG, "setVolume($type) oldSdk exc: ${e.message}"); false }
     }
 
     // A9 : ICarAudioService via binder. getVolume(usage)/getMaxVolume(usage) = 1 arg ; setVolume(usage,val,flags) = 3 args.
@@ -6667,6 +6765,7 @@ object MG4Hardware {
      */
     fun setClimateAc(on: Boolean): Boolean = synchronized(sAcLock) {
         com.mg4.control.automation.AcKeepOff.noteEcriture()
+        if (on) com.mg4.control.automation.AcKeepOff.acDemande()
         if (isClimateA9())
             a9CycleTo("ac", "getACStatus", if (on) 1 else 0, 2, "switchACStatus")
         else

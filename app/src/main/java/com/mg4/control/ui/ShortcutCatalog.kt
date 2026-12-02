@@ -99,6 +99,8 @@ object ShortcutCatalog {
             // vitres sans capteur suivent la calibration de l'onglet Automatisation.
             add(Item(ctx.getString(R.string.shortcuts_action_windows_open),    ShortcutAction.WINDOWS_OPEN_ALL))
             add(Item(ctx.getString(R.string.shortcuts_action_windows_close),   ShortcutAction.WINDOWS_CLOSE_ALL))
+            add(Item(ctx.getString(R.string.shortcuts_action_windows_pulse_open),  ShortcutAction.WINDOWS_PULSE_OPEN))
+            add(Item(ctx.getString(R.string.shortcuts_action_windows_pulse_close), ShortcutAction.WINDOWS_PULSE_CLOSE))
             add(Item(ctx.getString(R.string.shortcuts_action_apply_profile),   ShortcutAction.APPLY_PROFILE))
             add(Item(ctx.getString(R.string.shortcuts_action_profile_picker), ShortcutAction.PROFILE_PICKER))
             add(Item(ctx.getString(R.string.shortcuts_action_profile_cycle),  ShortcutAction.PROFILE_CYCLE))
@@ -107,6 +109,15 @@ object ShortcutCatalog {
             add(Item(ctx.getString(R.string.shortcuts_action_audio_cycle),    ShortcutAction.AUDIO_SOURCE_CYCLE))
             // Pop-up de charge : toujours proposé (2026-10-17) ; option coupée, il dit où l'activer.
             add(Item(ctx.getString(R.string.shortcuts_action_charge_popup),  ShortcutAction.CHARGE_POPUP))
+            // Pression des pneus : mêmes propriétés sur tous les firmwares extraits ; sans valeur,
+            // le pop-up le dit pneu par pneu.
+            add(Item(ctx.getString(R.string.shortcuts_action_tyre_popup),    ShortcutAction.TYRE_POPUP))
+            // Modules de l'écran conducteur : là où le combiné montre nos modules ; pas sur les boutons du
+            // volant ([ShortcutAction.onWheel]).
+            if (com.mg4.control.util.ClusterModuleSettings.isSupported()) {
+                add(Item(ctx.getString(R.string.shortcuts_action_cluster_next), ShortcutAction.CLUSTER_NEXT_MODULE))
+                add(Item(ctx.getString(R.string.shortcuts_action_cluster_prev), ShortcutAction.CLUSTER_PREV_MODULE))
+            }
             // Réglages rapides (issue #197) : ses tuiles sont filtrées par firmware.
             if (isKnown) add(Item(ctx.getString(R.string.shortcuts_action_quick_settings), ShortcutAction.QUICK_SETTINGS))
             // Pré-climatisation (issue #130) : verrouillage, clim et extinction existent sur tout
@@ -115,6 +126,8 @@ object ShortcutCatalog {
             // Android Auto / CarPlay : le service AllGo est sur les six firmwares ; vérifié quand même,
             // un raccourci qui ne trouverait personne ne dirait que « aucun téléphone ».
             if (allgoPresent(ctx)) add(Item(ctx.getString(R.string.shortcuts_action_projection), ShortcutAction.PROJECTION))
+            // Track mode (issue #202) : seulement là où l'appli d'entretien SAIC le contient (SWI133, SWI68…).
+            if (com.mg4.control.util.TrackMode.available(ctx)) add(Item(ctx.getString(R.string.shortcuts_action_track_mode), ShortcutAction.TRACK_MODE))
             add(Item(ctx.getString(R.string.shortcuts_action_open_app),       ShortcutAction.OPEN_APP))
             add(Item(ctx.getString(R.string.shortcuts_action_open_custom_app),ShortcutAction.OPEN_CUSTOM_APP))
             add(Item(ctx.getString(R.string.shortcuts_action_android_settings), ShortcutAction.ANDROID_SETTINGS))

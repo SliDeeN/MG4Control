@@ -21,6 +21,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -45,6 +46,7 @@ import com.mg4.control.hardware.EnergyProbe
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.hardware.VehicleDistanceUnit
 import com.mg4.control.hardware.VehicleWriteGate
+import com.mg4.control.profile.ProfileMoment
 import com.mg4.control.profile.ReadyProfilePolicy
 import com.mg4.control.update.ApkCleanup
 import com.mg4.control.update.UpdateChecker
@@ -61,6 +63,7 @@ import com.mg4.control.util.LocaleHelper
 import com.mg4.control.util.FullScreen
 import com.mg4.control.util.FloatingButtonSettings
 import com.mg4.control.service.ProjectionHvacZone
+import com.mg4.control.service.SaicHvacPanel
 import com.mg4.control.util.PopupDelay
 import com.mg4.control.util.ChargePopupSettings
 import com.mg4.control.util.ClusterModuleSettings
@@ -70,6 +73,8 @@ import com.mg4.control.model.ClusterConfigs
 import com.mg4.control.model.DrivingProfile
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.model.ClusterModule
+import com.mg4.control.model.ClusterModuleDefs
+import com.mg4.control.model.ClusterModuleDef
 import com.mg4.control.model.ClusterTab
 import com.mg4.control.model.ClusterGaugeStyle
 import com.mg4.control.model.ConsumptionUnit
@@ -86,6 +91,10 @@ class SettingsFragment : Fragment() {
 
     /** « Enregistrer… » du diagnostic : la fenêtre ouverte, et le sélecteur de dossier qui lui répond. */
     private var exportDialog: ExportDialog? = null
+    /** Import de la sauvegarde des réglages (issue #269) : la fenêtre ouverte, et le sélecteur de fichier. */
+    private var importDialog: ImportDialog? = null
+    private val choisirFichier = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { doc -> importDialog?.surFichier(doc) }
     private val choisirDossier = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { arbre ->
         exportDialog?.surDossier(arbre)
@@ -100,6 +109,8 @@ class SettingsFragment : Fragment() {
 
     /** Aperçu du combiné (carte Écran conducteur) : animé seulement quand l'écran est au premier plan. */
     private var apercuCombine: ClusterSettingsPreview? = null
+    /** dp → px, pour les listes et cartes de l'écran conducteur posées par le code. */
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     /** Panneau « Avancé » de la carte Écran conducteur : replié à l'ouverture des Réglages. */
     private var avanceOuvert = false
     /** Profils réglés par la carte Écran conducteur (« Réglage de : »), par identifiant. */
@@ -108,6 +119,8 @@ class SettingsFragment : Fragment() {
     private var combineDeplie = false
     /** Refait la rangée de profils et repeint la carte, au retour sur l'écran. */
     private var majCarteCombine: (() -> Unit)? = null
+    /** Liste des applications de l'API Profils (#288), refaite au retour sur l'écran. */
+    private var listeApiProfils: LinearLayout? = null
 
     companion object {
         private const val STATE_CATEGORY = "settings_category"
@@ -290,6 +303,31 @@ class SettingsFragment : Fragment() {
             } ?: getString(R.string.cluster_distance_auto)
         }
         peindreDistance()
+        // Unité de pression des pneus (2026-11-21) : sa propre carte, à côté de l'unité de distance —
+        // dans les réglages communs de l'écran conducteur, elle restait cachée sans le module.
+        val tyreBtns = listOf(
+            com.mg4.control.model.TyrePressure.PressureUnit.BAR to view.findViewById<MaterialButton>(R.id.btn_tyre_unit_bar),
+            com.mg4.control.model.TyrePressure.PressureUnit.PSI to view.findViewById(R.id.btn_tyre_unit_psi),
+            com.mg4.control.model.TyrePressure.PressureUnit.KPA to view.findViewById(R.id.btn_tyre_unit_kpa),
+        )
+        fun peindrePression() {
+            val ctx = context ?: return
+            val choix = com.mg4.control.util.TyreUnitSetting.unit(ctx)
+            tyreBtns.forEach { (u, btn) ->
+                val active = u == choix
+                btn.backgroundTintList = ColorStateList.valueOf(if (active) accentDim else inactiveColor)
+                btn.setTextColor(if (active) textActive else textInactive)
+                btn.strokeColor = ColorStateList.valueOf(if (active) accentColor else ctx.getColor(R.color.dash_border))
+            }
+        }
+        peindrePression()
+        tyreBtns.forEach { (u, btn) ->
+            btn.setOnClickListener {
+                com.mg4.control.util.TyreUnitSetting.set(requireContext(), u)
+                AppLogger.i(ClusterModuleOverlay.TAG, "unité de pression → ${u.label}")
+                peindrePression()
+            }
+        }
         distBtns.forEach { (d, btn) ->
             btn.setOnClickListener {
                 DistanceSetting.set(requireContext(), d)
@@ -376,6 +414,8 @@ class SettingsFragment : Fragment() {
             }
         }
 
+        setupBubbleHideApps(view)
+
         // ── Pop-up de charge (2026-10-16) : activé par défaut. Le suivi démarre ou s'arrête aussitôt.
         view.findViewById<Switch>(R.id.switch_charge_popup).apply {
             isChecked = ChargePopupSettings.isEnabled(requireContext())
@@ -386,28 +426,19 @@ class SettingsFragment : Fragment() {
             }
         }
 
-        // ── Module sur le combiné : interrupteur et un module par onglet ──────
-        // Désactivé par défaut ; activer déplie le choix. Le service relit l'interrupteur aussitôt
-        // (ClusterModuleOverlay.refresh), et les modules à chaque relevé : rien à redémarrer.
-        // Réservé aux firmwares où le combiné montre l'écran central : SWI133, SWI68, SWI165.
-        //
-        // Par profil depuis le 2026-10-24 : tout ce que règle la carte appartient aux profils
-        // choisis dans « Réglage de : », un ou plusieurs à la fois. À l'ouverture, celui que suit le
-        // combiné. Profils sélectionnés en désaccord : aucun bouton allumé et l'étiquette le dit ;
-        // un choix les aligne tous. Sans aucun profil, la carte règle les réglages communs d'avant.
+        // ── Écran conducteur (refonte du 2026-11-20, prototype validé) ──────────
+        // Une bibliothèque de modules commune à tous les profils (« Mes modules ») ; pour les profils
+        // choisis dans « Réglage de : », l'interrupteur et une liste ordonnée de modules par onglet
+        // (le n° 1 s'affiche, le joystick droit passe au suivant ou au précédent). Puissance maxi,
+        // actualisation et animation sont communes (repliées). Plus d'aperçu sur la carte : il
+        // n'existe que dans la personnalisation d'un module. Réservé aux firmwares où le combiné
+        // montre l'écran central : SWI133, SWI68, SWI165.
         view.findViewById<View>(R.id.card_cluster_module).visibility =
             if (ClusterModuleSettings.isSupported()) View.VISIBLE else View.GONE
         val switchCluster = view.findViewById<Switch>(R.id.switch_cluster_module)
         val rowClusterChoice = view.findViewById<View>(R.id.row_cluster_choice)
         val rowClusterRefresh = view.findViewById<View>(R.id.row_cluster_refresh)
-        // Refonte A (2026-10-17) : aperçu animé à gauche, « Avancé » replié (actualisation, animation).
-        val apercu = ClusterSettingsPreview(view.findViewById(R.id.frame_cluster_preview),
-            view.findViewById(R.id.tv_cluster_preview_none))
-        apercuCombine = apercu
-        val ongletsApercu: List<Pair<ClusterTab, MaterialButton>> = listOf(
-            ClusterTab.NAVIGATION to view.findViewById(R.id.btn_cluster_preview_nav),
-            ClusterTab.MEDIA to view.findViewById(R.id.btn_cluster_preview_media),
-        )
+        apercuCombine = null
         val tvAvance = view.findViewById<TextView>(R.id.tv_cluster_advanced)
         val tvChevron = view.findViewById<TextView>(R.id.tv_cluster_advanced_chevron)
         val tvClusterRefresh = view.findViewById<TextView>(R.id.tv_cluster_refresh)
@@ -424,33 +455,14 @@ class SettingsFragment : Fragment() {
         val grilleProfils = view.findViewById<LinearLayout>(R.id.grid_cluster_profiles)
         val tvProfilsInfo = view.findViewById<TextView>(R.id.tv_cluster_profiles_info)
         val tvModuleMixte = view.findViewById<TextView>(R.id.tv_cluster_module_mixed)
+        val conteneurOnglets = view.findViewById<LinearLayout>(R.id.cluster_tabs)
+        val conteneurBiblio = view.findViewById<LinearLayout>(R.id.cluster_library)
+        val tvOngletsTitre = view.findViewById<TextView>(R.id.tv_cluster_tabs_title)
         val mixte = getString(R.string.settings_cluster_mixed)
-        val mixteCourt = getString(R.string.settings_cluster_mixed_short)
         val couleurMixte = requireContext().getColor(R.color.dash_warn)
         // Le nombre est écrit dans la langue de l'application (0,5 s / 0.5 s), jamais Locale.ROOT.
         val langue = requireContext().resources.configuration.locales[0]
         fun texteActualisation(ms: Int) = String.format(langue, "%.1f s", ms / 1000f)
-        // Pour chaque onglet : « Aucun » (null), Consommation, Puissance.
-        val clusterBtns: List<Triple<ClusterTab, ClusterModule?, MaterialButton>> = listOf(
-            Triple(ClusterTab.NAVIGATION, null, view.findViewById(R.id.btn_cluster_nav_none)),
-            Triple(ClusterTab.NAVIGATION, ClusterModule.CONSUMPTION, view.findViewById(R.id.btn_cluster_nav_consumption)),
-            Triple(ClusterTab.NAVIGATION, ClusterModule.POWER, view.findViewById(R.id.btn_cluster_nav_power)),
-            Triple(ClusterTab.MEDIA, null, view.findViewById(R.id.btn_cluster_media_none)),
-            Triple(ClusterTab.MEDIA, ClusterModule.CONSUMPTION, view.findViewById(R.id.btn_cluster_media_consumption)),
-            Triple(ClusterTab.MEDIA, ClusterModule.POWER, view.findViewById(R.id.btn_cluster_media_power)),
-        )
-        // Unité de la consommation : Wh/km ou kWh/100 km (2026-10-15).
-        val unitBtns: List<Pair<ConsumptionUnit, MaterialButton>> = listOf(
-            ConsumptionUnit.WH_PER_KM to view.findViewById(R.id.btn_cluster_unit_wh),
-            ConsumptionUnit.KWH_PER_100KM to view.findViewById(R.id.btn_cluster_unit_kwh),
-        )
-        // Style des modules (issue #153) : dynamique ou discret.
-        val styleBtns: List<Pair<ClusterGaugeStyle, MaterialButton>> = listOf(
-            ClusterGaugeStyle.DYNAMIC to view.findViewById(R.id.btn_cluster_style_dynamic),
-            ClusterGaugeStyle.DISCREET to view.findViewById(R.id.btn_cluster_style_discreet),
-        )
-        // La pastille et l'unité de la moyenne du trajet se règlent sur leur case, dans la
-        // personnalisation avancée (issue #229) : leurs lignes ont quitté la carte.
         // Puissance maxi de la jauge (issue #165) : Auto (`null`, apprise) ou une puissance choisie.
         val powerBtns: List<Pair<Int?, MaterialButton>> = listOf(
             null to view.findViewById(R.id.btn_cluster_power_auto),
@@ -460,13 +472,6 @@ class SettingsFragment : Fragment() {
             320 to view.findViewById(R.id.btn_cluster_power_320),
         )
         val tvPowerDesc = view.findViewById<TextView>(R.id.tv_cluster_power_desc)
-        // Étiquette de chaque ligne et son texte, pour y écrire « différent selon les profils ».
-        fun etiquette(id: Int, texte: Int) = view.findViewById<TextView>(id) to getString(texte)
-        val etiqNav = etiquette(R.id.tv_cluster_label_nav, R.string.settings_cluster_row_nav)
-        val etiqMedia = etiquette(R.id.tv_cluster_label_media, R.string.settings_cluster_row_media)
-        val etiqStyle = etiquette(R.id.tv_cluster_label_style, R.string.settings_cluster_row_style)
-        val etiqPower = etiquette(R.id.tv_cluster_label_power, R.string.settings_cluster_row_power)
-        val etiqGauge = etiquette(R.id.tv_cluster_label_gauge, R.string.settings_cluster_row_gauge)
 
         selectionCombine = emptySet()
         var profils: List<DrivingProfile> = emptyList()
@@ -489,24 +494,232 @@ class SettingsFragment : Fragment() {
                 AppLogger.i(ClusterModuleOverlay.TAG, "$quoi (${nomsChoisis()})")
             }
         }
-        /** Boutons d'une ligne : allumé celui de la valeur commune ; en désaccord, aucun, et l'étiquette le dit. */
-        fun <T> ligne(etiq: Pair<TextView, String>, valeurs: List<T>, boutons: List<Pair<T, MaterialButton>>) {
-            val v = valeurs.distinct()
-            boutons.forEach { (x, btn) -> peindre(btn, v.size == 1 && x == v[0]) }
-            val (tv, texte) = etiq
-            tv.text = if (v.size == 1) texte else SpannableString("$texte\n$mixte").apply {
-                setSpan(ForegroundColorSpan(couleurMixte), texte.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(RelativeSizeSpan(0.8f), texte.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        /** Réglages communs, pour l'aperçu de la personnalisation. */
+        fun commun(): ClusterConfig = ClusterConfig(
+            refreshMs = ClusterModuleSettings.refreshMs(requireContext()),
+            animationMs = ClusterModuleSettings.animationMs(requireContext()),
+            powerMax = ClusterModuleSettings.powerMaxChoice(requireContext()),
+        )
+        fun nomType(m: ClusterModule): String = getString(when (m) {
+            ClusterModule.CONSUMPTION -> R.string.settings_cluster_consumption
+            ClusterModule.POWER -> R.string.settings_cluster_power
+            ClusterModule.TYRES -> R.string.settings_cluster_tyres
+            ClusterModule.GRAPH -> R.string.settings_cluster_graph
+        })
+        fun nomOnglet(t: ClusterTab) = getString(if (t == ClusterTab.MEDIA) R.string.settings_cluster_row_media else R.string.settings_cluster_row_nav)
+        /** Où un module est utilisé : « Paul · Navigation 1 »… pour tous les profils (ou les réglages communs). */
+        fun utilisations(id: String): List<String> {
+            val ctx = requireContext()
+            val sources: List<Pair<String?, ClusterConfig>> = if (profils.isEmpty()) listOf(null to ClusterModuleSettings.legacy(ctx))
+                else profils.map { it.name to ClusterConfigs.of(it) }
+            return sources.flatMap { (nom, c) ->
+                listOf(ClusterTab.NAVIGATION, ClusterTab.MEDIA).mapNotNull { t ->
+                    val i = ClusterModuleDefs.ids(c, t).indexOf(id)
+                    if (i < 0) null else listOfNotNull(nom, "${nomOnglet(t)} ${i + 1}").joinToString(" · ")
+                }
             }
         }
-        fun texteAvance(valeurs: List<Int>): String =
-            valeurs.distinct().singleOrNull()?.let { texteActualisation(it) } ?: mixteCourt
-        fun updateClusterCard() {
+        lateinit var updateClusterCard: () -> Unit
+        fun ouvrirModule(def: ClusterModuleDef, nouveau: Boolean) {
+            val ctx = requireContext()
+            ClusterLayoutEditor(ctx, def, nouveau, utilisations(def.id).joinToString(" · "), null, commun(),
+                surEnregistre = { fini ->
+                    val biblio = ClusterModuleSettings.library(ctx)
+                    ClusterModuleSettings.saveLibrary(ctx,
+                        if (biblio.any { it.id == fini.id }) biblio.map { if (it.id == fini.id) fini else it } else biblio + fini)
+                    ClusterModuleOverlay.relire()
+                    if (isAdded) updateClusterCard()
+                },
+                surDupliquer = { source ->
+                    val copie = source.copy(id = java.util.UUID.randomUUID().toString().take(12),
+                        name = getString(R.string.cluster_module_copy, source.name).take(28))
+                    val biblio = ClusterModuleSettings.library(ctx)
+                    val i = biblio.indexOfFirst { it.id == source.id }
+                    ClusterModuleSettings.saveLibrary(ctx, biblio.toMutableList().apply { add(if (i < 0) size else i + 1, copie) })
+                    AppLogger.i(ClusterModuleOverlay.TAG, "module « ${source.name} » dupliqué")
+                    if (isAdded) { updateClusterCard(); ouvrirModule(copie, false) }
+                },
+                surSupprimer = {
+                    ClusterModuleSettings.saveLibrary(ctx, ClusterModuleSettings.library(ctx).filter { it.id != def.id })
+                    // Retiré des onglets de TOUS les profils (et des réglages communs).
+                    ClusterProfiles.update(ctx, profils.map { it.id }) { ClusterModuleDefs.without(it, def.id) }
+                    AppLogger.i(ClusterModuleOverlay.TAG, "module « ${def.name} » supprimé")
+                    ClusterModuleOverlay.relire()
+                    if (isAdded) updateClusterCard()
+                },
+            ).ouvrir()
+        }
+        /** Les deux onglets : la liste des profils choisis (celle du premier ; « différent selon les profils » sinon). */
+        fun construireOnglets(choisis: List<ClusterConfig>) {
+            val ctx = requireContext()
+            conteneurOnglets.removeAllViews()
+            val biblio = ClusterModuleSettings.library(ctx)
+            listOf(ClusterTab.NAVIGATION, ClusterTab.MEDIA).forEachIndexed { rang, t ->
+                val listes = choisis.map { ClusterModuleDefs.ids(it, t) }
+                val ids = listes.first().filter { id -> biblio.any { it.id == id } }
+                val colonne = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundResource(R.drawable.bg_dialog_tile)
+                    setPadding(dp(14), dp(10), dp(14), dp(12))
+                }
+                colonne.addView(TextView(ctx).apply {
+                    text = if (listes.distinct().size > 1) SpannableString("${nomOnglet(t)} — $mixte").apply {
+                        setSpan(ForegroundColorSpan(couleurMixte), nomOnglet(t).length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    } else nomOnglet(t)
+                    setTextColor(requireContext().getColor(R.color.text_primary))
+                    textSize = 20f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                val rangee = FlowRow(ctx)
+                fun ecrire(nouvelle: List<String>, quoi: String) {
+                    modifier("Écran conducteur, onglet ${t.name} : $quoi") { ClusterModuleDefs.withIds(it, t, nouvelle) }
+                    ClusterModuleOverlay.relire()
+                    updateClusterCard()
+                }
+                ids.forEachIndexed { i, id ->
+                    val m = biblio.first { it.id == id }
+                    val puce = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setBackgroundResource(R.drawable.bg_dialog_tile)
+                        setPadding(dp(6), dp(4), dp(2), dp(4))
+                    }
+                    puce.addView(TextView(ctx).apply {
+                        text = "${i + 1}"
+                        gravity = Gravity.CENTER
+                        setTextColor(requireContext().getColor(R.color.dash_on_accent))
+                        textSize = 15f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(accentColor)
+                        }
+                    }, LinearLayout.LayoutParams(dp(30), dp(30)))
+                    puce.addView(TextView(ctx).apply {
+                        text = m.name
+                        setTextColor(requireContext().getColor(R.color.text_primary))
+                        textSize = 18f
+                        setPadding(dp(10), 0, dp(4), 0)
+                    })
+                    fun petit(texte: String, desc: Int, action: () -> Unit) = TextView(ctx).apply {
+                        text = texte
+                        contentDescription = getString(desc)
+                        gravity = Gravity.CENTER
+                        setTextColor(requireContext().getColor(R.color.text_secondary))
+                        textSize = 20f
+                        minWidth = dp(44); minHeight = dp(44)
+                        isClickable = true
+                        setOnClickListener { action() }
+                    }
+                    if (i > 0) puce.addView(petit("‹", R.string.cluster_tab_move_up) { ecrire(ClusterModuleDefs.move(ids, i, -1), "« ${m.name} » avancé") })
+                    if (i < ids.size - 1) puce.addView(petit("›", R.string.cluster_tab_move_down) { ecrire(ClusterModuleDefs.move(ids, i, 1), "« ${m.name} » reculé") })
+                    puce.addView(petit("✕", R.string.cluster_tab_remove) { ecrire(ids.filterIndexed { j, _ -> j != i }, "« ${m.name} » retiré") })
+                    rangee.addView(puce)
+                }
+                rangee.addView(MaterialButton(ctx).apply {
+                    text = getString(R.string.cluster_tab_add)
+                    isAllCaps = false
+                    textSize = 18f
+                    setTextColor(accentColor)
+                    backgroundTintList = ColorStateList.valueOf(inactiveColor)
+                    strokeColor = ColorStateList.valueOf(requireContext().getColor(R.color.dash_border))
+                    strokeWidth = dp(1)
+                    cornerRadius = dp(14)
+                    insetTop = 0; insetBottom = 0
+                    setOnClickListener {
+                        val dispo = biblio.filter { it.id !in ids }
+                        if (dispo.isEmpty()) {
+                            android.widget.Toast.makeText(ctx, R.string.cluster_tab_pick_empty, android.widget.Toast.LENGTH_LONG).show()
+                            return@setOnClickListener
+                        }
+                        AppDialog.choisir(ctx, titre = getString(R.string.cluster_tab_pick_title),
+                            choix = dispo.map { AppDialog.Choix("${it.name} · ${nomType(ClusterModuleDefs.module(it))}") },
+                            annuler = getString(R.string.profile_cancel), choisi = -1) { r ->
+                            dispo.getOrNull(r)?.let { ecrire(ids + it.id, "« ${it.name} » ajouté") }
+                        }
+                    }
+                })
+                colonne.addView(rangee, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .also { it.topMargin = dp(8) })
+                colonne.addView(TextView(ctx).apply {
+                    text = getString(when {
+                        ids.size > 1 -> R.string.cluster_tab_note_many
+                        ids.size == 1 -> R.string.cluster_tab_note_one
+                        else -> R.string.cluster_tab_note_none
+                    })
+                    setTextColor(requireContext().getColor(R.color.dash_text_lo))
+                    textSize = 16f
+                    setPadding(0, dp(6), 0, 0)
+                })
+                conteneurOnglets.addView(colonne, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .also { if (rang > 0) it.marginStart = dp(12) })
+            }
+        }
+        /** « Mes modules » : une carte par module (nom, type, cases, utilisations) et « Nouveau module ». */
+        fun construireBiblio() {
+            val ctx = requireContext()
+            conteneurBiblio.removeAllViews()
+            val rangee = FlowRow(ctx, 12f)
+            ClusterModuleSettings.library(ctx).forEach { m ->
+                val type = ClusterModuleDefs.module(m)
+                val carte = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundResource(R.drawable.bg_dialog_tile)
+                    setPadding(dp(14), dp(10), dp(14), dp(12))
+                    minimumWidth = dp(260)
+                    isClickable = true
+                    setOnClickListener { ouvrirModule(m, false) }
+                }
+                carte.addView(TextView(ctx).apply {
+                    text = m.name
+                    setTextColor(requireContext().getColor(R.color.text_primary))
+                    textSize = 19f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    maxWidth = dp(320); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                val cases = ClusterModuleDefs.layout(m).slots.orEmpty().count { it != null }
+                carte.addView(TextView(ctx).apply {
+                    text = listOfNotNull(nomType(type),
+                        getString(if (ClusterGaugeStyle.fromKey(m.style) == ClusterGaugeStyle.DISCREET) R.string.settings_cluster_style_discreet
+                            else R.string.settings_cluster_style_dynamic).takeIf { type != ClusterModule.TYRES },
+                        getString(R.string.cluster_library_slots, cases)).joinToString(" · ")
+                    setTextColor(requireContext().getColor(R.color.text_secondary))
+                    textSize = 16f
+                })
+                val ou = utilisations(m.id)
+                carte.addView(TextView(ctx).apply {
+                    text = if (ou.isEmpty()) getString(R.string.cluster_library_unused) else ou.joinToString("\n")
+                    setTextColor(if (ou.isEmpty()) requireContext().getColor(R.color.dash_text_lo) else accentColor)
+                    textSize = 15f
+                    setPadding(0, dp(4), 0, 0)
+                })
+                rangee.addView(carte)
+            }
+            rangee.addView(MaterialButton(ctx).apply {
+                text = getString(R.string.cluster_library_new)
+                isAllCaps = false
+                textSize = 18f
+                setTextColor(accentColor)
+                backgroundTintList = ColorStateList.valueOf(inactiveColor)
+                strokeColor = ColorStateList.valueOf(requireContext().getColor(R.color.dash_border))
+                strokeWidth = dp(1)
+                cornerRadius = dp(16)
+                minHeight = dp(96); minimumHeight = dp(96)
+                insetTop = 0; insetBottom = 0
+                setOnClickListener {
+                    // Directement dans la personnalisation : le centre s'y choisit (retour du 2026-11-20).
+                    val n = ClusterModuleSettings.library(ctx).size + 1
+                    ouvrirModule(ClusterModuleDef(java.util.UUID.randomUUID().toString().take(12),
+                        getString(R.string.cluster_new_module_name, n)), true)
+                }
+            })
+            conteneurBiblio.addView(rangee, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        updateClusterCard = {
             val ctx = requireContext()
             // Le combiné suit tout de suite, sans attendre son relevé suivant.
             ClusterModuleOverlay.relire()
             val choisis = reglagesChoisis()
-            val premier = choisis.first()
             val etats = choisis.map { ClusterModuleSettings.isEnabled(it) }.distinct()
             // Déplié dès qu'un des profils sélectionnés a le module : il y a quelque chose à régler.
             val actif = true in etats
@@ -516,43 +729,29 @@ class SettingsFragment : Fragment() {
             majInterrupteur = false
             tvModuleMixte.visibility = if (etats.size > 1) View.VISIBLE else View.GONE
             rowClusterChoice.visibility = if (actif) View.VISIBLE else View.GONE
-            rowClusterRefresh.visibility = if (actif && avanceOuvert) View.VISIBLE else View.GONE
+            rowClusterRefresh.visibility = if (avanceOuvert) View.VISIBLE else View.GONE
 
             // « Réglage de : »
             puces.forEach { (id, btn) -> ProfileChips.peindre(btn, id in selectionCombine) }
             val noms = profils.filter { it.id in selectionCombine }
             tvProfilsInfo.text = if (noms.size == 1) getString(R.string.settings_cluster_profiles_one, noms[0].name)
                 else getString(R.string.settings_cluster_profiles_many, noms.size)
+            tvOngletsTitre.text = getString(R.string.cluster_tabs_title)
 
-            // L'aperçu montre le premier profil sélectionné.
-            apercu.reglages = premier
-            apercu.profilMontre = noms.firstOrNull()
-            if (actif && isResumed && pageInterfaceVisible()) apercu.demarrer() else if (!actif) apercu.arreter()
-            apercu.rafraichir()
+            if (actif) construireOnglets(choisis)
+            construireBiblio()
 
-            val refresh = choisis.map { ClusterModuleSettings.refreshMs(it) }
-            val animation = choisis.map { ClusterModuleSettings.animationMs(it) }
-            tvAvance.text = getString(R.string.settings_cluster_advanced, texteAvance(refresh), texteAvance(animation))
+            val refresh = ClusterModuleSettings.refreshMs(ctx)
+            val animation = ClusterModuleSettings.animationMs(ctx)
+            val puissance = ClusterModuleSettings.powerMaxChoice(ctx)
+            tvAvance.text = getString(R.string.cluster_common_summary, texteActualisation(refresh), texteActualisation(animation))
             tvChevron.text = if (avanceOuvert) "▴" else "▾"
-            // Les curseurs partent du premier profil ; leur valeur dit « variable » en désaccord.
-            sliderRefresh.value = ClusterModuleSettings.refreshToSlider(refresh.first())
-            tvClusterRefresh.text = texteAvance(refresh)
-            sliderAnimation.value = ClusterModuleSettings.animationToSlider(animation.first())
-            tvClusterAnimation.text = texteAvance(animation)
-
-            ligne(etiqNav, choisis.map { ClusterModuleSettings.moduleFor(it, ClusterTab.NAVIGATION) },
-                clusterBtns.filter { it.first == ClusterTab.NAVIGATION }.map { it.second to it.third })
-            ligne(etiqMedia, choisis.map { ClusterModuleSettings.moduleFor(it, ClusterTab.MEDIA) },
-                clusterBtns.filter { it.first == ClusterTab.MEDIA }.map { it.second to it.third })
-            // Distance : le réglage général (Réglages › Interface) depuis le 2026-11-10.
-            val distance = DistanceSetting.unit(requireContext())
-            // Les unités se lisent dans la distance choisie : « Wh/mi », « mi/kWh »…
-            unitBtns.forEach { (u, btn) -> btn.text = u.labelFor(distance) }
-            ligne(etiqGauge, choisis.map { ClusterModuleSettings.consumptionUnit(it) }, unitBtns)
-            ligne(etiqPower, choisis.map { ClusterModuleSettings.powerMaxChoice(it) }, powerBtns)
+            sliderRefresh.value = ClusterModuleSettings.refreshToSlider(refresh)
+            tvClusterRefresh.text = texteActualisation(refresh)
+            sliderAnimation.value = ClusterModuleSettings.animationToSlider(animation)
+            tvClusterAnimation.text = texteActualisation(animation)
+            powerBtns.forEach { (kw, btn) -> peindre(btn, kw == puissance) }
             tvPowerDesc.text = getString(R.string.settings_cluster_power_desc, ClusterModuleSettings.learnedPowerKw(ctx))
-            ligne(etiqStyle, choisis.map { ClusterModuleSettings.style(it) }, styleBtns)
-            ongletsApercu.forEach { (o, btn) -> peindre(btn, o == apercu.onglet) }
         }
         /** Rangées de cinq puces, refaites à chaque retour sur l'écran : un profil a pu changer. */
         fun construirePuces() {
@@ -587,12 +786,6 @@ class SettingsFragment : Fragment() {
         construirePuces()
         updateClusterCard()
 
-        ongletsApercu.forEach { (o, btn) ->
-            btn.setOnClickListener {
-                apercu.onglet = o
-                updateClusterCard()
-            }
-        }
         view.findViewById<View>(R.id.row_cluster_advanced_toggle).setOnClickListener {
             avanceOuvert = !avanceOuvert
             updateClusterCard()
@@ -603,47 +796,17 @@ class SettingsFragment : Fragment() {
             ClusterModuleOverlay.refresh(requireContext())
             updateClusterCard()
         }
-        clusterBtns.forEach { (onglet, module, btn) ->
-            btn.setOnClickListener {
-                modifier("Module du combiné, onglet ${onglet.name} → ${module?.key ?: "aucun"}") {
-                    ClusterModuleSettings.withModule(it, onglet, module)
-                }
-                // L'aperçu montre l'onglet qu'on vient de régler.
-                apercu.onglet = onglet
-                updateClusterCard()
-            }
-        }
         rafraichirCombine = { updateClusterCard() }
-        unitBtns.forEach { (u, btn) ->
-            btn.setOnClickListener {
-                modifier("Unité de consommation du combiné → ${u.label}") { it.copy(unit = u.key) }
-                updateClusterCard()
-            }
-        }
-        styleBtns.forEach { (st, btn) ->
-            btn.setOnClickListener {
-                modifier("Style des modules du combiné → ${st.key}") { it.copy(style = st.key) }
-                updateClusterCard()
-            }
-        }
-        // Personnalisation avancée (issue #229) : un popup, sur les réglages du premier profil
-        // sélectionné ; « Enregistrer » les écrit pour tous les profils sélectionnés.
-        view.findViewById<View>(R.id.btn_cluster_layout).setOnClickListener {
-            val depart = reglagesChoisis().first()
-            ClusterLayoutEditor(requireContext(), depart, apercu.profilMontre, tvProfilsInfo.text, apercu.onglet) { disposition, style ->
-                modifier("Écran conducteur, personnalisation avancée") { it.copy(layout = disposition, style = style) }
-                if (isAdded) updateClusterCard()
-            }.ouvrir()
-        }
         powerBtns.forEach { (kw, btn) ->
             btn.setOnClickListener {
-                modifier("Puissance maxi de la jauge → ${kw?.let { "$it kW" } ?: "Auto"}") { it.copy(powerMax = kw) }
+                ClusterModuleSettings.setPowerMax(requireContext(), kw)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Puissance maxi de la jauge → ${kw?.let { "$it kW" } ?: "Auto"} (commune)")
                 updateClusterCard()
             }
         }
         // Actualisation de la jauge, 0,1 à 1 s, et durée de l'animation, 0,2 à 2 s (issue #152) :
-        // relues à chaque relevé, rien à redémarrer. Le chiffre suit le doigt ; l'enregistrement,
-        // pour tous les profils sélectionnés, se fait au relâchement.
+        // communes depuis le 2026-11-20, relues à chaque relevé. Le chiffre suit le doigt ;
+        // l'enregistrement se fait au relâchement.
         sliderRefresh.addOnChangeListener { _, v, fromUser ->
             if (fromUser) tvClusterRefresh.text = texteActualisation(ClusterModuleSettings.refreshFromSlider(v))
         }
@@ -651,7 +814,8 @@ class SettingsFragment : Fragment() {
             override fun onStartTrackingTouch(slider: Slider) {}
             override fun onStopTrackingTouch(slider: Slider) {
                 val ms = ClusterModuleSettings.refreshFromSlider(slider.value)
-                modifier("Actualisation de la jauge → $ms ms") { it.copy(refreshMs = ms) }
+                ClusterModuleSettings.setRefreshMs(requireContext(), ms)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Actualisation de la jauge → $ms ms (commune)")
                 updateClusterCard()
             }
         })
@@ -662,7 +826,8 @@ class SettingsFragment : Fragment() {
             override fun onStartTrackingTouch(slider: Slider) {}
             override fun onStopTrackingTouch(slider: Slider) {
                 val ms = ClusterModuleSettings.animationFromSlider(slider.value)
-                modifier("Animation de la jauge → $ms ms") { it.copy(animationMs = ms) }
+                ClusterModuleSettings.setAnimationMs(requireContext(), ms)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Animation de la jauge → $ms ms (commune)")
                 updateClusterCard()
             }
         })
@@ -682,6 +847,8 @@ class SettingsFragment : Fragment() {
         // Le seul verrou de cette API : tant qu'il est off, le receiver et le provider refusent.
         // L'ACTIVATION passe par une confirmation explicite ; la désactivation est immédiate —
         // on ne met jamais d'obstacle devant un retour à l'état sûr.
+        listeApiProfils = view.findViewById(R.id.profile_api_list)
+        majApiProfils()
         val switchExternalApi = view.findViewById<Switch>(R.id.switch_external_api)
         switchExternalApi.isChecked = prefs.getBoolean(ExternalApi.KEY_ENABLED, false)
         // Drapeau plutôt que retrait/remise de l'écouteur : les remises à zéro programmatiques
@@ -717,6 +884,22 @@ class SettingsFragment : Fragment() {
         view.findViewById<Switch>(R.id.switch_keep_ac).apply {
             isChecked = com.mg4.control.automation.AcKeepOff.isOn(requireContext())
             setOnCheckedChangeListener { _, checked -> com.mg4.control.automation.AcKeepOff.setOn(requireContext(), checked) }
+        }
+        view.findViewById<View>(R.id.row_hide_hvac_startup).visibility =
+            if (SaicHvacPanel.supported()) View.VISIBLE else View.GONE
+        val remplacementHvac = view.findViewById<View>(R.id.row_replace_hvac_panel)
+        remplacementHvac.visibility =
+            if (SaicHvacPanel.supported() && SaicHvacPanel.isOn(requireContext())) View.VISIBLE else View.GONE
+        view.findViewById<Switch>(R.id.switch_hide_hvac_startup).apply {
+            isChecked = SaicHvacPanel.isOn(requireContext())
+            setOnCheckedChangeListener { _, checked ->
+                SaicHvacPanel.setOn(requireContext(), checked)
+                remplacementHvac.visibility = if (checked) View.VISIBLE else View.GONE
+            }
+        }
+        view.findViewById<Switch>(R.id.switch_replace_hvac_panel).apply {
+            isChecked = SaicHvacPanel.isPopupOn(requireContext())
+            setOnCheckedChangeListener { _, checked -> SaicHvacPanel.setPopupOn(requireContext(), checked) }
         }
 
         // ── Applis en plein écran (issue #248), désactivé par défaut ──
@@ -780,6 +963,38 @@ class SettingsFragment : Fragment() {
         switchRetour.isChecked = ReadyProfilePolicy.isEnabled(requireContext())
         switchRetour.setOnCheckedChangeListener { _, checked ->
             ReadyProfilePolicy.setEnabled(requireContext(), checked)
+        }
+
+        // Moment d'application du profil : relu par le service à chaque événement.
+        val momentBtns = mapOf(
+            ProfileMoment.BOTH  to view.findViewById<MaterialButton>(R.id.btn_profile_moment_both),
+            ProfileMoment.START to view.findViewById(R.id.btn_profile_moment_start),
+            ProfileMoment.READY to view.findViewById(R.id.btn_profile_moment_ready))
+        fun peindreMoment(m: ProfileMoment) {
+            momentBtns.forEach { (choix, btn) ->
+                val active = choix == m
+                btn.backgroundTintList = ColorStateList.valueOf(if (active) accentDim else inactiveColor)
+                btn.setTextColor(if (active) textActive else textInactive)
+                btn.strokeColor = ColorStateList.valueOf(
+                    if (active) accentColor else requireContext().getColor(R.color.dash_border))
+            }
+            view.findViewById<TextView>(R.id.text_profile_moment_desc).setText(when (m) {
+                ProfileMoment.BOTH  -> R.string.settings_profile_moment_both_desc
+                ProfileMoment.START -> R.string.settings_profile_moment_start_desc
+                ProfileMoment.READY -> R.string.settings_profile_moment_ready_desc
+            })
+            // Sans READY, « revenir au profil par défaut à chaque READY » ne fait plus rien.
+            switchRetour.isEnabled = m.usesReady
+            view.findViewById<View>(R.id.row_ready_default).alpha = if (m.usesReady) 1f else 0.45f
+            view.findViewById<TextView>(R.id.text_ready_default_desc).setText(
+                if (m.usesReady) R.string.settings_ready_default_desc else R.string.settings_ready_default_off)
+        }
+        val momentVisible = if (ProfileMoment.available()) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.row_profile_moment).visibility = momentVisible
+        view.findViewById<View>(R.id.sep_profile_moment).visibility = momentVisible
+        peindreMoment(ProfileMoment.effective(requireContext()))
+        momentBtns.forEach { (choix, btn) ->
+            btn.setOnClickListener { ProfileMoment.save(requireContext(), choix); peindreMoment(choix) }
         }
 
         // ── Sécurité conduite (verrou d'écriture par vitesse) ────────────────
@@ -881,12 +1096,6 @@ class SettingsFragment : Fragment() {
         // Bouton Diagnostic débloqué via 5 clics sur le logo (cf. MainActivity)
         btnDiagnostic.visibility = if (MainActivity.diagnosticUnlocked) View.VISIBLE else View.GONE
 
-        // État de charge : outil de relevé, débloqué avec le Diagnostic (même principe) — à la
-        // place de « Onglet du combiné » depuis le 2026-10-23.
-        val btnChargeState = view.findViewById<MaterialButton>(R.id.btn_charge_state)
-        btnChargeState.visibility = if (MainActivity.diagnosticUnlocked) View.VISIBLE else View.GONE
-        btnChargeState.setOnClickListener { ChargeStateDialog.afficher(requireContext()) }
-
         btnUpdate.setOnClickListener {
             btnUpdate.isEnabled = false
 
@@ -955,6 +1164,7 @@ class SettingsFragment : Fragment() {
         }
 
         // ── Bouton Infos ─────────────────────────────────────────────────────
+        brancherSauvegarde(view)
         view.findViewById<MaterialButton>(R.id.btn_infos).setOnClickListener {
             showInfosDialog()
         }
@@ -972,10 +1182,171 @@ class SettingsFragment : Fragment() {
         bindCategoryRail(view, savedInstanceState)
     }
 
+    // ── Sauvegarde des réglages (issue #269, 2026-11-23) ──────────────────────────
+
+    private fun brancherSauvegarde(view: View) {
+        majDernierExport(view)
+        view.findViewById<MaterialButton>(R.id.btn_backup_export).setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            val stats = ExportDialog.Case(getString(R.string.backup_include_stats), false)
+            exportDialog = ExportDialog(ctx,
+                titre = getString(R.string.backup_export_title),
+                sousTitre = getString(R.string.backup_export_subtitle),
+                bouton = getString(R.string.backup_export),
+                titreFait = getString(R.string.backup_export_done),
+                fichiers = {
+                    val date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+                    val texte = com.mg4.control.backup.SettingsBackup.export(ctx, stats.coche, BuildConfig.VERSION_NAME,
+                        com.mg4.control.util.FirmwareInfo.getGeneration().name, date)
+                    ctx.getSharedPreferences("mg4_settings", android.content.Context.MODE_PRIVATE).edit()
+                        .putLong(com.mg4.control.backup.SettingsBackup.KEY_LAST_EXPORT, System.currentTimeMillis()).apply()
+                    view.post { majDernierExport(view) }
+                    listOf(com.mg4.control.backup.SettingsBackup.FILE_NAME to texte)
+                },
+                parcourir = { choisirDossier.launch(null) },
+                case = stats,
+            ).also { it.ouvrir() }
+        }
+        view.findViewById<MaterialButton>(R.id.btn_backup_import).setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            importDialog = ImportDialog(ctx, com.mg4.control.backup.SettingsBackup.FILE_NAME,
+                parcourir = { choisirFichier.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+                titre = getString(R.string.backup_import_title_from),
+            ) { texte, ou -> confirmerImport(texte, ou) }.also { it.ouvrir() }
+        }
+    }
+
+    private fun majDernierExport(view: View) {
+        val ms = view.context.getSharedPreferences("mg4_settings", android.content.Context.MODE_PRIVATE)
+            .getLong(com.mg4.control.backup.SettingsBackup.KEY_LAST_EXPORT, 0L)
+        view.findViewById<TextView>(R.id.tv_backup_last)?.apply {
+            visibility = if (ms > 0L) View.VISIBLE else View.GONE
+            if (ms > 0L) text = getString(R.string.backup_last_export,
+                android.text.format.DateFormat.getDateFormat(context).format(java.util.Date(ms)) + " " +
+                    android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(ms)))
+        }
+    }
+
+    /** Le fichier lu : son contenu en clair, puis « Remplacer et redémarrer ». */
+    private fun confirmerImport(texte: String?, ou: String) {
+        val ctx = context ?: return
+        val r = com.mg4.control.backup.SettingsBackup.lire(texte)
+        if (r == null) {
+            AppDialog.confirmer(ctx, titre = getString(R.string.backup_import_title),
+                message = getString(if (texte == null) R.string.backup_import_not_found else R.string.backup_import_unreadable, ou),
+                ton = AppDialog.Ton.ALERTE, oui = getString(R.string.nav_close))
+            return
+        }
+        // Famille de firmware (2026-11-23) : refusé d'une famille à l'autre, signalé dans la même.
+        val actuel = com.mg4.control.util.FirmwareInfo.getGeneration().name
+        val compat = com.mg4.control.backup.SettingsBackup.compat(r.firmware.ifEmpty { null }, actuel)
+        if (compat == com.mg4.control.backup.SettingsBackup.Compat.OTHER_FAMILY) {
+            AppDialog.confirmer(ctx, titre = getString(R.string.backup_import_title),
+                message = getString(R.string.backup_import_other_family, r.firmware, actuel),
+                ton = AppDialog.Ton.ALERTE, oui = getString(R.string.nav_close))
+            return
+        }
+        val lignes = buildList {
+            add(getString(R.string.backup_import_from, r.date, r.app, r.firmware))
+            when (compat) {
+                com.mg4.control.backup.SettingsBackup.Compat.SAME_FAMILY -> add(getString(R.string.backup_import_same_family, r.firmware, actuel))
+                com.mg4.control.backup.SettingsBackup.Compat.UNKNOWN -> add(getString(R.string.backup_import_unknown_fw))
+                else -> Unit
+            }
+            add("• " + getString(R.string.backup_import_profiles, r.profils) + (r.defaut?.let { " — " + getString(R.string.backup_import_default, it) } ?: ""))
+            add("• " + getString(R.string.backup_import_rules, r.automatisations))
+            add("• " + getString(R.string.backup_import_custom, r.raccourcis))
+            add("• " + getString(R.string.backup_import_settings, r.reglages))
+            if (r.stats) add("• " + getString(R.string.backup_import_stats))
+            if (r.plusRecent) add(getString(R.string.backup_import_newer))
+            add("")
+            add(getString(R.string.backup_import_warning))
+        }
+        AppDialog.confirmer(ctx, titre = getString(R.string.backup_import_title), message = lignes.joinToString("\n"),
+            ton = AppDialog.Ton.ALERTE, oui = getString(R.string.backup_import_ok), non = getString(R.string.profile_cancel),
+            onOui = {
+                val app = ctx.applicationContext
+                Thread {
+                    val ok = texte != null && com.mg4.control.backup.SettingsBackup.import(app, texte, actuel)
+                    if (ok) com.mg4.control.backup.AppRestart.relancer(app)
+                    else view?.post {
+                        AppDialog.confirmer(ctx, titre = getString(R.string.backup_import_title),
+                            message = getString(R.string.backup_import_unreadable, ou), ton = AppDialog.Ton.ALERTE,
+                            oui = getString(R.string.nav_close))
+                    }
+                }.start()
+            })
+    }
+
     override fun onResume() {
         super.onResume()
+        majApiProfils()
         majCarteCombine?.invoke()
         if (combineDeplie && pageInterfaceVisible()) apercuCombine?.demarrer()
+    }
+
+    /**
+     * API Profils (issue #288) : une ligne par application qui a demandé l'accès — son nom, sa
+     * réponse (autorisée, refusée, signature modifiée) et « Retirer », qui oublie la réponse
+     * (l'application redemandera). Vide : une phrase le dit.
+     */
+    private fun majApiProfils() {
+        val liste = listeApiProfils ?: return
+        val ctx = liste.context
+        fun dp(v: Float) = com.mg4.control.service.OverlayKit.dp(ctx, v)
+        liste.removeAllViews()
+        val apps = com.mg4.control.api.ProfileApiAccess.entries(ctx)
+        if (apps.isEmpty()) {
+            liste.addView(TextView(ctx).apply {
+                text = getString(R.string.profile_api_empty)
+                setTextColor(ctx.getColor(R.color.dash_text_lo))
+                textSize = 16f
+            })
+            return
+        }
+        apps.forEach { e ->
+            val st = com.mg4.control.api.ProfileApiAccess.status(ctx, e.pkg)
+            val ligne = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6f), 0, dp(6f))
+            }
+            ligne.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(ctx).apply {
+                    text = com.mg4.control.api.ProfileApiAccess.label(ctx, e.pkg).takeIf { it != e.pkg } ?: e.label ?: e.pkg
+                    setTextColor(ctx.getColor(R.color.text_primary))
+                    textSize = 18f
+                })
+                addView(TextView(ctx).apply {
+                    text = getString(when (st) {
+                        com.mg4.control.api.ProfileApiAccess.Status.ALLOWED -> R.string.profile_api_allowed
+                        com.mg4.control.api.ProfileApiAccess.Status.CHANGED -> R.string.profile_api_changed
+                        else -> R.string.profile_api_denied
+                    }) + " · " + e.pkg
+                    setTextColor(ctx.getColor(when (st) {
+                        com.mg4.control.api.ProfileApiAccess.Status.ALLOWED -> R.color.dash_eco
+                        com.mg4.control.api.ProfileApiAccess.Status.CHANGED -> R.color.dash_warn
+                        else -> R.color.text_secondary
+                    }))
+                    textSize = 15f
+                })
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            ligne.addView(MaterialButton(ctx).apply {
+                text = getString(R.string.profile_api_remove)
+                isAllCaps = false
+                textSize = 17f
+                insetTop = 0; insetBottom = 0
+                cornerRadius = dp(14f)
+                strokeWidth = dp(1f)
+                ProfileChips.peindre(this, false)
+                setOnClickListener {
+                    com.mg4.control.api.ProfileApiAccess.remove(ctx, e.pkg)
+                    majApiProfils()
+                }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(52f)).also { it.marginStart = dp(12f) })
+            liste.addView(ligne)
+        }
     }
 
     /** L'aperçu de l'écran conducteur ne tourne que sur l'onglet Interface (2026-11-14). */
@@ -1064,6 +1435,44 @@ class SettingsFragment : Fragment() {
      * Applis en plein écran (issue #248) : interrupteur, résumé des applis choisies et leur mode,
      * bouton vers la fenêtre de choix. En pause tant qu'un MG4Dash qui ne fusionne pas est installé.
      */
+    /**
+     * Boutons flottants masqués dans des applications choisies (issue #261) : interrupteur, puis
+     * « Applications choisies » et Choisir (n), grisés quand l'option est coupée. Les bulles
+     * suivent aussitôt (FloatingButtonsOverlay.refresh).
+     */
+    private fun setupBubbleHideApps(view: View) {
+        val ctx = requireContext()
+        val resume = view.findViewById<TextView>(R.id.tv_bubble_hide_apps_summary)
+        val bouton = view.findViewById<MaterialButton>(R.id.btn_bubble_hide_apps_choose)
+        val rangee = view.findViewById<View>(R.id.row_bubble_hide_apps)
+        fun maj() {
+            val choisies = FloatingButtonSettings.hideApps(ctx)
+            val noms = BubbleHideAppsDialog.candidates(ctx).filter { it.first in choisies }.map { it.second }
+            resume.text = noms.joinToString(", ").ifEmpty { getString(R.string.immersive_apps_none) }
+            bouton.text = getString(R.string.immersive_choose, noms.size)
+            val on = FloatingButtonSettings.isHideInAppsOn(ctx)
+            rangee.alpha = if (on) 1f else 0.4f
+            bouton.isEnabled = on
+        }
+        maj()
+        view.findViewById<Switch>(R.id.switch_bubble_hide_apps).apply {
+            isChecked = FloatingButtonSettings.isHideInAppsOn(ctx)
+            setOnCheckedChangeListener { _, checked ->
+                FloatingButtonSettings.setHideInAppsOn(ctx, checked)
+                AppLogger.i("MG4_SETTINGS", "Boutons flottants masqués dans des applications ${if (checked) "activé" else "désactivé"}")
+                com.mg4.control.service.FloatingButtonsOverlay.refresh(ctx)
+                maj()
+            }
+        }
+        bouton.setOnClickListener {
+            BubbleHideAppsDialog.show(ctx) {
+                AppLogger.i("MG4_SETTINGS", "Boutons flottants masqués dans : ${FloatingButtonSettings.hideApps(ctx).sorted().joinToString()}")
+                com.mg4.control.service.FloatingButtonsOverlay.refresh(ctx)
+                if (isAdded) maj()
+            }
+        }
+    }
+
     private fun setupImmersive(view: View) {
         val ctx = requireContext()
         val resume = view.findViewById<TextView>(R.id.tv_immersive_summary)
@@ -1086,44 +1495,26 @@ class SettingsFragment : Fragment() {
             bouton.text = getString(R.string.immersive_choose, choix.size)
         }
         maj()
-        // Le côté de la barre de la voiture suit le volant ; illisible, elle est à gauche.
-        val droite = NavSide.detected(ctx) == com.mg4.control.hardware.DriverSide.Side.RIGHT
-        val astuce = view.findViewById<TextView>(R.id.tv_immersive_tip).apply {
-            setText(if (droite) R.string.immersive_reminder_right else R.string.immersive_reminder_left)
-        }
-        fun majAstuce(on: Boolean) { astuce.visibility = if (on) View.VISIBLE else View.GONE }
         val inter = view.findViewById<Switch>(R.id.switch_immersive)
         inter.isChecked = com.mg4.control.service.ImmersiveApps.isOn(ctx)
-        majAstuce(inter.isChecked)
-        // À chaque activation : avertissement (conflits possibles) et astuce du glissement. Refus
-        // ou fenêtre fermée : l'interrupteur revient sur OFF sans rien écrire.
+        // À chaque activation : avertissement (conflits possibles). Refus ou fenêtre fermée :
+        // l'interrupteur revient sur OFF sans rien écrire. L'astuce du glissement depuis le bord
+        // est retirée (2026-11-20) : SAIC verrouille ce glissement, il ne fait rien.
         var silence = false
         inter.setOnCheckedChangeListener { _, checked ->
             if (silence) return@setOnCheckedChangeListener
             if (!checked) {
                 com.mg4.control.service.ImmersiveApps.setOn(ctx, false)
-                majAstuce(false)
                 return@setOnCheckedChangeListener
             }
-            val label = getString(R.string.immersive_tip_label)
-            val texte = android.text.SpannableStringBuilder(getString(R.string.immersive_confirm_msg))
-                .append("\n\n")
-            val debut = texte.length
-            texte.append(label)
-            texte.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), debut, texte.length,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            texte.append(" — ").append(getString(if (droite) R.string.immersive_tip_right else R.string.immersive_tip_left))
             AppDialog.confirmer(
                 ctx,
                 titre = getString(R.string.immersive_title),
-                message = texte,
+                message = getString(R.string.immersive_confirm_msg),
                 ton = AppDialog.Ton.ALERTE,
                 oui = getString(R.string.immersive_confirm_ok),
                 non = getString(R.string.profile_cancel),
-                onOui = {
-                    com.mg4.control.service.ImmersiveApps.setOn(ctx, true)
-                    if (isAdded) majAstuce(true)
-                },
+                onOui = { com.mg4.control.service.ImmersiveApps.setOn(ctx, true) },
                 onNon = {
                     if (isAdded) { silence = true; inter.isChecked = false; silence = false }
                 },
@@ -1208,6 +1599,8 @@ class SettingsFragment : Fragment() {
         // (Standard LFP sans, Confort NMC avec — même firmware SWI69).
         com.mg4.control.hardware.BatteryTypeConfig.journaliser()
         com.mg4.control.hardware.DriverSide.journaliser()
+        // Sièges et volant chauffants déclarés par la voiture : décident de leur affichage.
+        com.mg4.control.hardware.HeatEquipmentReader.journaliser()
         // Énergie par tranche de 1 % apprise pendant les charges vues (issue #156).
         com.mg4.control.service.ChargeMonitor.journaliserApprentissage(ctx)
 
@@ -1301,6 +1694,8 @@ class SettingsFragment : Fragment() {
             // autre manipulation. Sur le fil IO : une trentaine de propriétés, plusieurs voies
             // chacune, ça ne passe pas sur le fil principal.
             EnergyProbe.run("diagnostic")
+            // Sonde pneus (2026-11-20) : un relevé par ouverture, pneus froids puis après un trajet.
+            com.mg4.control.hardware.TyreProbe.run("diagnostic")
             // Sonde lumière/position : un relevé instantané, à prendre en plein jour, au crépuscule
             // et dans un parking couvert. Ceux pris automatiquement au READY sont déjà gardés.
             com.mg4.control.hardware.LightProbe.run("diagnostic")

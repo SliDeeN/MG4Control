@@ -1,7 +1,7 @@
 # Site MG4Control (GitHub Pages)
 
 Site statique de présentation de [MG4Control](https://github.com/SliDeeN/MG4Control), en français et
-en anglais, construit autour d'une maquette interactive de l'application (écran 1280 × 480) et d'un
+en anglais, construit autour d'une maquette interactive de l'application (écran 1920 × 720) et d'un
 « véhicule virtuel ». La maquette reste collée en haut de l'écran ; cliquer une fonctionnalité dans la
 liste l'amène au bon écran et surligne l'élément concerné.
 
@@ -122,16 +122,16 @@ langue mène à un dossier et non à sa page.
 
 ## Version documentée
 
-Le site et le simulateur décrivent la **2.7.0** (code de la branche `beta` au 12/11/2026 : nouveau look
-— menu principal en colonne, sous-onglets en pastilles, palette DiAuto —, Boutons physiques, Réglages rapides, cycle
-des modes, Mes automatisations — une tuile par option, puis son mode —, statistiques par profil, graphique par trajet, export CSV,
-écran conducteur V2 avec ses cases d'information, bulles d'information et apparence par bulle, unité de distance générale,
-norvégien). Ils sont prévus pour être publiés en
-même temps que la release 2.7.0 : le bouton « Télécharger la dernière version » pointe vers
+Le site et le simulateur décrivent la **2.7.1** (code de la branche `beta` au 20/11/2026 : écran conducteur à
+modules — bibliothèque commune, listes par onglet, raccourci « Module suivant », modules Pneus et Graphique —,
+pop-up Pression des pneus et informations des pneus, courant de charge AC, marche / arrêt de la charge et verrou de la
+prise, Track mode, bulles masquées par application, chronomètre depuis READY, clignotant dans les automatisations,
+fenêtre clim d'origine remplacée). Ils sont prévus pour être publiés en
+même temps que la release 2.7.1 : le bouton « Télécharger la dernière version » pointe vers
 `releases/latest`, et publier plus tôt annoncerait des fonctions que la version stable n'a pas.
 
-Les nouveautés portent le badge `<span class="badge-new">` (« Nouveau · 2.7.0 ») et leur carte la
-classe `is-new` (l'aperçu d'une nouveauté aussi, pour rester visible avec le filtre) ; le filtre « ★ 2.7.0 », le lien « Nouveautés » de l'en-tête et l'encadré de
+Les nouveautés portent le badge `<span class="badge-new">` (« Nouveau · 2.7.1 ») et leur carte la
+classe `is-new` (l'aperçu d'une nouveauté aussi, pour rester visible avec le filtre) ; le filtre « ★ 2.7.1 », le lien « Nouveautés » de l'en-tête et l'encadré de
 l'accueil s'appuient dessus. À la version suivante, retirer ces badges et ces classes (cartes et
 tableau de compatibilité), réécrire l'encadré des nouveautés et changer la pastille `vX.Y.Z` de
 l'accueil, la puce « ★ » et les deux liens « Nouveautés X.Y.Z » de l'en-tête.
@@ -171,6 +171,15 @@ Les règles par firmware sont regroupées dans la fonction `caps()` de `sim.js`,
 actions de raccourci dans `availableActions()`. Ce sont les deux endroits à relire lorsqu'une
 fonctionnalité change.
 
+Les sélecteurs de « Mes automatisations » reprennent les signaux, réglages et modes exposés par
+`CustomRuleEditFragment`. Les variables, lieux, sons USB et comptes ABRP se configurent avec des
+données de démonstration dans le navigateur. Les actions Android et l'envoi ABRP sont simulés.
+
+Le cadre du simulateur est de 1920 × 720. Les onglets principaux utilisent les cotes Android sur ce
+cadre, ainsi que les éditeurs de profils et de règles, les fenêtres de Statistiques et la
+personnalisation de l'écran conducteur. Les superpositions qui utilisent le repère de 1280 × 480
+sont agrandies proportionnellement.
+
 Les pop-ups et les fenêtres reprennent les mises en page de l'application, avec leurs dimensions :
 
 - `overlayHtml()` et `bannerHtml()` : ce qui se pose par-dessus l'écran de la voiture (sélecteur de
@@ -178,7 +187,7 @@ Les pop-ups et les fenêtres reprennent les mises en page de l'application, avec
   1108 × 392 dp occupe dans la maquette la même part d'écran que sur la voiture ;
 - `dialogHtml()` : les fenêtres de l'application, d'après `res/layout/dialog_*.xml`. Elles sont
   dessinées à leurs dimensions puis réduites d'un bloc par la classe `.mw` (`zoom` dans `sim.css`),
-  la plus large faisant 1320 dp pour un écran de maquette de 1280 ;
+  la plus large faisant 1320 dp pour les 1280 unités de leur repère ;
 - le bloc `MW` : les pictogrammes, dont les tracés sont recopiés des drawables de l'application
   (`ic_hvac_*`, `ic_overlay_*`, `ic_dialog_*`, `ic_heat_level_*`). Un pictogramme qui change dans
   l'application est à recopier ici.

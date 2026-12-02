@@ -139,4 +139,46 @@ class SeatHeatTest {
         assertFalse(voiture.atteindre(1))
         assertEquals("crans envoyés", 1, voiture.crans.size)
     }
+
+    // ── Sièges sans niveaux : allumé ou éteint (SWI69, 2026-11-30) ───────────
+
+    @Test
+    fun `sans niveaux, tout siege allume se montre au maximum`() {
+        for (n in 1..3) assertEquals(3, SeatHeat.shown(n, onOff = true))
+        assertEquals(0, SeatHeat.shown(0, onOff = true))
+        assertEquals("illisible", -1, SeatHeat.shown(-1, onOff = true))
+        for (n in -1..3) assertEquals("avec niveaux", n, SeatHeat.shown(n, onOff = false))
+    }
+
+    @Test
+    fun `allumer coute un cran, eteindre en coute autant que le niveau`() {
+        assertEquals(1, SeatHeat.onOffSteps(0, on = true))
+        for (n in 1..3) assertEquals(0, SeatHeat.onOffSteps(n, on = true))
+        for (n in 0..3) assertEquals(n, SeatHeat.onOffSteps(n, on = false))
+        assertNull("illisible", SeatHeat.onOffSteps(-1, on = true))
+    }
+
+    @Test
+    fun `allumer puis eteindre, sur un siege a un seul niveau comme sur un siege a trois`() {
+        for (max in listOf(1, 3)) {
+            var niveau = 0
+            var crans = 0
+            fun aller(on: Boolean) =
+                SeatHeat.reachOnOff(on, { niveau }, { crans++; niveau = if (niveau == 0) max else niveau - 1 }, {})
+            assertTrue("$max", aller(true))
+            assertTrue(niveau > 0)
+            assertEquals(1, crans)
+            assertTrue("déjà allumé", aller(true))
+            assertEquals("aucun cran de plus", 1, crans)
+            assertTrue("$max", aller(false))
+            assertEquals(0, niveau)
+        }
+    }
+
+    @Test
+    fun `sans niveaux non plus, rien ne part si le niveau est illisible`() {
+        var crans = 0
+        assertFalse(SeatHeat.reachOnOff(true, { -1 }, { crans++ }, {}))
+        assertEquals(0, crans)
+    }
 }

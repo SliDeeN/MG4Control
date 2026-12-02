@@ -441,6 +441,15 @@ class DashboardFragment : Fragment() {
         // AEB déplacé sur page 1 pour tous les firmwares
         view.findViewById<View>(R.id.aeb_group).visibility           = View.GONE
         view.findViewById<View>(R.id.climate_card).visibility        = if (hasClimate) View.VISIBLE else View.GONE
+        // Seulement ce que la voiture a, et sans niveaux si ses sièges n'en ont pas.
+        view.findViewById<View>(R.id.climate_cell_steering).visibility = if (FirmwareInfo.hasSteeringHeat()) View.VISIBLE else View.GONE
+        for (id in intArrayOf(R.id.climate_cell_seat_left, R.id.climate_cell_seat_right))
+            view.findViewById<View>(id).visibility = if (FirmwareInfo.hasSeatHeat()) View.VISIBLE else View.GONE
+        if (FirmwareInfo.seatHeatOnOff()) {
+            for (id in intArrayOf(R.id.btn_seat_left_1, R.id.btn_seat_left_2, R.id.btn_seat_right_1, R.id.btn_seat_right_2))
+                view.findViewById<View>(id).visibility = View.GONE
+            for (id in intArrayOf(R.id.btn_seat_left_3, R.id.btn_seat_right_3)) view.findViewById<Button>(id).setText(R.string.climate_on)
+        }
         // TSR + Économie d'énergie — tous firmwares connus
         view.findViewById<View>(R.id.section_tsr).visibility    = if (isKnown) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.btn_energy_saving).visibility = if (isKnown) View.VISIBLE else View.GONE
@@ -875,7 +884,8 @@ class DashboardFragment : Fragment() {
             val steeringOn = MG4Hardware.isSteeringHeatOn()
             val leftLevel  = MG4Hardware.getSeatHeatLeft()
             val rightLevel = MG4Hardware.getSeatHeatRight()
-            val ready = MG4Hardware.getIntPropertyHvac(MG4Hardware.PROP_SEAT_HEAT_L, 0x75) >= 0
+            val ready = (if (FirmwareInfo.hasSeatHeat()) MG4Hardware.getSeatHeatLeftOrNull()
+                else MG4Hardware.getSteeringHeatOrNull()) != null
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
                 if (ready) {

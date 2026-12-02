@@ -21,7 +21,10 @@ object BubbleInfo {
     /** Relecture : toutes les secondes pour ce qui bouge vite, toutes les [SLOW_EVERY] secondes sinon. */
     const val TICK_MS = 1_000L
     const val SLOW_EVERY = 5
-    private val RAPIDES = setOf(TIME, RuleSignal.SPEED.name)
+    // Temps depuis READY : un chronomètre (2026-11-20), ses secondes doivent défiler. Lu sur
+    // l'horloge interne, sans binder : rien ne coûte à le relire chaque seconde.
+    // Compteurs de trajet (2026-11-22) : lus en mémoire ([com.mg4.control.service.TripMeter]).
+    private val RAPIDES = setOf(TIME, RuleSignal.SPEED.name, RuleSignal.DRIVE_MINUTES.name) + ClusterInfo.TRIP_KEYS
 
     /** Ce qu'affiche une valeur illisible : jamais un chiffre inventé. */
     const val UNKNOWN = "—"
@@ -36,12 +39,15 @@ object BubbleInfo {
     private val EXCLUS = setOf(RuleSignal.FIRMWARE, RuleSignal.WIFI_SSID, RuleSignal.BT_DEVICE, RuleSignal.DATA_TODAY_MB,
         RuleSignal.DATA_MONTH_MB, RuleSignal.SUN_UP,
         // Retirée des automatisations (lecture non fiable) : nulle part ailleurs non plus (2026-11-12).
-        RuleSignal.KEY_AWAY)
+        RuleSignal.KEY_AWAY,
+        // Clignotant (2026-11-19) : un déclencheur, sans intérêt affiché dans une bulle.
+        RuleSignal.TURN_SIGNAL)
 
     /** Les choix, dans l'ordre ; [available] écarte ce que la voiture ne sait pas lire. */
     fun choices(available: (RuleSignal) -> Boolean = { true }): List<String> {
         val reste = RuleSignal.entries.filter { it !in EXCLUS && it.name !in FIRST }.map { it.name }
-        return (FIRST + reste).filter { k -> k == TIME || signal(k)?.let(available) == true }
+        // Compteurs de trajet (2026-11-22) : après les plus utiles, avant le reste.
+        return (FIRST + ClusterInfo.TRIP_KEYS + reste).filter { k -> k == TIME || k in ClusterInfo.TRIP_KEYS || signal(k)?.let(available) == true }
     }
 
     fun isInfo(b: FloatingButton): Boolean = b.info != null
@@ -50,6 +56,23 @@ object BubbleInfo {
     /** Au toucher, l'action (vrai pour toute bulle d'avant la fonction). */
     fun tapRuns(b: FloatingButton): Boolean = b.tapAction != false
     fun fast(key: String?): Boolean = key in RAPIDES
+
+    /**
+     * Temps depuis READY affiché en chronomètre (variante A, 2026-11-20, à la demande d'un
+     * utilisateur qui s'en sert comme minuteur de trajet) : « 12:34 », puis « 1:02:03 » passé
+     * une heure. La valeur reste en minutes pour les automatisations ; seul l'affichage change.
+     * `null` pour les autres informations ou une valeur illisible.
+     */
+    fun chrono(s: RuleSignal, value: Any?): String? {
+        if (s != RuleSignal.DRIVE_MINUTES) return null
+        val minutes = (value as? Number)?.toDouble()?.takeUnless { it.isNaN() } ?: return null
+        val total = (minutes * 60.0).toLong().coerceAtLeast(0L)
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val sec = total % 60
+        return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, sec)
+        else String.format(Locale.US, "%d:%02d", m, sec)
+    }
 
     /** Unités que la liste des automatisations n'écrit pas, mais qu'une bulle doit montrer. */
     fun extraUnit(s: RuleSignal): String = when (s) {
@@ -64,16 +87,36 @@ object BubbleInfo {
      * [unit], texte passé par [name] (mode de conduite, profil…), [UNKNOWN] si illisible.
      */
     fun format(value: Any?, unit: String, on: String, off: String, name: (String) -> String = { it },
-               locale: Locale = Locale.getDefault()): String = when (value) {
+               locale: Locale = Locale.getDefault(), decimal: Boolean = false): String = when (value) {
         null -> UNKNOWN
         is Boolean -> if (value) on else off
         // Décimale dans la langue de l'écran (« 21,5 °C ») : c'est un affichage, pas une donnée machine.
         is Number -> value.toDouble().let { n ->
             if (n.isNaN()) UNKNOWN
-            else (if (n % 1.0 == 0.0) n.toLong().toString() else String.format(locale, "%.1f", n)) + unit
+            else (if (n % 1.0 == 0.0 && !decimal) n.toLong().toString() else String.format(locale, "%.1f", n)) + unit
         }
         is Collection<*> -> value.joinToString(", ") { name(it.toString()) }.ifEmpty { UNKNOWN }
         else -> value.toString().takeIf { it.isNotBlank() }?.let(name) ?: UNKNOWN
+    }
+
+    /**
+     * Niveau d'un siège chauffant (2026-11-24) : l'entier 0–3 lu, à mettre en mots par l'écran
+     * (Arrêt / Faible / Moyen / Fort) ; `null` pour les autres informations ou une valeur illisible.
+     */
+    fun seatLevel(s: RuleSignal, value: Any?): Int? {
+        if (s != RuleSignal.SEAT_HEAT_LEFT && s != RuleSignal.SEAT_HEAT_RIGHT) return null
+        val n = (value as? Number)?.toDouble()?.takeUnless { it.isNaN() } ?: return null
+        return Math.round(n).toInt().takeIf { it in 0..3 }
+    }
+
+    /**
+     * Pression d'un pneu (2026-11-20) : lue en kPa, montrée dans l'unité choisie — le texte et
+     * l'unité ; `null` pour les autres informations, ou sans valeur lisible.
+     */
+    fun pressure(s: RuleSignal, value: Any?, unit: TyrePressure.PressureUnit, locale: Locale): Pair<String, String>? {
+        if (!s.isTyrePressure) return null
+        val kpa = (value as? Number)?.toDouble()?.takeUnless { it.isNaN() }?.let { Math.round(it).toInt() } ?: return null
+        return TyrePressure.format(kpa, unit, locale) to unit.label
     }
 
     /**
@@ -85,7 +128,8 @@ object BubbleInfo {
         return when (s) {
             RuleSignal.SPEED ->
                 (if (unit == DistanceUnit.KM || n == null) value else unit.speedFromKmh(n).roundToInt()) to " ${unit.speedShort}"
-            RuleSignal.RANGE ->
+            // Odomètre (issue #268) : comme l'autonomie, en miles avec l'unité générale.
+            RuleSignal.RANGE, RuleSignal.ODOMETER ->
                 (if (unit == DistanceUnit.KM || n == null) value else unit.fromKm(n).roundToInt()) to " ${unit.short}"
             // Altitude (2026-11-16) : pieds en miles, mètres sinon.
             RuleSignal.ALTITUDE ->
@@ -93,6 +137,9 @@ object BubbleInfo {
             else -> null
         }
     }
+
+    /** Toujours une décimale (2026-11-20) : la température extérieure s'affiche « 9,0 °C », pas « 9 °C ». */
+    fun oneDecimal(s: RuleSignal): Boolean = s == RuleSignal.OUTSIDE_TEMP
 
     /** Une valeur oui / non colore la bulle comme une bascule (choix du 2026-11-10) ; sinon rien. */
     fun toggleState(value: Any?): Boolean? = value as? Boolean

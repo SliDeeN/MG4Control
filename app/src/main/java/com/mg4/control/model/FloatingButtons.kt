@@ -75,6 +75,14 @@ data class FloatingButton(
      * + nom d'un symbole. `null` = celle par défaut (l'appli lancée, ou l'icône de l'information).
      */
     val icon: String? = null,
+    // Compteurs de trajet dans une bulle (2026-11-22) ; `null` partout = comme sur l'écran conducteur
+    // par défaut : unité par défaut, énergie brute, depuis READY.
+    /** Unité d'un compteur de trajet ([ClusterInfo.units]). */
+    val unit: String? = null,
+    /** Énergie consommée nette (récupération déduite) ; `null` = brute. */
+    val net: Boolean? = null,
+    /** Période ([TripPeriod.key]) ; `null` = depuis READY. */
+    val period: String? = null,
 )
 
 object FloatingButtons {
@@ -138,6 +146,34 @@ object FloatingButtons {
     /** La languette de la clim, en px, dans une barre de [barW] px : [zoneW] px au centre. */
     fun topBarHvac(barW: Float, zoneW: Float): ClosedFloatingPointRange<Float> =
         (barW / 2f - zoneW / 2f)..(barW / 2f + zoneW / 2f)
+
+    /**
+     * Bord gauche (px) d'un bouton déjà placé, hors glissé (2026-11-21, discussion #252) : sa place
+     * enregistrée [want], seulement ramenée dans la barre de [barW] px. Pas d'évitement des voisins :
+     * la place a été choisie sans chevauchement pendant le glissé, et pousser ici faisait dépendre la
+     * place de l'ordre de pose — la bulle se décalait de quelques px, puis cette place était gardée.
+     */
+    fun topBarExact(want: Float, w: Float, barW: Float): Float = want.coerceIn(0f, (barW - w).coerceAtLeast(0f))
+
+    /**
+     * Origine de la fenêtre de la barre du haut, confirmée avant d'être suivie (2026-11-21) : une
+     * mesure prise pendant qu'un déplacement de fenêtre n'est pas encore appliqué est fausse. Une
+     * valeur [measured] différente de [current] n'est retenue que si la mesure précédente
+     * ([candidate]) disait déjà la même chose. Rend (origine retenue, nouveau candidat).
+     */
+    /**
+     * Origine possible des fenêtres de la barre (issue #266, 2026-11-22) : 0 (menu caché, ou à droite
+     * en conduite à droite) ou la largeur du menu affiché à gauche, [railPx]. Toute autre mesure vient
+     * d'une fenêtre qu'Android a ramenée dans sa zone : la suivre décalait toutes les bulles, qui se
+     * faisaient ramener à leur tour — elles filaient vers la droite, un pas par seconde.
+     */
+    fun plausibleTopOffset(measured: Int, railPx: Int): Boolean = measured == 0 || measured == railPx
+
+    fun confirmTopOffset(current: Int?, candidate: Int?, measured: Int): Pair<Int?, Int?> = when (measured) {
+        current -> current to null
+        candidate -> measured to null
+        else -> current to measured
+    }
 
     /**
      * Bord gauche (px) d'un bouton de [w] px dans une barre de [barW] px : au plus près de [want],

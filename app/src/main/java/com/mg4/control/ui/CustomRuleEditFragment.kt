@@ -24,6 +24,10 @@ import com.mg4.control.automation.CustomRuleStore
 import com.mg4.control.automation.CustomRules
 import com.mg4.control.bluetooth.BluetoothProfileManager
 import com.mg4.control.hardware.MG4Hardware
+import com.mg4.control.model.ChargePortLock
+import com.mg4.control.model.TurnSignal
+import com.mg4.control.model.ChargeControl
+import com.mg4.control.model.ChargeCurrent
 import com.mg4.control.model.AndroidActions
 import com.mg4.control.model.CustomRule
 import com.mg4.control.model.DriveMode
@@ -823,17 +827,20 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
     }
 
     private fun catSignal(sig: RuleSignal): Cat = when (sig) {
-        RuleSignal.LOCKED, RuleSignal.FRONT_DOOR -> Cat.CAR
+        // « Nuit (feux auto) » (2026-11-18) : rangée avec la voiture, introuvable sous « Écran et son ».
+        RuleSignal.LOCKED, RuleSignal.FRONT_DOOR, RuleSignal.NIGHT, RuleSignal.TURN_SIGNAL, RuleSignal.ODOMETER,
+        RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL, RuleSignal.TYRE_PRESSURE_RR, RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_ALERT,
+        RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> Cat.CAR
         RuleSignal.BT_DEVICE, RuleSignal.ALTITUDE -> Cat.PLACES
         RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
         RuleSignal.ENERGY_SAVING, RuleSignal.DRIVE_MINUTES, RuleSignal.PROFILE -> Cat.DRIVING
         RuleSignal.SOC, RuleSignal.RANGE, RuleSignal.CHARGING, RuleSignal.PLUGGED, RuleSignal.CHARGE_DC, RuleSignal.CHARGE_LIMIT,
-        RuleSignal.BATTERY_HEAT -> Cat.BATTERY
+        RuleSignal.CHARGE_CURRENT, RuleSignal.BATTERY_HEAT -> Cat.BATTERY
         RuleSignal.OUTSIDE_TEMP, RuleSignal.HVAC_ON, RuleSignal.AC_ON, RuleSignal.HVAC_AUTO, RuleSignal.HVAC_ECO, RuleSignal.HVAC_TEMP,
         RuleSignal.FAN, RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR -> Cat.CLIMATE
         RuleSignal.SEAT_HEAT_LEFT, RuleSignal.SEAT_HEAT_RIGHT, RuleSignal.STEERING_HEAT, RuleSignal.KEY_AWAY -> Cat.COMFORT
         RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.OVERSPEED_ALARM -> Cat.ADAS
-        RuleSignal.BRIGHTNESS, RuleSignal.VOLUME, RuleSignal.MEDIA_PLAYING, RuleSignal.NIGHT, RuleSignal.SUN_UP -> Cat.SCREEN_SOUND
+        RuleSignal.BRIGHTNESS, RuleSignal.VOLUME, RuleSignal.MEDIA_PLAYING, RuleSignal.SUN_UP -> Cat.SCREEN_SOUND
         RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON, RuleSignal.PROJECTION,
         RuleSignal.IN_CALL, RuleSignal.DATA_TODAY_MB, RuleSignal.DATA_MONTH_MB -> Cat.CONNECTIONS
         else -> Cat.SYSTEM
@@ -845,7 +852,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleKeys.BRIGHTNESS, RuleKeys.VOLUME, RuleKeys.VOLUME_STEP -> Cat.SCREEN_SOUND
         RuleKeys.AEB, RuleKeys.TSR, RuleKeys.ESC, RuleKeys.DROWSINESS, RuleKeys.OVERSPEED_ALARM, RuleKeys.SPEED_LIMIT_TONE,
         RuleKeys.AUTO_HIGH_BEAM -> Cat.ADAS
-        RuleKeys.BATTERY_HEAT, RuleKeys.CHARGE_LIMIT -> Cat.BATTERY
+        RuleKeys.BATTERY_HEAT, RuleKeys.CHARGE_LIMIT, RuleKeys.CHARGE_CURRENT, RuleKeys.CHARGE_CONTROL,
+        RuleKeys.CHARGE_PORT_LOCK -> Cat.BATTERY
         RuleKeys.WIFI, RuleKeys.BLUETOOTH, RuleKeys.HOTSPOT -> Cat.CONNECTIONS
         else -> Cat.CLIMATE
     }
@@ -859,13 +867,15 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
             RuleSignal.ENERGY_SAVING, RuleSignal.DRIVE_MINUTES,
             RuleSignal.SOC, RuleSignal.RANGE, RuleSignal.CHARGING, RuleSignal.PLUGGED, RuleSignal.CHARGE_DC, RuleSignal.CHARGE_LIMIT,
-            RuleSignal.BATTERY_HEAT,
+            RuleSignal.CHARGE_CURRENT, RuleSignal.BATTERY_HEAT,
             RuleSignal.OUTSIDE_TEMP, RuleSignal.NIGHT, RuleSignal.SUN_UP, RuleSignal.ALTITUDE,
             RuleSignal.HVAC_ON, RuleSignal.AC_ON, RuleSignal.HVAC_AUTO, RuleSignal.HVAC_ECO, RuleSignal.HVAC_TEMP, RuleSignal.FAN,
             RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR,
             RuleSignal.SEAT_HEAT_LEFT, RuleSignal.SEAT_HEAT_RIGHT, RuleSignal.STEERING_HEAT,
             RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.OVERSPEED_ALARM,
-            RuleSignal.LOCKED, RuleSignal.FRONT_DOOR,
+            RuleSignal.LOCKED, RuleSignal.FRONT_DOOR, RuleSignal.TURN_SIGNAL, RuleSignal.ODOMETER,
+            RuleSignal.TYRE_ALERT, RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL, RuleSignal.TYRE_PRESSURE_RR, RuleSignal.TYRE_TEMP_MAX,
+            RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR,
             RuleSignal.PROFILE, RuleSignal.BT_DEVICE, RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON,
             RuleSignal.PROJECTION, RuleSignal.MEDIA_PLAYING, RuleSignal.IN_CALL, RuleSignal.BRIGHTNESS, RuleSignal.VOLUME,
             RuleSignal.DATA_TODAY_MB, RuleSignal.DATA_MONTH_MB, RuleSignal.FIRMWARE,
@@ -897,6 +907,11 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.DATA_TODAY_MB, RuleSignal.DATA_MONTH_MB -> Borne(0, 50_000, 500, 50)
         RuleSignal.CHARGE_LIMIT -> Borne(40, 100, 80, 10)
         RuleSignal.ALTITUDE -> Borne(0, 4000, 500, 50)
+        // Odomètre (issue #268) : un entretien tous les X km, au pas de 500 km.
+        RuleSignal.ODOMETER -> Borne(0, 500_000, 20_000, 500)
+        // Pneus : seuils en kPa, au pas de 5 kPa (0,05 bar), montrés dans l'unité choisie.
+        RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL, RuleSignal.TYRE_PRESSURE_RR -> Borne(100, 400, 220, 5)
+        RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> Borne(-20, 120, 60, 1)
         else -> Borne(0, 100, 0, 1)
     }
 
@@ -907,6 +922,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.DRIVE_MODE -> DriveMode.entries.map { mots.driveMode(it) to it.name }
         RuleSignal.REGEN -> RegenLevel.entries.map { mots.regen(it) to it.name }
         RuleSignal.RECIRC -> listOf("INNER", "OUTSIDE", "AUTO").map { mots.value(sig, it) to it }
+        RuleSignal.TURN_SIGNAL -> TurnSignal.TEXTES.map { mots.value(sig, it) to it }
+        RuleSignal.CHARGE_CURRENT -> ChargeCurrent.TEXTES.map { mots.value(sig, it) to it }
         RuleSignal.FIRMWARE -> com.mg4.control.util.FirmwareInfo.Gen.entries.map { it.name to it.name }
         RuleSignal.BT_DEVICE -> runCatching { BluetoothProfileManager.getBondedDevices(ctx) }.getOrNull().orEmpty()
             .map { it.name to it.mac.uppercase() }
@@ -943,7 +960,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 val b = borne(sig)
                 RuleValueDialogs.nombre(ctx, mots.signal(sig) + " " + s(if (op == RuleOp.ABOVE) R.string.rule_op_above else R.string.rule_op_below).lowercase(),
                     null, meme?.number?.toInt() ?: b.defaut, b.min, b.max,
-                    texte = { "$it" + mots.unit(sig) }, pas = { v, sens -> v + sens * b.pas }) { n ->
+                    texte = { mots.number(sig, it.toDouble()) ?: ("$it" + mots.unit(sig)) }, pas = { v, sens -> v + sens * b.pas }) { n ->
                     ok(base().copy(number = n.toDouble()))
                 }
             }
@@ -1352,7 +1369,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
 
         // Voiture
         sujet(s(R.string.rule_act_windows), Cat.CAR, "sub:windows",
-            lancer(ShortcutAction.WINDOWS_OPEN_ALL), lancer(ShortcutAction.WINDOWS_CLOSE_ALL))
+            lancer(ShortcutAction.WINDOWS_OPEN_ALL), lancer(ShortcutAction.WINDOWS_CLOSE_ALL),
+            lancer(ShortcutAction.WINDOWS_PULSE_OPEN), lancer(ShortcutAction.WINDOWS_PULSE_CLOSE))
         val profils = ProfileManager(ctx).getAll()
         sujet(s(R.string.rule_subject_profile), Cat.CAR, "sub:profile", *(profils.map { p ->
             ModeAct(s(R.string.rule_act_profile_fmt, p.name), p.name, { it.type == RuleAction.Type.PROFILE && it.profileId == p.id }) {
@@ -1360,6 +1378,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             }
         } + lancer(ShortcutAction.PROFILE_CYCLE) + lancer(ShortcutAction.PROFILE_PICKER)).toTypedArray())
         seul(ShortcutAction.VEHICLE_POWER_OFF, Cat.CAR)
+        seul(ShortcutAction.TYRE_POPUP, Cat.CAR)
         // Conduite
         reglage(ExternalApi.SET_DRIVE_MODE, Cat.DRIVING, lancer(ShortcutAction.DRIVE_MODE_CYCLE, cycle))
         reglage(ExternalApi.SET_REGEN, Cat.DRIVING, lancer(ShortcutAction.REGEN_CYCLE, cycle))
@@ -1368,6 +1387,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         // Batterie et charge
         reglage(RuleKeys.BATTERY_HEAT, Cat.BATTERY, lancer(ShortcutAction.BATTERY_HEAT_TOGGLE, bascule))
         reglage(RuleKeys.CHARGE_LIMIT, Cat.BATTERY)
+        reglage(RuleKeys.CHARGE_CURRENT, Cat.BATTERY)
+        reglage(RuleKeys.CHARGE_CONTROL, Cat.BATTERY)
+        reglage(RuleKeys.CHARGE_PORT_LOCK, Cat.BATTERY)
         seul(ShortcutAction.CHARGE_POPUP, Cat.BATTERY)
         // Climatisation
         reglage(ExternalApi.SET_HVAC_POWER, Cat.CLIMATE, lancer(ShortcutAction.HVAC_TOGGLE, bascule))
@@ -1469,7 +1491,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
 
     /** Volume de la voiture pendant un son importé : 0 = inchangé. */
     private fun volumeSon(a: RuleAction, ok: (RuleAction) -> Unit) {
-        val max = MG4Hardware.getMediaVolumeMax().takeIf { it > 0 } ?: 40
+        // L'échelle du canal choisi dans la page Sons : média ou navigation.
+        val max = com.mg4.control.automation.SoundAutomation
+            .volumeMax(com.mg4.control.automation.SoundAutomationSettings.channel(ctx)).takeIf { it > 0 } ?: 40
         RuleValueDialogs.nombre(ctx, s(R.string.rule_sound_volume), null, a.count ?: 0, 0, max,
             texte = { if (it == 0) s(R.string.rule_sound_volume_unchanged) else "$it" }) { v ->
             ok(a.copy(count = v.takeIf { it > 0 }))
@@ -1564,6 +1588,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             if (MG4Hardware.hasAutoHighBeam()) add(RuleKeys.AUTO_HIGH_BEAM)
             if (MG4Hardware.hasBatteryHeating()) add(RuleKeys.BATTERY_HEAT)
             add(RuleKeys.CHARGE_LIMIT)
+            add(RuleKeys.CHARGE_CURRENT)
+            add(RuleKeys.CHARGE_CONTROL)
+            add(RuleKeys.CHARGE_PORT_LOCK)
             add(RuleKeys.WIFI)
             add(RuleKeys.BLUETOOTH)
             add(RuleKeys.HOTSPOT)
@@ -1596,10 +1623,10 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 ExternalApi.SET_DRIVE_MODE -> valeurs(nom, DriveMode.entries.map { mots.driveMode(it) to it.name }, meme, ok = ::fini)
                 ExternalApi.SET_REGEN -> valeurs(nom, RegenLevel.entries.map { mots.regen(it) to it.name }, meme, ok = ::fini)
                 ExternalApi.SET_SEAT_HEAT_LEFT, ExternalApi.SET_SEAT_HEAT_RIGHT ->
-                    valeurs(nom, listOf(s(R.string.rule_seat_off) to "0", "1" to "1", "2" to "2", "3" to "3"), meme, ok = ::fini)
+                    valeurs(nom, (if (com.mg4.control.util.FirmwareInfo.seatHeatOnOff()) listOf(0, 3) else (0..3).toList()).map { (mots.seatLevel(it) ?: "$it") to "$it" }, meme, ok = ::fini)
                 ExternalApi.SET_HVAC_TEMP -> nombre(16, 30, 21, " °C")
                 ExternalApi.SET_HVAC_FAN -> nombre(1, 7, 3)
-                RuleKeys.AIR_FLOW -> nombre(0, 6, 1)
+                RuleKeys.AIR_FLOW -> RuleValueDialogs.sensAir(ctx, nom, meme?.toIntOrNull() ?: 1) { fini("$it") }
                 RuleKeys.AUTO_VOLUME -> valeurs(nom, listOf(s(R.string.rule_level_high) to "0", s(R.string.rule_level_medium) to "1",
                     s(R.string.rule_level_low) to "2"), meme, ok = ::fini)
                 RuleKeys.BRIGHTNESS -> nombre(0, 100, 50, " %", 5)
@@ -1607,6 +1634,12 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 RuleKeys.VOLUME_STEP -> RuleValueDialogs.nombre(ctx, nom, null, meme?.toIntOrNull() ?: 2, -10, 10,
                     texte = { if (it > 0) "+$it" else "$it" }) { fini("$it") }
                 RuleKeys.CHARGE_LIMIT -> nombre(40, 100, 80, " %", 10)
+                RuleKeys.CHARGE_CURRENT -> valeurs(nom, ChargeCurrent.TEXTES.map { mots.value(RuleSignal.CHARGE_CURRENT, it) to it },
+                    meme, ok = ::fini)
+                RuleKeys.CHARGE_CONTROL -> valeurs(nom, listOf(s(R.string.charge_control_start) to ChargeControl.TEXTE_START,
+                    s(R.string.charge_control_stop) to ChargeControl.TEXTE_STOP), meme, ok = ::fini)
+                RuleKeys.CHARGE_PORT_LOCK -> valeurs(nom, listOf(s(R.string.charge_port_lock) to ChargePortLock.TEXTE_LOCK,
+                    s(R.string.charge_port_unlock) to ChargePortLock.TEXTE_UNLOCK), meme, ok = ::fini)
                 ExternalApi.SET_HVAC_RECIRC -> valeurs(nom, listOf("INNER", "OUTSIDE", "AUTO").map { v ->
                     (AndroidRuleWords.recircRes(v)?.let { s(it) } ?: v) to v }, meme, ok = ::fini)
                 else -> valeurs(nom, ouiNon, meme, ok = ::fini)

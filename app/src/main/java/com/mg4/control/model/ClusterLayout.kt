@@ -1,6 +1,7 @@
 package com.mg4.control.model
 
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -14,6 +15,7 @@ import kotlin.math.roundToInt
  * @param unit     unité propre à l'information (voir [ClusterInfo.units])
  * @param distance km, miles ou « auto » (le réglage général) pour ce qui se compte en distance
  * @param wide     toute la largeur de sa rangée (case de gauche seulement, voisine libre)
+ * @param net      « Énergie consommée » nette, récupération déduite ; `null` = brute, comme avant (2026-11-21)
  */
 data class ClusterBlock(
     val info: String? = null,
@@ -22,6 +24,16 @@ data class ClusterBlock(
     val unit: String? = null,
     val distance: String? = null,
     val wide: Boolean? = null,
+    val net: Boolean? = null,
+    /** Période des compteurs de trajet ([TripPeriod.key], 2026-11-22) ; `null` = depuis READY. */
+    val period: String? = null,
+    /** Couleur de la valeur, ARGB (2026-11-22) ; `null` = blanc, ou la couleur de la récupération pour elle. */
+    val color: Int? = null,
+    /**
+     * Pictogramme choisi pour l'affichage « Icône » (2026-11-26), « sym:<nom> » comme les bulles ;
+     * `null` = celui de l'information ([com.mg4.control.ui.InfoIcons]).
+     */
+    val icon: String? = null,
 )
 
 /**
@@ -192,6 +204,10 @@ object ClusterLayouts {
     /** La disposition enregistrée, sinon celle d'avant. */
     fun of(c: ClusterConfig): ClusterLayout = c.layout ?: defaults(c)
 
+    /** Disposition de [tab] : Musique a la sienne, sinon celle de la navigation (2026-11-20). */
+    fun of(c: ClusterConfig, tab: ClusterTab?): ClusterLayout =
+        if (tab == ClusterTab.MEDIA) c.layoutMedia ?: of(c) else of(c)
+
     fun thicknessFactor(l: ClusterLayout): Float = when (l.thickness) {
         THIN -> 0.6f
         THICK -> 1.45f
@@ -221,6 +237,8 @@ object ClusterInfo {
     const val TRIP_REGEN = "TRIP_REGEN"
     const val POWER = "POWER"
     val CLUSTER = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, POWER)
+    /** Les compteurs de trajet : ceux qui ont une période ([TripPeriod]), aussi proposés aux bulles. */
+    val TRIP_KEYS = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN)
 
     const val STYLE_VALUE = "value"
     const val STYLE_LABEL = "label"
@@ -247,7 +265,7 @@ object ClusterInfo {
 
     /** Les choix : le combiné d'abord, puis les bulles ([available] écarte ce que la voiture ne lit pas). */
     fun choices(available: (RuleSignal) -> Boolean = { true }): List<String> =
-        CLUSTER + BubbleInfo.choices(available).filter { it !in HORS_COMBINE }
+        (CLUSTER + BubbleInfo.choices(available).filter { it !in HORS_COMBINE }).distinct()
 
     fun known(key: String?): Boolean = key in CLUSTER || key == BubbleInfo.TIME || BubbleInfo.signal(key) != null
 
@@ -274,7 +292,7 @@ object ClusterInfo {
     /** Ce qui se compte en distance : km, miles, ou le réglage général. */
     fun hasDistance(key: String?): Boolean =
         key == TRIP_AVERAGE || key == TRIP_DISTANCE || key == RuleSignal.SPEED.name || key == RuleSignal.RANGE.name ||
-            key == RuleSignal.ALTITUDE.name
+            key == RuleSignal.ALTITUDE.name || key == RuleSignal.ODOMETER.name
 
     fun unit(b: ClusterBlock): String? = units(b.info).let { u -> b.unit?.takeIf { it in u } ?: u.firstOrNull() }
 
@@ -316,21 +334,38 @@ object ClusterInfo {
                     ?: (BubbleInfo.UNKNOWN to null)
             }
             TRIP_DISTANCE -> t.distanceKm?.let { decimal(d.fromKm(it), locale) to d.short } ?: (BubbleInfo.UNKNOWN to null)
-            TRIP_ENERGY -> energy(t.consumedKwh, unit(b), locale, "")
+            TRIP_ENERGY -> energy(energyKwh(b, t), unit(b), locale, "")
             TRIP_REGEN -> energy(t.regenWh?.div(1000f), unit(b), locale, "+")
             POWER -> t.powerKw?.let { kw ->
+                // Signée (2026-11-19, retour d'un utilisateur) : négative en récupération, comme la
+                // jauge. [ClusterGauge.formatKw] enlève le signe, utile au grand chiffre qui a son
+                // aiguille ; un bloc n'a que son chiffre. Pas de « -0,0 » ni de « -0 ».
                 // L'unité « ch » se traduit (PS, CV, hk…) : l'appelant remplace [UNIT_HP] par son mot.
-                if (unit(b) == UNIT_HP) (kw * HP_PER_KW).roundToInt().toString() to UNIT_HP
-                else ClusterGauge.formatKw(kw, locale) to "kW"
+                val texte = if (unit(b) == UNIT_HP) abs(kw * HP_PER_KW).roundToInt().toString()
+                    else ClusterGauge.formatKw(kw, locale)
+                val signe = if (kw < 0f && texte.any { it in '1'..'9' }) "-" else ""
+                (signe + texte) to (if (unit(b) == UNIT_HP) UNIT_HP else "kW")
             } ?: (BubbleInfo.UNKNOWN to null)
             else -> null
         }
     }
 
+    /**
+     * « Énergie consommée » du bloc : brute (tout ce qui est sorti de la batterie) ou nette, la
+     * récupération déduite comme dans la moyenne du trajet. Nette, elle peut être négative après
+     * une longue descente.
+     */
+    fun energyKwh(b: ClusterBlock, t: Trip): Float? {
+        val brute = t.consumedKwh ?: return null
+        return if (b.net == true) brute - (t.regenWh ?: 0f) / 1000f else brute
+    }
+
     private fun energy(kwh: Float?, unit: String?, locale: Locale, signe: String): Pair<String, String?> {
         kwh ?: return BubbleInfo.UNKNOWN to null
-        return if (unit == UNIT_WH) signe + kwh.times(1000f).roundToInt() to "Wh"
-        else signe + String.format(locale, "%.2f", kwh) to "kWh"
+        val texte = if (unit == UNIT_WH) kwh.times(1000f).roundToInt().toString() else String.format(locale, "%.2f", kwh)
+        // Pas de « -0 » ni de « -0,00 » : un zéro arrondi n'a pas de signe.
+        val propre = if (texte.startsWith("-") && texte.none { it in '1'..'9' }) texte.substring(1) else texte
+        return signe + propre to (if (unit == UNIT_WH) "Wh" else "kWh")
     }
 
     /** Une décimale sous 100, l'entier au-delà : la place est comptée sur le combiné. */

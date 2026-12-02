@@ -63,6 +63,20 @@ class DashcamRemoteModelTest {
     }
 
     @Test
+    fun `plusieurs applis pilotables - la choisie, sinon la premiere par nom de paquet`() {
+        val rivela = jamakr4.take(2).map { r ->
+            r.copy(packageName = "com.rivela.cam", actions = r.actions.map { it.replace(kamera, "com.rivela.cam") }) }
+        val deux = rivela + jamakr4
+        assertEquals(listOf(kamera, "com.rivela.cam"), DashcamContract.findAll(deux).map { it.packageName })
+        assertEquals(kamera, DashcamContract.find(deux)!!.packageName)
+        val choisie = DashcamContract.find(deux, "com.rivela.cam")!!
+        assertEquals("com.rivela.cam", choisie.packageName)
+        assertEquals("com.rivela.cam.action.START_CONTINUOUS", choisie.action(DashcamContract.START))
+        assertEquals("désinstallée : retour à la première", kamera, DashcamContract.find(jamakr4, "com.rivela.cam")!!.packageName)
+        assertNull(DashcamContract.find(emptyList(), "com.rivela.cam"))
+    }
+
+    @Test
     fun `duree demandee = surveillance + decompte, plafonnee a 120`() {
         assertEquals(31, DashcamContract.maxMinutes(30, 30))
         assertEquals(60, DashcamContract.maxMinutes(60, 0))

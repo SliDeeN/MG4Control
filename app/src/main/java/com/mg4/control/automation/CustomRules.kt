@@ -1,5 +1,6 @@
 package com.mg4.control.automation
 
+import com.mg4.control.model.TurnSignal
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -13,6 +14,7 @@ import com.mg4.control.hardware.EnergyReader
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.hardware.ProjectionReader
 import com.mg4.control.hardware.ReadyWatcher
+import com.mg4.control.model.ChargeCurrent
 import com.mg4.control.model.AndroidActions
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.ChargeLimit
@@ -286,6 +288,9 @@ object CustomRules {
             fermetureAbonnee = fermee
             if (fermee) MG4Hardware.addFrontDoorCloseListener(porteFermee) else MG4Hardware.removeFrontDoorCloseListener(porteFermee)
         }
+        // Clignotant (2026-11-19) : relevé rapide tant qu'une automatisation active s'en sert.
+        if (actives.any { RuleSignal.TURN_SIGNAL in RuleLogic.signals(it) }) TurnSignalWatcher.start(auClignotant)
+        else TurnSignalWatcher.stop()
         // La position n'est suivie que si une règle s'en sert (lieu, soleil).
         AndroidControls.followLocation(ctx, actives.any { besoinPosition(it) })
         val voulu = actives.any { r -> r.triggers.any { it.type in SUIVIS } }
@@ -313,6 +318,13 @@ object CustomRules {
     private val porteOuverte: () -> Unit = { fil.post { evenement(RuleEvent.FRONT_DOOR_OPEN) } }
     private val porteFermee: () -> Unit = { fil.post { evenement(RuleEvent.FRONT_DOOR_CLOSE) } }
     private var fermetureAbonnee = false
+    /** Nouvelle valeur stable du clignotant : ses déclencheurs sont comparés sans attendre le relevé. */
+    private val auClignotant: (String) -> Unit = {
+        fil.post {
+            runCatching { releverEtComparer { r -> r.triggers.any { t -> RuleSignal.TURN_SIGNAL in RuleLogic.signals(t) } } }
+                .onFailure { AppLogger.w(TAG, "clignotant : comparaison manquée : ${it.javaClass.simpleName} ${it.message}") }
+        }
+    }
 
     // ── Déclencheurs (fil mg4-rules) ─────────────────────────────────────────
 
@@ -325,11 +337,12 @@ object CustomRules {
         }
     }
 
-    private fun releverEtComparer() {
+    /** [filtre] : seulement ces automatisations (le clignotant compare les siennes sans attendre). */
+    private fun releverEtComparer(filtre: (CustomRule) -> Boolean = { true }) {
         val ctx = app ?: return
         recharger()
         if (GarageMode.isOn(ctx)) return
-        val suivies = actives(ctx).filter { r -> r.triggers.any { it.type in SUIVIS } }
+        val suivies = actives(ctx).filter { r -> r.triggers.any { it.type in SUIVIS } && filtre(r) }
         if (suivies.isEmpty()) return
         val signaux = suivies.flatMap { r -> r.triggers.flatMap { RuleLogic.signals(it) } }.toSet()
         val horloge = suivies.any { r -> r.triggers.any { it.type == RuleTrigger.Type.TIME || it.type == RuleTrigger.Type.SUN } }
@@ -663,15 +676,41 @@ object CustomRules {
      */
     fun readSignal(ctx: Context, s: RuleSignal): Any? = runCatching { lireUn(ctx, s) }.getOrNull()
 
+    /** Informations pneus, d'un relevé partagé de moins de 2 s (13 lectures pour les sept). */
+    private fun pneu(s: RuleSignal): Any? {
+        val p = com.mg4.control.hardware.TyreProbe.pneusRecents()
+        val ordre = com.mg4.control.hardware.TyreProbe.Roue.values().map { p.roues[it] }
+        fun pression(r: com.mg4.control.hardware.TyreProbe.Roue) =
+            com.mg4.control.model.TyrePressure.valide(p.roues[r]?.pression)?.toDouble()
+        return when (s) {
+            RuleSignal.TYRE_PRESSURE_MIN -> com.mg4.control.model.TyrePressure.lowest(ordre.map { it?.pression })?.toDouble()
+            RuleSignal.TYRE_PRESSURE_FL -> pression(com.mg4.control.hardware.TyreProbe.Roue.AVANT_GAUCHE)
+            RuleSignal.TYRE_PRESSURE_FR -> pression(com.mg4.control.hardware.TyreProbe.Roue.AVANT_DROITE)
+            RuleSignal.TYRE_PRESSURE_RL -> pression(com.mg4.control.hardware.TyreProbe.Roue.ARRIERE_GAUCHE)
+            RuleSignal.TYRE_PRESSURE_RR -> pression(com.mg4.control.hardware.TyreProbe.Roue.ARRIERE_DROITE)
+            RuleSignal.TYRE_TEMP_MAX -> com.mg4.control.model.TyrePressure.hottest(ordre.map { it?.temperature })?.toDouble()
+            RuleSignal.TYRE_TEMP_FL -> p.roues[com.mg4.control.hardware.TyreProbe.Roue.AVANT_GAUCHE]?.temperature?.toDouble()
+            RuleSignal.TYRE_TEMP_FR -> p.roues[com.mg4.control.hardware.TyreProbe.Roue.AVANT_DROITE]?.temperature?.toDouble()
+            RuleSignal.TYRE_TEMP_RL -> p.roues[com.mg4.control.hardware.TyreProbe.Roue.ARRIERE_GAUCHE]?.temperature?.toDouble()
+            RuleSignal.TYRE_TEMP_RR -> p.roues[com.mg4.control.hardware.TyreProbe.Roue.ARRIERE_DROITE]?.temperature?.toDouble()
+            RuleSignal.TYRE_ALERT -> com.mg4.control.model.TyrePressure.anyAlert(ordre.map { it?.etat })
+            else -> null
+        }
+    }
+
     private fun lireUn(ctx: Context, s: RuleSignal): Any? = when (s) {
         RuleSignal.READY -> ReadyWatcher.ready
         RuleSignal.GEAR -> RuleSignal.gearText(MG4Hardware.readGearRaw())
         RuleSignal.SPEED -> MG4Hardware.getVehicleSpeedKmh()?.toDouble()
         RuleSignal.SOC -> EnergyReader.soc()?.toDouble()
         RuleSignal.RANGE -> EnergyReader.rangeKm()?.toDouble()
+        RuleSignal.ODOMETER -> EnergyReader.odometerKm()?.toDouble()
         RuleSignal.CHARGING -> EnergyReader.charging()
         RuleSignal.OUTSIDE_TEMP -> MG4Hardware.getOutsideTempCelsius()?.toDouble()
         RuleSignal.ALTITUDE -> AndroidControls.altitude(ctx)
+        RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL,
+        RuleSignal.TYRE_PRESSURE_RR, RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_ALERT,
+        RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> pneu(s)
         RuleSignal.HVAC_ON -> clim()?.powerOn
         RuleSignal.BT_DEVICE -> BluetoothProfileManager.getConnectedMacs()
         RuleSignal.PROFILE -> ActiveProfile.id(ctx)
@@ -702,6 +741,8 @@ object CustomRules {
         RuleSignal.STEERING_HEAT -> MG4Hardware.getSteeringHeatOrNull()
         RuleSignal.BATTERY_HEAT -> if (MG4Hardware.hasBatteryHeating()) MG4Hardware.isBatteryHeatingOn() else null
         RuleSignal.FRONT_DOOR -> MG4Hardware.isFrontDoorOpen()
+        RuleSignal.TURN_SIGNAL -> TurnSignalWatcher.stable
+            ?: TurnSignal.texte(MG4Hardware.readIntGlobal(TurnSignal.PROP).takeIf { it >= 0 })
         RuleSignal.LOCKED -> MG4Hardware.readCentralLock()
         RuleSignal.KEY_AWAY -> if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133)
             MG4Hardware.readIntGlobal(PROP_CLE_SANS_FIL).takeIf { it >= 0 }?.let { it == CLE_ELOIGNEE } else null
@@ -714,6 +755,7 @@ object CustomRules {
         RuleSignal.DATA_TODAY_MB -> DataUsage.ethernet(ctx, DataUsage.startOfDay(), System.currentTimeMillis())?.total?.let { it / 1_048_576.0 }
         RuleSignal.DATA_MONTH_MB -> DataUsage.ethernet(ctx, DataUsage.startOfMonth(), System.currentTimeMillis())?.total?.let { it / 1_048_576.0 }
         RuleSignal.CHARGE_LIMIT -> EnergyReader.chargeLimitCode()?.let { ChargeLimit.pct(it) }?.toDouble()
+        RuleSignal.CHARGE_CURRENT -> ChargeCurrent.texte(EnergyReader.acCurrentCode())
         RuleSignal.PLUGGED -> EnergyReader.plugged()
         RuleSignal.CHARGE_DC -> EnergyReader.plugged()?.let { it && EnergyReader.plugType() == ChargeType.DC }
         RuleSignal.FIRMWARE -> FirmwareInfo.getGeneration().name

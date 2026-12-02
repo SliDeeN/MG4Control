@@ -42,6 +42,8 @@ import com.mg4.control.model.WindowCommand
 import com.mg4.control.profile.ActiveProfile
 import com.mg4.control.profile.ProfileApplier
 import com.mg4.control.profile.ProfileManager
+import com.mg4.control.profile.ProfileMoment
+import com.mg4.control.profile.ProfileTriggers
 import com.mg4.control.profile.ReadyProfilePolicy
 import com.mg4.control.shortcut.DriveModeCycle
 import com.mg4.control.shortcut.RegenCycle
@@ -63,6 +65,9 @@ import kotlinx.coroutines.sync.withLock
 class MG4ControlService : Service() {
 
     companion object {
+        /** Lecture de l'équipement de chauffage : la voiture peut ne pas répondre tout de suite. */
+        private const val CHAUFFAGES_ESSAIS = 5
+        private const val CHAUFFAGES_PAUSE_MS = 3_000L
         private const val TAG          = "MG4_SVC"
         private const val CHANNEL_ID   = "mg4_control_channel"
         private const val NOTIF_ID     = 1
@@ -165,6 +170,7 @@ class MG4ControlService : Service() {
     // ── Hardkey receiver ─────────────────────────────────────────────────────
 
     private var hardkeyReceiver: BroadcastReceiver? = null
+    private val joystickCombine = com.mg4.control.model.ClusterJoystick()
 
     // ── [BT-PROFILES] Receiver ACL Bluetooth ─────────────────────────────────
     private var btAclReceiver: BroadcastReceiver? = null
@@ -175,8 +181,29 @@ class MG4ControlService : Service() {
     // ── Receiver API externe (issue #79) ─────────────────────────────────────
     private var externalApiReceiver: BroadcastReceiver? = null
 
+    private val panneauClimSaic by lazy { SaicHvacPanel(applicationContext) }
+
     // ── Listener de cycle d'allumage (Katman5) ──────────────────────────────
     private var vehicleConditionListener: ((Int) -> Unit)? = null
+
+    /** Quand le profil s'applique tout seul : démarrage, contact, vrai READY (Réglages › Avancé). */
+    private val profileTriggers by lazy {
+        val main = Handler(Looper.getMainLooper())
+        ProfileTriggers(
+            moment                  = { ProfileMoment.effective(applicationContext) },
+            anyProfileWritesClimate = { ProfileManager(applicationContext).getAll().any { it.writesClimate } },
+            readyKnown              = { com.mg4.control.hardware.ReadyWatcher.ready != null },
+            later                   = { ms, action -> main.postDelayed(action, ms) },
+            apply                   = { origine ->
+                AppLogger.i(TAG, "$origine → application du profil")
+                applyDefaultProfileOnIgnition()
+            },
+            climate                 = { origine -> tryClimateAutomation(origine) },
+        )
+    }
+    private val profileReadyListener = com.mg4.control.hardware.ReadyWatcher.Listener { ready, firstRead ->
+        profileTriggers.onReady(ready, firstRead)
+    }
 
     // État par slot pour la détection d'appui long
     private val slotLongTriggered = mutableMapOf<String, Boolean>()
@@ -209,12 +236,14 @@ class MG4ControlService : Service() {
         GarageMode.migrateIfNeeded(applicationContext)
         startForeground(NOTIF_ID, buildNotification())
         MG4Hardware.init(applicationContext)
+        lireChauffages()
         // ⚠️ Le helper audio A9 n'était lié que par MainActivity. Résultat : le raccourci
         // « Volume + / - » ne faisait rien tant que l'utilisateur n'avait pas ouvert
         // l'application au moins une fois depuis le démarrage — signalé sur SWI131, et
         // parfaitement logique une fois vu d'ici. Le service, lui, démarre au boot.
         MG4Hardware.initAudio(applicationContext)
         registerHardkeyReceiver()
+        panneauClimSaic.demarrer()
         registerBtAclReceiver()        // [BT-PROFILES]
         registerSkinChangeReceiver()   // [THEME-AUTO]
         registerExternalApiReceiver()  // issue #79
@@ -223,11 +252,14 @@ class MG4ControlService : Service() {
         WindowAutoClose.startIfEnabled(applicationContext)
         // Statistiques : ne relève rien tant que l'utilisateur n'a pas activé l'enregistrement.
         StatsCollector.startIfEnabled(applicationContext)
+        // Compteurs de trajet par période (READY, démarrage, dernière charge) : bulles et combiné.
+        TripMeter.start(applicationContext)
         // Profil selon la batterie (issue #112) : tourne toujours, relit sa config à chaque
         // vérification — activer l'option suffit, sans redémarrer le service.
         com.mg4.control.automation.BatteryAutomation.start(applicationContext)
         // Sonde lumière/position (étude luminosité auto) : lecture seule, un relevé à chaque READY.
-        com.mg4.control.hardware.LightProbe.start(applicationContext)        // Luminosité automatique au démarrage : relit son interrupteur à chaque READY.
+        com.mg4.control.hardware.LightProbe.start(applicationContext)
+        // Luminosité automatique au démarrage : relit son interrupteur à chaque READY.
         com.mg4.control.automation.AutoBrightness.start(applicationContext)
         // Coupure auto du chauffage de la batterie : relit son interrupteur à chaque passage.
         com.mg4.control.automation.BatteryHeatingAutomation.start(applicationContext)
@@ -341,6 +373,7 @@ class MG4ControlService : Service() {
         super.onDestroy()
         vehicleConditionListener?.let { MG4Hardware.unregisterVehicleConditionListener(it) }
         vehicleConditionListener = null
+        com.mg4.control.hardware.ReadyWatcher.remove(profileReadyListener)
         hardkeyReceiver?.let { unregisterReceiver(it) }
         hardkeyReceiver = null
         btAclReceiver?.let { unregisterReceiver(it) }     // [BT-PROFILES]
@@ -350,6 +383,7 @@ class MG4ControlService : Service() {
         externalApiReceiver?.let { unregisterReceiver(it) } // issue #79
         externalApiReceiver = null
         ProjectionKick.stop(this)            // issue #251
+        panneauClimSaic.stop()
         ImmersiveApps.unwatch(this)          // issue #248
         ClusterModuleOverlay.stop()
     }
@@ -366,12 +400,15 @@ class MG4ControlService : Service() {
             // conducteur partent (ou reviennent) tout de suite.
             FloatingButtonsOverlay.refresh(this)
             ProjectionHvacZone.refresh(this)
+            panneauClimSaic.actualiser()
             ClusterModuleOverlay.refresh(this, "mode Garage")
             return START_STICKY
         }
         if (handleAdvancedShortcutIntent(intent)) return START_STICKY
         if (handleExternalApiIntent(intent)) return START_STICKY
-        climateAutomationAtStart()
+        // Rejoué à chaque ouverture de l'application : une fois le profil appliqué, rien à attendre.
+        if (profileTriggers.climateAtServiceStart() || ActiveProfile.sessionId != null) climateAutomationAtStart()
+        else AppLogger.i(TAG, "Auto A/C (démarrage service) : un profil enregistré règle la climatisation et s'applique au READY — attente")
         scheduleDefaultProfileOnce()
         return START_STICKY
     }
@@ -544,11 +581,6 @@ class MG4ControlService : Service() {
         // n'avaient jamais été configurés.
         if (GarageMode.isOn(this)) return
 
-        val prefs = getSharedPreferences(PREFS_SHORTCUTS, MODE_PRIVATE)
-
-        // Raccourcis désactivés globalement → on laisse le launcher gérer
-        if (!prefs.getBoolean("shortcut_enabled", false)) return
-
         // Lecture du keycode (plusieurs noms d'extra selon le firmware)
         val keycode = intent.getIntExtra("android.intent.extra.hardkey.keycode", -1)
             .takeIf { it >= 0 }
@@ -561,12 +593,35 @@ class MG4ControlService : Service() {
         val isLong = intent.getBooleanExtra("android.intent.extra.hardkey.longpress", false)
                      || intent.getBooleanExtra("longpress", false)
 
+        // Joystick droit basculé sur l'écran conducteur : module suivant ou précédent (2026-11-29). Comme la
+        // clim, indépendant des raccourcis classiques ; la touche n'est qu'observée.
+        joystickCombine.step(keycode, isDown, isLong, android.os.SystemClock.elapsedRealtime())?.let { pas ->
+            ClusterModuleOverlay.joystick(this, pas)
+            return
+        }
+        if (keycode == SaicHvacPanel.KEYCODE) {
+            panneauClimSaic.touche(isDown, isLong)
+            return
+        }
+        val prefs = getSharedPreferences(PREFS_SHORTCUTS, MODE_PRIVATE)
+        // L'option HVAC est indépendante des raccourcis classiques.
+        if (!prefs.getBoolean("shortcut_enabled", false)) return
+
         AppLogger.i(TAG, "HARDKEY keycode=$keycode down=$isDown long=$isLong")
 
         val slot = when (keycode) {
             KEYCODE_BTN1                   -> "btn1"
             KEYCODE_BTN2, KEYCODE_BTN2_ALT -> "btn2"
             else -> return
+        }
+        // Étoile prise par la capture avancée (2026-11-21) : c'est elle qui exécute l'action. Son
+        // réglage classique, gardé en miroir pour le jour où la capture est coupée, ne doit pas
+        // la jouer une seconde fois si ce signal arrive quand même.
+        val avancees = com.mg4.control.accessibility.AdvancedShortcuts
+        if (avancees.isEnabled(this) && com.mg4.control.accessibility.KeyCaptureService.connecte &&
+            avancees.isClaimedNow(this, avancees.canonical(keycode))) {
+            if (isDown) AppLogger.i(TAG, "HARDKEY $keycode laissé à la capture avancée")
+            return
         }
 
         when {
@@ -977,6 +1032,12 @@ class MG4ControlService : Service() {
         if (action == ShortcutAction.CUSTOM) {
             val id = customId ?: prefs.getString("shortcut_${pressKey}_custom_id", null)
             AppLogger.i(TAG, "SHORTCUT CUSTOM — raccourci perso ${id ?: "non choisi"} (emplacement $pressKey)")
+            // Raccourci perso qui ouvre une appli (2026-11-19) : déjà à l'écran, l'écran d'avant revient.
+            val perso = com.mg4.control.util.CustomShortcutSettings.get(this@MG4ControlService, id)
+            val ouvreAppli = perso != null && com.mg4.control.model.CustomShortcuts.kindOf(perso) in
+                setOf(com.mg4.control.model.CustomKind.APP, com.mg4.control.model.CustomKind.APP_SHORTCUT)
+            if (ouvreAppli && com.mg4.control.model.AppToggle.appliesTo(pressKey) &&
+                AppToggleRunner.backIfFront(this@MG4ControlService, perso?.packageName)) return
             CustomShortcutRunner.run(this@MG4ControlService, id)
             return
         }
@@ -1007,6 +1068,18 @@ class MG4ControlService : Service() {
             return
         }
 
+        // Modules de l'écran conducteur : bulle ou automatisation, quel que soit l'écran que commande le joystick.
+        if (action == ShortcutAction.CLUSTER_NEXT_MODULE || action == ShortcutAction.CLUSTER_PREV_MODULE) {
+            ClusterModuleOverlay.step(this@MG4ControlService, if (action == ShortcutAction.CLUSTER_NEXT_MODULE) 1 else -1)
+            return
+        }
+
+        // TYRE_POPUP : même famille — un second appui referme la fenêtre.
+        if (action == ShortcutAction.TYRE_POPUP) {
+            TyrePopupOverlay.toggle(this@MG4ControlService)
+            return
+        }
+
         // QUICK_SETTINGS (issue #197) : même famille — un second appui referme la fenêtre.
         if (action == ShortcutAction.QUICK_SETTINGS) {
             QuickSettingsOverlay.toggle(this@MG4ControlService)
@@ -1023,6 +1096,12 @@ class MG4ControlService : Service() {
         // d'avant si la projection est déjà affichée.
         if (action == ShortcutAction.PROJECTION) {
             ProjectionShortcut.press(this@MG4ControlService)
+            return
+        }
+
+        // TRACK_MODE (issue #202) : l'écran circuit de l'appli d'entretien SAIC ; déjà affiché, l'écran d'avant.
+        if (action == ShortcutAction.TRACK_MODE) {
+            com.mg4.control.util.TrackMode.open(this@MG4ControlService, pressKey)
             return
         }
 
@@ -1079,6 +1158,16 @@ class MG4ControlService : Service() {
             return
         }
 
+        // Vitres par impulsion (issue #282) : un court instant, depuis la position actuelle.
+        if (action == ShortcutAction.WINDOWS_PULSE_OPEN || action == ShortcutAction.WINDOWS_PULSE_CLOSE) {
+            val sens = if (action == ShortcutAction.WINDOWS_PULSE_OPEN) WindowCommand.Direction.DOWN else WindowCommand.Direction.UP
+            val ms = PowerWindows.pulseMs(this@MG4ControlService)
+            AppLogger.i(TAG, "SHORTCUT vitres : impulsion ${if (sens == WindowCommand.Direction.DOWN) "ouverture" else "fermeture"} $ms ms")
+            PowerWindows.prepare()
+            PowerWindows.pulseAll(sens, ms)
+            return
+        }
+
         // VEHICLE_POWER_OFF : check P → confirmation (overlay) → extinction. Sinon message "en P".
         if (action == ShortcutAction.VEHICLE_POWER_OFF) {
             VehiclePowerOffOverlay.demander(this@MG4ControlService, "raccourci")
@@ -1117,6 +1206,8 @@ class MG4ControlService : Service() {
                     MG4Hardware.setAebMode(mode)
                 }
                 ShortcutAction.OPEN_APP -> {
+                    // Déjà à l'écran (2026-11-19) : l'écran d'avant revient, comme pour Android Auto / CarPlay.
+                    if (com.mg4.control.model.AppToggle.appliesTo(pressKey) && AppToggleRunner.backIfFront(this@MG4ControlService, packageName)) return@launch
                     val intent = Intent(this@MG4ControlService, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     }
@@ -1125,6 +1216,7 @@ class MG4ControlService : Service() {
                 ShortcutAction.OPEN_CUSTOM_APP -> {
                     // Bouton flottant : l'appli de la bulle (2026-11-17) ; sinon celle de l'emplacement.
                     val pkg = customId ?: prefs.getString("shortcut_${pressKey}_custom_app", null)
+                    if (com.mg4.control.model.AppToggle.appliesTo(pressKey) && AppToggleRunner.backIfFront(this@MG4ControlService, pkg)) return@launch
                     if (pkg != null) {
                         val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
                         if (launchIntent != null) {
@@ -1212,6 +1304,10 @@ class MG4ControlService : Service() {
 
         if (GarageMode.isOn(this)) {
             AppLogger.i(TAG, "Mode Garage — aucun profil au démarrage")
+            return
+        }
+        if (!profileTriggers.atServiceStart()) {
+            AppLogger.i(TAG, "Profil au READY seulement — rien au démarrage")
             return
         }
 
@@ -1312,23 +1408,34 @@ class MG4ControlService : Service() {
 
     // ── Listener IGNITION_STATE (Katman5) ────────────────────────────────────
 
+    /** Sièges et volant chauffants déclarés par la voiture, dès que la connexion est prête. */
+    private fun lireChauffages() {
+        MG4Hardware.whenKatman1Ready {
+            CoroutineScope(Dispatchers.IO).launch {
+                repeat(CHAUFFAGES_ESSAIS) { essai ->
+                    if (essai > 0) delay(CHAUFFAGES_PAUSE_MS)
+                    if (com.mg4.control.hardware.HeatEquipmentReader.refresh(applicationContext)) return@launch
+                }
+                AppLogger.w(TAG, "chauffages : équipement illisible, dernier état connu gardé")
+            }
+        }
+    }
+
     /**
      * Enregistre le listener Katman5 sur les changements d'état d'allumage.
-     * À chaque RUN (0x2), applique le profil par défaut.
+     * RUN (0x2) = contact mis, pas le vrai READY : [profileTriggers] décide de ce qui s'applique.
      */
     private fun registerIgnitionListener() {
         val vcListener: (Int) -> Unit = { state ->
+            profileTriggers.onIgnition(state)
             when (state) {
                 MG4Hardware.CarIgnitionItem.RUN -> {
-                    AppLogger.i(TAG, "Katman5 IGNITION_RUN → application du profil")
+                    AppLogger.i(TAG, "Katman5 IGNITION_RUN")
                     // Le combiné se rallume avec le contact : le module a pu s'y détacher.
                     ClusterModuleOverlay.verifierEtRecoller("IGNITION_RUN")
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        applyDefaultProfileOnIgnition()
-                        tryClimateAutomation("IGNITION_RUN")
-                    }, 500L)
                 }
                 MG4Hardware.CarIgnitionItem.OFF -> {
+                    com.mg4.control.profile.OnePedalGuard.stopWatch("contact coupé")
                     // Extinction → on oublie le choix manuel : le prochain cycle repart sur le défaut/BT
                     if (ProfileApplier.lastManualProfileId != null) {
                         AppLogger.i(TAG, "Katman5 IGNITION_OFF → reset du choix manuel")
@@ -1339,7 +1446,10 @@ class MG4ControlService : Service() {
         }
         vehicleConditionListener = vcListener
         MG4Hardware.registerVehicleConditionListener(vcListener)
-        AppLogger.i(TAG, "Listener Katman5 enregistré")
+        AppLogger.i(TAG, "Listener Katman5 enregistré (profil : ${ProfileMoment.effective(this).key})")
+        // Toujours abonné : le choix est relu à chaque événement. La première lecture dit si la voiture
+        // est DÉJÀ en READY (elle roulait avant la fin du démarrage).
+        com.mg4.control.hardware.ReadyWatcher.add(profileReadyListener)
     }
 
     /**
@@ -1550,7 +1660,7 @@ class MG4ControlService : Service() {
     }
 
     /**
-     * Applique le profil approprié suite à un événement IGNITION_STATE=RUN.
+     * Applique le profil approprié, au contact ou au vrai READY selon [ProfileMoment].
      * Priorité : choix manuel récent (popup/app) → profil BT associé → profil par défaut.
      */
     private fun applyDefaultProfileOnIgnition() {
@@ -1565,7 +1675,7 @@ class MG4ControlService : Service() {
         // L'utilisateur a explicitement sélectionné un profil depuis le démarrage : on le respecte,
         // SAUF s'il a demandé à revenir au profil par défaut à chaque passage en READY
         // ([ReadyProfilePolicy]) : le choix est alors oublié et la chaîne ci-dessous décide.
-        val retourDefaut = ReadyProfilePolicy.isEnabled(this)
+        val retourDefaut = ReadyProfilePolicy.isEnabled(this) && ProfileMoment.effective(this).usesReady
         if (ReadyProfilePolicy.forgetsManual(ProfileApplier.lastManualProfileId, retourDefaut)) {
             AppLogger.i(TAG, "IGNITION → choix manuel oublié (option « revenir au profil par défaut »)")
             ProfileApplier.lastManualProfileId = null

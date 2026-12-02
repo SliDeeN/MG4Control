@@ -19,6 +19,9 @@ import android.widget.TextView
 import android.widget.Toast
 import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
+import com.mg4.control.model.ChargeControl
+import com.mg4.control.model.ChargeCurrent
+import com.mg4.control.model.ChargePortLock
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.PriceStepper
 import com.mg4.control.model.StatsTracker
@@ -83,18 +86,14 @@ object ChargePopupOverlay {
                 fermer("second appui du raccourci")
                 return@post
             }
-            val texte = when {
-                !ChargePopupSettings.isEnabled(app) -> R.string.charge_popup_disabled
-                ChargeMonitor.etat == null -> R.string.charge_popup_none
-                else -> null
-            }
-            if (texte != null) {
-                AppLogger.i(TAG, "Pop-up de charge — raccourci sans effet (" +
-                    (if (texte == R.string.charge_popup_disabled) "option coupée" else "aucune charge suivie") + ")")
-                Toast.makeText(app, LocaleHelper.applyLocale(app).getString(texte), Toast.LENGTH_SHORT).show()
+            // Sans charge suivie, il s'ouvre quand même (2026-11-19) : limite, courant AC, verrou de
+            // la prise et marche de la charge restent réglables.
+            if (!ChargePopupSettings.isEnabled(app)) {
+                AppLogger.i(TAG, "Pop-up de charge — raccourci sans effet (option coupée)")
+                Toast.makeText(app, LocaleHelper.applyLocale(app).getString(R.string.charge_popup_disabled), Toast.LENGTH_SHORT).show()
                 return@post
             }
-            ouvrir(app, "raccourci")
+            ouvrir(app, if (ChargeMonitor.etat == null) "raccourci, aucune charge suivie" else "raccourci")
         }
     }
 
@@ -103,7 +102,7 @@ object ChargePopupOverlay {
         if (vue != null) return
         val c = OverlayKit.contextes(context, LARGEUR_DP, HAUTEUR_DP)
         val (racine, v) = try {
-            val (gonflee, liees) = preparer(c.themed, c.localized, ChargeMonitor.etat)
+            val (gonflee, liees) = preparer(c.themed, c.localized, ChargeMonitor.etat ?: ChargeMonitor.vide())
             OverlayKit.tenirDansLaFenetre(gonflee, (MARGE_FENETRE_DP * c.mesures.density).roundToInt(), "Pop-up de charge")
             gonflee to liees
         } catch (e: Exception) {
@@ -141,7 +140,7 @@ object ChargePopupOverlay {
         a9: Boolean = FirmwareInfo.isA9(), codeBatterie: Int? = if (a9) BatteryTypeConfig.code() else null,
     ): Pair<View, Vues> {
         val gonflee = LayoutInflater.from(themed).inflate(R.layout.overlay_charge_popup, null)
-        val liees = Vues(gonflee, localized, !ChargeLimitSupport.reglable(a9, codeBatterie), codeBatterie == ChargeLimitSupport.CODE_LFP)
+        val liees = Vues(gonflee, localized, !ChargeLimitSupport.reglable(a9, codeBatterie), codeBatterie == ChargeLimitSupport.CODE_LFP, a9)
         brancher(liees)
         etat?.let { peindre(liees, it) }
         return gonflee to liees
@@ -180,7 +179,7 @@ object ChargePopupOverlay {
      * nomme la LFP si [lfp]), courbe sans ligne de limite. L'heure de fin en grand, en bas, est la
      * même partout.
      */
-    internal class Vues(val racine: View, val loc: Context, val limiteFixe: Boolean, val lfp: Boolean) {
+    internal class Vues(val racine: View, val loc: Context, val limiteFixe: Boolean, val lfp: Boolean, val a9: Boolean = false) {
         val themed: Context = racine.context
         val locale: Locale = loc.resources.configuration.locales[0]
         val icone: ImageView = racine.findViewById(R.id.charge_title_icon)
@@ -217,6 +216,20 @@ object ChargePopupOverlay {
         val prixAncien: TextView = racine.findViewById(R.id.price_cost_old)
         val prixDefaut: View = racine.findViewById(R.id.price_default)
         val prixOk: View = racine.findViewById(R.id.price_ok)
+        val controle: TextView = racine.findViewById(R.id.charge_control)
+        /** Marche / arrêt touché, montré « en préparation » jusqu'à ce que le suivi en parle. */
+        var controleVise: Int? = null
+        val verrou: TextView = racine.findViewById(R.id.charge_port_lock)
+        /** Verrou touché, montré « Envoi… » jusqu'à ce que le suivi en parle. */
+        var verrouVise: Int? = null
+        val courbeVide: View = racine.findViewById(R.id.charge_idle)
+        val courbeVideIcone: ImageView = racine.findViewById(R.id.charge_idle_icon)
+        val courantTitre: TextView = racine.findViewById(R.id.charge_current_title)
+        val courant: LinearLayout = racine.findViewById(R.id.charge_current)
+        /** Les quatre cases du courant AC, codes 1..4. */
+        val casesCourant = mutableListOf<TextView>()
+        /** Courant touché, montré tout de suite, jusqu'à ce que le suivi en parle. */
+        var courantVise: Int? = null
 
         val cAccent = themed.getColor(R.color.dash_accent)
         val cVert = themed.getColor(R.color.dash_eco)
@@ -259,6 +272,48 @@ object ChargePopupOverlay {
             v.aide.setTextColor(v.cAccent)
         }
 
+        // Commencer / Arrêter la charge : le bouton propose le contraire de l'état lu.
+        v.controle.setOnClickListener { bouton ->
+            val e = dernier ?: return@setOnClickListener
+            if (!bouton.isEnabled) return@setOnClickListener
+            val code = if (ChargeControl.proposeArret(e.controle, e.enCharge)) ChargeControl.STOP else ChargeControl.START
+            AppLogger.i(TAG, "Pop-up de charge — ${if (code == ChargeControl.STOP) "arrêt" else "démarrage"} de la charge demandé")
+            v.controleVise = code
+            ChargeMonitor.demanderControle(code)
+            peindreControle(v, e)
+        }
+
+        // Verrou de la prise : le bouton propose le contraire de l'état lu.
+        v.verrou.setOnClickListener { bouton ->
+            val e = dernier ?: return@setOnClickListener
+            if (!bouton.isEnabled) return@setOnClickListener
+            val code = ChargePortLock.propose(e.verrou, v.a9) ?: return@setOnClickListener
+            AppLogger.i(TAG, "Pop-up de charge — ${if (code == ChargePortLock.LOCK) "verrouillage" else "déverrouillage"} de la prise demandé")
+            v.verrouVise = code
+            ChargeMonitor.demanderVerrou(code)
+            peindreVerrou(v, e)
+        }
+        v.courbeVideIcone.setColorFilter(v.cTexteBas)
+
+        // Courant de charge AC (#215) : quatre cases, une écriture au toucher.
+        val gonfleur = LayoutInflater.from(v.themed)
+        for (code in 1..ChargeCurrent.CODE_MAX) {
+            val case = (gonfleur.inflate(R.layout.item_dialog_segment, v.courant, false) as TextView).also {
+                it.text = libelleCourant(v, code)
+                it.textSize = 14f
+                it.setOnClickListener { touche ->
+                    if (!touche.isEnabled || code == (v.courantVise ?: dernier?.courantCode)) return@setOnClickListener
+                    AppLogger.i(TAG, "Pop-up de charge — courant AC demandé : ${libelleCourant(v, code)} (code $code)")
+                    v.courantVise = code
+                    ChargeMonitor.demanderCourant(code)
+                    peindreCourant(v, dernier)
+                }
+            }
+            v.courant.addView(case)
+            v.casesCourant += case
+        }
+        peindreCourant(v, null)
+
         v.prixAnnuler.setOnClickListener { fermerEditeur(v) }
         v.prixDefaut.setOnClickListener {
             ChargeMonitor.fixerPrix(null)
@@ -298,13 +353,21 @@ object ChargePopupOverlay {
     private fun peindre(v: Vues, e: ChargeMonitor.Etat) {
         dernier = e
         val couleur = if (e.finie) v.cVert else v.cAccent
-        v.titre.text = v.s(if (e.finie) R.string.charge_popup_title_done else R.string.charge_popup_title)
+        v.titre.text = v.s(titre(e))
         v.icone.setColorFilter(couleur)
-        v.pastille.text = v.s(when (e.type) {
-            ChargeType.AC -> R.string.charge_popup_type_ac
-            ChargeType.DC -> R.string.charge_popup_type_dc
-            null -> R.string.charge_popup_type_unknown
-        })
+        // Sans charge suivie : la pastille dit si le câble est branché (rien si non relu, en READY).
+        val pastille = when {
+            !e.sansCharge -> when (e.type) {
+                ChargeType.AC -> R.string.charge_popup_type_ac
+                ChargeType.DC -> R.string.charge_popup_type_dc
+                null -> R.string.charge_popup_type_unknown
+            }
+            e.branchee == true -> R.string.charge_popup_plugged
+            e.branchee == false -> R.string.charge_popup_unplugged
+            else -> null
+        }
+        v.pastille.visibility = if (pastille == null) View.GONE else View.VISIBLE
+        pastille?.let { v.pastille.text = v.s(it) }
         v.soc.text = e.soc?.let { decimale(v.locale).format(it) + " %" } ?: "–"
 
         if (!v.curseur.enGlissement()) v.curseur.limite = if (v.limiteFixe) null else e.limitePct
@@ -312,9 +375,23 @@ object ChargePopupOverlay {
         v.curseur.enCharge = e.enCharge
         v.curseur.finie = e.finie
         if (!v.limiteFixe) aide(v, e)
+        peindreCourant(v, e)
+        peindreControle(v, e)
+        peindreVerrou(v, e)
 
         // Heure de fin, en grand, et ce qu'il reste.
         fin(v, e, StatsTracker.clockPlausible(e.horlogeMs))
+
+        // Sans charge suivie : un message à la place de la courbe, des tirets à droite.
+        if (e.sansCharge) {
+            peindreSansCharge(v, e)
+            return
+        }
+        v.courbeVide.visibility = View.GONE
+        v.courbe.visibility = View.VISIBLE
+        v.legendePuissance.visibility = View.VISIBLE
+        v.legendeBatterie.visibility = View.VISIBLE
+        v.cout.crayon.visibility = View.VISIBLE
 
         // Courbe, depuis le début de la charge.
         val debut = e.debutHorlogeMs
@@ -360,6 +437,23 @@ object ChargePopupOverlay {
         if (prixEdite != null) peindreEditeur(v)
     }
 
+    /** Ouvert sans charge suivie : rien à tracer ni à compter ; le tarif du kWh reste indiqué. */
+    private fun peindreSansCharge(v: Vues, e: ChargeMonitor.Etat) {
+        v.courbe.visibility = View.INVISIBLE
+        v.courbeVide.visibility = View.VISIBLE
+        v.legendePuissance.visibility = View.INVISIBLE
+        v.legendeBatterie.visibility = View.INVISIBLE
+        v.depuis.text = ""
+        ligne(v.puissance, "–", "", null)
+        ligne(v.energie, "–", "", null)
+        ligne(v.autonomie, "–", "", null)
+        ligne(v.cout, "–", "", if (e.prixDefaut > 0f)
+            v.s(R.string.charge_popup_tariff_default, prix(v.locale, e.prixDefaut), e.devise, typeCourt(e.type)) else null)
+        ligne(v.duree, "–", "", null)
+        v.cout.crayon.visibility = View.GONE
+        if (prixEdite != null) fermerEditeur(v)
+    }
+
     /**
      * Bas de la colonne, sur tous les firmwares (2026-10-18) : l'heure de fin en grand ; dessous,
      * le temps restant et la cible (la limite, ou 100 % sur les A9). Sans horloge crédible (réveil
@@ -369,8 +463,15 @@ object ChargePopupOverlay {
         val restant = e.restantMin
         val cible = if (v.limiteFixe) PLEIN_PCT else e.limitePct
         when {
+            // Sans charge suivie : l'autonomie, dans l'unité de distance générale.
+            e.sansCharge -> {
+                val distance = com.mg4.control.util.DistanceSetting.unit(v.loc)
+                v.finTitre.text = v.s(R.string.charge_popup_range_now)
+                v.finHeure.text = e.autonomieKm?.let { "${kotlin.math.round(distance.fromKm(it.toFloat())).toInt()} ${distance.short}" } ?: "–"
+                v.finReste.text = ""
+            }
             e.finie -> {
-                v.finTitre.text = v.s(R.string.charge_popup_title_done)
+                v.finTitre.text = v.s(titre(e))
                 v.finHeure.text = if (fiable) heure(v, e.horlogeMs) else "–"
                 v.finReste.text = ""
             }
@@ -387,6 +488,129 @@ object ChargePopupOverlay {
                 v.finTitre.text = v.s(R.string.charge_popup_end_label)
                 v.finHeure.text = "–"
                 v.finReste.text = cible?.let { v.s(R.string.charge_popup_until_unknown, it) } ?: ""
+            }
+        }
+    }
+
+    /** Titre : en cours, terminée, ou arrêtée (statut 8 : arrêtée par le bouton, l'appli ou la borne). */
+    private fun titre(e: ChargeMonitor.Etat): Int = when {
+        e.sansCharge -> R.string.charge_popup_none
+        !e.finie -> R.string.charge_popup_title
+        e.arretee -> R.string.charge_popup_title_stopped
+        else -> R.string.charge_popup_title_done
+    }
+
+    /**
+     * Bouton « Commencer / Arrêter la charge » (variante A) : caché câble débranché ; « Préparation… »
+     * inerte pendant l'envoi ou quand la voiture prépare la charge ; refus montré quelques secondes.
+     */
+    private fun peindreControle(v: Vues, e: ChargeMonitor.Etat?) {
+        val vise = v.controleVise
+        if (vise != null && e != null && (e.controleEnAttente || e.controleRefuse != null || ChargeControl.pris(vise, e.controle)))
+            v.controleVise = null
+        if (e == null || (v.controleVise == null && !ChargeControl.visible(e.enCharge, e.branchee))) {
+            v.controle.visibility = View.GONE
+            return
+        }
+        v.controle.visibility = View.VISIBLE
+        val ctx = v.themed
+        val attente = v.controleVise != null || e.controleEnAttente || e.controle == ChargeControl.PREPARING
+        val refuse = e.controleRefuse
+        val arreter = ChargeControl.proposeArret(e.controle, e.enCharge)
+        val (texte, icone, couleur, fond) = when {
+            attente -> Quadruple(R.string.charge_control_preparing, null, v.cTexte2, ctx.getColor(R.color.dash_btn))
+            refuse != null -> Quadruple(R.string.charge_control_refused, null, v.cWarn, ctx.getColor(R.color.dash_warn_dim))
+            arreter -> Quadruple(R.string.charge_control_stop, R.drawable.ic_charge_stop, ctx.getColor(R.color.dash_danger), ctx.getColor(R.color.dash_danger_dim))
+            else -> Quadruple(R.string.charge_control_start, R.drawable.ic_charge_start, v.cVert, ctx.getColor(R.color.dash_eco_dim))
+        }
+        v.controle.text = v.s(texte)
+        v.controle.setTextColor(couleur)
+        val d = icone?.let { ctx.getDrawable(it)?.mutate() }?.also {
+            val taille = (18 * ctx.resources.displayMetrics.density).roundToInt()
+            it.setBounds(0, 0, taille, taille)
+            it.setTint(couleur)
+        }
+        v.controle.setCompoundDrawables(d, null, null, null)
+        OverlayKit.fond(v.controle, fond, rayon = 17f * ctx.resources.displayMetrics.density)
+        v.controle.isEnabled = !attente
+    }
+
+    private data class Quadruple(val texte: Int, val icone: Int?, val couleur: Int, val fond: Int)
+
+    /**
+     * Bouton du verrou de la prise (variante A, 2026-11-19) : il dit ce qu'il fera (« Déverrouiller
+     * la prise » quand elle est verrouillée) ; « Envoi… » inerte pendant la demande, refus montré
+     * quelques secondes ; caché quand la voiture ne donne pas le verrou ([ChargePortLock.propose]).
+     */
+    private fun peindreVerrou(v: Vues, e: ChargeMonitor.Etat?) {
+        val vise = v.verrouVise
+        if (vise != null && e != null && (e.verrouEnAttente || e.verrouRefuse != null || ChargePortLock.pris(vise, e.verrou)))
+            v.verrouVise = null
+        val propose = e?.let { ChargePortLock.propose(it.verrou, v.a9) }
+        val attente = v.verrouVise != null || e?.verrouEnAttente == true
+        val refuse = e?.verrouRefuse
+        if (e == null || (!attente && refuse == null && propose == null)) {
+            v.verrou.visibility = View.GONE
+            return
+        }
+        v.verrou.visibility = View.VISIBLE
+        val ctx = v.themed
+        val (texte, icone, couleur, fond) = when {
+            attente -> Quadruple(R.string.charge_port_sending, null, v.cTexte2, ctx.getColor(R.color.dash_btn))
+            refuse != null -> Quadruple(R.string.charge_control_refused, null, v.cWarn, ctx.getColor(R.color.dash_warn_dim))
+            propose == ChargePortLock.UNLOCK -> Quadruple(R.string.charge_port_unlock, R.drawable.ic_sym_lock_open, v.cAccent, ctx.getColor(R.color.dash_btn))
+            else -> Quadruple(R.string.charge_port_lock, R.drawable.ic_sym_lock, v.cAccent, ctx.getColor(R.color.dash_btn))
+        }
+        v.verrou.text = v.s(texte)
+        v.verrou.setTextColor(couleur)
+        val d = icone?.let { ctx.getDrawable(it)?.mutate() }?.also {
+            val taille = (18 * ctx.resources.displayMetrics.density).roundToInt()
+            it.setBounds(0, 0, taille, taille)
+            it.setTint(couleur)
+        }
+        v.verrou.setCompoundDrawables(d, null, null, null)
+        OverlayKit.fond(v.verrou, fond, rayon = 17f * ctx.resources.displayMetrics.density)
+        v.verrou.isEnabled = !attente
+    }
+
+    private fun libelleCourant(v: Vues, code: Int?): String =
+        ChargeCurrent.amperes(code)?.let { "$it A" } ?: v.s(R.string.charge_current_max)
+
+    /**
+     * Les cases du courant AC et leur titre : le courant demandé ou lu en surbrillance ; titre qui dit
+     * l'envoi, le refus (l'ancienne valeur revient), ou, en charge DC, que le réglage n'y vaut pas —
+     * les cases sont alors grisées et inertes.
+     */
+    private fun peindreCourant(v: Vues, e: ChargeMonitor.Etat?) {
+        if (v.courantVise != null && e != null &&
+            (e.courantEnAttente || e.courantRefuse != null || e.courantCode == v.courantVise)) v.courantVise = null
+        val dc = e?.type == ChargeType.DC
+        val choisi = v.courantVise ?: e?.courantCode
+        val rayon = 9f * v.themed.resources.displayMetrics.density
+        v.casesCourant.forEachIndexed { i, case ->
+            val on = i + 1 == choisi
+            OverlayKit.fond(case, if (on) v.themed.getColor(R.color.hvac_segment_on) else android.graphics.Color.TRANSPARENT, rayon = rayon)
+            case.setTextColor(if (on) v.cTexte else v.cTexte2)
+            case.isEnabled = !dc
+        }
+        v.courant.alpha = if (dc) 0.4f else 1f
+        val refuse = e?.courantRefuse
+        when {
+            dc -> {
+                v.courantTitre.text = v.s(R.string.charge_popup_current_ac_only)
+                v.courantTitre.setTextColor(v.cTexteBas)
+            }
+            v.courantVise != null || e?.courantEnAttente == true -> {
+                v.courantTitre.text = v.s(R.string.charge_popup_current_sending, libelleCourant(v, choisi))
+                v.courantTitre.setTextColor(v.cAccent)
+            }
+            refuse != null -> {
+                v.courantTitre.text = v.s(R.string.charge_popup_current_refused, libelleCourant(v, refuse))
+                v.courantTitre.setTextColor(v.cWarn)
+            }
+            else -> {
+                v.courantTitre.text = v.s(R.string.charge_popup_current)
+                v.courantTitre.setTextColor(v.cTexte2)
             }
         }
     }
@@ -435,6 +659,7 @@ object ChargePopupOverlay {
 
     private fun ouvrirEditeur(v: Vues) {
         val e = dernier ?: return
+        if (e.sansCharge) return
         prixEdite = e.prix
         pas = PriceStepper.steps(if (e.prixDefaut > 0f) e.prixDefaut else e.prix)
         rangPas = PAS_PAR_DEFAUT.coerceAtMost(pas.lastIndex)

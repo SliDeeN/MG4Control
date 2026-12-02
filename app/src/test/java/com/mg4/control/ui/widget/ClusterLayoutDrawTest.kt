@@ -37,10 +37,10 @@ class ClusterLayoutDrawTest {
     private val dossier = File("build/cluster229").also { it.mkdirs() }
 
     private val blocs = listOf(
-        ClusterGaugeView.Bloc("PAUL", null, "Profil", R.drawable.ic_cat_star, PillContent("PAUL", DriveMode.ECO), ClusterInfo.STYLE_PILL, "M"),
-        ClusterGaugeView.Bloc("64", "%", "Batterie", R.drawable.ic_cat_battery, null, ClusterInfo.STYLE_ICON, "M"),
-        ClusterGaugeView.Bloc("16,4", "kWh/100 km", "Moyenne trajet", R.drawable.ic_info_chart, null, ClusterInfo.STYLE_LABEL, "M"),
-        ClusterGaugeView.Bloc("+1210", "Wh", "Récup.", R.drawable.ic_info_regen, null, ClusterInfo.STYLE_LABEL, "L", couleur = 0xFF378ADD.toInt()),
+        ClusterGaugeView.Bloc("PAUL", null, "Profil", R.drawable.ic_sym_person, PillContent("PAUL", DriveMode.ECO), ClusterInfo.STYLE_PILL, "M"),
+        ClusterGaugeView.Bloc("64", "%", "Batterie", R.drawable.ic_sym_battery_5_bar, null, ClusterInfo.STYLE_ICON, "M"),
+        ClusterGaugeView.Bloc("16,4", "kWh/100 km", "Moyenne trajet", R.drawable.ic_sym_equalizer, null, ClusterInfo.STYLE_LABEL, "M"),
+        ClusterGaugeView.Bloc("+1210", "Wh", "Récup.", R.drawable.ic_sym_savings, null, ClusterInfo.STYLE_LABEL, "L", couleur = 0xFF378ADD.toInt()),
     )
     private val disposition = ClusterLayout(slots = listOf(
         ClusterBlock(RuleSignal.PROFILE.name, ClusterInfo.STYLE_PILL), ClusterBlock(RuleSignal.SOC.name, ClusterInfo.STYLE_ICON),
@@ -70,6 +70,60 @@ class ClusterLayoutDrawTest {
             for (module in ClusterModule.entries) for (style in ClusterGaugeStyle.entries) {
                 dessiner("${pos}_${module.key}_${style.key}", contenu(module, style, disposition.copy(gauge = pos)))
             }
+    }
+
+    /** Module « Pneus » (variante A, 2026-11-20) : valeurs, alerte en orange, sans relevé ; cases gardées. */
+    @Test
+    fun `the tyre module is drawn in place of the gauge`() {
+        fun pneus(codes: List<Int?>, kpa: List<Int?> = listOf(252, 248, 248, 256)) =
+            com.mg4.control.model.TyrePressure.display(kpa, codes, com.mg4.control.model.TyrePressure.PressureUnit.BAR, java.util.Locale.FRANCE,
+                listOf(16, 16, 18, null))
+        fun c(p: com.mg4.control.model.TyrePressure.Display?, d: ClusterLayout? = disposition) =
+            contenu(ClusterModule.TYRES, ClusterGaugeStyle.DYNAMIC, d ?: disposition).copy(disposition = d, pneus = p)
+        val normal = dessiner("tyres_normal", c(pneus(listOf(0, 0, 0, 0))))
+        val alerte = dessiner("tyres_alert", c(pneus(listOf(0, 0, 3, 0), listOf(252, 248, 198, 256))))
+        val rien = dessiner("tyres_none", c(null))
+        dessiner("tyres_no_layout", c(pneus(listOf(0, 0, 0, 0)), d = null))
+        dessiner("tyres_top", c(pneus(listOf(6, 6, 0, 0)), disposition.copy(gauge = ClusterLayouts.GAUGE_TOP)))
+        // Sans case (2026-11-20) : le schéma prend tout le carré ; une case en haut, une en bas : comme la photo.
+        val seul = dessiner("tyres_full", c(pneus(listOf(0, 0, 0, 0)), ClusterLayout(slots = listOf(null, null, null, null))))
+        dessiner("tyres_two_rows", c(pneus(listOf(0, 0, 0, 0)), disposition.copy(slots = listOf(
+            ClusterBlock(RuleSignal.PROFILE.name, ClusterInfo.STYLE_PILL), null, ClusterBlock(ClusterInfo.TRIP_AVERAGE), null))))
+        assertFalse(normal.sameAs(seul))
+        assertFalse(normal.sameAs(alerte))
+        assertFalse(normal.sameAs(rien))
+    }
+
+    /** Module « Graphique » (issue #217) : barres, courbe, sans historique, autre information. */
+    @Test
+    fun `the graph module is drawn in place of the gauge`() {
+        val sim = ClusterGraphs.SIMULE
+        fun c(def: com.mg4.control.model.ClusterModuleDef, bins: List<com.mg4.control.model.ClusterHistory.Bin> = sim,
+              d: ClusterLayout = disposition) =
+            contenu(ClusterModule.GRAPH, ClusterGaugeStyle.DYNAMIC, d)
+                .copy(graphe = ClusterGraphs.build(ctx, def, bins, java.util.Locale.FRANCE))
+        val base = com.mg4.control.model.ClusterModuleDef("g", "G", type = "graph", unit = "kwh100")
+        val barres = dessiner("graph_bars", c(base))
+        val courbe = dessiner("graph_line", c(base.copy(graphLine = true, graphAverage = false)))
+        val vide = dessiner("graph_empty", c(base, emptyList()))
+        dessiner("graph_full_altitude", c(base.copy(graphInfo = "altitude"), d = ClusterLayout(slots = listOf(null, null, null, null))))
+        dessiner("graph_regen_20", c(base.copy(graphInfo = "regen", graphKm = 20)))
+        // Historique court (2,4 km) : l'axe s'arrête à 3 km, la courbe prend toute la largeur.
+        dessiner("graph_short_line", c(base.copy(graphLine = true), sim.takeLast(12)))
+        dessiner("graph_short_bars", c(base, sim.takeLast(12)))
+        // Saut brusque puis chute : courbe arrondie, sans pointe au-delà du max ni du min.
+        val saut = List(60) { n -> val whKm = when (n) { in 20..24 -> 460f; in 25..29 -> 120f; else -> 150f }
+            com.mg4.control.model.ClusterHistory.Bin(0.2f, whKm * 0.2f, 0f, 10f) }
+        dessiner("graph_line_20_points", c(base.copy(graphLine = true, graphPoints = 20)))
+        dessiner("graph_line_jump", c(base.copy(graphLine = true, graphKm = 20), saut))
+        assertFalse(barres.sameAs(courbe))
+        assertFalse(barres.sameAs(vide))
+        // Min et max (pointillés), et couleur du graphique hors consommation (2026-11-20).
+        val sansMinMax = dessiner("graph_bars_no_minmax", c(base.copy(graphMinMax = false)))
+        assertFalse(barres.sameAs(sansMinMax))
+        val vitesse = dessiner("graph_speed", c(base.copy(graphInfo = "speed")))
+        val vitesseVerte = dessiner("graph_speed_green", c(base.copy(graphInfo = "speed", graphColor = 0xFF3DDC84.toInt())))
+        assertFalse(vitesse.sameAs(vitesseVerte))
     }
 
     @Test

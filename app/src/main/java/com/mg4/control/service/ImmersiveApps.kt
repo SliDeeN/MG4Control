@@ -140,7 +140,34 @@ object ImmersiveApps {
         fil.post { passage(app, raison, relire = true) }
     }
 
+    /**
+     * Ménage d'une fonction retirée (2026-11-20) : le commit 3b3c5468 mettait à vrai la propriété
+     * `persist.sys.gestures.enable` (verrou SAIC des glissements depuis le bord), source de
+     * conflits. Là où MG4Control l'avait écrite, il la remet à faux — persistante, elle survivrait
+     * sinon à tout, désinstallation comprise. La voiture ne la relit qu'au démarrage suivant.
+     */
+    private fun rendreGlissements(app: Context) {
+        val p = prefs(app)
+        if (!p.getBoolean(ANCIEN_GESTES_PAR_NOUS, false)) return
+        @android.annotation.SuppressLint("PrivateApi")   // SystemProperties : API cachée, uid système (voulu).
+        val sp = Class.forName("android.os.SystemProperties")
+        sp.getMethod("set", String::class.java, String::class.java).invoke(null, ANCIENNE_PROP_GESTES, "false")
+        val lu = sp.getMethod("get", String::class.java).invoke(null, ANCIENNE_PROP_GESTES) as? String
+        if (lu == "false") {
+            p.edit().remove(ANCIEN_GESTES_PAR_NOUS).remove(ANCIEN_GESTES_DEMARRAGE).apply()
+            AppLogger.i(TAG, "glissements depuis le bord rendus à l'état d'usine (fonction retirée)")
+        } else {
+            AppLogger.w(TAG, "glissements depuis le bord : remise à faux refusée (lu « $lu »), nouvel essai au prochain passage")
+        }
+    }
+
+    private const val ANCIENNE_PROP_GESTES = "persist.sys.gestures.enable"
+    private const val ANCIEN_GESTES_PAR_NOUS = "immersive_gestures_by_us"
+    private const val ANCIEN_GESTES_DEMARRAGE = "immersive_gestures_boot"
+
     private fun passage(app: Context, raison: String, relire: Boolean) {
+        runCatching { rendreGlissements(app) }
+            .onFailure { AppLogger.w(TAG, "$raison : ménage des glissements ${(it.cause ?: it).javaClass.simpleName} ${(it.cause ?: it).message}") }
         runCatching {
             val self = app.packageName
             val maCle = ImmersivePolicy.OWNER_KEYS[self] ?: run {

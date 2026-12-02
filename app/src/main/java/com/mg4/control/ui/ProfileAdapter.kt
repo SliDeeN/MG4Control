@@ -67,6 +67,7 @@ class ProfileAdapter(
             context.getString(R.string.profile_cat_drive),
             context.getString(R.string.profile_cat_safety),
             context.getString(R.string.profile_cat_comfort),
+            regenName = AndroidRuleWords(context).regen(profile.regenLevel),
             regenUnchanged = context.getString(R.string.regen_unchanged_short)
         )
 

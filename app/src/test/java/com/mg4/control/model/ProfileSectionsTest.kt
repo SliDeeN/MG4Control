@@ -19,7 +19,7 @@ class ProfileSectionsTest {
         )
 
     private fun resume(p: DrivingProfile, adas: String = "ACC") =
-        ProfileSections.summary(p, adas, "Conduite", "Sécurité", "Confort", regenUnchanged = "Régén. inchangée")
+        ProfileSections.summary(p, adas, "Conduite", "Sécurité", "Confort", regenName = "Fort", regenUnchanged = "Régén. inchangée")
 
     // ── Enregistrement ───────────────────────────────────────────────────────
 
@@ -39,8 +39,8 @@ class ProfileSectionsTest {
 
     @Test
     fun `resume inchange pour un profil complet ou anterieur a la fonction`() {
-        assertEquals("Sport · High · ACC", resume(profil()))
-        assertEquals("Sport · High · ACC", resume(profil(drive = true, safety = true, comfort = true)))
+        assertEquals("Sport · Fort · ACC", resume(profil()))
+        assertEquals("Sport · Fort · ACC", resume(profil(drive = true, safety = true, comfort = true)))
     }
 
     @Test
@@ -50,13 +50,13 @@ class ProfileSectionsTest {
 
     @Test
     fun `regeneration inchangee - le resume le dit a la place du niveau`() {
-        // Issue #140 : annoncer « High » serait faux, le profil n'y touchera pas.
+        // Issue #140 : annoncer « Fort » serait faux, le profil n'y touchera pas.
         assertEquals("Sport · Régén. inchangée · ACC", resume(profil(regen = false)))
     }
 
     @Test
     fun `securite coupee - le resume ne cite pas le mode d aide a la conduite`() {
-        assertEquals("Sport · High", resume(profil(safety = false)))
+        assertEquals("Sport · Fort", resume(profil(safety = false)))
     }
 
     @Test
@@ -68,7 +68,7 @@ class ProfileSectionsTest {
 
     @Test
     fun `firmware sans libelle d aide - le resume complet reste celui d avant`() {
-        assertEquals("Sport · High", resume(profil(), adas = ""))
+        assertEquals("Sport · Fort", resume(profil(), adas = ""))
     }
 
     // ── Rail de l'éditeur ────────────────────────────────────────────────────

@@ -160,10 +160,53 @@ class ClusterLayoutTest {
         assertEquals("26,3" to "mi", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_DISTANCE, distance = "mi"), t, km, fr))
         assertEquals("6,94" to "kWh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_ENERGY), t, km, fr))
         assertEquals("+1210" to "Wh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_REGEN, unit = "wh"), t, km, fr))
+        // Énergie nette (2026-11-21) : la récupération déduite ; négative après une descente, sans « -0 ».
+        assertEquals("5,73" to "kWh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_ENERGY, net = true), t, km, fr))
+        assertEquals("5730" to "Wh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_ENERGY, unit = "wh", net = true), t, km, fr))
+        val descente = t.copy(consumedKwh = 0.4f, regenWh = 520f)
+        assertEquals("-0,12" to "kWh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_ENERGY, net = true), descente, km, fr))
+        val egal = t.copy(consumedKwh = 0.5f, regenWh = 500.2f)
+        assertEquals("0" to "Wh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_ENERGY, unit = "wh", net = true), egal, km, fr))
+        assertEquals("0,00" to "kWh", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_ENERGY, net = true), egal, km, fr))
         assertEquals("68" to ClusterInfo.UNIT_HP, ClusterInfo.tripValue(ClusterBlock(ClusterInfo.POWER, unit = "hp"), t, km, fr))
+        // Récupération : la puissance est négative, comme sur la jauge (retour du 2026-11-19).
+        val regen = t.copy(powerKw = -0.8f)
+        assertEquals("-0,8" to "kW", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.POWER), regen, km, fr))
+        assertEquals("-1" to ClusterInfo.UNIT_HP, ClusterInfo.tripValue(ClusterBlock(ClusterInfo.POWER, unit = "hp"), regen, km, fr))
+        assertEquals("-38" to "kW", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.POWER), t.copy(powerKw = -38.4f), km, fr))
+        // Presque nul : ni « -0,0 » ni « -0 ».
+        assertEquals("0,0" to "kW", ClusterInfo.tripValue(ClusterBlock(ClusterInfo.POWER), t.copy(powerKw = -0.02f), km, fr))
+        assertEquals("0" to ClusterInfo.UNIT_HP, ClusterInfo.tripValue(ClusterBlock(ClusterInfo.POWER, unit = "hp"), t.copy(powerKw = -0.2f), km, fr))
         // Rien de mesuré : un tiret, jamais un zéro inventé.
         val vide = ClusterInfo.Trip(null, null, null, null, null)
         assertEquals(BubbleInfo.UNKNOWN to null, ClusterInfo.tripValue(ClusterBlock(ClusterInfo.TRIP_AVERAGE), vide, km, fr))
         assertNull(ClusterInfo.tripValue(ClusterBlock(RuleSignal.SOC.name), t, km, fr))
+    }
+
+    /** Chaque onglet a sa disposition (2026-11-20) ; Musique suit la navigation tant qu'on n'y touche pas. */
+    @Test
+    fun `each tab has its own layout, music copies navigation until set`() {
+        val nav = ClusterLayout(slots = listOf(ClusterBlock(RuleSignal.SOC.name), null, null, null))
+        val vide = ClusterLayout(slots = listOf(null, null, null, null))
+        val c = ClusterConfig(layout = nav)
+        assertEquals(nav, ClusterLayouts.of(c, ClusterTab.NAVIGATION))
+        assertEquals(nav, ClusterLayouts.of(c, ClusterTab.MEDIA))
+        assertEquals(nav, ClusterLayouts.of(c, null))
+        val deux = c.copy(layoutMedia = vide)
+        assertEquals(nav, ClusterLayouts.of(deux, ClusterTab.NAVIGATION))
+        assertEquals(vide, ClusterLayouts.of(deux, ClusterTab.MEDIA))
+        // Sans rien d'enregistré : les deux onglets ont la disposition d'avant.
+        assertEquals(ClusterLayouts.of(ClusterConfig()), ClusterLayouts.of(ClusterConfig(), ClusterTab.MEDIA))
+    }
+
+    @Test
+    fun `the layout follows the tab whose module is shown`() {
+        val s = com.mg4.control.util.ClusterModuleSettings
+        assertEquals(ClusterTab.NAVIGATION, s.tabShown(ClusterTab.NAVIGATION.value, null))
+        assertEquals(ClusterTab.MEDIA, s.tabShown(ClusterTab.MEDIA.value, ClusterModule.TYRES))
+        // Onglet illisible : la navigation si elle a un module, sinon la musique (comme moduleToShow).
+        assertEquals(ClusterTab.NAVIGATION, s.tabShown(null, ClusterModule.TYRES))
+        assertEquals(ClusterTab.MEDIA, s.tabShown(null, null))
+        assertNull(s.tabShown(0, ClusterModule.TYRES))
     }
 }

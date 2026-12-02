@@ -41,7 +41,75 @@ data class PreClimateRequest(
      * (2 h au plus).
      */
     val surveillance: Boolean = false,
+    /**
+     * Mode camping (2026-11-24, remplace la durée « ∞ » du 2026-11-23) : on dort dans la voiture,
+     * laissée en READY — elle reste allumée sans limite. Ses réglages ([CampingConfig]) sont les siens
+     * et retenus d'une nuit à l'autre. « Maintenant » seulement, exclusif du mode chien et de la
+     * surveillance ; jamais mémorisé comme choisi (la tuile n'existe qu'en READY, avec un avertissement).
+     */
+    val camping: CampingConfig? = null,
 )
+
+/** Ce que montre l'écran central pendant le camping (2026-11-24). */
+enum class CampingScreen {
+    /** L'avertissement, sous un voile et à la luminosité minimale : lisible de près, l'habitacle reste sombre. */
+    DIM,
+    /** L'avertissement en plein, comme la surveillance. */
+    FULL,
+    /** Noir ; un toucher le rallume 10 s. */
+    OFF,
+}
+
+/**
+ * Réglages du mode camping, retenus pour la nuit suivante (sa demande du 2026-11-24). Le délai et le
+ * seuil de batterie sont les siens, indépendants de ceux de la page Garde-voiture.
+ */
+data class CampingConfig(
+    /** Délai avant l'activation (verrouillage, vidéo, écran de nuit), en secondes : l'un de [CampingPlan.DELAYS_S]. */
+    val delayS: Int = CampingPlan.DEFAULT_DELAY_S,
+    val minSoc: Int = CampingPlan.DEFAULT_SOC,
+    /** Enregistrement vidéo par l'appli caméra — seulement si elle se pilote et que l'enregistrement auto est permis. */
+    val record: Boolean = true,
+    val screen: CampingScreen = CampingScreen.DIM,
+    /** Messages de l'écran d'avertissement. */
+    val msgCamera: Boolean = true,
+    val msgEcall: Boolean = false,
+    val tempC: Int = CampingPlan.DEFAULT_TEMP,
+    val fan: Int = CampingPlan.DEFAULT_FAN,
+    val ac: Boolean = true,
+    /** Recirculation (MG4Hardware.LoopMode) : 0 intérieur, 1 extérieur, 2 auto. */
+    val recirc: Int = 0,
+    /** Clim en AUTO (2026-11-24) : la ventilation est alors au débit [autoVolume], pas à [fan]. */
+    val auto: Boolean = false,
+    /** Débit en AUTO (MG4Hardware.AutoVolume, #178) : 0 fort, 1 moyen, 2 faible. */
+    val autoVolume: Int = 2,
+    /** Sens de l'air et dégivrage arrière, en boutons [AirFlow] (comme le profil) : pieds par défaut. */
+    val airMask: Int = AirFlow.FEET,
+    val eco: Boolean = false,
+)
+
+object CampingPlan {
+    /** Délais avant activation, en secondes (2026-11-24) : jusqu'à 10 min pour s'installer. */
+    val DELAYS_S = listOf(10, 20, 30, 45, 60, 120, 180, 300, 600)
+    const val DEFAULT_DELAY_S = 60
+    const val SOC_MIN = 10
+    const val SOC_MAX = 60
+    const val SOC_STEP = 5
+    const val DEFAULT_SOC = 30
+    const val DEFAULT_TEMP = 19
+    const val DEFAULT_FAN = 2
+
+    /** Le délai voisin de [current] dans la direction [direction] (±1), borné à la liste. */
+    fun stepDelay(current: Int, direction: Int): Int {
+        val i = DELAYS_S.indexOf(clampDelay(current))
+        return DELAYS_S[(i + direction).coerceIn(0, DELAYS_S.lastIndex)]
+    }
+
+    /** Un délai hors liste (réglage ancien, valeur abîmée) revient au plus proche. */
+    fun clampDelay(s: Int): Int = DELAYS_S.minByOrNull { kotlin.math.abs(it - s) } ?: DEFAULT_DELAY_S
+
+    fun clampSoc(pct: Int): Int = (Math.round(pct / SOC_STEP.toFloat()) * SOC_STEP).coerceIn(SOC_MIN, SOC_MAX)
+}
 
 /** L'écran de suivi pendant l'attente, portes verrouillées (page du raccourci). */
 enum class PreClimateScreenMode {
@@ -99,6 +167,25 @@ object PreClimatePlan {
      */
     val MAX_CHOICES = listOf(15, 30, 60, 120)
     const val DEFAULT_MAX_MIN = 60
+
+    /**
+     * Sans limite de durée : le mode camping (2026-11-24, qui remplace la durée « ∞ »). Depuis l'issue
+     * #194 (2026-11-26), READY n'est demandé qu'une fois, au lancement : ensuite, verrouillée de
+     * l'intérieur, la voiture reste allumée hors READY — plus de repli à 2 h.
+     */
+    const val UNLIMITED = 0
+    /** Fin d'un cycle sans limite, en temps monotone : bien au-delà de toute nuit, sans débordement. */
+    private const val SANS_FIN_MS = Long.MAX_VALUE / 4
+
+    /** Le mode tourne-t-il sans limite ? */
+    fun unlimited(req: PreClimateRequest): Boolean = camping(req)
+
+    /** Le mode camping est-il choisi ? « Maintenant » seulement ; le mode chien et la surveillance l'excluent. */
+    fun camping(req: PreClimateRequest): Boolean =
+        req.camping != null && req.mode == PreClimateMode.NOW && !req.dog && !req.surveillance
+
+    /** Cycle sans limite (mode camping). */
+    fun isUnlimited(c: Cycle): Boolean = c.endMs >= SANS_FIN_MS
     /** Mode chien : toujours la durée la plus longue, sans choix. */
     const val DOG_MAX_MIN = 120
 
@@ -154,15 +241,19 @@ object PreClimatePlan {
      * Durée maximale effective en mode [PreClimateMode.NOW] : celle choisie, ou 2 h en mode chien.
      * La surveillance garde la durée choisie, et l'emporte sur un mode chien resté coché.
      */
-    fun maxMinutes(req: PreClimateRequest): Int =
-        if (req.dog && !req.surveillance && req.mode == PreClimateMode.NOW) DOG_MAX_MIN else clampMax(req.maxMin)
+    fun maxMinutes(req: PreClimateRequest): Int = when {
+        req.dog && !req.surveillance && req.mode == PreClimateMode.NOW -> DOG_MAX_MIN
+        unlimited(req) -> UNLIMITED
+        else -> clampMax(req.maxMin)
+    }
 
     /**
      * Cycles de [req], [startMs] étant l'instant (monotone) du démarrage et [nowMinuteOfDay]
      * l'heure murale au même instant. Mode NOW : un seul cycle, du démarrage à la durée maximale.
      */
     fun cycles(req: PreClimateRequest, startMs: Long, nowMinuteOfDay: Double): List<Cycle> = when (req.mode) {
-        PreClimateMode.NOW -> listOf(Cycle(startMs, startMs + maxMinutes(req) * MS_PAR_MIN))
+        PreClimateMode.NOW -> listOf(Cycle(startMs,
+            if (unlimited(req)) SANS_FIN_MS else startMs + maxMinutes(req) * MS_PAR_MIN))
         PreClimateMode.AT_TIME -> {
             val first = startMs + (minutesUntil(req.firstMinuteOfDay, nowMinuteOfDay) * MS_PAR_MIN).toLong()
             (0 until req.runs.coerceIn(RUNS_MIN, RUNS_MAX)).map { i ->
@@ -177,7 +268,7 @@ object PreClimatePlan {
         cycles(req, 0L, nowMinuteOfDay).map { c ->
             // Arrondi, pas troncature : 1109,9999 doit rester 18:30 et non devenir 18:29.
             fun mur(ms: Long) = Math.floorMod(Math.round(nowMinuteOfDay + ms / MS_PAR_MIN.toDouble()), MINUTES_PAR_JOUR.toLong()).toInt()
-            mur(c.startMs) to mur(c.endMs)
+            mur(c.startMs) to (if (isUnlimited(c)) -1 else mur(c.endMs))
         }
 
     /** Où en est le programme. */
@@ -211,7 +302,7 @@ object PreClimatePlan {
         return ((nowMs - from).toFloat() / (until - from)).coerceIn(0f, 1f)
     }
 
-    // ── Animation de l'écran de suivi ────────────────────────────────────────
+    // ── Tendance de la clim (écrans central et conducteur) ───────────────────────────────
 
     /** Écart (°C) en deçà duquel la clim ne fait que maintenir. */
     private const val TREND_DEADBAND_C = 0.5f
@@ -233,6 +324,40 @@ object PreClimatePlan {
         if (trend(setC, outsideC) == PreClimateTrend.HOLDING) return 0.15f
         return (0.3f + kotlin.math.abs(setC - outsideC!!) / TREND_FULL_C).coerceAtMost(1f)
     }
+
+    /**
+     * Les particules : clim en marche, jamais en surveillance. En camping, seulement avec une image
+     * importée ([custom]) : celle d'origine a sa lanterne et ses étoiles.
+     */
+    fun showsAir(req: PreClimateRequest, step: Step?, custom: Boolean): Boolean =
+        step is Step.Running && !req.surveillance && (req.camping == null || custom)
+
+    /**
+     * Les boutons de l'écran (2026-11-30, sa demande) : effacés passé [untilMs] sans toucher, sauf
+     * fenêtre ouverte.
+     */
+    fun showsButtons(nowMs: Long, untilMs: Long, dialog: Boolean): Boolean = dialog || nowMs <= untilMs
+
+    // ── Consigne changée pendant le programme ────────────────────────────────
+
+    /** Permise sauf en surveillance, où la clim est coupée, dans les bornes de la voiture. */
+    fun canChangeTemp(req: PreClimateRequest, celsius: Int, range: IntRange): Boolean =
+        !req.surveillance && celsius in range
+
+    /** La demande avec sa nouvelle consigne : celle du camping aussi, que reprend une relance de la clim. */
+    fun withTemp(req: PreClimateRequest, celsius: Int): PreClimateRequest =
+        req.copy(tempC = celsius, camping = req.camping?.copy(tempC = celsius))
+
+    /**
+     * L'A/C du camping à remettre après la consigne, que la voiture change parfois d'elle-même (#208) ;
+     * `null` : ne pas y toucher. En AUTO, un appui en sortirait ; clim coupée, il la rallumerait.
+     */
+    fun acAfterTemp(req: PreClimateRequest, power: Boolean?, auto: Boolean?): Boolean? =
+        req.camping?.takeIf { !it.auto && power == true && auto == false }?.ac
+
+    /** Écrite tout de suite si la clim tourne ; pendant une pause, elle attend le cycle suivant. */
+    fun writesTempNow(req: PreClimateRequest, step: Step?): Boolean =
+        req.mode == PreClimateMode.NOW || step is Step.Running
 
     // ── Réglages bornés ──────────────────────────────────────────────────────
 
@@ -257,10 +382,14 @@ object PreClimatePlan {
         return Math.floorMod(suivante, MINUTES_PAR_JOUR)
     }
 
-    /** Heure proposée la première fois : dans une heure, arrondie aux 5 minutes suivantes. */
+    /**
+     * Heure proposée à chaque ouverture (issue #262, 2026-11-19) : l'heure actuelle, arrondie aux
+     * 5 minutes suivantes, au moins une minute plus tard — sinon [isTomorrow] la renverrait au
+     * lendemain (17:18 → 17:20 ; 17:20:30 → 17:25).
+     */
     fun defaultFirst(nowMinuteOfDay: Double): Int {
-        val dans = (nowMinuteOfDay + 60).toInt()
-        return Math.floorMod(dans + (FIRST_STEP - dans % FIRST_STEP) % FIRST_STEP, MINUTES_PAR_JOUR)
+        val m = kotlin.math.ceil(nowMinuteOfDay + 1).toInt()
+        return Math.floorMod(m + (FIRST_STEP - m % FIRST_STEP) % FIRST_STEP, MINUTES_PAR_JOUR)
     }
 }
 
@@ -281,6 +410,30 @@ class UnlockWatch(private val needed: Int = 2) {
 }
 
 /**
+ * A/C coupé pendant un cycle : à rallumer après [needed] relevés de suite, [tries] fois au plus — si la
+ * voiture le refuse (grand froid…), on n'insiste pas. Une lecture ratée ne compte pas.
+ */
+class AcGuard(private val needed: Int = 2, private val tries: Int = 3) {
+    private var off = 0
+    private var done = 0
+
+    fun reset() { off = 0; done = 0 }
+
+    /** Vrai quand il faut rallumer l'A/C. */
+    fun observe(ac: Boolean?): Boolean {
+        when (ac) {
+            true -> off = 0
+            false -> off++
+            null -> Unit
+        }
+        if (off < needed || done >= tries) return false
+        off = 0
+        done++
+        return true
+    }
+}
+
+/**
  * Réglages de la clim avant la pré-climatisation, rétablis à la fin (demande du 2026-10-23 : « au
  * déverrouillage ou à la fin du minuteur, tous les réglages du HVAC reviennent à ceux d'avant »).
  * Un champ `null` n'a pas pu être lu : on n'y touche pas.
@@ -294,6 +447,10 @@ data class ClimateSnapshot(
     val ac: Boolean?,
     val loopMode: Int?,
     val airFlow: Int?,
+    /** Relevés seulement pour le mode camping (2026-11-24), qui les règle ; `null` = pas touchés. */
+    val eco: Boolean? = null,
+    val defrostRear: Boolean? = null,
+    val autoVolume: Int? = null,
 )
 
 /** Une écriture de la clim, dans l'ordre où la faire. */
@@ -306,6 +463,9 @@ sealed class ClimateStep {
     data class Ac(val on: Boolean) : ClimateStep()
     data class Loop(val mode: Int) : ClimateStep()
     data class Air(val direction: Int) : ClimateStep()
+    data class Eco(val on: Boolean) : ClimateStep()
+    data class DefrostRear(val on: Boolean) : ClimateStep()
+    data class AutoVolume(val level: Int) : ClimateStep()
 }
 
 object PreClimateClimate {
@@ -343,11 +503,15 @@ object PreClimateClimate {
         val pas = mutableListOf<ClimateStep>()
         if (climOn != true) pas += ClimateStep.PowerOn
         snap.tempC?.let { pas += ClimateStep.Temp(it) }
+        // Débit en AUTO avant AUTO : la voiture y repart directement (mode camping seulement).
+        snap.autoVolume?.let { pas += ClimateStep.AutoVolume(it) }
         if (snap.auto == true) pas += ClimateStep.AutoOn
         else snap.fan?.let { pas += ClimateStep.Fan(it) }
         snap.ac?.let { pas += ClimateStep.Ac(it) }
         snap.loopMode?.let { pas += ClimateStep.Loop(it) }
         if (snap.auto != true) snap.airFlow?.takeIf { it in 0..6 }?.let { pas += ClimateStep.Air(it) }
+        snap.defrostRear?.let { pas += ClimateStep.DefrostRear(it) }
+        snap.eco?.let { pas += ClimateStep.Eco(it) }
         if (snap.powerOn == false) pas += ClimateStep.PowerOff
         return pas
     }

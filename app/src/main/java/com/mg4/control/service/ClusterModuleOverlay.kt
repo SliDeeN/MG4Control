@@ -33,12 +33,14 @@ import com.mg4.control.hardware.ClusterReadySignal
 import com.mg4.control.hardware.ClusterTabReader
 import com.mg4.control.hardware.EnergyReader
 import com.mg4.control.hardware.MG4Hardware
+import com.mg4.control.hardware.SwcFocus
 import com.mg4.control.hardware.ChargeProbe
 import com.mg4.control.hardware.ReadyWatcher
 import com.mg4.control.model.ChargeDisplay
 import com.mg4.control.model.ChargeEnCours
 import com.mg4.control.model.ClusterGauge
 import com.mg4.control.model.ClusterGaugeStyle
+import com.mg4.control.model.ClusterJoystick
 import com.mg4.control.model.ClusterModule
 import com.mg4.control.model.ClusterTab
 import com.mg4.control.model.ClusterTrip
@@ -144,7 +146,19 @@ internal object ClusterModuleOverlay {
     private var ongletLuMs = 0L
     private var lectureEchouee = false
     private var dernierModule: ClusterModule? = null
+    /** Onglet dont le module était montré au dernier relevé (style du lissage, raccourci). */
+    @Volatile private var ongletMontre: ClusterTab = ClusterTab.NAVIGATION
+    private var dernierDefId: String? = null
+    /** Historique des derniers km (issue #217) : accumulé en READY, hors charge, quel que soit le module montré. */
+    private val histo = com.mg4.control.model.ClusterHistory.Accumulator()
+    private var dernierHistoMs = 0L
+    @Volatile private var altLue: Float? = null
+    @Volatile private var tempLue: Float? = null
+    @Volatile private var socLu: Float? = null
     private var dernierPreClim = false
+    /** Appuis du joystick vus sur les médias : seuls les premiers vont au journal. */
+    private var appuisMedias = 0
+    private const val JOURNAL_MEDIAS = 10
     private var mode: DriveMode? = null
     /** Cases d'information (issue #229) : signaux relus toutes les [SIGNAUX_MS], mots de la langue choisie. */
     private val signaux = mutableMapOf<String, Any?>()
@@ -296,6 +310,56 @@ internal object ClusterModuleOverlay {
     fun relire() {
         lecteur.post {
             if (!enMarche) return@post
+            lecteur.removeCallbacks(tic)
+            lecteur.post(tic)
+        }
+    }
+
+    /**
+     * Joystick droit, Bas ([pas] = 1) ou Haut (−1) : le module suivant ou précédent de l'onglet affiché
+     * pour le profil en cours, si la voiture dit que le joystick commande l'écran conducteur
+     * ([ClusterJoystick.moves]). Tout est relu à cet instant : l'onglet a pu changer depuis le dernier
+     * relevé. Au volant, il remplace le raccourci « Module suivant » (2026-11-29).
+     */
+    fun joystick(ctx: Context, pas: Int) {
+        val app = ctx.applicationContext
+        lecteur.post {
+            if (!enMarche || !ClusterModuleSettings.isEnabled(app)) return@post
+            val focus = SwcFocus.lire()
+            val tab = ongletActuel()
+            val modules = tab?.let { ClusterModuleSettings.modulesFor(app, it).size } ?: 0
+            val bouge = ClusterJoystick.moves(focus.mode, tab, modules, moduleShown = !dernierPreClim && !session.active)
+            val m = if (bouge && tab != null) ClusterModuleSettings.stepModule(app, tab, pas) else null
+            // Joystick sur les médias : les premiers appuis seulement, pour ne pas noyer le journal sous le volume.
+            if (focus.mode != 0 || appuisMedias++ < JOURNAL_MEDIAS) AppLogger.i(TAG,
+                "joystick ${if (pas > 0) "bas" else "haut"} : ${focus.detail}, onglet ${tab?.name ?: "inconnu"}, $modules module(s) → " +
+                    (m?.let { "« ${it.name} »" } ?: "rien"))
+            if (m != null) { lecteur.removeCallbacks(tic); lecteur.post(tic) }
+        }
+    }
+
+    /** L'onglet choisi à cet instant ; illisible, celui du dernier relevé. Fil du lecteur. */
+    private fun ongletActuel(): ClusterTab? {
+        val lu = runCatching { ClusterTabReader.onglet() }.getOrNull() ?: return ongletMontre
+        return ClusterTab.fromValue(lu)
+    }
+
+    /**
+     * Bulle ou automatisation : le module suivant ([pas] = 1) ou précédent (−1) de l'onglet affiché pour le
+     * profil en cours. Sans condition sur le joystick ; il faut deux modules sur l'onglet.
+     */
+    fun step(ctx: Context, pas: Int) {
+        val app = ctx.applicationContext
+        lecteur.post {
+            val tab = ongletActuel()
+            val modules = tab?.let { ClusterModuleSettings.modulesFor(app, it).size } ?: 0
+            val sens = if (pas > 0) "suivant" else "précédent"
+            if (!enMarche || !ClusterModuleSettings.isEnabled(app) || tab == null || modules < 2) {
+                AppLogger.i(TAG, "module $sens : $modules module(s) sur l'onglet ${tab?.name ?: "inconnu"}, rien à faire")
+                return@post
+            }
+            val m = ClusterModuleSettings.stepModule(app, tab, pas) ?: return@post
+            AppLogger.i(TAG, "module $sens (onglet ${tab.name}) → « ${m.name} »")
             lecteur.removeCallbacks(tic)
             lecteur.post(tic)
         }
@@ -473,10 +537,16 @@ internal object ClusterModuleOverlay {
             val kw = runCatching { EnergyReader.dischargeKw() }.getOrNull()
             val kmh = runCatching { MG4Hardware.getVehicleSpeedKmh() }.getOrNull()?.takeIf { it in 0f..300f }
             trajet.add(maintenant, kw, kmh)
+            // Graphique (issue #217) : une tranche de route tous les 200 m, en READY et hors charge.
+            val dtHisto = if (dernierHistoMs == 0L) 0f else (maintenant - dernierHistoMs) / 1000f
+            dernierHistoMs = maintenant
+            if (ReadyWatcher.ready == true && !session.active) {
+                histo.add(dtHisto, kw, kmh, altLue, tempLue, socLu)?.let { com.mg4.control.util.ClusterHistoryStore.add(ctx, it) }
+            }
             // Lissage par relevé : plus la cadence est rapide, plus la jauge suit vite. C'est ce
             // qu'on demande au curseur — le chiffre bouge aussi davantage. Style discret (issue
             // #153) : lissage dans le temps, deux secondes quelle que soit la cadence.
-            val style = ClusterModuleSettings.style(ctx)
+            val style = ClusterModuleSettings.style(ctx, ongletMontre)
             if (kw != null) {
                 kwLisse = if (style == ClusterGaugeStyle.DISCREET)
                     ClusterGauge.smoothTime(kwLisse, kw, maintenant - dernierKwMs)
@@ -506,18 +576,18 @@ internal object ClusterModuleOverlay {
                 dernierLentMs = 0L   // temps restant, cible et type tout de suite
                 AppLogger.i(TAG, "charge détectée : le module de charge remplace les jauges")
             }
-            // Disposition (issue #229) : le profil n'est lu que si une case le montre.
-            val disposition = ClusterModuleSettings.layout(ctx)
-            val idActif = if (ClusterBlocks.usesProfile(disposition)) ActiveProfile.id(ctx) else null
             val lent = dernierLentMs == 0L || maintenant - dernierLentMs >= LENT_MS
-            if (idActif != profilId || (lent && idActif != null)) {
-                profilId = idActif
-                profil = idActif?.let { id -> runCatching { ProfileManager(ctx).getById(id) }.getOrNull() }
-            }
             if (lent) {
                 dernierLentMs = maintenant
                 dernierSocMs = maintenant
                 mode = runCatching { MG4Hardware.getDriveMode() }.getOrNull()
+                // Pour l'historique du graphique : altitude (GPS), température extérieure, batterie.
+                // Altitude : celle que suivent les Statistiques en roulant (2026-11-20 : le graphique
+                // restait vide alors que le dénivelé des trajets en avait), sinon la dernière connue.
+                altLue = com.mg4.control.hardware.StatsCollector.recentAltitude()
+                    ?: runCatching { com.mg4.control.automation.AndroidControls.altitude(ctx)?.toFloat() }.getOrNull()
+                tempLue = runCatching { MG4Hardware.getOutsideTempCelsius() }.getOrNull()
+                socLu = runCatching { EnergyReader.soc() }.getOrNull()
                 if (session.active) {
                     batterie = runCatching { EnergyReader.soc() }.getOrNull()
                     if (batterieDebut == null) batterieDebut = batterie
@@ -570,6 +640,23 @@ internal object ClusterModuleOverlay {
             val navigation = ClusterModuleSettings.moduleFor(ctx, ClusterTab.NAVIGATION)
             val musique = ClusterModuleSettings.moduleFor(ctx, ClusterTab.MEDIA)
             val module = ClusterModuleSettings.moduleToShow(onglet, navigation, musique)
+            // Disposition de l'onglet montré (2026-11-20 : chaque onglet a ses cases) ; le profil
+            // n'est lu que si une case le montre (issue #229).
+            val montre = ClusterModuleSettings.tabShown(onglet, navigation)
+            if (montre != null) ongletMontre = montre
+            // Module de la bibliothèque (2026-11-20) : sa disposition, son style, son unité.
+            val def = montre?.let { ClusterModuleSettings.shownDef(ctx, it) }
+            if (def?.id != dernierDefId) {
+                dernierDefId = def?.id
+                if (def != null) AppLogger.i(TAG, "module montré : « ${def.name} » (${def.type})")
+            }
+            val disposition = def?.let(com.mg4.control.model.ClusterModuleDefs::layout)
+                ?: ClusterModuleSettings.layout(ctx, montre)
+            val idActif = if (ClusterBlocks.usesProfile(disposition)) ActiveProfile.id(ctx) else null
+            if (idActif != profilId || (lent && idActif != null)) {
+                profilId = idActif
+                profil = idActif?.let { id -> runCatching { ProfileManager(ctx).getById(id) }.getOrNull() }
+            }
             if (onglet != dernierOnglet || module != dernierModule) {
                 AppLogger.i(TAG, "onglet ${onglet ?: "illisible"} (${ClusterTab.fromValue(onglet)?.name ?: "?"})" +
                     (if (lu == null && onglet != null) " [illisible, dernier lu gardé]" else "") + " → " +
@@ -608,16 +695,20 @@ internal object ClusterModuleOverlay {
                     pastille = null,
                     moyenneWhKm = trajet.averageWhPerKm(),
                     recupWh = trajet.regenWh(),
-                    unite = ClusterModuleSettings.consumptionUnit(ctx),
-                    uniteMoyenne = ClusterModuleSettings.averageUnit(ctx),
+                    unite = com.mg4.control.model.ConsumptionUnit.fromKey(def?.unit),
+                    uniteMoyenne = com.mg4.control.model.AverageUnit.of(com.mg4.control.model.ConsumptionUnit.fromKey(def?.unit)),
                     // Réglage général ; Auto : l'unité de la voiture, relue au plus une fois par minute (binder, ce fil).
                     distance = ClusterModuleSettings.distanceUnit(ctx),
-                    style = style,
+                    style = com.mg4.control.model.ClusterGaugeStyle.fromKey(def?.style),
                     pleineEchelleKw = ClusterModuleSettings.fullScaleKw(ctx),
                     // À la place de la jauge réglée pour l'onglet, jamais sur un onglet sans module.
                     charge = if (session.active) vueCharge(maintenant) else null,
                     disposition = disposition,
                     blocs = blocs,
+                    // Module « Pneus » : relevé partagé de moins de 2 s (ce fil, binder).
+                    pneus = if (it == ClusterModule.TYRES) pneus(ctx) else null,
+                    graphe = if (it == ClusterModule.GRAPH) com.mg4.control.ui.widget.ClusterGraphs.build(ctx, def,
+                        com.mg4.control.util.ClusterHistoryStore.bins(ctx), ctx.resources.configuration.locales[0]) else null,
                 )
             }
             main.post {
@@ -634,12 +725,22 @@ internal object ClusterModuleOverlay {
         }
     }
 
+    /** Les quatre pressions dans l'unité choisie, et leur état, pour le module « Pneus ». */
+    private fun pneus(ctx: Context): com.mg4.control.model.TyrePressure.Display? = runCatching {
+        val p = com.mg4.control.hardware.TyreProbe.pneusRecents()
+        val ordre = com.mg4.control.hardware.TyreProbe.Roue.values().map { p.roues[it] }
+        com.mg4.control.model.TyrePressure.display(ordre.map { it?.pression }, ordre.map { it?.etat },
+            com.mg4.control.util.TyreUnitSetting.unit(ctx, p.uniteCombine), ctx.resources.configuration.locales[0],
+            ordre.map { it?.temperature })
+    }.getOrNull()
+
     /**
      * Fin d'un trajet (sortie de READY) : sa pointe rejoint celles des derniers trajets, et le
      * plafond appris peut redescendre ([PowerScale.apresTrajet]). Fil du lecteur.
      */
     private fun finTrajet() {
         val ctx = appContext ?: return
+        com.mg4.control.util.ClusterHistoryStore.flush(ctx)
         val pointe = pointeTrajet
         pointeTrajet = 0f
         if (pointe <= 0f) return
@@ -662,6 +763,10 @@ internal object ClusterModuleOverlay {
         if (lus.any { it.name !in signaux } || maintenant - dernierSignauxMs >= SIGNAUX_MS) {
             dernierSignauxMs = maintenant
             lus.forEach { s -> signaux[s.name] = com.mg4.control.automation.CustomRules.readSignal(ctx, s) }
+        } else if (com.mg4.control.model.RuleSignal.DRIVE_MINUTES in lus) {
+            // Temps depuis READY, en chronomètre : relu à chaque relevé (horloge interne, pas de binder).
+            signaux[com.mg4.control.model.RuleSignal.DRIVE_MINUTES.name] =
+                com.mg4.control.automation.CustomRules.readSignal(ctx, com.mg4.control.model.RuleSignal.DRIVE_MINUTES)
         }
         val code = LocaleHelper.getLanguage(ctx)
         val lieu = LocaleHelper.applyLocale(ctx)
@@ -684,6 +789,8 @@ internal object ClusterModuleOverlay {
             profilMode = profil?.takeIf { p -> p.appliesDrive }?.driveMode,
             mode = mode,
             signaux = signaux.toMap(),
+            periode = { p -> TripMeter.trip(p, kwLisse) },
+            minutesPeriode = { p -> TripMeter.totals(p).minutes },
         )
         return runCatching {
             ClusterBlocks.build(lieu, d, lecture, ClusterModuleSettings.distanceUnit(ctx), m, langue(ctx))
@@ -704,8 +811,12 @@ internal object ClusterModuleOverlay {
         val enMarche = (e.phase == PreClimate.Phase.ACTIVE && step is PreClimatePlan.Step.Running) ||
             (decompte && e.req.mode == PreClimateMode.NOW)
         val etape = when {
+            decompte && e.waitReady -> ClusterGaugeView.Etape.AttenteReady
             decompte -> ClusterGaugeView.Etape.Decompte(((e.lockAtMs - maintenant).coerceAtLeast(0L) + 999).div(1000).toInt())
             step is PreClimatePlan.Step.Waiting -> ClusterGaugeView.Etape.Attente(e.wallTimes.getOrNull(step.index)?.first ?: 0)
+            step is PreClimatePlan.Step.Running && e.req.mode == PreClimateMode.NOW &&
+                PreClimatePlan.isUnlimited(e.cycles[step.index]) ->
+                ClusterGaugeView.Etape.Illimite(((maintenant - step.fromMs) / 60_000L).toInt())
             step is PreClimatePlan.Step.Running && e.req.mode == PreClimateMode.AT_TIME ->
                 ClusterGaugeView.Etape.Cycle(step.index + 1, e.cycles.size, e.wallTimes.getOrNull(step.index)?.second ?: 0)
             else -> ClusterGaugeView.Etape.Restant(
@@ -714,10 +825,12 @@ internal object ClusterModuleOverlay {
         }
         // Comme l'écran central : le décompte se vide, le reste se remplit.
         val part = if (decompte) (e.lockAtMs - maintenant).coerceAtLeast(0L).toFloat() / (e.lockAtMs - e.startMs).coerceAtLeast(1L)
+            else if (step is PreClimatePlan.Step.Running && PreClimatePlan.isUnlimited(e.cycles[step.index])) 1f
             else step?.let { PreClimatePlan.fraction(it, maintenant) } ?: 0f
         return ClusterGaugeView.PreClim(
             chien = e.req.dog,
             surveillance = e.req.surveillance,
+            camping = PreClimatePlan.camping(e.req),
             tendance = if (enMarche) PreClimatePlan.trend(e.req.tempC, e.outsideC) else PreClimateTrend.HOLDING,
             enMarche = enMarche,
             consigneC = e.req.tempC,

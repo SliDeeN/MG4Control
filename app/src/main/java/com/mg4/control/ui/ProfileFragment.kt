@@ -203,7 +203,7 @@ class ProfileFragment : Fragment() {
             val hasHeat  = FirmwareInfo.hasHeatFeatures()
             val isSWI132 = FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132
             val prefill = if (FirmwareInfo.isVsmBased()) {
-                // SWI68/SWI69/SWI131/SWI132/SWI165 : ADAS ACC/TJA — sièges/volant uniquement sur SWI68/SWI165
+                // SWI68/SWI69/SWI131/SWI132/SWI165 : ADAS ACC/TJA — sièges/volant si la voiture en a
                 val elkMode = MG4Hardware.getElkMode().let {
                     if (it < 1) (if (isSWI132) ElkMode.ALERT else ElkMode.EMERGENCY) else it
                 }
@@ -212,6 +212,7 @@ class ProfileFragment : Fragment() {
                     name          = "",
                     driveMode     = MG4Hardware.getDriveMode()  ?: DriveMode.NORMAL,
                     regenLevel    = MG4Hardware.getRegenLevel() ?: RegenLevel.MEDIUM,
+                    heatChosen    = if (hasHeat) true else null,
                     steeringHeat  = if (hasHeat) MG4Hardware.isSteeringHeatOn() else false,
                     seatHeatLeft  = if (hasHeat) MG4Hardware.getSeatHeatLeft().coerceAtLeast(0) else 0,
                     seatHeatRight = if (hasHeat) MG4Hardware.getSeatHeatRight().coerceAtLeast(0) else 0,

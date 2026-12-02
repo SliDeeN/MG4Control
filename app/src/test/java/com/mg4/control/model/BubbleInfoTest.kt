@@ -29,12 +29,33 @@ class BubbleInfoTest {
         assertEquals("64 %", BubbleInfo.format(64.0, " %", "ON", "OFF", locale = fr))
         assertEquals("21,5 °C", BubbleInfo.format(21.5, " °C", "ON", "OFF", locale = fr))
         assertEquals("21.5 °C", BubbleInfo.format(21.5, " °C", "ON", "OFF", locale = Locale.UK))
+        // Température extérieure : toujours une décimale (2026-11-20).
+        assertEquals("9,0 °C", BubbleInfo.format(9.0, " °C", "ON", "OFF", locale = fr, decimal = BubbleInfo.oneDecimal(RuleSignal.OUTSIDE_TEMP)))
+        assertEquals("9.0 °C", BubbleInfo.format(9.0, " °C", "ON", "OFF", locale = Locale.UK, decimal = true))
+        assertEquals(false, BubbleInfo.oneDecimal(RuleSignal.SOC))
         assertEquals("ON", BubbleInfo.format(true, "", "ON", "OFF"))
         assertEquals("OFF", BubbleInfo.format(false, "", "ON", "OFF"))
         assertEquals("Éco", BubbleInfo.format("ECO", "", "ON", "OFF", { if (it == "ECO") "Éco" else it }))
         assertEquals(BubbleInfo.UNKNOWN, BubbleInfo.format(null, " %", "ON", "OFF"))
         assertEquals(BubbleInfo.UNKNOWN, BubbleInfo.format(Double.NaN, " %", "ON", "OFF"))
         assertEquals(BubbleInfo.UNKNOWN, BubbleInfo.format("  ", "", "ON", "OFF"))
+    }
+
+    @Test
+    fun `time since READY is shown as a stopwatch, refreshed every second`() {
+        val s = RuleSignal.DRIVE_MINUTES
+        assertEquals("0:00", BubbleInfo.chrono(s, 0.0))
+        assertEquals("0:45", BubbleInfo.chrono(s, 0.75))
+        assertEquals("12:34", BubbleInfo.chrono(s, 12 + 34 / 60.0 + 0.001))
+        assertEquals("59:59", BubbleInfo.chrono(s, 59 + 59.9 / 60.0))
+        assertEquals("1:00:00", BubbleInfo.chrono(s, 60.0))
+        assertEquals("1:02:03", BubbleInfo.chrono(s, 62 + 3.2 / 60.0))
+        assertEquals("10:00:00", BubbleInfo.chrono(s, 600.0))
+        assertNull(BubbleInfo.chrono(s, null))
+        assertNull(BubbleInfo.chrono(s, Double.NaN))
+        // Les autres informations gardent leur format.
+        assertNull(BubbleInfo.chrono(RuleSignal.SOC, 64.0))
+        assertTrue(BubbleInfo.fast(s.name))
     }
 
     @Test

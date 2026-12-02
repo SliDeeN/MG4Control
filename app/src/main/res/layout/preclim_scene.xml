@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Garde-voiture : l'écran pendant le programme, commun à tous les modes. Toujours sombre ; la photo
+     est derrière, sur tout l'écran (activity_preclim.xml). Contenu de base 1280 × 480 dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/keeper_scene"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="36dp"
+        android:paddingVertical="14dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical">
+            <ImageView
+                android:layout_width="145dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/brand_wordmark_blue" />
+            <TextView
+                android:id="@+id/keeper_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/keeper_ink"
+                android:textSize="17sp"
+                android:layout_marginStart="18dp"
+                android:includeFontPadding="false" />
+            <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <TextView
+                android:id="@+id/keeper_telemetry"
+                android:background="#CC162027"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="4dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:includeFontPadding="false" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="640dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/keeper_title"
+                android:shadowColor="@color/keeper_background"
+                android:shadowRadius="14"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/keeper_ink"
+                android:textSize="40sp"
+                android:drawablePadding="14dp"
+                android:gravity="center_vertical"
+                android:maxLines="2"
+                android:includeFontPadding="false" />
+            <TextView
+                android:id="@+id/keeper_message"
+                android:shadowColor="@color/keeper_background"
+                android:shadowRadius="14"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/keeper_ink"
+                android:textSize="20sp"
+                android:layout_marginTop="6dp"
+                android:includeFontPadding="false" />
+            <LinearLayout
+                android:id="@+id/keeper_thermostat"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/keeper_degrees"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/keeper_ink"
+                    android:textSize="64sp"
+                    android:includeFontPadding="false" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/keeper_setpoint"
+                        android:shadowColor="@color/keeper_background"
+                        android:shadowRadius="14"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/keeper_ink"
+                        android:textSize="18sp"
+                        android:includeFontPadding="false" />
+                    <TextView
+                        android:id="@+id/keeper_outside"
+                        android:shadowColor="@color/keeper_background"
+                        android:shadowRadius="14"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/keeper_ink"
+                        android:textSize="18sp"
+                        android:includeFontPadding="false" />
+                </LinearLayout>
+            </LinearLayout>
+            <ProgressBar
+                android:id="@+id/keeper_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="340dp"
+                android:layout_height="5dp"
+                android:max="1000"
+                android:progressTint="#EAB982"
+                android:layout_marginVertical="6dp" />
+            <TextView
+                android:id="@+id/keeper_status"
+                android:shadowColor="@color/keeper_background"
+                android:shadowRadius="14"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/keeper_ink"
+                android:textSize="18sp"
+                android:layout_marginTop="6dp"
+                android:includeFontPadding="false" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:baselineAligned="false">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/keeper_rec"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/keeper_ink"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="22dp"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="6dp"
+                    android:maxLines="1"
+                    android:visibility="gone"
+                    android:includeFontPadding="false" />
+                <TextView
+                    android:id="@+id/keeper_lock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/keeper_ink"
+                    android:textSize="16sp"
+                    android:layout_marginEnd="18dp"
+                    android:drawablePadding="8dp"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    android:includeFontPadding="false" />
+                <TextView
+                    android:id="@+id/keeper_threshold"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/keeper_ink"
+                    android:textSize="16sp"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
+                <TextView
+                    android:id="@+id/keeper_unlock"
+                    android:shadowColor="@color/keeper_background"
+                    android:shadowRadius="14"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:maxLines="2"
+                    android:ellipsize="end"
+                    android:textColor="@color/keeper_ink"
+                    android:textSize="16sp"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
+            <!-- La rangée s'efface en fondu après 10 s, un toucher la ramène. -->
+            <LinearLayout
+                android:id="@+id/keeper_buttons"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false">
+                <Button
+                    android:id="@+id/keeper_cycles"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_runs"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+                <Button
+                    android:id="@+id/keeper_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_temp"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+                <Button
+                    android:id="@+id/keeper_sleep"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_scene_sleep"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:visibility="gone" />
+                <Button
+                    android:id="@+id/keeper_hide"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_hide"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+                <Button
+                    android:id="@+id/keeper_stop"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_keeper_button"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="20dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/preclim_stop"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -62,7 +62,6 @@
     <!-- Pré-climatisation : particules, anneau et température de l'écran de suivi (toujours sombre).
          Refroidit = dash_accent ; chauffe = orange. Les « vif » font les points les plus brillants. -->
     <color name="preclim_heat">#FFF97316</color>
-    <color name="preclim_heat_bright">#FFFDBA74</color>
     <color name="preclim_cool_bright">#FFBAE6FD</color>
     <!-- Écran conducteur (combiné) : couleurs à part, celles d'avant la refonte 2.7.0. Il est
          toujours sombre et ne suit pas la palette de l'application. -->
@@ -74,4 +73,10 @@
     <color name="quick_toggle_bg">#FFE1F5EE</color>
     <color name="quick_toggle_border">#FF1D9E75</color>
     <color name="quick_toggle_text">#FF085041</color>
+    <!-- Voiture de la fenêtre Pression des pneus (issue #279, 2026-11-26, variante B) : carrosserie,
+         toit et vitres en tons moyens, contour net — lisible au soleil. -->
+    <color name="tyre_car_body">#FFC9D3E1</color>
+    <color name="tyre_car_roof">#FF9EADC2</color>
+    <color name="tyre_car_window">#FF4E5B6E</color>
+    <color name="tyre_car_outline">#FF3B4757</color>
 </resources>

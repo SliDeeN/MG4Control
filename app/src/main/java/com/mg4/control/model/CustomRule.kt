@@ -85,6 +85,8 @@ enum class RuleSignal(val kind: Kind) {
     BATTERY_HEAT(Kind.BOOL),
     /** Une porte avant est ouverte (2026-11-06) : seulement là où la voiture la signale (SWI132, SWI133). */
     FRONT_DOOR(Kind.BOOL),
+    /** Clignotant (2026-11-19) : `OFF`, `LEFT`, `RIGHT` ou `HAZARD` ([TurnSignal]). */
+    TURN_SIGNAL(Kind.TEXT),
     LOCKED(Kind.BOOL),
     /** Clé qui s'éloigne (chargeur sans fil 0x2140f445 = 8, relevé SWI133 seulement). */
     KEY_AWAY(Kind.BOOL),
@@ -97,6 +99,8 @@ enum class RuleSignal(val kind: Kind) {
     DATA_TODAY_MB(Kind.NUMBER),
     DATA_MONTH_MB(Kind.NUMBER),
     CHARGE_LIMIT(Kind.NUMBER),
+    /** Courant de charge AC (#215) : `6A`, `8A`, `16A` ou `MAX` ([ChargeCurrent.TEXTES]). */
+    CHARGE_CURRENT(Kind.TEXT),
     PLUGGED(Kind.BOOL),
     CHARGE_DC(Kind.BOOL),
     /** Nom de la génération de firmware (`SWI133`…). */
@@ -116,7 +120,34 @@ enum class RuleSignal(val kind: Kind) {
      * Altitude en mètres (2026-11-16), d'après la dernière position connue qui en porte une : le GPS
      * de la voiture la fournit (bande Dénivelé du graphique de trajet, vue en voiture).
      */
-    ALTITUDE(Kind.NUMBER);
+    ALTITUDE(Kind.NUMBER),
+    /**
+     * Pneus (2026-11-20, relevé SWI133 : pression en kPa, 252 = 2,5 bar au combiné). Pressions en kPa,
+     * affichées dans l'unité choisie ([com.mg4.control.util.TyreUnitSetting]) ; la plus basse des
+     * quatre pour un seuil « un pneu sous X » ; température la plus haute en °C ; alerte de la voiture
+     * d'après les codes d'état ([com.mg4.control.model.TyrePressure.anyAlert]).
+     */
+    TYRE_PRESSURE_MIN(Kind.NUMBER),
+    TYRE_PRESSURE_FL(Kind.NUMBER),
+    TYRE_PRESSURE_FR(Kind.NUMBER),
+    TYRE_PRESSURE_RL(Kind.NUMBER),
+    TYRE_PRESSURE_RR(Kind.NUMBER),
+    TYRE_TEMP_MAX(Kind.NUMBER),
+    TYRE_ALERT(Kind.BOOL),
+    /** Température de chaque pneu, en °C (2026-11-20). */
+    TYRE_TEMP_FL(Kind.NUMBER),
+    TYRE_TEMP_FR(Kind.NUMBER),
+    TYRE_TEMP_RL(Kind.NUMBER),
+    TYRE_TEMP_RR(Kind.NUMBER),
+    /**
+     * Compteur kilométrique total, en km (issue #268, 2026-11-22) : 0x21401566, la valeur déjà
+     * envoyée à ABRP (relevé SWI133 : 11356 km). Affiché en miles avec l'unité générale.
+     */
+    ODOMETER(Kind.NUMBER);
+
+    /** Une pression de pneu, en kPa : affichée dans l'unité de pression choisie. */
+    val isTyrePressure: Boolean get() = this == TYRE_PRESSURE_MIN || this == TYRE_PRESSURE_FL ||
+        this == TYRE_PRESSURE_FR || this == TYRE_PRESSURE_RL || this == TYRE_PRESSURE_RR
 
     enum class Kind { BOOL, NUMBER, TEXT, TEXT_SET }
 

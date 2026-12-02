@@ -117,6 +117,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val chien: Boolean,
         /** Surveillance (issue #180) : sa propre fiche, temps restant en grand (maquette C du 2026-10-30). */
         val surveillance: Boolean = false,
+        /** Mode camping (2026-11-24) : sa tente et son titre. */
+        val camping: Boolean = false,
         val tendance: PreClimateTrend,
         val enMarche: Boolean,
         val consigneC: Int,
@@ -134,6 +136,10 @@ class ClusterGaugeView(context: Context) : View(context) {
         data class Restant(val minutes: Int, val finMinute: Int) : Etape()
         data class Cycle(val numero: Int, val total: Int, val finMinute: Int) : Etape()
         data class Attente(val prochainMinute: Int) : Etape()
+        /** Durée illimitée (mode camping) : en marche depuis [minutes], tant que les portes restent verrouillées. */
+        data class Illimite(val minutes: Int) : Etape()
+        /** Mode camping (issue #194) : décompte suspendu jusqu'au passage en READY. */
+        data object AttenteReady : Etape()
     }
 
     /** Ce que montre le module. Puissance lissée, positive en décharge ; `null` = illisible. */
@@ -165,6 +171,35 @@ class ClusterGaugeView(context: Context) : View(context) {
         val disposition: ClusterLayout? = null,
         /** Ce qu'affichent les quatre cases, prêt à dessiner (Info 1 à 4, `null` = case libre). */
         val blocs: List<Bloc?> = emptyList(),
+        /** Module « Pneus » (2026-11-20) : les quatre pressions et leur état ; `null` = rien lu. */
+        val pneus: com.mg4.control.model.TyrePressure.Display? = null,
+        /** Module « Graphique » (issue #217) : l'historique mis en mots ; `null` = rien à montrer. */
+        val graphe: Graphe? = null,
+    )
+
+    /** Ce que dessine le module « Graphique » ([ClusterGraphs.build]). */
+    data class Graphe(
+        val info: com.mg4.control.model.ClusterHistory.Info,
+        val titre: String,
+        /** Les barres, de la plus ancienne à la plus récente ; `null` = pas de donnée. */
+        val valeurs: List<Float?>,
+        val moyenne: Float?,
+        val moyenneTexte: String?,
+        val courbe: Boolean,
+        val avecMoyenne: Boolean,
+        /** Plus petite et plus grande barre, avec leur texte ; dessinées si [avecMinMax]. */
+        val min: Float? = null,
+        val minTexte: String? = null,
+        val max: Float? = null,
+        val maxTexte: String? = null,
+        val avecMinMax: Boolean = false,
+        /** Couleur des barres hors consommation et récupération ; `null` = gris clair. */
+        val couleur: Int? = null,
+        val axeDebut: String,
+        val axeMilieu: String,
+        val axeFin: String,
+        /** Historique trop court : ce message à la place des barres. */
+        val vide: String?,
     )
 
     /**
@@ -225,7 +260,8 @@ class ClusterGaugeView(context: Context) : View(context) {
     private val cAlerte = sombre.getColor(R.color.dash_warn)
     private val cDanger = sombre.getColor(R.color.dash_danger)
     private val icones = listOf(R.drawable.ic_cluster_bolt, R.drawable.ic_cluster_battery_charging, R.drawable.ic_cluster_clock,
-        R.drawable.ic_hvac_ac, R.drawable.ic_cluster_flame, R.drawable.ic_preclim_paw, R.drawable.ic_preclim_cctv)
+        R.drawable.ic_hvac_ac, R.drawable.ic_cluster_flame, R.drawable.ic_preclim_paw, R.drawable.ic_preclim_cctv,
+        R.drawable.ic_preclim_tent)
         .associateWith { ContextCompat.getDrawable(context, it)?.mutate() }
 
     private val locale: Locale = context.resources.configuration.locales[0]
@@ -354,7 +390,10 @@ class ClusterGaugeView(context: Context) : View(context) {
         val zone = geo.gauge
         val (haut, bas) = coeur(c)
         val e = minOf(zone.h / (bas - haut), zone.w / COTE, 1f)
-        if (e > 0.2f) {
+        // Pneus (2026-11-20) : le schéma remplit toute sa zone, sans s'y réduire comme une jauge.
+        if (c.module == ClusterModule.TYRES) pneus(canvas, c, zone.x, zone.y, zone.w, zone.h)
+        else if (c.module == ClusterModule.GRAPH) graphe(canvas, c, zone.x, zone.y, zone.w, zone.h)
+        else if (e > 0.2f) {
             canvas.save()
             canvas.clipRect(zone.x, zone.y, zone.x + zone.w, zone.y + zone.h)
             canvas.translate(zone.x + (zone.w - COTE * e) / 2f, zone.y + (zone.h - (bas - haut) * e) / 2f - haut * e)
@@ -373,6 +412,8 @@ class ClusterGaugeView(context: Context) : View(context) {
     }
 
     private fun jauge(canvas: Canvas, c: Contenu) = when {
+        c.module == ClusterModule.TYRES -> pneus(canvas, c, 0f, 0f, COTE, COTE)
+        c.module == ClusterModule.GRAPH -> graphe(canvas, c, 0f, 0f, COTE, COTE)
         c.style == ClusterGaugeStyle.DISCREET && c.module == ClusterModule.POWER -> discretPuissance(canvas, c)
         c.style == ClusterGaugeStyle.DISCREET -> discretConsommation(canvas, c)
         c.module == ClusterModule.POWER -> puissance(canvas, c)
@@ -381,9 +422,262 @@ class ClusterGaugeView(context: Context) : View(context) {
 
     /** Hauteurs occupées par la jauge seule dans le carré de 260 : ce qu'on met à l'échelle de sa zone. */
     private fun coeur(c: Contenu): Pair<Float, Float> = when {
+        c.module == ClusterModule.TYRES -> 36f to 200f
         c.style == ClusterGaugeStyle.DISCREET -> 54f to 174f
         c.module == ClusterModule.POWER -> 6f to 194f
         else -> 4f to 200f
+    }
+
+    // ── Module « Graphique » (issue #217, maquette validée le 2026-11-20) ────
+
+    private val grTrait = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val grPlein = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val grChemin = android.graphics.Path()
+
+    /**
+     * Titre et valeur actuelle en haut, les barres (ou la courbe) au milieu — consommation en
+     * orange, récupération et kilomètres « en descente » en bleu, le reste en gris clair —, la ligne
+     * pointillée de la moyenne, et les distances en bas ; le plus récent à droite.
+     */
+    private fun graphe(canvas: Canvas, c: Contenu, zx: Float, zy: Float, zw: Float, zh: Float) {
+        val g = c.graphe ?: return
+        if (zh < 60f) return
+        val x0 = zx + 10f
+        val x1 = zx + zw - 10f
+        pneuTexte.typeface = Typeface.DEFAULT
+        pneuTexte.textSize = 11f
+        pneuTexte.color = cTexte2
+        pneuTexte.textAlign = Paint.Align.LEFT
+        // Rien en haut à droite (2026-11-20) : le titre seul.
+        canvas.drawText(g.titre, x0, zy + 14f, pneuTexte)
+        val haut = zy + 24f
+        val bas = zy + zh - 18f
+        pneuTexte.typeface = Typeface.DEFAULT
+        pneuTexte.textSize = 10f
+        pneuTexte.color = C_GRADUATION
+        pneuTexte.textAlign = Paint.Align.LEFT
+        canvas.drawText(g.axeDebut, x0, bas + 14f, pneuTexte)
+        pneuTexte.textAlign = Paint.Align.CENTER
+        canvas.drawText(g.axeMilieu, (x0 + x1) / 2f, bas + 14f, pneuTexte)
+        pneuTexte.textAlign = Paint.Align.RIGHT
+        canvas.drawText(g.axeFin, x1, bas + 14f, pneuTexte)
+        if (g.vide != null) {
+            pneuTexte.textAlign = Paint.Align.CENTER
+            pneuTexte.textSize = 12f
+            pneuTexte.color = cTexte2
+            canvas.drawText(g.vide, (x0 + x1) / 2f, (haut + bas) / 2f, pneuTexte)
+            return
+        }
+        val lues = g.valeurs.filterNotNull()
+        if (lues.isEmpty() || bas - haut < 20f) return
+        // Échelle du minimum au maximum, avec 6 % de marge (maquette du 2026-11-20) : le max presque
+        // en haut, le min presque en bas, au lieu d'un axe parti de zéro qui tassait tout. Les barres
+        // partent du bas, ou de la ligne zéro quand les valeurs passent sous zéro.
+        var mn = lues.minOrNull()!!
+        var mx = lues.maxOrNull()!!
+        val marge = maxOf(mx - mn, kotlin.math.abs(mx) * 0.1f, 0.5f) * 0.06f
+        mn -= marge; mx += marge
+        fun y(v: Float) = bas - (v - mn) / (mx - mn) * (bas - haut)
+        val traverseZero = mn < 0f && mx > 0f
+        val zero = if (traverseZero) y(0f) else bas
+        if (traverseZero) {
+            grTrait.strokeWidth = 1f
+            grTrait.color = cPiste
+            grTrait.pathEffect = null
+            canvas.drawLine(x0, zero, x1, zero, grTrait)
+        }
+        val n = g.valeurs.size
+        val w = (x1 - x0) / n
+        fun couleur(v: Float) = when (g.info) {
+            com.mg4.control.model.ClusterHistory.Info.CONSUMPTION -> if (v < 0f) cRecup else cConso
+            com.mg4.control.model.ClusterHistory.Info.REGEN -> cRecup
+            else -> g.couleur ?: C_CLAIR
+        }
+        fun donnees() = if (g.courbe) {
+            // Courbe arrondie (2026-11-20) : chaque suite de barres lues, lissée sans dépasser ses
+            // points ([SmoothCurve]) ; un trou de données coupe la courbe.
+            grChemin.reset()
+            val suites = mutableListOf<MutableList<Pair<Float, Float>>>()
+            var suite: MutableList<Pair<Float, Float>>? = null
+            g.valeurs.forEachIndexed { i, v ->
+                if (v == null) { suite = null; return@forEachIndexed }
+                val s = suite ?: mutableListOf<Pair<Float, Float>>().also { suite = it; suites += it }
+                s += (x0 + w * (i + 0.5f)) to y(v)
+            }
+            suites.forEach { pts ->
+                grChemin.moveTo(pts[0].first, pts[0].second)
+                com.mg4.control.model.SmoothCurve.controls(pts.map { it.first }, pts.map { it.second }).forEachIndexed { k, c ->
+                    grChemin.cubicTo(c[0], c[1], c[2], c[3], pts[k + 1].first, pts[k + 1].second)
+                }
+            }
+            grTrait.strokeWidth = 2f
+            grTrait.strokeJoin = Paint.Join.ROUND
+            grTrait.strokeCap = Paint.Cap.ROUND
+            grTrait.color = couleur(lues.average().toFloat())
+            canvas.drawPath(grChemin, grTrait)
+            grTrait.strokeJoin = Paint.Join.MITER
+            grTrait.strokeCap = Paint.Cap.BUTT
+        } else {
+            g.valeurs.forEachIndexed { i, v ->
+                if (v == null) return@forEachIndexed
+                grPlein.color = couleur(v)
+                val yv = y(v)
+                val h = kotlin.math.abs(zero - yv).coerceAtLeast(1f)
+                pneuRect.set(x0 + i * w + 0.6f, minOf(yv, zero), x0 + (i + 1) * w - 0.6f, minOf(yv, zero) + h)
+                canvas.drawRect(pneuRect, grPlein)
+            }
+        }
+        // Pointillés : min et max en gris, valeur à droite ; moyenne en blanc, valeur à gauche
+        // (maquette du 2026-11-20) — les étiquettes ne se chevauchent pas.
+        fun ligne(v: Float, texte: String?, couleur: Int, aDroite: Boolean, fond: Boolean, ecrit: Boolean) {
+            val yl = y(v)
+            if (fond) {
+            grTrait.strokeWidth = 1f
+            grTrait.color = couleur
+            grTrait.pathEffect = android.graphics.DashPathEffect(floatArrayOf(4f, 3f), 0f)
+            // En chemin, pas en drawLine : l'accélération graphique ignore les pointillés d'une ligne
+            // (vu en voiture sur le graphique des trajets, 2026-11-09).
+            grChemin.reset()
+            grChemin.moveTo(x0, yl)
+            grChemin.lineTo(x1, yl)
+            canvas.drawPath(grChemin, grTrait)
+            grTrait.pathEffect = null
+            }
+            texte ?: return
+            pneuTexte.typeface = moyen
+            pneuTexte.textSize = 10f
+            pneuTexte.color = couleur
+            pneuTexte.textAlign = Paint.Align.LEFT
+            // Pastille sombre : le texte reste lisible par-dessus les barres.
+            val l = pneuTexte.measureText(texte)
+            val tx = if (aDroite) x1 - l - 3f else x0 + 3f
+            val ty = (yl - 4f).coerceAtLeast(haut + 10f)
+            if (fond) {
+                pneuRect.set(tx - 3f, ty - 10f, tx + l + 3f, ty + 3f)
+                pneuRoue.color = Color.argb(215, Color.red(FOND), Color.green(FOND), Color.blue(FOND))
+                canvas.drawRoundRect(pneuRect, 3f, 3f, pneuRoue)
+            }
+            if (ecrit) canvas.drawText(texte, tx, ty, pneuTexte)
+        }
+        fun lignes(fond: Boolean, ecrit: Boolean) {
+            if (g.avecMinMax) {
+                val mxv = g.max
+                val mnv = g.min
+                if (mxv != null) ligne(mxv, g.maxTexte, C_GRADUATION, true, fond, ecrit)
+                // Une seule barre lue (ou toutes égales) : une seule ligne.
+                if (mnv != null && mnv != mxv) ligne(mnv, g.minTexte, C_GRADUATION, true, fond, ecrit)
+            }
+            val moy = g.moyenne
+            if (g.avecMoyenne && moy != null) ligne(moy, g.moyenneTexte, cTexte, false, fond, ecrit)
+        }
+        if (g.courbe) {
+            // Courbe (2026-11-20) : tracée par-dessus les pastilles, sous leur texte — une pastille
+            // ne cache plus la fin de la courbe quand elle passe près du min ou du max.
+            lignes(fond = true, ecrit = false)
+            donnees()
+            lignes(fond = false, ecrit = true)
+        } else {
+            // Barres : les pastilles par-dessus, pour que le texte reste lisible sur les barres.
+            donnees()
+            lignes(fond = true, ecrit = true)
+        }
+    }
+
+    // ── Module « Pneus » (variante A, 2026-11-20) ────────────────────────────
+
+    // Contraste relevé comme la fenêtre Pression des pneus (issue #279, 2026-11-26) : tons moyens et contour.
+    private val pneuCorps = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x3A, 0x3E, 0x48) }
+    private val pneuContour = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        color = Color.rgb(0xBC, 0xC3, 0xCF)
+    }
+    private val pneuVitre = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x8E, 0x95, 0xA3) }
+    private val pneuToit = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x54, 0x5A, 0x66) }
+    private val pneuRoue = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pneuTexte = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pneuRect = RectF()
+    private val pneuChemin = android.graphics.Path()
+
+    /**
+     * La voiture vue de dessus (boîte 200 × 400) à la hauteur de sa zone [zx]..[zh] — entre les cases
+     * ou tout le carré (2026-11-20) —, les quatre pressions de part et d'autre avec l'unité et la
+     * température dessous, et une ligne d'état. Roue et chiffre en orange quand la voiture signale
+     * une alerte ; gris sans valeur.
+     */
+    private fun pneus(canvas: Canvas, c: Contenu, zx: Float, zy: Float, zw: Float, zh: Float) {
+        val p = c.pneus
+        val alertes = p?.alerts ?: List(4) { com.mg4.control.model.TyrePressure.Alert.NO_VALUE }
+        fun couleurRoue(i: Int) = when (alertes[i]) {
+            com.mg4.control.model.TyrePressure.Alert.ALERT -> cAlerte
+            com.mg4.control.model.TyrePressure.Alert.NO_VALUE -> Color.rgb(0x5B, 0x65, 0x75)
+            else -> Color.rgb(0x3C, 0x42, 0x50)
+        }
+        val etatTaille = (zh * 0.055f).coerceIn(11f, 14f)
+        val hauteur = zh - etatTaille - 10f
+        if (hauteur < 60f) return
+        val k = hauteur / 400f
+        val cx = zx + zw / 2f
+        val haut = zy + 2f
+        canvas.save()
+        canvas.translate(cx - 100f * k, haut)
+        canvas.scale(k, k)
+        val roues = arrayOf(floatArrayOf(14f, 62f), floatArrayOf(156f, 62f), floatArrayOf(14f, 266f), floatArrayOf(156f, 266f))
+        roues.forEachIndexed { i, (x, y) ->
+            pneuRoue.color = couleurRoue(i)
+            pneuRect.set(x, y, x + 30f, y + 72f)
+            canvas.drawRoundRect(pneuRect, 10f, 10f, pneuRoue)
+        }
+        pneuRect.set(32f, 14f, 168f, 386f)
+        canvas.drawRoundRect(pneuRect, 58f, 58f, pneuCorps)
+        canvas.drawRoundRect(pneuRect, 58f, 58f, pneuContour)
+        pneuChemin.reset()
+        pneuChemin.moveTo(50f, 118f); pneuChemin.quadTo(100f, 92f, 150f, 118f); pneuChemin.lineTo(142f, 168f)
+        pneuChemin.quadTo(100f, 156f, 58f, 168f); pneuChemin.close()
+        canvas.drawPath(pneuChemin, pneuVitre)
+        pneuRect.set(58f, 176f, 142f, 296f)
+        canvas.drawRoundRect(pneuRect, 14f, 14f, pneuToit)
+        pneuChemin.reset()
+        pneuChemin.moveTo(60f, 304f); pneuChemin.quadTo(100f, 312f, 140f, 304f); pneuChemin.lineTo(148f, 340f)
+        pneuChemin.quadTo(100f, 356f, 52f, 340f); pneuChemin.close()
+        canvas.drawPath(pneuChemin, pneuVitre)
+        canvas.restore()
+
+        // Chiffre, unité, température, centrés sur la hauteur de leur roue, de part et d'autre.
+        val chiffre = (hauteur * 0.14f).coerceIn(18f, 34f)
+        val petitT = (hauteur * 0.06f).coerceIn(10f, 14f)
+        val bloc = chiffre * 0.78f + 2f * (petitT + 4f)
+        val ecart = 86f * k + 6f
+        val centres = floatArrayOf(haut + 98f * k, haut + 302f * k)
+        for (i in 0 until 4) {
+            val droite = i % 2 == 1
+            val x = if (droite) cx + ecart else cx - ecart
+            val ligne1 = centres[i / 2] - bloc / 2f + chiffre * 0.78f
+            pneuTexte.textAlign = if (droite) Paint.Align.LEFT else Paint.Align.RIGHT
+            pneuTexte.typeface = moyen
+            pneuTexte.textSize = chiffre
+            pneuTexte.color = when (alertes[i]) {
+                com.mg4.control.model.TyrePressure.Alert.ALERT -> cAlerte
+                com.mg4.control.model.TyrePressure.Alert.NO_VALUE -> cTexte2
+                else -> cTexte
+            }
+            canvas.drawText(p?.values?.getOrNull(i) ?: "–", x, ligne1, pneuTexte)
+            pneuTexte.typeface = Typeface.DEFAULT
+            pneuTexte.textSize = petitT
+            pneuTexte.color = cTexte2
+            canvas.drawText(p?.unit ?: "", x, ligne1 + petitT + 4f, pneuTexte)
+            canvas.drawText(p?.temps?.getOrNull(i) ?: "– °C", x, ligne1 + 2f * (petitT + 4f), pneuTexte)
+        }
+        val (etatTexte, etatCouleur) = when {
+            p == null || p.noValue -> context.getString(R.string.cluster_tyres_none) to cTexte2
+            p.anyAlert -> context.getString(R.string.cluster_tyres_alert) to cAlerte
+            else -> context.getString(R.string.cluster_tyres_ok) to cVert
+        }
+        pneuTexte.textAlign = Paint.Align.CENTER
+        pneuTexte.typeface = moyen
+        pneuTexte.textSize = etatTaille
+        pneuTexte.color = etatCouleur
+        canvas.drawText(etatTexte, cx, zy + zh - 4f, pneuTexte)
     }
 
     /** L'allure réglée (issue #229), ou celle d'avant sans disposition. */
@@ -652,6 +946,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         // En-tête : patte, flamme ou flocon, et le titre.
         val icone = when {
             p.chien -> R.drawable.ic_preclim_paw
+            p.camping -> R.drawable.ic_preclim_tent
             p.tendance == PreClimateTrend.HEATING -> R.drawable.ic_cluster_flame
             else -> R.drawable.ic_hvac_ac
         }
@@ -661,7 +956,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             it.setBounds(18, 21, 40, 43)
             it.draw(canvas)
         }
-        aGauche(canvas, context.getString(if (p.chien) R.string.preclim_dog else R.string.preclim_title),
+        aGauche(canvas, context.getString(when { p.chien -> R.string.preclim_dog; p.camping -> R.string.preclim_camp; else -> R.string.preclim_title }),
             48f, 38f, 16f, cTexte, moyen)
 
         if (p.chien) {
@@ -694,6 +989,8 @@ class ClusterGaugeView(context: Context) : View(context) {
             is Etape.Restant -> context.getString(R.string.cluster_preclim_remaining, duree(e.minutes), heure(e.finMinute))
             is Etape.Cycle -> context.getString(R.string.cluster_preclim_cycle, e.numero, e.total, heure(e.finMinute))
             is Etape.Attente -> context.getString(R.string.cluster_preclim_next, heure(e.prochainMinute))
+            is Etape.Illimite -> context.getString(R.string.cluster_preclim_unlimited, duree(e.minutes))
+            Etape.AttenteReady -> context.getString(R.string.preclim_cd_camp_ready_title)
         }
         aGauche(canvas, ligne, MARGE_FICHE, 181f, 14f, cTexte, Typeface.DEFAULT)
 
@@ -701,7 +998,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             PreClimate.LockState.LOCKED -> context.getString(R.string.preclim_lock_ok)
             PreClimate.LockState.FAILED -> context.getString(R.string.preclim_lock_failed)
             PreClimate.LockState.PENDING -> context.getString(R.string.preclim_lock_pending)
-            null -> null
+            PreClimate.LockState.NONE, null -> null
         }
         aGauche(canvas, listOfNotNull(context.getString(R.string.preclim_battery, batterie), verrou).joinToString(" · "),
             MARGE_FICHE, 234f, 13f, if (p.verrou == PreClimate.LockState.FAILED) cAlerte else cTexte2, Typeface.DEFAULT)
@@ -735,7 +1032,7 @@ class ClusterGaugeView(context: Context) : View(context) {
                 aDroite(canvas, heure(e.finMinute), d, 104f, 18f, cTexte2, moyen)
             }
             // La surveillance n'existe qu'en « Maintenant » : ni cycle ni attente.
-            is Etape.Cycle, is Etape.Attente -> Unit
+            is Etape.Cycle, is Etape.Attente, is Etape.Illimite, Etape.AttenteReady -> Unit
         }
 
         // Barre de l'étape, sans reflet : le décompte se vide, le temps écoulé la remplit.
@@ -754,7 +1051,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             PreClimate.LockState.LOCKED -> context.getString(R.string.preclim_lock_ok)
             PreClimate.LockState.FAILED -> context.getString(R.string.preclim_lock_failed)
             PreClimate.LockState.PENDING -> context.getString(R.string.preclim_lock_pending)
-            null -> null
+            PreClimate.LockState.NONE, null -> null
         }
         aGauche(canvas, listOfNotNull(context.getString(R.string.preclim_battery, batterie), verrou).joinToString(" · "),
             MARGE_FICHE, 234f, 13f, if (p.verrou == PreClimate.LockState.FAILED) cAlerte else cTexte2, Typeface.DEFAULT)
@@ -1209,6 +1506,10 @@ class ClusterGaugeView(context: Context) : View(context) {
         private val C_CRAN = Color.rgb(0x4A, 0x4A, 0x52)
         /** La puissance consommée : un gris clair, pour ne pas attirer l'œil comme l'orange. */
         private val C_CLAIR = Color.rgb(0xD4, 0xD4, 0xD8)
+        /** Couleur du graphique sans choix (barres hors consommation et récupération). */
+        val GRAPH_DEFAULT_COLOR: Int get() = C_CLAIR
+        /** Distances sous le graphique (issue #217). */
+        private val C_GRADUATION = Color.rgb(0x7A, 0x86, 0x99)
         /** Module « charge » : une image toutes les 50 ms ; éclair et reflet sur ces périodes. */
         private const val IMAGE_CHARGE_MS = 50L
         private const val PULSATION_MS = 1_400L

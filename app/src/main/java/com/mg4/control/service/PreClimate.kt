@@ -57,13 +57,18 @@ object PreClimate {
     private const val OUTSIDE_TICKS = 30
     /** Le temps que la clim démarre avant d'en régler la consigne, et avant d'éteindre la voiture. */
     private const val CLIM_START_MS = 1_500L
+    /** Avant de relire l'A/C : le temps que la voiture réagisse à la consigne, qui le change d'elle-même (#208). */
+    private const val AC_RECHECK_MS = 1_000L
     private const val POWER_OFF_DELAY_MS = 3_000L
-    /** Écran de fin : l'état est gardé ce temps, puis oublié. */
-    private const val END_KEEP_MS = 5 * 60_000L
+    /** Le temps que l'écran voie la fin et se ferme ; l'état est ensuite oublié. */
+    private const val END_KEEP_MS = 2_000L
     private const val WAKE_MAX_MS = 26 * 3_600_000L
+    /** Mode camping : vidéo relancée toutes les 115 min, avant le plafond de 120 min de l'appli caméra. */
+    private const val CAMP_REC_RELANCE_MS = 115 * 60_000L
 
     enum class Phase { COUNTDOWN, ACTIVE, ENDED }
-    enum class LockState { PENDING, LOCKED, FAILED }
+    /** [NONE] : mode camping sans verrouillage (2026-11-24) — rien n'est verrouillé, pas de retour guetté. */
+    enum class LockState { PENDING, LOCKED, FAILED, NONE }
 
     /** Ce que montre l'écran de suivi ([PreClimateScreen]). Temps monotones. */
     data class Etat(
@@ -84,11 +89,15 @@ object PreClimate {
         val minSoc: Int,
         val snapshot: ClimateSnapshot,
         val end: PreClimateEnd? = null,
-        val endWallMinute: Double? = null,
-        /** Extinction de fin : envoyée et acceptée (vrai), refusée (faux), pas tentée (null). */
-        val powerOffOk: Boolean? = null,
         /** Puissance tirée de la batterie, lissée, en W (issue #210) ; null = illisible. */
         val powerW: Int? = null,
+        /**
+         * Mode camping (issue #194, 2026-11-26) : décompte suspendu tant que la voiture n'est pas passée
+         * en READY depuis le lancement. Pas de limite d'attente : seul « Annuler » en sort.
+         */
+        val waitReady: Boolean = false,
+        /** Bornes de la consigne sur cette voiture, pour la changer pendant le programme. */
+        val temperatureRange: IntRange = req.tempC..req.tempC,
     )
 
     private val fil by lazy { HandlerThread("mg4-preclim").also { it.start() } }
@@ -111,7 +120,10 @@ object PreClimate {
     private var unlockWatch = UnlockWatch()
     private var lockConfirmedAt = 0L
     private var climOffReads = 0
+    private val acGuard = com.mg4.control.model.AcGuard()
     private var ticks = 0
+    /** Mode camping : dernier START de l'appli caméra (elle s'arrête d'elle-même à 120 min) ; 0 = rien de lancé. */
+    private var campRecAt = 0L
     /** Puissance des écrans (issue #210) : un relevé par seconde, moyenné sur cinq. */
     private val puissance = com.mg4.control.model.PowerSmoother()
 
@@ -161,9 +173,16 @@ object PreClimate {
             appContext = app
             // Surveillance : appli dashcam ou « sans caméra » permis (vérifié plus haut) ; pilotable, elle filme d'office.
             val surveillance = req.surveillance && req.mode == PreClimateMode.NOW
+            // Mode camping (2026-11-24) : sa consigne et sa ventilation, bornées comme les autres.
+            val camp = req.camping?.takeIf { PreClimatePlan.camping(req) }?.let {
+                it.copy(tempC = it.tempC.coerceIn(clim.tempMin, clim.tempMax), fan = it.fan.coerceIn(clim.fanMin, clim.fanMax),
+                    // Vidéo seulement avec une appli caméra pilotable : sinon ni START, ni message caméra la nuit.
+                    record = it.record && DashcamApp.detecter(app) is DashcamApp.Detection.Pilotable)
+            }
             val borne = req.copy(
-                tempC = req.tempC.coerceIn(clim.tempMin, clim.tempMax),
-                fan = req.fan.coerceIn(clim.fanMin, clim.fanMax),
+                tempC = (camp?.tempC ?: req.tempC).coerceIn(clim.tempMin, clim.tempMax),
+                fan = (camp?.fan ?: req.fan).coerceIn(clim.fanMin, clim.fanMax),
+                camping = camp,
                 // Mode chien : « Maintenant » seulement — en attente, la clim serait coupée — et 2 h.
                 // Le choix de durée enregistré plus haut reste celui de l'utilisateur. Surveillance
                 // (issue #180) : « Maintenant » seulement aussi, et elle l'emporte sur le mode chien.
@@ -173,20 +192,27 @@ object PreClimate {
             val maintenant = SystemClock.elapsedRealtime()
             val mur = minuteDuJour()
             val cycles = PreClimatePlan.cycles(borne, maintenant, mur)
-            val snap = instantane(clim)
+            val snap = instantane(clim, camping = camp != null)
             val soc = EnergyReader.soc()
             presetApplied = false
             lastStepKey = null
             unlockWatch = UnlockWatch()
             climOffReads = 0
+            acGuard.reset()
             ticks = 0
+            campRecAt = 0L
             puissance.reset()
+            // Camping (issue #194) : la voiture doit passer au moins une fois en READY ; ensuite, verrouillée
+            // de l'intérieur, elle reste allumée sans READY. Déjà en READY : rien à demander.
+            val attendreReady = camp != null && !enReady()
             val e = Etat(
-                phase = Phase.COUNTDOWN, req = borne, startMs = maintenant, startWallMinute = mur,
-                lockAtMs = maintenant + PreClimateSettings.lockSeconds(app) * 1_000L,
+                temperatureRange = clim.tempMin..clim.tempMax,
+                phase = Phase.COUNTDOWN, req = borne, startMs = maintenant, startWallMinute = mur, waitReady = attendreReady,
+                // Camping : son propre délai avant activation, indépendant de celui de la page.
+                lockAtMs = maintenant + (camp?.delayS ?: PreClimateSettings.lockSeconds(app)) * 1_000L,
                 cycles = cycles, wallTimes = PreClimatePlan.wallTimes(borne, mur), step = null,
                 lock = LockState.PENDING, soc = soc, socStart = soc,
-                outsideC = MG4Hardware.getOutsideTempCelsius(), minSoc = PreClimateSettings.minSoc(app),
+                outsideC = MG4Hardware.getOutsideTempCelsius(), minSoc = camp?.minSoc ?: PreClimateSettings.minSoc(app),
                 snapshot = snap)
             etat = e
             prendreVeille(app)
@@ -194,7 +220,9 @@ object PreClimate {
                 "max ${borne.maxMin} min" else "${borne.runs} × ${borne.runMin} min (pause ${borne.pauseMin} min), " +
                 "1er cycle dans ${"%.0f".format(java.util.Locale.US, PreClimatePlan.minutesUntil(borne.firstMinuteOfDay, mur))} min") +
                 (if (borne.surveillance) ", SURVEILLANCE (clim coupée)" else
-                    ", clim ${borne.tempC} °C ventil. ${borne.fan}${if (borne.dog) ", mode chien" else ""}") + ", verrouillage dans " +
+                    ", clim ${borne.tempC} °C ventil. ${borne.fan}${if (borne.dog) ", mode chien" else ""}") +
+                (camp?.let { ", CAMPING (${if (attendreReady) "READY demandé, " else "déjà en READY, "}${if (it.auto) "AUTO débit ${it.autoVolume}" else "manuel"}, A/C ${it.ac}, ECO ${it.eco}, air ${it.airMask}, recyclage ${it.recirc}, " +
+                    "vidéo ${it.record}, écran ${it.screen}, messages caméra ${it.msgCamera} eCall ${it.msgEcall})" } ?: "") + ", activation dans " +
                 "${(e.lockAtMs - maintenant) / 1000} s, arrêt sous ${e.minSoc} % (batterie ${soc ?: "?"} %) ; avant : $snap")
             principal.post {
                 surDepart()
@@ -230,12 +258,38 @@ object PreClimate {
         travail.post { if (actif()) terminer(PreClimateEnd.STOPPED) }
     }
 
+    /** Une consigne modifiée pendant une pause sera appliquée au prochain cycle. */
+    fun changerConsigne(session: Long, celsius: Int, surRefus: () -> Unit) {
+        travail.post {
+            val e = etat ?: return@post
+            if (e.phase != Phase.ACTIVE || e.startMs != session ||
+                !PreClimatePlan.canChangeTemp(e.req, celsius, e.temperatureRange)) return@post
+            if (PreClimatePlan.writesTempNow(e.req, e.step) && !ecrire(ClimateStep.Temp(celsius))) {
+                AppLogger.w(TAG, "consigne $celsius °C refusée par la voiture")
+                principal.post { surRefus() }
+                return@post
+            }
+            AppLogger.i(TAG, "consigne changée pendant le programme : ${e.req.tempC} → $celsius °C")
+            val suite = e.copy(req = PreClimatePlan.withTemp(e.req, celsius))
+            etat = suite
+            publier(suite)
+            if (suite.req.camping?.auto == false) remettreAcCamping(suite.req)
+        }
+    }
+
+    /** La voiture a pu changer l'A/C avec la consigne (#208) : celui du camping est relu et remis. */
+    private fun remettreAcCamping(req: PreClimateRequest) {
+        SystemClock.sleep(AC_RECHECK_MS)
+        val lu = MG4Hardware.etatAc()
+        PreClimatePlan.acAfterTemp(req, lu?.power, lu?.auto)?.let { ecrire(ClimateStep.Ac(it)) }
+    }
+
     /** « Annuler » pendant le décompte : rien n'a été verrouillé. */
     fun annuler() {
         travail.post { if (etat?.phase == Phase.COUNTDOWN) terminer(PreClimateEnd.CANCELLED) }
     }
 
-    /** Oublie l'écran de fin (bouton « Fermer »). */
+    /** L'écran a vu la fin : l'état ne sert plus. */
     fun oublierFin() {
         travail.post { if (etat?.phase == Phase.ENDED) etat = null }
     }
@@ -258,18 +312,65 @@ object PreClimate {
         val maintenant = SystemClock.elapsedRealtime()
         ticks++
         when (e.phase) {
-            Phase.COUNTDOWN -> if (maintenant >= e.lockAtMs) verrouiller(e, maintenant) else publier(e)
+            Phase.COUNTDOWN -> when {
+                e.waitReady -> attendreReady(e, maintenant)
+                maintenant >= e.lockAtMs -> verrouiller(e, maintenant)
+                else -> publier(e)
+            }
             Phase.ACTIVE -> suivre(e, maintenant)
             Phase.ENDED -> Unit
         }
     }
 
+    /**
+     * Camping (issue #194) : décompte suspendu jusqu'au premier READY, puis tout repart de cet instant
+     * (délai avant activation, début du camping). READY n'est plus regardé ensuite.
+     */
+    private fun attendreReady(e: Etat, maintenant: Long) {
+        if (!enReady()) {
+            // L'échéance suit l'horloge : le décompte affiché reste plein tant qu'on attend.
+            etat = e.copy(lockAtMs = maintenant + (e.lockAtMs - e.startMs), startMs = maintenant)
+                .also { publier(it) }
+            return
+        }
+        val mur = minuteDuJour()
+        val delai = e.lockAtMs - e.startMs
+        val parti = e.copy(waitReady = false, startMs = maintenant, startWallMinute = mur, lockAtMs = maintenant + delai,
+            cycles = PreClimatePlan.cycles(e.req, maintenant, mur), wallTimes = PreClimatePlan.wallTimes(e.req, mur))
+        etat = parti
+        AppLogger.i(TAG, "camping : READY vu, activation dans ${delai / 1000} s — READY n'est plus surveillé")
+        publier(parti)
+    }
+
+    /**
+     * READY lu directement (une lecture par seconde pendant l'attente) : [com.mg4.control.hardware.ReadyWatcher]
+     * ne lit que s'il a un abonné. Illisible = pas en READY.
+     */
+    private fun enReady(): Boolean =
+        com.mg4.control.hardware.ReadyWatcher.ready == true ||
+            com.mg4.control.model.WindowAutoCloseTrigger.readyFromRaw(MG4Hardware.readEptReadyRaw()) == true
+
     private fun verrouiller(e: Etat, maintenant: Long) {
+        // Camping : portes toujours verrouillées (2026-11-25, l'option « sans verrouillage » est retirée).
         MG4Hardware.lockDoors()
         val actif = e.copy(phase = Phase.ACTIVE, lock = LockState.PENDING)
         etat = actif
         travail.postDelayed({ verifierVerrou(1) }, LOCK_CHECK_MS)
+        lancerVideoCamping(e)
         suivre(actif, maintenant)
+    }
+
+    /**
+     * Mode camping : l'appli caméra filme à l'activation, si le réglage le demande et qu'elle se pilote
+     * (DashcamRemote vérifie l'enregistrement automatique et l'appli). Elle s'arrête d'elle-même à
+     * 120 min : [suivre] la relance avant.
+     */
+    private fun lancerVideoCamping(e: Etat) {
+        val camp = e.req.camping ?: return
+        val app = appContext ?: return
+        if (!camp.record) return
+        campRecAt = SystemClock.elapsedRealtime()
+        DashcamRemote.demarrer(app, com.mg4.control.model.DashcamContract.MAX_MINUTES, 0, camping = true)
     }
 
     /** Relit le verrouillage ; au premier échec, essaie la voie de repli. */
@@ -313,6 +414,14 @@ object PreClimate {
         if (soc != null && soc < e.minSoc) { terminer(PreClimateEnd.BATTERY); return }
         val step = PreClimatePlan.step(e.cycles, e.lockAtMs, maintenant)
         if (step == PreClimatePlan.Step.Done) { terminer(PreClimateEnd.DONE); return }
+        // Camping : nouvel enregistrement avant que l'appli caméra n'arrête le sien (120 min au plus).
+        if (campRecAt > 0L && maintenant - campRecAt >= CAMP_REC_RELANCE_MS) {
+            campRecAt = maintenant
+            appContext?.let {
+                AppLogger.i(TAG, "mode camping : enregistrement vidéo relancé (plafond de l'appli à ${com.mg4.control.model.DashcamContract.MAX_MINUTES} min)")
+                DashcamRemote.relancer(it, com.mg4.control.model.DashcamContract.MAX_MINUTES, camping = true)
+            }
+        }
 
         val cle = when (step) {
             is PreClimatePlan.Step.Waiting -> "W${step.index}"
@@ -336,10 +445,16 @@ object PreClimate {
             }
             lastStepKey = cle
             climOffReads = 0
+            acGuard.reset()
         } else if (step is PreClimatePlan.Step.Running && !e.req.surveillance && ticks % CLIM_CHECK_TICKS == 0) {
             // La clim doit tourner : relancée si elle s'est arrêtée (voiture, appui sur le bouton…).
-            val enMarche = MG4Hardware.getClimateState()?.powerOn
-            climOffReads = if (enMarche == false) climOffReads + 1 else 0
+            val clim = MG4Hardware.getClimateState()
+            climOffReads = if (clim?.powerOn == false) climOffReads + 1 else 0
+            // Pré-climatisation et mode chien : le compresseur aussi. Le camping a son propre réglage d'A/C.
+            if (e.req.camping == null && clim?.powerOn == true && acGuard.observe(clim.acOn)) {
+                AppLogger.w(TAG, "A/C coupé en plein cycle → rallumé")
+                ecrire(ClimateStep.Ac(true))
+            }
             if (climOffReads >= CLIM_OFF_READS) {
                 AppLogger.w(TAG, "clim arrêtée en plein cycle → relancée")
                 appliquer(e.req)
@@ -355,11 +470,48 @@ object PreClimate {
 
     /** Réglages de la pré-climatisation : marche, consigne, ventilation, compresseur. */
     private fun appliquer(req: PreClimateRequest) {
+        req.camping?.let { appliquerCamping(it); return }
         val ok = PreClimateClimate.applySteps(req).map { pas ->
             ecrire(pas).also { if (pas == ClimateStep.PowerOn) SystemClock.sleep(CLIM_START_MS) }
-        }.all { it }
+        }.all { it } and confirmerAc(true)
         presetApplied = true
         AppLogger.i(TAG, "clim réglée : ${req.tempC} °C, ventilation ${req.fan}, A/C → ok=$ok")
+    }
+
+    /**
+     * L'A/C relu et remis EN DERNIER, après une pause : la voiture le change d'elle-même quand la consigne
+     * change (#208), parfois après notre appui, et c'est une bascule. Déjà bon : aucun appui.
+     */
+    private fun confirmerAc(on: Boolean): Boolean {
+        SystemClock.sleep(AC_RECHECK_MS)
+        return ecrire(ClimateStep.Ac(on))
+    }
+
+    /** Clim rendue allumée et en manuel : son A/C relu. En AUTO il est à la voiture, un appui en sortirait. */
+    private fun confirmerAcRetabli(snap: ClimateSnapshot): Boolean {
+        val ac = snap.ac ?: return true
+        if (!presetApplied || snap.powerOn == false || snap.auto == true) return true
+        return confirmerAc(ac)
+    }
+
+    /**
+     * Mode camping (2026-11-24) : tous ses réglages de clim, par le même chemin que les profils —
+     * AUTO et son débit, ventilation, A/C, ECO, sens de l'air et dégivrage arrière, recirculation,
+     * dans l'ordre qui tient en AUTO (#177). En AUTO, le sens de l'air reste à la voiture si
+     * « Ce que règle AUTO » le lui laisse ; le dégivrage arrière, lui, est toujours écrit.
+     */
+    private fun appliquerCamping(c: com.mg4.control.model.CampingConfig) {
+        val etat = MG4Hardware.getClimateState()
+        val airVoiture = c.auto && com.mg4.control.util.ClimateAutoScope.carSetsAir(appContext)
+        val air = if (airVoiture) c.airMask and com.mg4.control.model.AirFlow.REAR_DEFROST else c.airMask
+        val ok = MG4Hardware.applyProfileClimate(
+            power = true, ac = c.ac, autoMode = c.auto, targetTemp = c.tempC, fanLevel = c.fan,
+            loopMode = c.recirc, airFlow = air,
+            eco = c.eco.takeIf { etat?.ecoOn != null },
+            autoVolume = c.autoVolume.takeIf { c.auto && etat?.autoVolume != null })
+        presetApplied = true
+        AppLogger.i(TAG, "camping : clim réglée (${c.tempC} °C, ${if (c.auto) "AUTO débit ${c.autoVolume}" else "ventilation ${c.fan}"}, " +
+            "A/C ${c.ac}, ECO ${c.eco}, air $air${if (airVoiture) " (sens laissé à AUTO)" else ""}, recyclage ${c.recirc}) → ok=$ok")
     }
 
     /** Surveillance : clim arrêtée pour toute la durée ; ses réglages d'avant reviennent à la fin. */
@@ -378,6 +530,9 @@ object PreClimate {
             is ClimateStep.Ac -> MG4Hardware.setClimateAc(pas.on)
             is ClimateStep.Loop -> MG4Hardware.setClimateLoopMode(pas.mode)
             is ClimateStep.Air -> MG4Hardware.setClimateAirFlow(pas.direction)
+            is ClimateStep.Eco -> MG4Hardware.setClimateEco(pas.on)
+            is ClimateStep.DefrostRear -> MG4Hardware.setClimateDefrostRear(pas.on)
+            is ClimateStep.AutoVolume -> MG4Hardware.setClimateAutoVolume(pas.level)
         }
     } catch (e: Exception) {
         AppLogger.w(TAG, "écriture clim $pas : ${e.message}")
@@ -393,13 +548,17 @@ object PreClimate {
         if (e.phase == Phase.ENDED) return
         travail.removeCallbacks(tick)
         AppLogger.i(TAG, "fin : $fin")
+        // Pas d'écran de fin (2026-11-29) : quelqu'un est là, l'écran se ferme tout de suite, sans attendre
+        // que la clim soit rétablie. Annulé pendant le décompte : l'écran se ferme lui-même, avec un toast.
+        if (!fin.powersOff && fin != PreClimateEnd.CANCELLED) PreClimateScreen.fermer("fin : $fin")
         // Avant l'extinction ; sans effet si l'appli caméra n'a pas été lancée.
-        if (e.req.surveillance) DashcamRemote.arreter(fin.name)
+        if (e.req.surveillance || campRecAt > 0L) DashcamRemote.arreter(fin.name)
+        campRecAt = 0L
 
         val pas = PreClimateClimate.restoreSteps(e.snapshot, presetApplied, MG4Hardware.getClimateState()?.powerOn)
         val ok = pas.map { p ->
             ecrire(p).also { if (p == ClimateStep.PowerOn) SystemClock.sleep(CLIM_START_MS) }
-        }.all { it }
+        }.all { it } and confirmerAcRetabli(e.snapshot)
         AppLogger.i(TAG, "clim rétablie (${pas.joinToString { it.toString() }}) → ok=$ok")
 
         var eteinte: Boolean? = null
@@ -407,10 +566,9 @@ object PreClimate {
             SystemClock.sleep(POWER_OFF_DELAY_MS)
             eteinte = MG4Hardware.vehiclePowerOff()
             AppLogger.i(TAG, "voiture éteinte → $eteinte")
-            if (eteinte) verifierApresExtinction()
+            if (eteinte) verifierApresExtinction() else direExtinctionRefusee()
         }
-        val fini = e.copy(phase = Phase.ENDED, end = fin, endWallMinute = minuteDuJour(),
-            powerOffOk = eteinte, soc = EnergyReader.soc() ?: e.soc)
+        val fini = e.copy(phase = Phase.ENDED, end = fin, soc = EnergyReader.soc() ?: e.soc)
         etat = fini
         publier(fini)
         appContext?.let {
@@ -420,12 +578,17 @@ object PreClimate {
         relacherVeille()
         presetApplied = false
         lastStepKey = null
-        travail.postDelayed({
-            if (etat === fini) {
-                etat = null
-                principal.post { PreClimateScreen.fermer("fin, état oublié") }
-            }
-        }, END_KEEP_MS)
+        PreClimateScreen.fermer("programme terminé")
+        travail.postDelayed({ if (etat === fini) etat = null }, END_KEEP_MS)
+    }
+
+    /** La seule fin qui se dit : la voiture est restée allumée alors qu'elle devait s'éteindre. */
+    private fun direExtinctionRefusee() {
+        val app = appContext ?: return
+        principal.post {
+            android.widget.Toast.makeText(app, com.mg4.control.util.LocaleHelper.applyLocale(app)
+                .getString(R.string.preclim_end_power_failed), android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     /**
@@ -445,7 +608,8 @@ object PreClimate {
 
     // ── Outils ───────────────────────────────────────────────────────────────
 
-    private fun instantane(s: MG4Hardware.ClimateState): ClimateSnapshot {
+    /** [camping] : relève aussi ECO, le dégivrage arrière et le débit en AUTO, que le camping règle. */
+    private fun instantane(s: MG4Hardware.ClimateState, camping: Boolean = false): ClimateSnapshot {
         val r = s.reglages()
         return ClimateSnapshot(
             powerOn = s.powerOn,
@@ -456,6 +620,9 @@ object PreClimate {
             ac = s.acOn,
             loopMode = s.loopMode,
             airFlow = s.airFlow,
+            eco = s.ecoOn.takeIf { camping },
+            defrostRear = s.defrostRear.takeIf { camping },
+            autoVolume = s.autoVolume.takeIf { camping },
         )
     }
 

@@ -22,6 +22,7 @@ import android.widget.TextView
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.R
+import com.mg4.control.model.BubbleHideApps
 import com.mg4.control.model.BubbleIcon
 import com.mg4.control.model.BubbleInfo
 import com.mg4.control.model.BubbleLook
@@ -69,6 +70,12 @@ import kotlin.math.roundToInt
  * mode à l'autre. Tout se compte donc en px de l'écran réel ; l'origine de la fenêtre
  * ([Bulle.decalage]) est mesurée sur la vue posée, et relue toutes les [RECALAGE_MS] pour recaler
  * la bulle quand le rail apparaît ou disparaît.
+ *
+ * Décalages de quelques px (2026-11-21, discussion #252) : hors glissé, une bulle de la barre va
+ * exactement à sa place enregistrée ([FloatingButtons.topBarExact]) — plus d'évitement des voisines
+ * à la pose ni au recalage, qui faisait dépendre la place de l'ordre de pose et était enregistré.
+ * L'origine de la fenêtre est commune à toutes les bulles de la barre ([decalageBarre]) et n'est
+ * suivie qu'une fois mesurée deux fois de suite ([FloatingButtons.confirmTopOffset]).
  */
 object FloatingButtonsOverlay {
 
@@ -102,6 +109,11 @@ object FloatingButtonsOverlay {
     private var fenetres: WindowManager? = null
     private val bulles = LinkedHashMap<String, Bulle>()
     @Volatile private var marcheArriere = false
+    /** Une application choisie (issue #261) est au premier plan : bulles masquées. */
+    @Volatile private var appliMasquante = false
+    /** Tour de surveillance de l'application au premier plan ; 0 = aucune. */
+    @Volatile private var appliTour = 0
+    private var dernierPremierPlan: String? = null
     /** Tour de surveillance du rapport en cours ; 0 = aucune. Un nouveau tour fait taire l'ancien. */
     @Volatile private var rapportTour = 0
     private var dernierRapport: Int? = null
@@ -128,12 +140,20 @@ object FloatingButtonsOverlay {
     private const val RECALAGE_MS = 500L
     private val recalage = object : Runnable {
         override fun run() {
-            val enHaut = bulles.values.filter { dansLaBarre(it) }
-            if (enHaut.isEmpty()) return
-            enHaut.forEach { recaler(it) }
+            if (bulles.values.none { dansLaBarre(it) }) return
+            recalerBarre()
             main.postDelayed(this, RECALAGE_MS)
         }
     }
+
+    /**
+     * Origine commune des fenêtres de la barre du haut (px de l'écran réel), `null` tant qu'aucune
+     * bulle n'y a été posée ; [candidatBarre] : mesure différente en attente de confirmation.
+     */
+    private var decalageBarre: Int? = null
+    private var candidatBarre: Int? = null
+    /** Dernière mesure écartée (issue #266) : notée une fois au journal, pas toutes les 500 ms. */
+    private var mesureIgnoree: Int? = null
 
     /** Au démarrage du service et à chaque changement de réglage. */
     fun refresh(context: Context) {
@@ -172,6 +192,8 @@ object FloatingButtonsOverlay {
         retirerTout()
         val boutons = aPoser(ctx)
         if (boutons.isEmpty()) {
+            appliTour = 0
+            appliMasquante = false
             rapportTour = 0
             etatTour = 0
             infoTour = 0
@@ -185,6 +207,16 @@ object FloatingButtonsOverlay {
         if (bulles.values.any { dansLaBarre(it) }) main.postDelayed(recalage, RECALAGE_MS)
         val surveiller = FloatingButtonSettings.hideInReverse(ctx)
         if (!surveiller) marcheArriere = false
+        // Issue #261 : la liste est relue à chaque reconstruction (réglage changé).
+        val choisies = FloatingButtonSettings.hideApps(ctx)
+        if (BubbleHideApps.surveiller(FloatingButtonSettings.isHideInAppsOn(ctx), choisies)) {
+            val tour = appliTour + 1
+            appliTour = tour
+            lecteur.post { dernierPremierPlan = null; lirePremierPlan(ctx, tour, choisies) }
+        } else {
+            appliTour = 0
+            appliMasquante = false
+        }
         appliquerVisibilite()
         if (surveiller) {
             val tour = rapportTour + 1
@@ -198,7 +230,7 @@ object FloatingButtonsOverlay {
             action(b)?.takeIf { FloatingButtonStyle.kind(it) == FloatingKind.TOGGLE }?.let { b.id to it }
         }
         mots = com.mg4.control.ui.AndroidRuleWords(ctx)
-        infosPosees = boutons.filter { BubbleInfo.isInfo(it) }.map { it.id to it.info }
+        infosPosees = boutons.filter { BubbleInfo.isInfo(it) }.map { it.id to it }
         if (infosPosees.isNotEmpty()) {
             val tour = infoTour + 1
             infoTour = tour
@@ -259,10 +291,10 @@ object FloatingButtonsOverlay {
         // Bulle d'information : la valeur relue peu après (l'action a pu la changer) ; pas d'éclair,
         // c'est la valeur elle-même qui s'affiche.
         if (BubbleInfo.isInfo(bulle.bouton)) {
-            val cle = bulle.bouton.info
+            val b = bulle.bouton
             listOf(FloatingButtonStyle.READBACK_MS, VALEUR_RELUE_MS).forEach { delai ->
                 lecteur.postDelayed({
-                    val (texte, etat) = lireInfo(ctx, cle)
+                    val (texte, etat) = lireInfo(ctx, b)
                     main.post { bulles[id]?.let { majInfo(it, texte, etat) } }
                 }, delai)
             }
@@ -348,24 +380,53 @@ object FloatingButtonsOverlay {
             FloatingButtons.TOP_GAP_DP * ctx.resources.displayMetrics.density) - decalage).roundToInt()
 
     /**
-     * Mesure où la fenêtre d'un bouton de la barre commence vraiment ; si le rail est apparu ou a
-     * disparu depuis, le bouton est remis à sa place sur l'écran réel. Rien pendant un appui.
+     * Mesure où les fenêtres de la barre commencent vraiment, sur une bulle au repos ; une origine
+     * confirmée ([FloatingButtons.confirmTopOffset]) qui a changé (rail apparu ou disparu) remet
+     * toutes les bulles de la barre à leur place enregistrée sur l'écran réel. Rien pendant un appui.
      */
-    private fun recaler(bulle: Bulle) {
+    private fun recalerBarre() {
         val wm = fenetres ?: return
-        val ctx = app ?: return
-        if (!bulle.vue.isAttachedToWindow || bulle.enDeplacement || bulle.vue.scaleX != 1f) return
-        val loc = IntArray(2).also { bulle.vue.getLocationOnScreen(it) }
-        val decalage = loc[0] - bulle.params.x
-        if (decalage == bulle.decalage) return
-        bulle.decalage = decalage
+        val enHaut = bulles.values.filter { dansLaBarre(it) }
+        if (enHaut.any { it.enDeplacement }) return
+        val zone = ecran(wm).x
+        val rail = (ecranReel(wm).x - zone).coerceAtLeast(0)
+        // Témoin : de préférence une bulle loin des bords de sa zone, qu'Android n'a pas pu ramener
+        // (issue #266) ; la plus à gauche d'entre elles.
+        val prets = enHaut.filter { it.vue.isAttachedToWindow && it.vue.scaleX == 1f && it.vue.width > 0 }
+        val temoin = prets.filter { it.params.x > 0 && it.params.x + it.vue.width < zone }.minByOrNull { it.params.x }
+            ?: prets.firstOrNull() ?: return
+        val loc = IntArray(2).also { temoin.vue.getLocationOnScreen(it) }
+        val mesure = loc[0] - temoin.params.x
+        // Ni 0 ni la largeur du menu : une fenêtre ramenée par Android, pas l'origine de la barre.
+        if (!FloatingButtons.plausibleTopOffset(mesure, rail)) {
+            if (mesure != mesureIgnoree) {
+                mesureIgnoree = mesure
+                AppLogger.w(TAG, "barre du haut : origine mesurée $mesure px sur « ${temoin.vue.text} » (fenêtre à ${loc[0]} px, " +
+                    "demandée à ${temoin.params.x} px, menu $rail px) — ignorée, bulle ramenée par Android")
+            }
+            candidatBarre = null
+            return
+        }
+        mesureIgnoree = null
+        val (retenu, candidat) = FloatingButtons.confirmTopOffset(decalageBarre, candidatBarre, mesure)
+        candidatBarre = candidat
+        if (retenu == null || retenu == decalageBarre && enHaut.all { it.decalage == retenu }) return
+        decalageBarre = retenu
         val largeurEcran = ecranReel(wm).x
-        val voulu = bulle.bouton.x * largeurEcran - bulle.vue.width / 2f
-        bulle.params.x = placeHaut(ctx, voulu, bulle.vue.width, largeurEcran, decalage, bulle.bouton.id)
-        runCatching { wm.updateViewLayout(bulle.vue, bulle.params) }
-        AppLogger.i(TAG, "« ${bulle.vue.text} » recalé dans la barre : fenêtre à $decalage px du bord de l'écran " +
-            "(rail ${if (decalage > 0) "affiché" else "caché"})")
+        enHaut.forEach { bulle ->
+            bulle.decalage = retenu
+            val x = placeExacte(bulle.bouton.x, bulle.vue.width, largeurEcran, retenu)
+            if (x == bulle.params.x) return@forEach
+            bulle.params.x = x
+            runCatching { wm.updateViewLayout(bulle.vue, bulle.params) }
+        }
+        AppLogger.i(TAG, "barre du haut recalée : fenêtres à $retenu px du bord de l'écran " +
+            "(rail ${if (retenu > 0) "affiché" else "caché"}), ${enHaut.size} bulle(s) remise(s) à leur place")
     }
+
+    /** `params.x` d'une bulle de la barre de [largeur] px dont le centre enregistré est [cx] (proportion). */
+    private fun placeExacte(cx: Float, largeur: Int, largeurEcran: Int, decalage: Int): Int =
+        (FloatingButtons.topBarExact(cx * largeurEcran - largeur / 2f, largeur.toFloat(), largeurEcran.toFloat()) - decalage).roundToInt()
 
     @SuppressLint("ClickableViewAccessibility")
     private fun poser(ctx: Context, wm: WindowManager, b: FloatingButton) {
@@ -409,11 +470,14 @@ object FloatingButtonsOverlay {
         val barre = ProjectionHvacZone.barreSysteme(ctx)
         val largeur = vue.measuredWidth
         val largeurEcran = ecranReel(wm).x
-        // Origine de la fenêtre supposée : après le rail (launcher). Mesurée une fois posée ([recaler]).
-        val decalage = (largeurEcran - ecran(wm).x).coerceAtLeast(0)
+        // Origine de la fenêtre : la dernière confirmée, sinon supposée après le rail (launcher).
+        // Mesurée une fois posée ([recalerBarre]).
+        val decalage = decalageBarre ?: (largeurEcran - ecran(wm).x).coerceAtLeast(0).also { decalageBarre = it }
         val auto = b.x < 0f
         val voulu = if (auto) 0f else b.x * largeurEcran - largeur / 2f
-        val x = placeHaut(ctx, voulu, largeur, largeurEcran, decalage, b.id)
+        // Place enregistrée telle quelle ; seule une bulle neuve cherche la première place libre.
+        val x = if (auto) placeHaut(ctx, voulu, largeur, largeurEcran, decalage, b.id)
+            else placeExacte(b.x, largeur, largeurEcran, decalage)
         val y = ((barre - vue.measuredHeight) / 2).coerceAtLeast(0)
         for (type in TYPES_BARRE) {
             val params = WindowManager.LayoutParams(
@@ -436,13 +500,18 @@ object FloatingButtonsOverlay {
             if (!ok) continue
             bulles[b.id] = bulle
             reveiller(bulle)
-            if (auto || x + decalage != voulu.roundToInt()) {
+            // Seule une bulle neuve enregistre sa place à la pose (avant le 2026-11-21, toute place
+            // poussée par une voisine remplaçait celle choisie : les décalages s'accumulaient).
+            if (auto) {
                 bulle.bouton = b.copy(x = ((x + decalage + largeur / 2f) / largeurEcran.coerceAtLeast(1)).coerceIn(0f, 1f))
                 FloatingButtonSettings.update(ctx, bulle.bouton)
             }
-            // L'origine supposée vérifiée sur la vue posée.
-            vue.post { recaler(bulle) }
-            AppLogger.i(TAG, "« ${vue.text} » posé dans la barre du haut (type $type, x=$x px, barre ${barre} px, ${(barre / d).roundToInt()} dp)")
+            // L'origine supposée est vérifiée par la relecture ([recalage], toutes les 500 ms) : deux
+            // mesures prises dans le même passage ne vaudraient pas confirmation.
+            val ecart = if (auto) 0 else x + decalage - voulu.roundToInt()
+            AppLogger.i(TAG, "« ${vue.text} » posé dans la barre du haut (type $type, x=$x px, fenêtre à $decalage px, " +
+                "barre ${barre} px, ${(barre / d).roundToInt()} dp)" +
+                if (ecart != 0) " — ${ecart} px de sa place enregistrée (ramenée dans l'écran)" else "")
             return true
         }
         return false
@@ -667,8 +736,7 @@ object FloatingButtonsOverlay {
     /** Libellé d'une bulle d'information : son titre saisi, sinon le nom de la valeur. */
     private fun libelleInfo(ctx: Context, b: FloatingButton): String =
         b.customTitle?.trim()?.takeIf { it.isNotEmpty() }
-            ?: BubbleInfo.signal(b.info)?.let { s -> (mots ?: com.mg4.control.ui.AndroidRuleWords(ctx)).signal(s) }
-            ?: ctx.getString(R.string.floating_info_time)
+            ?: com.mg4.control.ui.widget.ClusterBlocks.nom(ctx, b.info, mots ?: com.mg4.control.ui.AndroidRuleWords(ctx))
 
     /**
      * Texte d'une bulle d'information pour la valeur [valeur] : la valeur seule, ou le libellé en
@@ -685,8 +753,19 @@ object FloatingButtonsOverlay {
     }
 
     /** Valeur lue d'une information (fil mg4-float) ; le texte et l'état oui / non. */
-    private fun lireInfo(ctx: Context, cle: String?): Pair<String, Boolean?> {
+    private fun lireInfo(ctx: Context, b: FloatingButton): Pair<String, Boolean?> {
+        val cle = b.info
         val m = mots ?: com.mg4.control.ui.AndroidRuleWords(ctx).also { mots = it }
+        val periode = com.mg4.control.model.TripPeriod.of(b.period)
+        // Compteurs de trajet (2026-11-22) : comme une case de l'écran conducteur, sur la période choisie.
+        if (cle in com.mg4.control.model.ClusterInfo.TRIP_KEYS) {
+            val bloc = com.mg4.control.model.ClusterBlock(cle, unit = b.unit, net = b.net)
+            val v = com.mg4.control.model.ClusterInfo.tripValue(bloc, TripMeter.trip(periode, null),
+                com.mg4.control.util.DistanceSetting.unit(ctx), ctx.resources.configuration.locales[0])
+                ?: return BubbleInfo.UNKNOWN to null
+            val unite = com.mg4.control.ui.widget.ClusterBlocks.unite(ctx, v.second)
+            return (if (unite.isNullOrEmpty() || v.first == BubbleInfo.UNKNOWN) v.first else "${v.first} $unite") to null
+        }
         if (cle == BubbleInfo.TIME) {
             val maintenant = System.currentTimeMillis()
             // Horloge d'usine au réveil (~2019) : pas d'heure plutôt qu'une heure fausse.
@@ -694,27 +773,35 @@ object FloatingButtonsOverlay {
             return android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(maintenant)) to null
         }
         val s = BubbleInfo.signal(cle) ?: return BubbleInfo.UNKNOWN to null
-        val lu = com.mg4.control.automation.CustomRules.readSignal(ctx, s)
+        val lu = if (s == RuleSignal.DRIVE_MINUTES && periode != com.mg4.control.model.TripPeriod.READY)
+            TripMeter.totals(periode).minutes else com.mg4.control.automation.CustomRules.readSignal(ctx, s)
+        // Temps depuis READY : en chronomètre, sans unité.
+        BubbleInfo.chrono(s, lu)?.let { return it to null }
+        // Pression des pneus : dans l'unité choisie (bar, PSI, kPa).
+        BubbleInfo.pressure(s, lu, com.mg4.control.util.TyreUnitSetting.unit(ctx), ctx.resources.configuration.locales[0])
+            ?.let { (texte, unite) -> return "$texte $unite" to null }
+        // Sièges chauffants : Arrêt / Faible / Moyen / Fort plutôt que 0–3 (2026-11-24).
+        BubbleInfo.seatLevel(s, lu)?.let { n -> m.seatLevel(n)?.let { return it to BubbleInfo.toggleState(lu) } }
         // Vitesse et autonomie dans l'unité générale ; en Auto, relue dans la voiture (ce fil, binder).
         val converti = BubbleInfo.inDistanceUnit(s, lu, com.mg4.control.util.DistanceSetting.unitReading(ctx))
         val v = converti?.first ?: lu
         val unite = converti?.second ?: m.unit(s).ifEmpty { BubbleInfo.extraUnit(s) }
         return BubbleInfo.format(v, unite, ctx.getString(R.string.common_on), ctx.getString(R.string.common_off),
-            { m.value(s, it) }) to BubbleInfo.toggleState(v)
+            { m.value(s, it) }, decimal = BubbleInfo.oneDecimal(s)) to BubbleInfo.toggleState(v)
     }
 
     /** Tour de relecture des informations ; 0 = aucune. */
     @Volatile private var infoTour = 0
     /** Bulles d'information posées (id, clé), pour le fil de lecture. */
-    @Volatile private var infosPosees: List<Pair<String, String?>> = emptyList()
+    @Volatile private var infosPosees: List<Pair<String, FloatingButton>> = emptyList()
 
     /** Fil mg4-float : chaque seconde l'heure et la vitesse, toutes les 5 s le reste. */
     private fun lireInfos(tour: Int, tic: Int) {
         if (infoTour != tour) return
         val ctx = app
         if (ctx != null && !marcheArriere) {
-            val lus = infosPosees.filter { (_, cle) -> tic % BubbleInfo.SLOW_EVERY == 0 || BubbleInfo.fast(cle) }
-                .map { (id, cle) -> lireInfo(ctx, cle).let { (texte, etat) -> Triple(id, texte, etat) } }
+            val lus = infosPosees.filter { (_, b) -> tic % BubbleInfo.SLOW_EVERY == 0 || BubbleInfo.fast(b.info) }
+                .map { (id, b) -> lireInfo(ctx, b).let { (texte, etat) -> Triple(id, texte, etat) } }
             if (lus.isNotEmpty()) main.post { lus.forEach { (id, texte, etat) -> bulles[id]?.let { majInfo(it, texte, etat) } } }
         }
         lecteur.postDelayed({ lireInfos(tour, tic + 1) }, BubbleInfo.TICK_MS)
@@ -768,7 +855,32 @@ object FloatingButtonsOverlay {
     }
 
     private fun appliquerVisibilite() {
-        bulles.values.forEach { it.vue.visibility = if (marcheArriere) View.GONE else View.VISIBLE }
+        bulles.values.forEach { it.vue.visibility = if (marcheArriere || appliMasquante) View.GONE else View.VISIBLE }
+    }
+
+    /**
+     * Application au premier plan relue chaque seconde (fil mg4-float), tant que l'option de
+     * l'issue #261 est active avec une liste : les bulles suivent sur le fil principal.
+     */
+    private fun lirePremierPlan(ctx: Context, tour: Int, choisies: Set<String>) {
+        if (appliTour != tour) return
+        @Suppress("DEPRECATION")
+        val devant = runCatching {
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .getRunningTasks(1).firstOrNull()?.topActivity?.packageName
+        }.getOrNull()
+        if (devant != dernierPremierPlan) {
+            dernierPremierPlan = devant
+            val masquer = BubbleHideApps.masquer(true, choisies, devant)
+            main.post {
+                if (appliTour == tour && appliMasquante != masquer) {
+                    appliMasquante = masquer
+                    AppLogger.i(TAG, if (masquer) "$devant au premier plan → boutons masqués" else "boutons réaffichés ($devant au premier plan)")
+                    appliquerVisibilite()
+                }
+            }
+        }
+        lecteur.postDelayed({ lirePremierPlan(ctx, tour, choisies) }, BubbleHideApps.SONDE_MS)
     }
 
     /** Rapport relu tant que des bulles sont posées et l'option cochée (fil mg4-float). */

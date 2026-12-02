@@ -1,6 +1,9 @@
 package com.mg4.control.util
 
 import android.content.Context
+import com.mg4.control.model.CampingConfig
+import com.mg4.control.model.CampingPlan
+import com.mg4.control.model.CampingScreen
 import com.mg4.control.model.PreClimateMode
 import com.mg4.control.model.PreClimatePlan
 import com.mg4.control.model.PreClimateRequest
@@ -25,7 +28,6 @@ object PreClimateSettings {
     private const val KEY_SURV_SCREEN = "preclim_surv_follows_screen"
     private const val KEY_SURV_NOCAM = "preclim_surv_without_camera"
     private const val KEY_MAX = "preclim_max_min"
-    private const val KEY_FIRST = "preclim_first_minute"
     private const val KEY_RUN = "preclim_run_min"
     private const val KEY_RUNS = "preclim_runs"
     private const val KEY_PAUSE = "preclim_pause_min"
@@ -39,8 +41,94 @@ object PreClimateSettings {
     private const val KEY_UNLOCK = "preclim_unlock_reminder"
     /** Surveillance : demander à l'appli caméra de filmer en continu (2026-11-08) : activé par défaut. */
     private const val KEY_DASHCAM_AUTO = "preclim_dashcam_auto"
+    private const val KEY_DASHCAM_PACKAGE = "preclim_dashcam_package"
+
+    /** Mode camping (2026-11-24) : ses réglages, retenus pour la nuit suivante. */
+    private const val KEY_CAMP_DELAY = "preclim_camp_delay_s"
+    private const val KEY_CAMP_SOC = "preclim_camp_min_soc"
+    private const val KEY_CAMP_RECORD = "preclim_camp_record"
+    private const val KEY_CAMP_SCREEN = "preclim_camp_screen"
+    /** Ancienne valeur de [KEY_CAMP_SCREEN], voir [convertirSuivi]. */
+    private const val CAMP_SCREEN_FOLLOW = "FOLLOW"
+    private const val KEY_CAMP_MSG_CAM = "preclim_camp_msg_camera"
+    private const val KEY_CAMP_MSG_ECALL = "preclim_camp_msg_ecall"
+    private const val KEY_CAMP_TEMP = "preclim_camp_temp"
+    private const val KEY_CAMP_FAN = "preclim_camp_fan"
+    private const val KEY_CAMP_AC = "preclim_camp_ac"
+    /** Ancienne clé (intérieur oui / non), relue tant que [KEY_CAMP_LOOP] n'existe pas. */
+    private const val KEY_CAMP_RECIRC = "preclim_camp_recirc_inner"
+    private const val KEY_CAMP_LOOP = "preclim_camp_recirc"
+    private const val KEY_CAMP_AUTO = "preclim_camp_auto"
+    private const val KEY_CAMP_AUTOVOL = "preclim_camp_auto_volume"
+    private const val KEY_CAMP_AIR = "preclim_camp_air"
+    private const val KEY_CAMP_ECO = "preclim_camp_eco"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Réglages du mode camping ; jamais vus : ceux de [CampingConfig] par défaut. */
+    fun camping(ctx: Context): CampingConfig {
+        convertirSuivi(ctx)
+        val p = prefs(ctx)
+        val d = CampingConfig()
+        return CampingConfig(
+            delayS = CampingPlan.clampDelay(p.getInt(KEY_CAMP_DELAY, d.delayS)),
+            minSoc = CampingPlan.clampSoc(p.getInt(KEY_CAMP_SOC, d.minSoc)),
+            record = p.getBoolean(KEY_CAMP_RECORD, d.record),
+            screen = CampingScreen.entries.firstOrNull { it.name == p.getString(KEY_CAMP_SCREEN, null) } ?: d.screen,
+            msgCamera = p.getBoolean(KEY_CAMP_MSG_CAM, d.msgCamera),
+            msgEcall = p.getBoolean(KEY_CAMP_MSG_ECALL, d.msgEcall),
+            tempC = p.getInt(KEY_CAMP_TEMP, d.tempC),
+            fan = p.getInt(KEY_CAMP_FAN, d.fan),
+            ac = p.getBoolean(KEY_CAMP_AC, d.ac),
+            recirc = p.getInt(KEY_CAMP_LOOP, if (p.contains(KEY_CAMP_RECIRC)) (if (p.getBoolean(KEY_CAMP_RECIRC, true)) 0 else 1) else d.recirc)
+                .takeIf { it in 0..2 } ?: d.recirc,
+            auto = p.getBoolean(KEY_CAMP_AUTO, d.auto),
+            autoVolume = p.getInt(KEY_CAMP_AUTOVOL, d.autoVolume).takeIf { it in 0..2 } ?: d.autoVolume,
+            // Au moins un sens de l'air : un masque sans visage, pieds ni pare-brise reprend les pieds.
+            airMask = p.getInt(KEY_CAMP_AIR, d.airMask).let { m ->
+                if (m and (com.mg4.control.model.AirFlow.FACE or com.mg4.control.model.AirFlow.FEET or com.mg4.control.model.AirFlow.WINDSHIELD) == 0)
+                    m or com.mg4.control.model.AirFlow.FEET else m
+            },
+            eco = p.getBoolean(KEY_CAMP_ECO, d.eco),
+        )
+    }
+
+    /**
+     * « Suivi » retiré le 2026-11-29 : l'écran sans message, atténué comme la page. Le même résultat avec
+     * les choix restants — l'écran équivalent, et les deux messages décochés. Une sauvegarde importée y passe aussi.
+     */
+    private fun convertirSuivi(ctx: Context) {
+        val p = prefs(ctx)
+        if (p.getString(KEY_CAMP_SCREEN, null) != CAMP_SCREEN_FOLLOW) return
+        val ecran = when (screenMode(ctx)) {
+            PreClimateScreenMode.NORMAL -> CampingScreen.FULL
+            PreClimateScreenMode.DIM -> CampingScreen.DIM
+            PreClimateScreenMode.OFF -> CampingScreen.OFF
+        }
+        p.edit().putString(KEY_CAMP_SCREEN, ecran.name)
+            .putBoolean(KEY_CAMP_MSG_CAM, false).putBoolean(KEY_CAMP_MSG_ECALL, false).apply()
+    }
+
+    fun saveCamping(ctx: Context, c: CampingConfig) {
+        prefs(ctx).edit()
+            .putInt(KEY_CAMP_DELAY, CampingPlan.clampDelay(c.delayS))
+            .remove("preclim_camp_lock")
+            .putInt(KEY_CAMP_SOC, CampingPlan.clampSoc(c.minSoc))
+            .putBoolean(KEY_CAMP_RECORD, c.record)
+            .putString(KEY_CAMP_SCREEN, c.screen.name)
+            .putBoolean(KEY_CAMP_MSG_CAM, c.msgCamera)
+            .putBoolean(KEY_CAMP_MSG_ECALL, c.msgEcall)
+            .putInt(KEY_CAMP_TEMP, c.tempC)
+            .putInt(KEY_CAMP_FAN, c.fan)
+            .putBoolean(KEY_CAMP_AC, c.ac)
+            .putInt(KEY_CAMP_LOOP, c.recirc)
+            .remove(KEY_CAMP_RECIRC)
+            .putBoolean(KEY_CAMP_AUTO, c.auto)
+            .putInt(KEY_CAMP_AUTOVOL, c.autoVolume)
+            .putInt(KEY_CAMP_AIR, c.airMask)
+            .putBoolean(KEY_CAMP_ECO, c.eco)
+            .apply()
+    }
 
     fun lockSeconds(ctx: Context): Int = PreClimatePlan.clampLock(prefs(ctx).getInt(KEY_LOCK, PreClimatePlan.DEFAULT_LOCK_S))
     fun setLockSeconds(ctx: Context, s: Int) = prefs(ctx).edit().putInt(KEY_LOCK, PreClimatePlan.clampLock(s)).apply()
@@ -86,6 +174,13 @@ object PreClimateSettings {
     fun setDashcamAuto(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_DASHCAM_AUTO, on).apply()
 
     /**
+     * Appli caméra choisie quand plusieurs se pilotent (2026-11-28) ; `null` = jamais choisie. Gardée
+     * si l'appli est désinstallée : elle reprend à la réinstallation.
+     */
+    fun dashcamPackage(ctx: Context): String? = prefs(ctx).getString(KEY_DASHCAM_PACKAGE, null)
+    fun setDashcamPackage(ctx: Context, paquet: String) = prefs(ctx).edit().putString(KEY_DASHCAM_PACKAGE, paquet).apply()
+
+    /**
      * Derniers choix du pop-up, mode « Maintenant ». Jamais vus : durée 1 h, premier cycle dans une
      * heure ([nowMinuteOfDay]), température et ventilation de la clim actuelle ([tempNow],
      * [fanNow]) ou, illisibles, 21 °C et 4.
@@ -95,8 +190,8 @@ object PreClimateSettings {
         return PreClimateRequest(
             mode = PreClimateMode.NOW,
             maxMin = PreClimatePlan.clampMax(p.getInt(KEY_MAX, PreClimatePlan.DEFAULT_MAX_MIN)),
-            firstMinuteOfDay = p.getInt(KEY_FIRST, -1).takeIf { it in 0 until 1440 }
-                ?: PreClimatePlan.defaultFirst(nowMinuteOfDay),
+            // L'heure part toujours de maintenant (issue #262) : elle n'est plus reprise d'une fois sur l'autre.
+            firstMinuteOfDay = PreClimatePlan.defaultFirst(nowMinuteOfDay),
             runMin = PreClimatePlan.clampRun(p.getInt(KEY_RUN, PreClimatePlan.DEFAULT_RUN_MIN)),
             runs = PreClimatePlan.clampRuns(p.getInt(KEY_RUNS, PreClimatePlan.DEFAULT_RUNS)),
             pauseMin = PreClimatePlan.clampPause(p.getInt(KEY_PAUSE, PreClimatePlan.DEFAULT_PAUSE_MIN)),
@@ -109,8 +204,7 @@ object PreClimateSettings {
 
     fun saveRequest(ctx: Context, r: PreClimateRequest) {
         prefs(ctx).edit()
-            .putInt(KEY_MAX, r.maxMin)
-            .putInt(KEY_FIRST, r.firstMinuteOfDay)
+            .putInt(KEY_MAX, PreClimatePlan.clampMax(r.maxMin))
             .putInt(KEY_RUN, r.runMin)
             .putInt(KEY_RUNS, r.runs)
             .putInt(KEY_PAUSE, r.pauseMin)
@@ -119,6 +213,8 @@ object PreClimateSettings {
             .putBoolean(KEY_DOG, r.dog)
             .putBoolean(KEY_SURV, r.surveillance)
             .apply()
+        // Le choix du camping n'est jamais retenu (tuile en READY seulement) ; ses réglages, si.
+        r.camping?.let { saveCamping(ctx, it) }
     }
 
     private const val DEFAULT_TEMP = 21

@@ -15,6 +15,7 @@ import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import com.google.android.material.button.MaterialButton
 import com.mg4.control.debug.AppLogger
+import com.mg4.control.hardware.HeatEquipmentReader
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.MG4ControlService
@@ -33,6 +34,7 @@ import com.mg4.control.util.FirmwareInfo
 import com.mg4.control.util.FullScreen
 import com.mg4.control.util.LocaleHelper
 import com.mg4.control.util.NavSide
+import com.mg4.control.util.RemovedShortcuts
 import com.mg4.control.util.ThemeHelper
 
 class MainActivity : AppCompatActivity() {
@@ -89,6 +91,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_main)
         placerMenu()
+        suivreChauffages()
         // Libellés trop longs : deux lignes s'il y a la place, sinon une, puis « … ».
         com.mg4.control.util.ButtonLines.suivre(window.decorView)
 
@@ -109,6 +112,22 @@ class MainActivity : AppCompatActivity() {
         if (depuisPopup != null) UpdateDialogManager.show(this, depuisPopup)
         else checkForUpdates()
         checkProfileRestore()
+        annoncerJoystick()
+    }
+
+    /**
+     * « Module suivant » retiré des boutons du volant (2026-11-29) : à qui l'utilisait, une fois, ce qui le remplace. Rien à
+     * annuler : la fenêtre attend son bouton, et revient tant qu'on ne l'a pas touché.
+     */
+    private fun annoncerJoystick() {
+        if (!RemovedShortcuts.noticePending(this)) return
+        AppDialog.confirmer(this,
+            titre = getString(R.string.cluster_joystick_notice_title),
+            message = getString(R.string.cluster_joystick_notice_msg),
+            icone = R.drawable.ic_sym_info,
+            oui = getString(R.string.preclim_unlimited_ok),
+            annulable = false,
+            onOui = { RemovedShortcuts.noticeSeen(this) })
     }
 
     /**
@@ -180,7 +199,6 @@ class MainActivity : AppCompatActivity() {
                 diagnosticUnlocked = true
                 // Révèle immédiatement le bouton si l'onglet Réglages est déjà affiché
                 findViewById<View>(R.id.btn_diagnostic)?.visibility = View.VISIBLE
-                findViewById<View>(R.id.btn_charge_state)?.visibility = View.VISIBLE
                 Toast.makeText(this, getString(R.string.diagnostic_unlocked), Toast.LENGTH_SHORT).show()
             }
         }
@@ -300,6 +318,26 @@ class MainActivity : AppCompatActivity() {
                     if (!isFinishing && !isDestroyed) recreate()
                 }
                 return@launch
+            }
+        }
+    }
+
+    /**
+     * Sièges et volant chauffants selon ce que la voiture déclare ([HeatEquipmentReader]). Au premier
+     * lancement la connexion n'est pas prête : l'activité se recrée une fois, la lecture faite.
+     */
+    private fun suivreChauffages() {
+        val app = applicationContext
+        val avant = HeatEquipmentReader.current
+        CoroutineScope(Dispatchers.IO).launch {
+            repeat(LECTURES_COTE) { essai ->
+                if (essai > 0) delay(LECTURE_COTE_PAUSE_MS)
+                val lu = HeatEquipmentReader.refresh(app)
+                if (HeatEquipmentReader.current != avant) {
+                    withContext(Dispatchers.Main) { if (!isFinishing && !isDestroyed) recreate() }
+                    return@launch
+                }
+                if (lu) return@launch
             }
         }
     }

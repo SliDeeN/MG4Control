@@ -9,8 +9,9 @@ import com.mg4.control.util.FirmwareInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,7 +36,6 @@ object ProfileApplier {
     private val applyMutex = Mutex()
 
     /** Application en cours : annulée dès qu'une nouvelle est demandée. */
-    @Volatile
     private var currentApply: Job? = null
 
     /**
@@ -89,12 +89,27 @@ object ProfileApplier {
             AppLogger.i(TAG, "  Choix manuel mémorisé : ${profile.name} (id=${profile.id})")
         }
 
-        val previous = currentApply
+        scheduleApply(profile, autoStart, onComplete)
+    }
+
+    @Synchronized
+    private fun scheduleApply(profile: DrivingProfile, autoStart: Boolean, onComplete: ((Boolean) -> Unit)?) {
+        currentApply?.cancel()
         currentApply = applierScope.launch {
-            // Annule l'application précédente avant de prendre le verrou : la nouvelle
-            // demande fait autorité, on ne fait pas la queue derrière une séquence obsolète.
-            previous?.cancelAndJoin()
-            applyMutex.withLock { applyLocked(profile, autoStart, onComplete) }
+            val debut = android.os.SystemClock.elapsedRealtime()
+            val gen = FirmwareInfo.getGeneration()
+            applyMutex.withLock { applyLocked(profile, autoStart, gen, onComplete) }
+            if (profile.appliesSafety && MG4Hardware.hasDrowsinessAndEsc()) {
+                profile.escEnabled?.let {
+                    // Tous les firmwares depuis le 2026-11-25 (issue #277) : après les autres réglages,
+                    // hors du verrou des profils (une nouvelle application peut continuer pendant la
+                    // confirmation d'une bascule déjà partie), une fois le service des aides prêt,
+                    // et au plus tôt 5 s après le passage en RUN.
+                    MG4Hardware.awaitKatman4Ready()
+                    currentCoroutineContext().ensureActive()
+                    AppLogger.i(TAG, "  Esc=$it → ${MG4Hardware.setProfileEsc(it, debut)}")
+                }
+            }
         }
     }
 
@@ -102,7 +117,12 @@ object ProfileApplier {
      * Corps de l'application, exécuté sous [applyMutex] : une seule séquence d'écritures
      * véhicule à la fois.
      */
-    private fun applyLocked(profile: DrivingProfile, autoStart: Boolean, onComplete: ((Boolean) -> Unit)?) {
+    private suspend fun applyLocked(
+        profile: DrivingProfile,
+        autoStart: Boolean,
+        gen: FirmwareInfo.Gen,
+        onComplete: ((Boolean) -> Unit)?,
+    ) {
             var ok = true
 
             // Catégories coupées dans le profil (interrupteur général de l'éditeur) : rien n'en
@@ -148,17 +168,18 @@ object ProfileApplier {
                 }
             }
 
-            // Volant + Sièges chauffants — uniquement SWI133 et SWI68 (SWI69/SWI131 n'ont pas ces équipements)
+            // Volant et sièges chauffants, chacun si la voiture l'a.
             if (FirmwareInfo.hasHeatFeatures()) {
+                val chauffages = profile.forHeatChoice(FirmwareInfo.heatNeedsChoice())
                 // Chauffages décochés dans le profil = on NE TOUCHE À RIEN (ni allumer, ni éteindre),
                 // sinon appliquer un profil écraserait un réglage que le conducteur vient de faire.
-                if (profile.writesSteeringHeat) {
+                if (chauffages.writesSteeringHeat && FirmwareInfo.hasSteeringHeat()) {
                     val shOk = MG4Hardware.setSteeringHeat(profile.steeringHeat)
                     AppLogger.i(TAG, "  SteeringHeat=${profile.steeringHeat} → $shOk")
                 } else {
                     AppLogger.i(TAG, "  SteeringHeat non pris en compte par ce profil — inchangé")
                 }
-                if (profile.writesSeatHeat) {
+                if (chauffages.writesSeatHeat && FirmwareInfo.hasSeatHeat()) {
                     val slOk = MG4Hardware.setSeatHeatLeft(profile.seatHeatLeft)
                     AppLogger.i(TAG, "  SeatHeatLeft=${profile.seatHeatLeft} → $slOk")
                     val srOk = MG4Hardware.setSeatHeatRight(profile.seatHeatRight)
@@ -204,9 +225,8 @@ object ProfileApplier {
             onComplete?.invoke(ok)
 
             // ADAS (Katman4) — appliqué dès que le service est prêt
-            MG4Hardware.whenKatman4Ready {
+            val applyAdas = {
                 AppLogger.i(TAG, "  Application ADAS pour profil '${profile.name}'")
-                val gen = FirmwareInfo.getGeneration()
 
                 // Aides à la conduite et alertes — page Sécurité.
                 if (securite) applyDrivingAids(profile)
@@ -224,21 +244,31 @@ object ProfileApplier {
                 // sur SWI133 et SWI68/165 ils passent par les services (VPM / VSM) que ce bloc attend.
                 applyAutoHighBeam(profile)
 
-                // ── Passe de vérification ADAS (auto-démarrage uniquement) ────────────
-                // Au démarrage à froid, le firmware peut ré-asserter certains réglages APRÈS
-                // notre écriture (alertes survitesse/ton ~400ms après le SLIF/TSR ; ELK remis à
-                // sa valeur par défaut). On relit après stabilisation et on réécrit en cas d'écart.
-                // Concerne SWI132/SWI133 (2 alertes distinctes + ELK). Sans objet si le profil
-                // n'applique pas la Sécurité : il n'a rien écrit qu'il faille défendre.
-                if (securite && autoStart && (gen == FirmwareInfo.Gen.SWI133 || gen == FirmwareInfo.Gen.SWI132)) {
-                    verifyAdasWithRetry(profile)
+                // ── Passe de vérification ADAS ────────────────────────────────────────
+                // Le firmware peut ré-asserter certains réglages APRÈS notre écriture (alertes
+                // survitesse/ton ~400ms après le SLIF/TSR ; ELK remis à sa valeur par défaut). On
+                // relit après stabilisation et on réécrit en cas d'écart. Concerne SWI132/SWI133
+                // (2 alertes distinctes + ELK). Aussi au choix manuel depuis le 2026-11-21 : un
+                // profil choisi au sélecteur juste après le READY laissait la survitesse rallumée.
+                // Sans objet si le profil n'applique pas la Sécurité : rien à défendre.
+                if (securite && (gen == FirmwareInfo.Gen.SWI133 || gen == FirmwareInfo.Gen.SWI132)) {
+                    verifyAdasWithRetry(profile, autoStart)
                 }
+                // Relevé : quand la voiture change-t-elle ces alertes d'elle-même ?
+                if (gen == FirmwareInfo.Gen.SWI133) SpeedAlertWatch.start("profil '${profile.name}'")
+            }
+            if (gen == FirmwareInfo.Gen.SWI133) {
+                MG4Hardware.awaitKatman4Ready()
+                currentCoroutineContext().ensureActive()
+                applyAdas()
+            } else {
+                MG4Hardware.whenKatman4Ready(applyAdas)
             }
     }
 
     /**
      * Aides à la conduite et alertes de la page Sécurité, dans l'ordre que chaque firmware
-     * impose (TSR d'abord, puis les alertes qu'il réinitialise, puis ADAS, AEB, ESC/somnolence).
+     * impose (TSR d'abord, puis les alertes qu'il réinitialise, puis ADAS et AEB).
      * L'ELK, commun, est appliqué par l'appelant.
      */
     private fun applyDrivingAids(profile: DrivingProfile) {
@@ -336,7 +366,7 @@ object ProfileApplier {
             val adOk = MG4Hardware.setMixedIntelligentDrive(profile.adasMode)
             AppLogger.i(TAG, "  AdasMode=${profile.adasMode} → $adOk")
             applyAeb(profile.aebEnabled, profile.aebMode, profile.aebSensitivity)
-            applySafety(profile)
+            if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133) applyDrowsiness(profile)
         }
     }
 
@@ -362,13 +392,13 @@ object ProfileApplier {
     }
 
     /**
-     * Passe de vérification post-application (auto-démarrage, SWI132/SWI133). Attend la fin de
+     * Passe de vérification post-application (automatique ou manuelle, SWI132/SWI133). Attend la fin de
      * la fenêtre de ré-assertion firmware puis relit/réécrit en cas d'écart :
      *   - alertes sonores survitesse + ton
      *   - ELK (assistant de sortie de voie) — le firmware le remet à sa valeur par défaut au boot
      */
-    private fun verifyAdasWithRetry(profile: DrivingProfile) {
-        AppLogger.i(TAG, "  [VERIFY] Vérification ADAS (auto-démarrage) — stabilisation 500ms")
+    private fun verifyAdasWithRetry(profile: DrivingProfile, autoStart: Boolean) {
+        AppLogger.i(TAG, "  [VERIFY] Vérification ADAS (${if (autoStart) "auto-démarrage" else "choix manuel"}) — stabilisation 500ms")
         try { Thread.sleep(500) } catch (_: InterruptedException) {}
         verifyOneAlert("OverspeedAlarm", profile.overspeedAlarm,
             { MG4Hardware.isOverspeedAlarmOn() }, { MG4Hardware.setOverspeedAlarm(it) })
@@ -426,56 +456,23 @@ object ProfileApplier {
     }
 
     /**
-     * Applique les réglages ELK (assistant de sortie de voie) du profil — tous firmwares.
-     * Si elkMode=0 (valeur par défaut — profil créé avant l'ajout de l'ELK),
-     * on ne touche pas aux réglages ELK pour éviter une modification involontaire.
-     */
-    /**
-     * ESC, avertissement de somnolence et sensibilité de son alerte.
-     *
-     * Les valeurs viennent des ACCESSEURS du profil, pas des champs bruts : un profil enregistré
-     * avant la fonctionnalité a ses trois champs à null et doit recevoir les défauts que la
-     * voiture rétablit d'elle-même au démarrage (ESC ON, somnolence ON, sensibilité Standard).
-     * Lire les champs directement appliquerait `false`, donc un ESC désactivé — l'inverse.
-     *
-     * La sensibilité est écrite avant le commutateur : sur un système éteint, régler la
-     * sensibilité d'abord évite une alerte au niveau précédent entre les deux appels.
+     * Somnolence sur les firmwares où la séquence ADAS peut arriver sur le fil UI : hors de lui.
+     * L'ESC n'est plus écrit ici (issue #277) : il passe partout par [MG4Hardware.setProfileEsc],
+     * après le reste du profil.
      */
     private fun applySafety(profile: DrivingProfile) {
         if (!MG4Hardware.hasDrowsinessAndEsc()) return
+        if (profile.drowsinessEnabled == null && profile.drowsinessSensitivity == null) return
+        applierScope.launch { applyDrowsiness(profile) }
+    }
 
-        // ⚠️ On lit les champs BRUTS (nullables), pas les accesseurs.
-        //
-        // Les accesseurs rendent « ON » pour un profil antérieur à la fonctionnalité, ce qui
-        // paraissait sûr — forcer un organe de sécurité à ON ne peut pas nuire. C'est faux ici :
-        // l'écriture ESC est une BASCULE pilotée par une relecture. Si la propriété rend une
-        // valeur fausse au démarrage (0 alors que l'ESC est en réalité actif), viser « ON »
-        // fait écrire 1, donc INVERSE l'état et désactive l'ESC.
-        //
-        // Un profil qui n'a jamais configuré ces réglages ne doit donc rien écrire du tout —
-        // même principe que le garde-fou de [applyAeb], qui existait déjà et que j'avais omis.
-        if (profile.escEnabled == null &&
-            profile.drowsinessEnabled == null &&
-            profile.drowsinessSensitivity == null) {
-            AppLogger.i(TAG, "  ESC/somnolence — non configurés dans ce profil, skip " +
-                "(évite toute écriture involontaire sur un organe de sécurité)")
-            return
+    /** Écrit la sensibilité avant l'activation. Un champ null laisse le réglage du véhicule. */
+    private fun applyDrowsiness(profile: DrivingProfile) {
+        profile.drowsinessSensitivity?.let {
+            AppLogger.i(TAG, "  DrowsinessSensitivity=$it → ${MG4Hardware.setDrowsinessSensitivity(it)}")
         }
-
-        // ⚠️ Hors thread principal OBLIGATOIREMENT : whenKatman4Ready republie ses écouteurs
-        // via Handler(Looper.getMainLooper()), donc ce code s'exécute sur le thread UI quand le
-        // service était déjà prêt — et setEsc attend ~1 s pour confirmer l'état. Sans ce
-        // basculement, l'écran gèlerait, et seulement dans certains cas de timing.
-        applierScope.launch {
-            profile.drowsinessSensitivity?.let {
-                AppLogger.i(TAG, "  DrowsinessSensitivity=$it → ${MG4Hardware.setDrowsinessSensitivity(it)}")
-            }
-            profile.drowsinessEnabled?.let {
-                AppLogger.i(TAG, "  Drowsiness=$it → ${MG4Hardware.setDrowsiness(it)}")
-            }
-            profile.escEnabled?.let {
-                AppLogger.i(TAG, "  Esc=$it → ${MG4Hardware.setEsc(it)}")
-            }
+        profile.drowsinessEnabled?.let {
+            AppLogger.i(TAG, "  Drowsiness=$it → ${MG4Hardware.setDrowsiness(it)}")
         }
     }
 
@@ -494,6 +491,7 @@ object ProfileApplier {
         AppLogger.i(TAG, "  AutoHighBeam=$voulu → ${MG4Hardware.setAutoHighBeam(voulu)}")
     }
 
+    /** Applique l'aide au maintien dans la voie quand le profil la configure. */
     private fun applyElk(elkMode: Int, elkSensitivity: Int, lasAudibleWarning: Boolean = true, lasVibrationReminder: Boolean = true,
                          soundWarning: Boolean? = null) {
         if (elkMode == 0) {

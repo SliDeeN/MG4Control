@@ -4,6 +4,11 @@ import android.content.Context
 import com.mg4.control.R
 import com.mg4.control.api.ExternalApi
 import com.mg4.control.bluetooth.BluetoothProfileManager
+import com.mg4.control.model.AirFlow
+import com.mg4.control.model.ChargePortLock
+import com.mg4.control.model.TurnSignal
+import com.mg4.control.model.ChargeControl
+import com.mg4.control.model.ChargeCurrent
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.automation.CustomRuleStore
@@ -40,10 +45,31 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
     override fun unit(s: RuleSignal): String = when (s) {
         RuleSignal.SPEED -> " km/h"
         RuleSignal.SOC -> " %"
-        RuleSignal.RANGE -> " km"
+        RuleSignal.RANGE, RuleSignal.ODOMETER -> " km"
         RuleSignal.OUTSIDE_TEMP -> " °C"
         RuleSignal.ALTITUDE -> " m"
+        RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> " °C"
         else -> ""
+    }
+
+    /** Pression des pneus : stockée en kPa, montrée dans l'unité choisie (« 2,2 bar »). */
+    override fun number(s: RuleSignal, n: Double): String? {
+        if (s == RuleSignal.SEAT_HEAT_LEFT || s == RuleSignal.SEAT_HEAT_RIGHT) return seatLevel(Math.round(n).toInt())
+        if (!s.isTyrePressure) return null
+        val u = com.mg4.control.util.TyreUnitSetting.unit(ctx)
+        return com.mg4.control.model.TyrePressure.format(Math.round(n).toInt(), u, ctx.resources.configuration.locales[0]) + " " + u.label
+    }
+
+    /**
+     * Niveau d'un siège chauffant en mots (2026-11-24, sa demande) : 0 Arrêt, 1 Faible, 2 Moyen,
+     * 3 Fort — le 1 est le plus doux (vert dans le pop-up HVAC). `null` hors de 0..3.
+     */
+    fun seatLevel(n: Int): String? = when (n) {
+        0 -> t(R.string.rule_seat_off)
+        1 -> t(R.string.rule_level_low)
+        2 -> t(R.string.rule_level_medium)
+        3 -> t(if (com.mg4.control.util.FirmwareInfo.seatHeatOnOff()) R.string.climate_on else R.string.rule_level_high)
+        else -> null
     }
 
     override fun value(s: RuleSignal, text: String): String = when (s) {
@@ -53,6 +79,14 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
         RuleSignal.DRIVE_MODE -> DriveMode.entries.firstOrNull { it.name.equals(text, true) }?.let { driveMode(it) } ?: text
         RuleSignal.REGEN -> RegenLevel.entries.firstOrNull { it.name.equals(text, true) }?.let { regen(it) } ?: text
         RuleSignal.RECIRC -> recircRes(text)?.let { t(it) } ?: text
+        RuleSignal.CHARGE_CURRENT -> chargeCurrent(text)
+        RuleSignal.TURN_SIGNAL -> when (text) {
+            TurnSignal.OFF -> t(R.string.turn_signal_off)
+            TurnSignal.LEFT -> t(R.string.turn_signal_left)
+            TurnSignal.RIGHT -> t(R.string.turn_signal_right)
+            TurnSignal.HAZARD -> t(R.string.turn_signal_hazard)
+            else -> text
+        }
         else -> text
     }
 
@@ -81,12 +115,16 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
     override val always: String get() = t(R.string.rule_always)
 
     override fun set(key: String, value: String): String {
+        // « Commencer la charge » se lit seul, sans « Marche / arrêt de la charge : » devant.
+        if (key == RuleKeys.CHARGE_CONTROL) chargeControl(value)?.let { return it }
+        if (key == RuleKeys.CHARGE_PORT_LOCK) portLock(value)?.let { return it }
         val nom = keyRes(key)?.let { t(it) } ?: key
         val valeur = when (key) {
             RuleKeys.BRIGHTNESS, RuleKeys.CHARGE_LIMIT -> "$value %"
             RuleKeys.VOLUME -> value
             RuleKeys.VOLUME_STEP -> if (value.startsWith("-")) value else "+$value"
-            RuleKeys.AIR_FLOW -> value
+            RuleKeys.AIR_FLOW -> airFlow(value)
+            RuleKeys.CHARGE_CURRENT -> chargeCurrent(value)
             RuleKeys.AUTO_VOLUME -> t(when (value) { "0" -> R.string.rule_level_high; "1" -> R.string.rule_level_medium; else -> R.string.rule_level_low })
             in RuleKeys.ALL -> when (value) {
                 "1", "true" -> t(R.string.rule_on)
@@ -99,7 +137,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
                 "0", "false" -> t(R.string.rule_off)
                 else -> value
             }
-            ExternalApi.SET_SEAT_HEAT_LEFT, ExternalApi.SET_SEAT_HEAT_RIGHT -> if (value == "0") t(R.string.rule_seat_off) else value
+            ExternalApi.SET_SEAT_HEAT_LEFT, ExternalApi.SET_SEAT_HEAT_RIGHT -> value.toIntOrNull()?.let { seatLevel(it) } ?: value
             ExternalApi.SET_HVAC_TEMP -> "$value °C"
             ExternalApi.SET_PROFILE -> profils[value] ?: value
             ExternalApi.SET_REGEN -> RegenLevel.entries.firstOrNull { it.name.equals(value, true) }?.let { regen(it) } ?: value
@@ -108,6 +146,36 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             else -> value
         }
         return t(R.string.rule_set_fmt, nom, valeur)
+    }
+
+    /** Courant de charge AC (#215) : « 6 A », « 16 A », « Max »… ; texte inconnu tel quel. */
+    /** Sens de l'air (issue #275) : « Visage + Pieds » plutôt que la valeur brute 0–6. */
+    fun airFlow(v: String): String {
+        val p = v.toIntOrNull()?.let { AirFlow.partsOf(it) } ?: return v
+        return listOfNotNull(
+            t(R.string.clim_air_face).takeIf { p.face },
+            t(R.string.clim_air_feet).takeIf { p.feet },
+            t(R.string.clim_air_windshield_front).takeIf { p.windshield },
+        ).joinToString(" + ")
+    }
+
+    fun chargeCurrent(v: String): String {
+        val code = ChargeCurrent.code(v) ?: return v
+        return ChargeCurrent.amperes(code)?.let { "$it A" } ?: t(R.string.charge_current_max)
+    }
+
+    /** Valeur de l'action marche / arrêt : « Commencer la charge » ou « Arrêter la charge ». */
+    fun chargeControl(v: String): String? = when (ChargeControl.code(v)) {
+        ChargeControl.START -> t(R.string.charge_control_start)
+        ChargeControl.STOP -> t(R.string.charge_control_stop)
+        else -> null
+    }
+
+    /** Valeur de l'action du verrou : « Verrouiller la prise » ou « Déverrouiller la prise ». */
+    fun portLock(v: String): String? = when (ChargePortLock.code(v)) {
+        ChargePortLock.LOCK -> t(R.string.charge_port_lock)
+        ChargePortLock.UNLOCK -> t(R.string.charge_port_unlock)
+        else -> null
     }
 
     fun regen(n: RegenLevel): String = t(when (n) {
@@ -242,6 +310,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.STEERING_HEAT -> R.string.rule_key_steering
             RuleSignal.BATTERY_HEAT -> R.string.rule_key_battery_heat
             RuleSignal.FRONT_DOOR -> R.string.rule_sig_front_door
+            RuleSignal.TURN_SIGNAL -> R.string.rule_sig_turn_signal
             RuleSignal.LOCKED -> R.string.rule_sig_locked
             RuleSignal.KEY_AWAY -> R.string.rule_sig_key_away
             RuleSignal.BRIGHTNESS -> R.string.rule_sig_brightness
@@ -251,6 +320,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.DATA_TODAY_MB -> R.string.rule_sig_data_today
             RuleSignal.DATA_MONTH_MB -> R.string.rule_sig_data_month
             RuleSignal.CHARGE_LIMIT -> R.string.rule_sig_charge_limit
+            RuleSignal.CHARGE_CURRENT -> R.string.charge_popup_current
             RuleSignal.PLUGGED -> R.string.rule_sig_plugged
             RuleSignal.CHARGE_DC -> R.string.rule_sig_charge_dc
             RuleSignal.FIRMWARE -> R.string.rule_sig_firmware
@@ -263,6 +333,18 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.IN_CALL -> R.string.rule_sig_in_call
             RuleSignal.SUN_UP -> R.string.rule_sig_sun_up
             RuleSignal.ALTITUDE -> R.string.rule_sig_altitude
+            RuleSignal.ODOMETER -> R.string.rule_sig_odometer
+            RuleSignal.TYRE_PRESSURE_MIN -> R.string.rule_sig_tyre_min
+            RuleSignal.TYRE_PRESSURE_FL -> R.string.rule_sig_tyre_fl
+            RuleSignal.TYRE_PRESSURE_FR -> R.string.rule_sig_tyre_fr
+            RuleSignal.TYRE_PRESSURE_RL -> R.string.rule_sig_tyre_rl
+            RuleSignal.TYRE_PRESSURE_RR -> R.string.rule_sig_tyre_rr
+            RuleSignal.TYRE_TEMP_MAX -> R.string.rule_sig_tyre_temp_max
+            RuleSignal.TYRE_ALERT -> R.string.rule_sig_tyre_alert
+            RuleSignal.TYRE_TEMP_FL -> R.string.rule_sig_tyre_temp_fl
+            RuleSignal.TYRE_TEMP_FR -> R.string.rule_sig_tyre_temp_fr
+            RuleSignal.TYRE_TEMP_RL -> R.string.rule_sig_tyre_temp_rl
+            RuleSignal.TYRE_TEMP_RR -> R.string.rule_sig_tyre_temp_rr
         }
 
         fun eventRes(e: RuleEvent): Int = when (e) {
@@ -303,6 +385,9 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleKeys.AUTO_HIGH_BEAM -> R.string.rule_key_auto_high_beam
             RuleKeys.BATTERY_HEAT -> R.string.rule_key_battery_heat
             RuleKeys.CHARGE_LIMIT -> R.string.rule_sig_charge_limit
+            RuleKeys.CHARGE_CURRENT -> R.string.charge_popup_current
+            RuleKeys.CHARGE_CONTROL -> R.string.rule_key_charge_control
+            RuleKeys.CHARGE_PORT_LOCK -> R.string.rule_key_charge_port_lock
             RuleKeys.WIFI -> R.string.rule_sig_wifi_on
             RuleKeys.BLUETOOTH -> R.string.rule_sig_bt_on
             RuleKeys.HOTSPOT -> R.string.rule_sig_hotspot

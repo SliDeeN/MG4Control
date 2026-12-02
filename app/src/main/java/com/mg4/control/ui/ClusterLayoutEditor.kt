@@ -20,6 +20,7 @@ import com.google.android.material.button.MaterialButton
 import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.AverageUnit
+import com.mg4.control.model.BubbleIcon
 import com.mg4.control.model.ClusterBlock
 import com.mg4.control.model.ClusterConfig
 import com.mg4.control.model.ClusterGaugeStyle
@@ -27,6 +28,8 @@ import com.mg4.control.model.ClusterInfo
 import com.mg4.control.model.ClusterLayout
 import com.mg4.control.model.ClusterLayouts
 import com.mg4.control.model.ClusterModule
+import com.mg4.control.model.ClusterModuleDef
+import com.mg4.control.model.ClusterModuleDefs
 import com.mg4.control.model.ClusterTab
 import com.mg4.control.model.DistanceUnit
 import com.mg4.control.model.DrivingProfile
@@ -43,19 +46,26 @@ import com.mg4.control.util.DistanceSetting
  * s'échange avec la case où on le dépose, la jauge se pose en haut, au milieu ou en bas. À droite,
  * les réglages de l'élément choisi.
  *
- * Rien n'est enregistré avant « Enregistrer » : [surEnregistre] reçoit la disposition et le style.
+ * Depuis le 2026-11-20 (prototype validé), elle règle UN module de la bibliothèque : en tête du
+ * panneau, ce que réglait l'ancienne carte — nom, centre de l'écran (consommation, puissance,
+ * pneus), style, unité de consommation ; Dupliquer et Supprimer dans l'en-tête. Rien n'est
+ * enregistré avant « Enregistrer » : [surEnregistre] reçoit le module.
  *
- * @param depart     réglages de départ (ceux du premier profil sélectionné dans la carte)
- * @param profil     profil nommé dans l'aperçu
- * @param onglet     onglet montré dans l'aperçu de la carte : sa jauge, au départ
+ * @param depart        le module réglé (un brouillon pour un nouveau)
+ * @param nouveau       module pas encore dans la bibliothèque : ni Dupliquer ni Supprimer
+ * @param utilisations  où il est utilisé (« Paul · Navigation 1 »…), pour le sous-titre
+ * @param commun        réglages communs (puissance maxi…) pour l'aperçu
  */
 class ClusterLayoutEditor(
     private val ctx: Context,
-    private val depart: ClusterConfig,
+    depart: ClusterModuleDef,
+    private val nouveau: Boolean,
+    private val utilisations: String,
     private val profil: DrivingProfile?,
-    private val sousTitre: CharSequence,
-    onglet: ClusterTab,
-    private val surEnregistre: (ClusterLayout, String?) -> Unit,
+    private val commun: ClusterConfig,
+    private val surEnregistre: (ClusterModuleDef) -> Unit,
+    private val surDupliquer: (ClusterModuleDef) -> Unit = {},
+    private val surSupprimer: () -> Unit = {},
 ) {
     private val racine = LayoutInflater.from(ctx).inflate(R.layout.dialog_cluster_layout, null)
     private val panneau = racine.findViewById<LinearLayout>(R.id.panel_cluster_layout)
@@ -65,47 +75,75 @@ class ClusterLayoutEditor(
     private val handler = Handler(Looper.getMainLooper())
     private var dialog: AlertDialog? = null
 
-    private var disposition: ClusterLayout = ClusterModuleSettings.layout(depart)
-    private var style: String? = depart.style
-    /**
-     * Jauge de l'aperçu : la dernière choisie dans cette fenêtre (2026-11-12 : elle revenait toujours
-     * sur celle de l'onglet, Consommation le plus souvent), à défaut celle de l'onglet montré.
-     */
-    private var module: ClusterModule = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CLE_JAUGE, null)
-        ?.let { k -> ClusterModule.entries.firstOrNull { it.key == k } }
-        ?: ClusterModuleSettings.moduleFor(depart, onglet) ?: ClusterModuleSettings.moduleFor(depart, ClusterTab.NAVIGATION)
-            ?: ClusterModule.CONSUMPTION
+    /** Le module en cours de réglage. */
+    private var def: ClusterModuleDef = depart.copy(layout = ClusterModuleDefs.layout(depart))
+    private var disposition: ClusterLayout
+        get() = def.layout ?: ClusterModuleDefs.layout(def)
+        set(v) { def = def.copy(layout = v) }
+    private val style: String? get() = def.style
+    private val module: ClusterModule get() = ClusterModuleDefs.module(def)
     /** Élément réglé à droite : une case (0 à 3) ou [ClusterGaugeView.JAUGE]. */
     private var selection: Int = ClusterGaugeView.JAUGE
 
     private fun dp(v: Float) = OverlayKit.dp(ctx, v)
 
     fun ouvrir() {
-        racine.findViewById<TextView>(R.id.tv_cluster_layout_subtitle).text = sousTitre
-        apercu.reglages = depart
+        majSousTitre()
         apercu.profilMontre = profil
-        apercu.moduleForce = module
-        apercu.disposition = disposition
-        apercu.demarrer()
         brancherToucher()
         racine.findViewById<View>(R.id.btn_cluster_layout_reset).setOnClickListener {
-            disposition = ClusterLayouts.defaults(depart.copy(layout = null))
+            disposition = ClusterModuleDefs.defaultLayout(module, def.style, def.unit)
             selection = ClusterGaugeView.JAUGE
             maj()
         }
         racine.findViewById<View>(R.id.btn_cluster_layout_cancel).setOnClickListener { dialog?.dismiss() }
         racine.findViewById<View>(R.id.btn_cluster_layout_save).setOnClickListener {
-            AppLogger.i("MG4_SETTINGS", "Écran conducteur, personnalisation avancée enregistrée : $disposition, style $style")
-            surEnregistre(disposition, style)
+            val nom = def.name.trim().ifEmpty { nomType(module) }
+            val fini = def.copy(name = nom)
+            AppLogger.i("MG4_SETTINGS", "Écran conducteur : module « $nom » enregistré${if (nouveau) " (nouveau)" else ""} — $fini")
+            surEnregistre(fini)
             dialog?.dismiss()
         }
+        racine.findViewById<View>(R.id.btn_cluster_module_duplicate).apply {
+            visibility = if (nouveau) View.GONE else View.VISIBLE
+            setOnClickListener { dialog?.dismiss(); surDupliquer(def) }
+        }
+        racine.findViewById<View>(R.id.btn_cluster_module_delete).apply {
+            visibility = if (nouveau) View.GONE else View.VISIBLE
+            setOnClickListener {
+                AppDialog.confirmer(ctx,
+                    titre = ctx.getString(R.string.cluster_module_delete_title),
+                    message = ctx.getString(R.string.cluster_module_delete_msg, def.name),
+                    ton = AppDialog.Ton.ALERTE,
+                    oui = ctx.getString(R.string.cluster_module_delete),
+                    non = ctx.getString(R.string.profile_cancel),
+                    onOui = { dialog?.dismiss(); surSupprimer() },
+                    onNon = {})
+            }
+        }
         maj()
+        apercu.demarrer()
         dialog = AppDialog.afficher(ctx, racine, LARGEUR_DP).also { it.setOnDismissListener { apercu.arreter() } }
     }
 
+    private fun majSousTitre() {
+        racine.findViewById<TextView>(R.id.tv_cluster_layout_subtitle).text =
+            ctx.getString(R.string.cluster_module_subtitle, def.name.ifBlank { nomType(module) }) +
+                (if (utilisations.isNotEmpty()) " · $utilisations" else "")
+    }
+
+    private fun nomType(m: ClusterModule): String = ctx.getString(when (m) {
+        ClusterModule.CONSUMPTION -> R.string.settings_cluster_consumption
+        ClusterModule.POWER -> R.string.settings_cluster_power
+        ClusterModule.TYRES -> R.string.settings_cluster_tyres
+        ClusterModule.GRAPH -> R.string.settings_cluster_graph
+    })
+
     private fun maj() {
+        apercu.graphDef = def
+        apercu.moduleForce = module
         apercu.disposition = disposition
-        apercu.reglages = depart.copy(style = style, layout = disposition)
+        apercu.reglages = ClusterModuleDefs.asConfig(def, commun)
         apercu.jauge.edition = (apercu.jauge.edition ?: ClusterGaugeView.Edition()).copy(selection = selection)
         panneau()
     }
@@ -193,31 +231,135 @@ class ClusterLayoutEditor(
 
     private fun panneau() {
         panneau.removeAllViews()
-        if (selection == ClusterGaugeView.JAUGE) panneauJauge() else panneauBloc(selection)
+        // Le bloc Module (nom, centre, style, unité) va avec la zone du milieu : une case choisie
+        // ne montre que ses propres réglages (retour du 2026-11-20).
+        if (selection == ClusterGaugeView.JAUGE) { panneauModule(); panneauJauge() } else panneauBloc(selection)
+    }
+
+    /** Ce que réglait la carte d'avant (2026-11-20) : nom, centre de l'écran, style, unité de consommation. */
+    private fun panneauModule() {
+        titre(ctx.getString(R.string.cluster_module_section))
+        etiquette(R.string.cluster_module_name)
+        panneau.addView(android.widget.EditText(ctx).apply {
+            setText(def.name)
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.LengthFilter(28))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextColor(ctx.getColor(R.color.text_primary))
+            // « OK » au lieu de « Suivant » (retour du 2026-11-20) : ferme le clavier, le champ lâche le focus.
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
+            setOnEditorActionListener { champ, action, _ ->
+                if (action != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
+                (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.hideSoftInputFromWindow(champ.windowToken, 0)
+                champ.clearFocus()
+                true
+            }
+            // Un même id regonflé en boucle se recopie à la restauration : pas de sauvegarde d'état.
+            isSaveEnabled = false
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: android.text.Editable?) {
+                    def = def.copy(name = e?.toString().orEmpty())
+                    majSousTitre()
+                }
+            })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        rangee(R.string.cluster_module_center, listOf(ClusterModule.CONSUMPTION, ClusterModule.POWER, ClusterModule.TYRES, ClusterModule.GRAPH).map { m ->
+            Option(nomType(m), module == m) {
+                if (module != m) {
+                    // Vers les pneus : la disposition reste (cases comprises). D'une disposition sans
+                    // case vers une jauge : celle par défaut de la jauge.
+                    val vide = disposition.slots.orEmpty().all { it == null }
+                    def = def.copy(type = m.key, layout = if (m == ClusterModule.TYRES || !vide) disposition
+                        else ClusterModuleDefs.defaultLayout(m, def.style, def.unit))
+                    selection = ClusterGaugeView.JAUGE
+                    maj()
+                }
+            }
+        })
+        // Style : celui d'une jauge (ni pneus ni graphique) ; unité de consommation : pas pour les pneus.
+        if (module != ClusterModule.TYRES && module != ClusterModule.GRAPH) {
+            rangee(R.string.settings_cluster_row_style, listOf(
+                ClusterGaugeStyle.DYNAMIC to R.string.settings_cluster_style_dynamic,
+                ClusterGaugeStyle.DISCREET to R.string.settings_cluster_style_discreet,
+            ).map { (st, t) -> Option(ctx.getString(t), ClusterGaugeStyle.fromKey(style) == st) {
+                def = def.copy(style = st.key.takeIf { st != ClusterGaugeStyle.DYNAMIC }); maj()
+            } })
+        }
+        if (module != ClusterModule.TYRES) {
+            val distance = DistanceSetting.unit(ctx)
+            rangee(R.string.cluster_module_unit, com.mg4.control.model.ConsumptionUnit.entries.map { u ->
+                Option(u.labelFor(distance), com.mg4.control.model.ConsumptionUnit.fromKey(def.unit) == u) {
+                    def = def.copy(unit = u.key); maj()
+                }
+            })
+        }
+    }
+
+    /** Module « Graphique » (issue #217) : sa place, l'information, la distance, la forme, la moyenne, les couleurs. */
+    private fun panneauGraphe() {
+        titre(ctx.getString(R.string.settings_cluster_graph))
+        positionJauge()
+        etiquette(R.string.cluster_graph_info)
+        val infos = com.mg4.control.model.ClusterHistory.Info.entries
+        val actuelle = com.mg4.control.ui.widget.ClusterGraphs.info(def)
+        bouton(com.mg4.control.ui.widget.ClusterGraphs.nom(ctx, actuelle)) {
+            AppDialog.choisir(ctx, titre = ctx.getString(R.string.cluster_graph_info),
+                choix = infos.map { AppDialog.Choix(com.mg4.control.ui.widget.ClusterGraphs.nom(ctx, it)) },
+                annuler = ctx.getString(R.string.profile_cancel), choisi = infos.indexOf(actuelle)) { r ->
+                infos.getOrNull(r)?.let { def = def.copy(graphInfo = it.key); maj() }
+            }
+        }
+        val km = com.mg4.control.ui.widget.ClusterGraphs.km(def)
+        rangee(R.string.cluster_graph_distance, com.mg4.control.model.ClusterHistory.DISTANCES.map { d ->
+            Option("$d km", km == d) { def = def.copy(graphKm = d); maj() }
+        })
+        // Nombre de points (2026-11-20) : 50 par défaut ; moins de points, une courbe plus calme.
+        val points = com.mg4.control.ui.widget.ClusterGraphs.points(def)
+        rangee(R.string.cluster_graph_points, com.mg4.control.model.ClusterHistory.POINTS.map { p ->
+            Option("$p", points == p) { def = def.copy(graphPoints = p.takeIf { it != com.mg4.control.model.ClusterHistory.BARS }); maj() }
+        })
+        note(R.string.cluster_graph_points_note)
+        rangee(R.string.cluster_graph_form, listOf(false to R.string.cluster_graph_bars, true to R.string.cluster_graph_line).map { (l, t) ->
+            Option(ctx.getString(t), (def.graphLine == true) == l) { def = def.copy(graphLine = l.takeIf { it }); maj() }
+        })
+        interrupteur(R.string.cluster_graph_average, def.graphAverage != false) { def = def.copy(graphAverage = it.takeIf { v -> !v }) }
+        interrupteur(R.string.cluster_graph_minmax, def.graphMinMax != false) { def = def.copy(graphMinMax = it.takeIf { v -> !v }) }
+        // Seules les couleurs utiles à l'information choisie (maquette du 2026-11-20) : consommation
+        // (conso + récupération), récupération, ou la couleur du graphique pour le reste.
+        when (actuelle) {
+            com.mg4.control.model.ClusterHistory.Info.CONSUMPTION -> {
+                etiquette(R.string.cluster_layout_color_consumption)
+                couleur(disposition.consumptionColor, { ctx.getColor(R.color.dash_warn) }) { disposition = disposition.copy(consumptionColor = it) }
+                etiquette(R.string.cluster_layout_color_regen)
+                couleur(disposition.regenColor, { ctx.getColor(R.color.cluster_accent) }) { disposition = disposition.copy(regenColor = it) }
+            }
+            com.mg4.control.model.ClusterHistory.Info.REGEN -> {
+                etiquette(R.string.cluster_layout_color_regen)
+                couleur(disposition.regenColor, { ctx.getColor(R.color.cluster_accent) }) { disposition = disposition.copy(regenColor = it) }
+            }
+            else -> {
+                etiquette(R.string.cluster_graph_color)
+                couleur(def.graphColor, { com.mg4.control.ui.widget.ClusterGaugeView.GRAPH_DEFAULT_COLOR }) { def = def.copy(graphColor = it) }
+            }
+        }
+        note(R.string.cluster_graph_note)
     }
 
     private fun panneauJauge() {
+        if (module == ClusterModule.GRAPH) { panneauGraphe(); return }
         titre(ctx.getString(R.string.cluster_layout_gauge))
-        rangee(R.string.cluster_layout_gauge_preview, listOf(
-            ClusterModule.CONSUMPTION to R.string.settings_cluster_consumption,
-            ClusterModule.POWER to R.string.settings_cluster_power,
-        ).map { (m, t) -> Option(ctx.getString(t), module == m) {
-            module = m
-            apercu.moduleForce = m
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLE_JAUGE, m.key).apply()
-            maj()
-        } })
-        note(R.string.cluster_layout_gauge_preview_note)
-        rangee(R.string.settings_cluster_row_style, listOf(
-            ClusterGaugeStyle.DYNAMIC to R.string.settings_cluster_style_dynamic,
-            ClusterGaugeStyle.DISCREET to R.string.settings_cluster_style_discreet,
-        ).map { (st, t) -> Option(ctx.getString(t), ClusterGaugeStyle.fromKey(style) == st) { style = st.key; maj() } })
-        val pos = ClusterLayouts.gaugePosition(disposition)
-        rangee(R.string.cluster_layout_position, listOf(
-            ClusterLayouts.GAUGE_TOP to R.string.cluster_layout_position_top,
-            ClusterLayouts.GAUGE_MIDDLE to R.string.cluster_layout_position_middle,
-            ClusterLayouts.GAUGE_BOTTOM to R.string.cluster_layout_position_bottom,
-        ).map { (p, t) -> Option(ctx.getString(t), pos == p) { disposition = disposition.copy(gauge = p); maj() } })
+        // Module « Pneus » (2026-11-20) : sa place seulement ; les réglages de jauge (style, épaisseur,
+        // couleurs, puissance) ne le concernent pas. L'unité de pression est commune et ne se règle
+        // que dans le pop-up Pression des pneus et dans Réglages › Interface (2026-11-21).
+        if (module == ClusterModule.TYRES) {
+            positionJauge()
+            return
+        }
+        positionJauge()
         val ep = disposition.thickness ?: ClusterLayouts.NORMAL
         rangee(R.string.cluster_layout_thickness, listOf(
             ClusterLayouts.THIN to R.string.cluster_layout_thickness_thin,
@@ -251,6 +393,16 @@ class ClusterLayoutEditor(
         }
     }
 
+    /** Place de la jauge (ou du schéma des pneus) : en haut, au milieu, en bas. */
+    private fun positionJauge() {
+        val pos = ClusterLayouts.gaugePosition(disposition)
+        rangee(R.string.cluster_layout_position, listOf(
+            ClusterLayouts.GAUGE_TOP to R.string.cluster_layout_position_top,
+            ClusterLayouts.GAUGE_MIDDLE to R.string.cluster_layout_position_middle,
+            ClusterLayouts.GAUGE_BOTTOM to R.string.cluster_layout_position_bottom,
+        ).map { (p, t) -> Option(ctx.getString(t), pos == p) { disposition = disposition.copy(gauge = p); maj() } })
+    }
+
     /** kW ou chevaux : un seul réglage pour les deux jauges (arc de puissance, kW sous la consommation). */
     private fun unitePuissance() {
         rangee(R.string.cluster_layout_power_unit, listOf(null to "kW", ClusterInfo.UNIT_HP to ctx.getString(R.string.cluster_unit_hp))
@@ -278,10 +430,25 @@ class ClusterLayoutEditor(
                 else -> R.string.floating_info_style_label
             }), st == s) { change(b.copy(style = s)) }
         })
+        if (st == ClusterInfo.STYLE_ICON) iconeBloc(slot, b)
         val taille = ClusterInfo.size(b)
         rangee(R.string.cluster_layout_size, listOf(ClusterInfo.SIZE_S, ClusterInfo.SIZE_M, ClusterInfo.SIZE_L).map { t ->
             Option(t, taille == t) { change(b.copy(size = t)) }
         })
+        // Couleur de la valeur (2026-11-22) : le chiffre seul ; libellé, unité et icône restent gris.
+        // Pas pour une pastille (profil, mode), qui a déjà la couleur de son mode.
+        if (st != ClusterInfo.STYLE_PILL) {
+            etiquette(R.string.cluster_layout_value_color)
+            val defaut = if (b.info == ClusterInfo.TRIP_REGEN) disposition.regenColor ?: ctx.getColor(R.color.cluster_accent)
+                else ctx.getColor(R.color.cluster_text)
+            couleur(b.color, { defaut }) { c ->
+                // Relue à chaque choix : la saisie d'un code ne refait pas le panneau.
+                ClusterLayouts.slots(disposition)[slot]?.let { actuel ->
+                    disposition = ClusterLayouts.withSlot(disposition, slot, actuel.copy(color = c))
+                }
+            }
+            note(R.string.cluster_layout_value_color_note)
+        }
         val unites = ClusterInfo.units(b.info)
         if (unites.isNotEmpty()) {
             val u = ClusterInfo.unit(b)
@@ -289,6 +456,22 @@ class ClusterLayoutEditor(
             rangee(R.string.cluster_layout_unit, unites.map { k ->
                 Option(nomUnite(k, ClusterInfo.distance(b, general)), u == k) { change(b.copy(unit = k)) }
             })
+        }
+        if (b.info == ClusterInfo.TRIP_ENERGY) {
+            val nette = b.net == true
+            rangee(R.string.cluster_layout_energy_calc, listOf(
+                Option(ctx.getString(R.string.cluster_layout_energy_gross), !nette) { change(b.copy(net = null)) },
+                Option(ctx.getString(R.string.cluster_layout_energy_net), nette) { change(b.copy(net = true)) },
+            ))
+            note(R.string.cluster_layout_energy_note)
+        }
+        // Période des compteurs de trajet (2026-11-22) : le libellé ne change pas avec elle.
+        if (com.mg4.control.model.TripPeriod.applies(b.info)) {
+            val p = com.mg4.control.model.TripPeriod.of(b.period)
+            rangee(R.string.trip_period, com.mg4.control.model.TripPeriod.entries.map { q ->
+                Option(ctx.getString(nomPeriode(q)), p == q) { change(b.copy(period = com.mg4.control.model.TripPeriod.keyOf(q))) }
+            })
+            note(R.string.trip_period_note)
         }
         if (ClusterInfo.hasDistance(b.info)) {
             val d = DistanceUnit.entries.firstOrNull { it.key == b.distance }
@@ -309,6 +492,12 @@ class ClusterLayoutEditor(
         bouton(ctx.getString(R.string.cluster_layout_clear)) {
             disposition = ClusterLayouts.withSlot(disposition, slot, null); maj()
         }
+    }
+
+    private fun nomPeriode(p: com.mg4.control.model.TripPeriod): Int = when (p) {
+        com.mg4.control.model.TripPeriod.READY -> R.string.trip_period_ready
+        com.mg4.control.model.TripPeriod.BOOT -> R.string.trip_period_boot
+        com.mg4.control.model.TripPeriod.CHARGE -> R.string.trip_period_charge
     }
 
     private fun nomUnite(k: String, d: DistanceUnit): String = when (k) {
@@ -334,6 +523,44 @@ class ClusterLayoutEditor(
             disposition = ClusterLayouts.withSlot(disposition, slot, nouveau)
             maj()
         }
+    }
+
+    /**
+     * Affichage « Icône » (2026-11-26) : le pictogramme de la case, « Choisir » (les symboles des
+     * bulles) et « Par défaut » (celui de l'information), comme pour une bulle d'information.
+     */
+    private fun iconeBloc(slot: Int, b: ClusterBlock) {
+        etiquette(R.string.floating_field_icon)
+        val ligne = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        ligne.addView(FrameLayout(ctx).apply {
+            OverlayKit.fond(this, ctx.getColor(R.color.dash_btn), ctx.getColor(R.color.dash_border), dp(1f), rayon = dp(14f).toFloat())
+            addView(android.widget.ImageView(ctx).apply {
+                setImageResource(ClusterBlocks.icone(b))
+                imageTintList = android.content.res.ColorStateList.valueOf(ctx.getColor(R.color.text_primary))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, FrameLayout.LayoutParams(dp(36f), dp(36f), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(56f), dp(56f)).also { it.marginEnd = dp(8f) })
+        fun change(icone: String?) {
+            ClusterLayouts.slots(disposition)[slot]?.let { disposition = ClusterLayouts.withSlot(disposition, slot, it.copy(icon = icone)) }
+            maj()
+        }
+        ligne.addView(materiel(ctx.getString(R.string.custom_choose)).apply {
+            ProfileChips.peindre(this, false)
+            setOnClickListener {
+                val recentes = ClusterLayouts.slots(disposition).filterIndexed { i, _ -> i != slot }.mapNotNull { it?.icon }
+                // Sans choix, le pictogramme de l'information est marqué (s'il est au catalogue) ;
+                // le reprendre revient à « Par défaut ».
+                val defaut = BubbleSymbols.byRes(InfoIcons.of(b.info))?.let { BubbleIcon.symbol(it.name) }
+                BubbleIcons.choisirSymbole(ctx, b.icon ?: defaut, recentes) { change(it.takeIf { r -> r != defaut }) }
+            }
+        }, LinearLayout.LayoutParams(0, dp(56f), 1f))
+        ligne.addView(materiel(ctx.getString(R.string.color_default)).apply {
+            ProfileChips.peindre(this, false)
+            visibility = if (b.icon != null) View.VISIBLE else View.INVISIBLE
+            setOnClickListener { change(null) }
+        }, LinearLayout.LayoutParams(0, dp(56f), 1f).also { it.marginStart = dp(8f) })
+        panneau.addView(ligne, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .also { it.topMargin = dp(6f) })
     }
 
     // ── Briques du panneau ───────────────────────────────────────────────────
@@ -376,7 +603,8 @@ class ClusterLayoutEditor(
         insetTop = 0; insetBottom = 0
         cornerRadius = dp(14f)
         strokeWidth = dp(1f)
-        maxLines = 1
+        // Onglet réglé : son nom et son module sur deux lignes.
+        maxLines = if ('\n' in texte) 2 else 1
     }
 
     private fun rangee(res: Int, options: List<Option>) {
@@ -386,7 +614,8 @@ class ClusterLayoutEditor(
             ligne.addView(materiel(o.texte).apply {
                 ProfileChips.peindre(this, o.choisie)
                 setOnClickListener { o.surClic() }
-            }, LinearLayout.LayoutParams(0, dp(52f), 1f).also { if (i > 0) it.marginStart = dp(8f) })
+            }, LinearLayout.LayoutParams(0, dp(if (options.any { '\n' in it.texte }) 68f else 52f), 1f)
+                .also { if (i > 0) it.marginStart = dp(8f) })
         }
         panneau.addView(ligne, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .also { it.topMargin = dp(6f) })
@@ -420,13 +649,12 @@ class ClusterLayoutEditor(
             surChoix(c)
             // Pas de maj() : le panneau se referait sous le doigt pendant la saisie du code.
             apercu.disposition = disposition
-            apercu.reglages = depart.copy(style = style, layout = disposition)
+            apercu.reglages = ClusterModuleDefs.asConfig(def, commun)
+            apercu.graphDef = def
         }.peindre(actuelle)
     }
 
     private companion object {
-        const val PREFS = "mg4_settings"
-        const val CLE_JAUGE = "cluster_editor_gauge"
         const val LARGEUR_DP = 1440f
         const val APPUI_LONG_MS = 400L
     }

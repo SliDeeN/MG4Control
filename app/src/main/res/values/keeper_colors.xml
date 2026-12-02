@@ -1,0 +1,11 @@
+<resources>
+    <!-- Écran du Garde-voiture : toujours sombre, quel que soit le thème (il éblouirait la nuit). -->
+    <color name="keeper_background">#101B20</color>
+    <color name="keeper_ink">#FFFFFF</color>
+    <color name="keeper_edge">#E5101B20</color>
+    <color name="keeper_transparent">#00101B20</color>
+    <color name="keeper_top">#C4101B20</color>
+    <!-- La consigne, de la couleur des particules. -->
+    <color name="keeper_heat">#FB923C</color>
+    <color name="keeper_cool">#A6C8FF</color>
+</resources>

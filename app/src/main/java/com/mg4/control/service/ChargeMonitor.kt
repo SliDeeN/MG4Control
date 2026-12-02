@@ -9,8 +9,10 @@ import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.BatteryTypeConfig
 import com.mg4.control.hardware.EnergyReader
 import com.mg4.control.hardware.ReadyWatcher
+import com.mg4.control.model.ChargeControl
 import com.mg4.control.model.ChargeDisplay
 import com.mg4.control.model.ChargeLimit
+import com.mg4.control.model.ChargePortLock
 import com.mg4.control.model.ChargeLog
 import com.mg4.control.model.ChargeObservation
 import com.mg4.control.model.ChargePoint
@@ -38,8 +40,9 @@ import com.mg4.control.util.FirmwareInfo
  *    borne rapide marque parfois une pause.
  *  - Au passage en READY, le pop-up se ferme ([ReadyWatcher]).
  *
- * Écritures véhicule : la seule est la limite de charge, demandée par le curseur du pop-up
- * ([demanderLimite]) et suivie jusqu'à ce que la voiture la reflète. Le prix du kWh corrigé dans
+ * Écritures véhicule : la limite de charge, demandée par le curseur du pop-up ([demanderLimite]),
+ * le courant de charge AC (#215, [demanderCourant]) et la marche / l'arrêt de la charge
+ * ([demanderControle]), chacun suivi jusqu'à ce que la voiture le reflète. Le prix du kWh corrigé dans
  * le pop-up ne vaut que pour cette charge : il passe à la session de l'onglet Statistiques
  * ([avecTarif], [fixerPrix]).
  */
@@ -63,6 +66,8 @@ object ChargeMonitor {
     private const val CONSIGNE_MS = 20_000L
     /** Durée d'affichage du refus d'une limite. */
     private const val REFUS_MS = 8_000L
+    /** Pop-up ouvert hors charge : niveau, limite, courant et verrou relus à ce rythme. */
+    private const val VISIBLE_HORS_CHARGE_MS = 2_000L
 
     /** Ce que montre le pop-up : un instantané, construit sur le fil du suivi. */
     data class Etat(
@@ -90,6 +95,36 @@ object ChargeMonitor {
         val horlogeMs: Long,
         val ecouleMs: Long,
         val points: List<ChargePoint>,
+        /** Courant de charge AC ([com.mg4.control.model.ChargeCurrent], code 1..4) : demandé, sinon lu. */
+        val courantCode: Int? = null,
+        val courantEnAttente: Boolean = false,
+        /** Code que la voiture n'a pas pris, montré quelques secondes. */
+        val courantRefuse: Int? = null,
+        /** Interrupteur de charge ([com.mg4.control.model.ChargeControl]) : demandé, sinon lu. */
+        val controle: Int? = null,
+        val controleEnAttente: Boolean = false,
+        /** Demande que la voiture n'a pas prise, montrée quelques secondes. */
+        val controleRefuse: Int? = null,
+        /** Prise branchée ; `null` si non relue (en READY). Vraie en charge. */
+        val branchee: Boolean? = null,
+        /** Hors charge, la voiture dit la charge arrêtée (statut 8) et non terminée. */
+        val arretee: Boolean = false,
+        /** Aucune charge suivie depuis le démarrage : le pop-up ouvert au raccourci, sans courbe ni chiffres. */
+        val sansCharge: Boolean = false,
+        /** Verrou de la prise ([com.mg4.control.model.ChargePortLock]) : demandé, sinon lu. */
+        val verrou: Int? = null,
+        val verrouEnAttente: Boolean = false,
+        /** Demande que la voiture n'a pas prise, montrée quelques secondes. */
+        val verrouRefuse: Int? = null,
+    )
+
+    /** Instantané d'attente, avant le premier relevé d'un pop-up ouvert sans charge suivie. */
+    fun vide(): Etat = Etat(
+        enCharge = false, finie = false, type = null, soc = null, kw = null, kwMax = null,
+        energieKwh = 0f, dureeMin = 0, restantMin = null, limitePct = null, limiteEnAttente = false,
+        limiteRefusee = null, autonomieKm = null, autonomieGagneeKm = null, prix = 0f,
+        prixCorrige = false, prixDefaut = 0f, devise = "€", debutHorlogeMs = null,
+        horlogeMs = System.currentTimeMillis(), ecouleMs = 0L, points = emptyList(), sansCharge = true,
     )
 
     private val fil = HandlerThread("mg4-charge").apply { start() }
@@ -111,6 +146,23 @@ object ChargeMonitor {
     private var consigneMs = 0L
     private var refus: Int? = null
     private var refusMs = 0L
+    private var courantLu: Int? = null
+    private var courantConsigne: Int? = null
+    private var courantConsigneMs = 0L
+    private var courantRefus: Int? = null
+    private var courantRefusMs = 0L
+    private var controleLu: Int? = null
+    private var controleConsigne: Int? = null
+    private var controleConsigneMs = 0L
+    private var controleRefus: Int? = null
+    private var controleRefusMs = 0L
+    private var verrouLu: Int? = null
+    private var verrouConsigne: Int? = null
+    private var verrouConsigneMs = 0L
+    private var verrouRefus: Int? = null
+    private var verrouRefusMs = 0L
+    private var branchee: Boolean? = null
+    private var statutHorsCharge: Int? = null
     /** Prise signalée sans charge : la charge peut commencer d'un instant à l'autre. */
     private var priseBranchee = false
     /** Tranches de 1 % apprises pendant la charge en cours, pour le journal de fin de charge. */
@@ -178,6 +230,54 @@ object ChargeMonitor {
             } else {
                 refus = pct
                 refusMs = SystemClock.elapsedRealtime()
+            }
+            publier(SystemClock.elapsedRealtime())
+        }
+    }
+
+    /** Courant de charge AC choisi dans le pop-up (#215) : écrit, puis suivi comme la limite. */
+    fun demanderCourant(code: Int) {
+        worker.post {
+            val ok = runCatching { EnergyReader.setAcCurrentCode(code) }.getOrDefault(false)
+            if (ok) {
+                courantConsigne = code
+                courantConsigneMs = SystemClock.elapsedRealtime()
+                courantRefus = null
+            } else {
+                courantRefus = code
+                courantRefusMs = SystemClock.elapsedRealtime()
+            }
+            publier(SystemClock.elapsedRealtime())
+        }
+    }
+
+    /** Bouton « Commencer / Arrêter la charge » du pop-up : écrit, puis suivi comme la limite. */
+    fun demanderControle(code: Int) {
+        worker.post {
+            val ok = runCatching { EnergyReader.setChargeControl(code) }.getOrDefault(false)
+            if (ok) {
+                controleConsigne = code
+                controleConsigneMs = SystemClock.elapsedRealtime()
+                controleRefus = null
+            } else {
+                controleRefus = code
+                controleRefusMs = SystemClock.elapsedRealtime()
+            }
+            publier(SystemClock.elapsedRealtime())
+        }
+    }
+
+    /** Bouton du verrou de la prise du pop-up, ou automatisation : écrit, puis suivi comme la limite. */
+    fun demanderVerrou(code: Int) {
+        worker.post {
+            val ok = runCatching { EnergyReader.setPortLock(code) }.getOrDefault(false)
+            if (ok) {
+                verrouConsigne = code
+                verrouConsigneMs = SystemClock.elapsedRealtime()
+                verrouRefus = null
+            } else {
+                verrouRefus = code
+                verrouRefusMs = SystemClock.elapsedRealtime()
             }
             publier(SystemClock.elapsedRealtime())
         }
@@ -259,7 +359,7 @@ object ChargeMonitor {
                 enCharge -> CHARGE_MS
                 // Branchée sans charger : le début de la charge se voit à deux secondes près.
                 priseBranchee -> CHARGE_MS
-                visible -> LENT_MS
+                visible -> VISIBLE_HORS_CHARGE_MS
                 else -> VEILLE_MS
             })
         }
@@ -284,6 +384,10 @@ object ChargeMonitor {
                 brut = null
                 consigne = null
                 refus = null
+                courantConsigne = null
+                courantRefus = null
+                controleConsigne = null
+                controleRefus = null
                 nouvelle = true
                 tranchesApprises = 0
                 AppLogger.i(TAG, "charge détectée (${soc ?: "?"} %) : suivi depuis maintenant")
@@ -304,18 +408,40 @@ object ChargeMonitor {
         }
         enCharge = charge
         // Branchée sans charger, hors READY : on resserre la cadence pour voir le début de la charge.
-        if (!charge) priseBranchee = ReadyWatcher.ready != true &&
-            runCatching { EnergyReader.chargeRaw() }.getOrNull()?.let { ChargeDisplay.priseSignalee(it.ac, it.dc) } == true
-        val l = log ?: return
+        if (!charge) {
+            val raw = if (ReadyWatcher.ready != true) runCatching { EnergyReader.chargeRaw() }.getOrNull() else null
+            branchee = raw?.let { ChargeDisplay.priseSignalee(it.ac, it.dc) }
+            statutHorsCharge = raw?.statut
+            priseBranchee = branchee == true
+            // Pop-up ouvert hors charge, ou une demande qui attend : ce qu'il montre est relu ici,
+            // le relevé de charge ne tournant pas (limite, courant, niveau, autonomie).
+            if (ChargePopupOverlay.isShowing() || consigne != null || courantConsigne != null) {
+                (raw ?: runCatching { EnergyReader.chargeRaw() }.getOrNull())?.let { brut = it }
+                courantLu = EnergyReader.acCurrentCode()
+                EnergyReader.soc()?.let { soc = it }
+                EnergyReader.rangeKm()?.let { autonomie = it }
+            }
+        } else {
+            branchee = true
+            statutHorsCharge = null
+        }
+        val l = log
+        if (l == null) {
+            // Aucune charge suivie : seulement pour le pop-up ouvert au raccourci, ou une demande.
+            if (ChargePopupOverlay.isShowing() || consigne != null || courantConsigne != null ||
+                controleConsigne != null || verrouConsigne != null) publier(maintenant)
+            return
+        }
 
         if (charge) {
             priseBranchee = false
             kw = EnergyReader.dischargeKw()?.let { -it }
             EnergyReader.soc()?.let { soc = it }
             val tranche = l.ajouter(maintenant, kw, soc)
-            if (dernierLentMs == 0L || maintenant - dernierLentMs >= LENT_MS || consigne != null) {
+            if (dernierLentMs == 0L || maintenant - dernierLentMs >= LENT_MS || consigne != null || courantConsigne != null) {
                 dernierLentMs = maintenant
                 brut = EnergyReader.chargeRaw()
+                courantLu = EnergyReader.acCurrentCode()
                 EnergyReader.rangeKm()?.let { autonomie = it }
                 if (l.type == null) l.type = brut?.let { ChargeDisplay.type(it.ac, it.dc) }
             }
@@ -341,7 +467,7 @@ object ChargeMonitor {
 
     /** Construit l'instantané et le passe au pop-up (fil du suivi). */
     private fun publier(maintenant: Long) {
-        val l = log ?: return
+        val l = log
         val ctx = appContext ?: return
         val r = brut
         val lue = ChargeLimit.pct(r?.cible)
@@ -358,32 +484,91 @@ object ChargeMonitor {
             }
         }
         if (refus != null && maintenant - refusMs > REFUS_MS) refus = null
-        val type = r?.let { ChargeDisplay.type(it.ac, it.dc) }
+        val cc = courantConsigne
+        if (cc != null) {
+            // Hors charge, le relevé lent ne tourne plus : relire ici ce qui vient d'être demandé.
+            if (!enCharge) courantLu = EnergyReader.acCurrentCode()
+            if (courantLu == cc) {
+                AppLogger.i(TAG, "courant AC (code $cc) reflété par la voiture après ${maintenant - courantConsigneMs} ms")
+                courantConsigne = null
+            } else if (maintenant - courantConsigneMs > CONSIGNE_MS) {
+                AppLogger.w(TAG, "courant AC (code $cc) toujours pas reflété (lu : ${courantLu ?: "?"}) : refusé")
+                courantConsigne = null
+                courantRefus = cc
+                courantRefusMs = maintenant
+            }
+        }
+        if (courantRefus != null && maintenant - courantRefusMs > REFUS_MS) courantRefus = null
+        // Interrupteur de charge : relu seulement quand le pop-up le montre, ou qu'une demande attend.
+        if (ChargePopupOverlay.isShowing() || controleConsigne != null) controleLu = EnergyReader.chargeControl()
+        val ctl = controleConsigne
+        if (ctl != null) {
+            if (ChargeControl.pris(ctl, controleLu)) {
+                AppLogger.i(TAG, "marche/arrêt de la charge ($ctl) pris par la voiture (lu $controleLu) après ${maintenant - controleConsigneMs} ms")
+                controleConsigne = null
+            } else if (maintenant - controleConsigneMs > CONSIGNE_MS) {
+                AppLogger.w(TAG, "marche/arrêt de la charge ($ctl) toujours pas pris (lu : ${controleLu ?: "?"}) : refusé")
+                controleConsigne = null
+                controleRefus = ctl
+                controleRefusMs = maintenant
+            }
+        }
+        if (controleRefus != null && maintenant - controleRefusMs > REFUS_MS) controleRefus = null
+        // Verrou de la prise : relu comme l'interrupteur de charge.
+        if (ChargePopupOverlay.isShowing() || verrouConsigne != null) verrouLu = EnergyReader.portLock()
+        val vc = verrouConsigne
+        if (vc != null) {
+            if (ChargePortLock.pris(vc, verrouLu)) {
+                AppLogger.i(TAG, "verrou de la prise ($vc) pris par la voiture après ${maintenant - verrouConsigneMs} ms")
+                verrouConsigne = null
+            } else if (maintenant - verrouConsigneMs > CONSIGNE_MS) {
+                AppLogger.w(TAG, "verrou de la prise ($vc) toujours pas pris (lu : ${verrouLu ?: "?"}) : refusé")
+                verrouConsigne = null
+                verrouRefus = vc
+                verrouRefusMs = maintenant
+            }
+        }
+        if (verrouRefus != null && maintenant - verrouRefusMs > REFUS_MS) verrouRefus = null
+        // Hors charge, la session garde son type ; la prise relue ne le dirait plus une fois débranchée.
+        val typeLu = r?.let { ChargeDisplay.type(it.ac, it.dc) }
+        val type = if (enCharge) typeLu else l?.type ?: typeLu
         val reglages = runCatching { StatsStore(ctx).settings() }.getOrNull()
         val prixDefaut = reglages?.priceFor(type) ?: 0f
         val e = Etat(
             enCharge = enCharge,
-            finie = l.finie,
+            finie = l?.finie ?: false,
             type = type,
             soc = soc,
             kw = kw,
-            kwMax = l.kwMax,
-            energieKwh = l.energieKwh,
-            dureeMin = l.dureeMinutes(maintenant),
+            kwMax = l?.kwMax,
+            energieKwh = l?.energieKwh ?: 0f,
+            dureeMin = l?.dureeMinutes(maintenant) ?: 0,
             restantMin = if (enCharge) ChargeDisplay.minutesRestantes(r?.restant) else null,
             limitePct = consigne ?: lue,
             limiteEnAttente = consigne != null,
             limiteRefusee = refus,
             autonomieKm = autonomie,
-            autonomieGagneeKm = autonomie?.let { a -> l.autonomieDebutKm?.let { a - it } }?.takeIf { it >= 0 },
-            prix = l.prix ?: prixDefaut,
-            prixCorrige = l.prix != null,
+            autonomieGagneeKm = l?.let { s -> autonomie?.let { a -> s.autonomieDebutKm?.let { a - it } } }?.takeIf { it >= 0 },
+            prix = l?.prix ?: prixDefaut,
+            prixCorrige = l?.prix != null,
             prixDefaut = prixDefaut,
             devise = reglages?.currency ?: "€",
-            debutHorlogeMs = l.debutHorlogeMs,
+            debutHorlogeMs = l?.debutHorlogeMs,
             horlogeMs = System.currentTimeMillis(),
-            ecouleMs = (l.finMs ?: maintenant) - l.debutMs,
-            points = l.courbe(),
+            ecouleMs = l?.let { (it.finMs ?: maintenant) - it.debutMs } ?: 0L,
+            points = l?.courbe() ?: emptyList(),
+            courantCode = courantConsigne ?: courantLu,
+            courantEnAttente = courantConsigne != null,
+            courantRefuse = courantRefus,
+            controle = controleConsigne ?: controleLu,
+            controleEnAttente = controleConsigne != null,
+            controleRefuse = controleRefus,
+            branchee = branchee,
+            arretee = !enCharge && statutHorsCharge == ChargeControl.STATUT_ARRETEE,
+            sansCharge = l == null,
+            verrou = verrouConsigne ?: verrouLu,
+            verrouEnAttente = verrouConsigne != null,
+            verrouRefuse = verrouRefus,
         )
         etat = e
         main.post { ecouteur?.invoke(e) }
