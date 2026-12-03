@@ -45,6 +45,10 @@ data class TripTotals(
     operator fun plus(o: TripTotals) =
         TripTotals(consumedKwh + o.consumedKwh, regenKwh + o.regenKwh, km + o.km, readyMs + o.readyMs)
 
+    /** Ce qui reste après une remise à zéro (issue #295) : jamais négatif. */
+    operator fun minus(o: TripTotals) = TripTotals((consumedKwh - o.consumedKwh).coerceAtLeast(0.0),
+        (regenKwh - o.regenKwh).coerceAtLeast(0.0), (km - o.km).coerceAtLeast(0.0), (readyMs - o.readyMs).coerceAtLeast(0L))
+
     val minutes: Double get() = readyMs / 60_000.0
 
     /** Les infos du combiné pour ces totaux ; moyenne nette, `null` sous [ClusterTrip.MIN_KM]. */

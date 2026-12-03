@@ -175,6 +175,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val pneus: com.mg4.control.model.TyrePressure.Display? = null,
         /** Module « Graphique » (issue #217) : l'historique mis en mots ; `null` = rien à montrer. */
         val graphe: Graphe? = null,
+        /** Aide des touches du clic central, en bas (issue #295, réglage commun) ; `null` = aucune. */
+        val aide: String? = null,
     )
 
     /** Ce que dessine le module « Graphique » ([ClusterGraphs.build]). */
@@ -238,6 +240,51 @@ class ClusterGaugeView(context: Context) : View(context) {
     /** Ce qu'on personnalise ([Edition]) ; `null` sur le combiné. */
     var edition: Edition? = null
         set(v) { field = v; invalidate() }
+
+    /** Bandeau d'environ une seconde en haut du module : l'action du clic central (issue #295). */
+    var bandeau: String? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private val peintureAide = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xE6FFFFFF.toInt(); textSize = 12f; textAlign = Paint.Align.CENTER
+    }
+    private val peintureBandeau = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF0D1015.toInt(); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+    }
+    private val fondBandeau = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt() }
+    private val fondAide = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0181B22.toInt() }
+    private val cadreBandeau = RectF()
+
+    /** L'aide telle qu'elle s'affiche : coupée par « … » si elle dépasse. */
+    internal fun aideAffichee(t: String): String =
+        TextUtils.ellipsize(t, peintureAide, COTE - 40f, TextUtils.TruncateAt.END).toString()
+
+    /** Le bandeau mis en page : deux lignes au plus. */
+    internal fun mesureBandeau(t: String): android.text.StaticLayout =
+        android.text.StaticLayout.Builder.obtain(t, 0, t.length, peintureBandeau, LARGEUR_BANDEAU.toInt())
+            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setMaxLines(2)
+            .setEllipsize(TextUtils.TruncateAt.END).build()
+
+    /** Aide des touches et bandeau, par-dessus le module. */
+    private fun surcouches(canvas: Canvas, c: Contenu) {
+        c.aide?.let { brut ->
+            val t = aideAffichee(brut)
+            val w = peintureAide.measureText(t)
+            cadreBandeau.set((COTE - w) / 2f - 10f, COTE - 24f, (COTE + w) / 2f + 10f, COTE - 4f)
+            canvas.drawRoundRect(cadreBandeau, 10f, 10f, fondAide)
+            canvas.drawText(t, COTE / 2f, COTE - 10f, peintureAide)
+        }
+        val t = bandeau ?: return
+        val largeur = LARGEUR_BANDEAU.toInt()
+        val l = mesureBandeau(t)
+        val w = (0 until l.lineCount).maxOf { l.getLineWidth(it) }
+        cadreBandeau.set((COTE - w) / 2f - 12f, 12f, (COTE + w) / 2f + 12f, 12f + l.height + 10f)
+        canvas.drawRoundRect(cadreBandeau, 16f, 16f, fondBandeau)
+        canvas.save()
+        canvas.translate((COTE - largeur) / 2f, 17f)
+        l.draw(canvas)
+        canvas.restore()
+    }
 
     private var contenu: Contenu? = null
     private var etat: GaugeState? = null
@@ -381,6 +428,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         if (d == null) {
             c.pastille?.let { pastille(canvas, it) }
             jauge(canvas, c)
+            surcouches(canvas, c)
             canvas.restore()
             return
         }
@@ -408,6 +456,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             else if (ed != null) caseVide(canvas, cell.box, cell.slot)
         }
         if (ed != null) edition(canvas, ed, d, geo, c)
+        else surcouches(canvas, c)
         canvas.restore()
     }
 
@@ -1492,6 +1541,7 @@ class ClusterGaugeView(context: Context) : View(context) {
          */
         private val FOND = Color.rgb(0x0C, 0x0C, 0x0C)
         private val COTE = ClusterGauge.SIDE_PX.toFloat()
+        private val LARGEUR_BANDEAU = COTE - 56f
         /** Anneau du module A (consommation) et arc du module B (puissance). */
         private const val RAYON_A = 80f
         private const val RAYON_B = 88f

@@ -47,4 +47,11 @@ class TripPeriodTest {
         val combine = ClusterInfo.choices()
         assertEquals(combine.size, combine.distinct().size)
     }
+
+    @Test
+    fun `remise a zero - ce qui reste, jamais negatif`() {
+        val apres = TripTotals(3.0, 1.0, 20.0, 600_000) - TripTotals(1.0, 0.5, 5.0, 60_000)
+        assertEquals(TripTotals(2.0, 0.5, 15.0, 540_000), apres)
+        assertEquals(TripTotals(), TripTotals(1.0, 0.0, 2.0, 10) - TripTotals(2.0, 1.0, 3.0, 20))
+    }
 }

@@ -35,6 +35,10 @@ data class ClusterModuleDef(
     val graphColor: Int? = null,
     /** Graphique : nombre de points au plus, 10 à 50 ; `null` = 50 (2026-11-20). */
     val graphPoints: Int? = null,
+    /** Clic central du joystick, appui court ([ClusterPress.encode], issue #295) ; `null` = vue suivante. */
+    val pressShort: String? = null,
+    /** Clic central du joystick, appui long ; `null` = ouvrir le détail. */
+    val pressLong: String? = null,
 )
 
 object ClusterModuleDefs {

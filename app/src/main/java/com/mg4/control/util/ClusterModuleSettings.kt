@@ -195,6 +195,13 @@ object ClusterModuleSettings {
 
     const val KEY_COMMON_REFRESH = "cluster_common_refresh_ms"
     const val KEY_COMMON_ANIMATION = "cluster_common_animation_ms"
+    /** Aide du clic central du joystick en bas des modules (issue #295) ; désactivée par défaut. */
+    const val KEY_COMMON_PRESS_HINT = "cluster_common_press_hint"
+
+    fun pressHint(ctx: Context?): Boolean =
+        ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.getBoolean(KEY_COMMON_PRESS_HINT, false) == true
+    fun setPressHint(ctx: Context, on: Boolean) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_COMMON_PRESS_HINT, on).apply()
     /** Puissance maxi choisie (kW) ; absente = Auto. */
     const val KEY_COMMON_POWER_MAX = "cluster_common_power_max"
 

@@ -17,6 +17,7 @@
 package com.mg4.control.service
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.hardware.display.DisplayManager
@@ -334,8 +335,149 @@ internal object ClusterModuleOverlay {
             if (focus.mode != 0 || appuisMedias++ < JOURNAL_MEDIAS) AppLogger.i(TAG,
                 "joystick ${if (pas > 0) "bas" else "haut"} : ${focus.detail}, onglet ${tab?.name ?: "inconnu"}, $modules module(s) → " +
                     (m?.let { "« ${it.name} »" } ?: "rien"))
-            if (m != null) { lecteur.removeCallbacks(tic); lecteur.post(tic) }
+            if (m != null) { aideJusqua = SystemClock.elapsedRealtime() + AIDE_MS; lecteur.removeCallbacks(tic); lecteur.post(tic) }
         }
+    }
+
+    private val remise = com.mg4.control.model.ClusterResetConfirm()
+    /** L'aide du clic central se montre jusque-là : à l'apparition du module et à chaque changement au joystick. */
+    @Volatile private var aideJusqua = 0L
+    private const val AIDE_MS = 3_000L
+    private var finBandeau: Runnable? = null
+    private const val BANDEAU_MS = 1_300L
+
+    /**
+     * Clic central du joystick (issue #295) : l'action du module affiché pour l'appui court ou long, si la
+     * voiture dit que le joystick commande l'écran conducteur, sur Navigation ou Musique, module à l'écran.
+     */
+    fun centre(ctx: Context, long: Boolean) {
+        val app = ctx.applicationContext
+        lecteur.post {
+            if (!enMarche || !ClusterModuleSettings.isEnabled(app)) return@post
+            val focus = SwcFocus.lire()
+            val tab = ongletActuel()
+            val def = tab?.let { ClusterModuleSettings.shownDef(app, it) }
+            val ici = focus.mode == ClusterJoystick.MODE_CLUSTER && (tab == ClusterTab.NAVIGATION || tab == ClusterTab.MEDIA) &&
+                def != null && !dernierPreClim && !session.active
+            if (!ici || def == null) {
+                if (focus.mode == ClusterJoystick.MODE_CLUSTER) AppLogger.i(TAG, "clic central : ${focus.detail}, " +
+                    "onglet ${tab?.name ?: "inconnu"}, ${def?.name ?: "aucun module"} → rien")
+                return@post
+            }
+            val p = com.mg4.control.model.ClusterPress.of(def, long)
+            AppLogger.i(TAG, "clic central ${if (long) "long" else "court"} sur « ${def.name} » → ${p.encode()}")
+            val loc = LocaleHelper.applyLocale(app)
+            when (p.kind) {
+                com.mg4.control.model.ClusterPressKind.NONE -> Unit
+                com.mg4.control.model.ClusterPressKind.VIEW -> vueSuivante(app, loc, def)
+                com.mg4.control.model.ClusterPressKind.DETAIL -> detail(app, loc, def)
+                com.mg4.control.model.ClusterPressKind.RESET -> remiseAZero(loc, def)
+                com.mg4.control.model.ClusterPressKind.SHORTCUT -> {
+                    val action = com.mg4.control.shortcut.ShortcutAction.entries.firstOrNull { it.name == p.action }
+                    if (action == null || action == com.mg4.control.shortcut.ShortcutAction.NONE) return@post
+                    lancer(app, action.name, "cluster:${def.id}:${if (long) "long" else "short"}", p.customId)
+                    bandeau(com.mg4.control.ui.ShortcutCatalog.items(loc).firstOrNull { it.action == action }?.label ?: action.name)
+                }
+            }
+        }
+    }
+
+    private fun vueSuivante(app: Context, loc: Context, def: com.mg4.control.model.ClusterModuleDef) {
+        val unite = com.mg4.control.util.TyreUnitSetting.unit(app)
+        when (val v = com.mg4.control.model.ClusterModuleViews.next(def, unite)) {
+            is com.mg4.control.model.ClusterModuleViews.Vue.Module -> {
+                remplacer(app, v.def)
+                bandeau(if (v.def.graphKm != def.graphKm) "${v.def.graphKm} km"
+                    else com.mg4.control.model.ConsumptionUnit.fromKey(v.def.unit).labelFor(ClusterModuleSettings.distanceUnit(app)))
+            }
+            is com.mg4.control.model.ClusterModuleViews.Vue.Periode -> {
+                remplacer(app, v.def)
+                bandeau(loc.getString(when (v.periode) {
+                    com.mg4.control.model.TripPeriod.READY -> com.mg4.control.R.string.trip_period_ready
+                    com.mg4.control.model.TripPeriod.BOOT -> com.mg4.control.R.string.trip_period_boot
+                    com.mg4.control.model.TripPeriod.CHARGE -> com.mg4.control.R.string.trip_period_charge
+                }))
+            }
+            is com.mg4.control.model.ClusterModuleViews.Vue.Pression -> {
+                com.mg4.control.util.TyreUnitSetting.set(app, v.unite)
+                bandeau(v.unite.label)
+            }
+            com.mg4.control.model.ClusterModuleViews.Vue.Rien -> bandeau(loc.getString(com.mg4.control.R.string.cluster_press_nothing))
+        }
+        lecteur.removeCallbacks(tic)
+        lecteur.post(tic)
+    }
+
+    /** Le module modifié remplace l'ancien dans la bibliothèque : le choix reste. */
+    private fun remplacer(app: Context, d: com.mg4.control.model.ClusterModuleDef) {
+        ClusterModuleSettings.saveLibrary(app, ClusterModuleSettings.library(app).map { if (it.id == d.id) d else it })
+    }
+
+    /** Le détail sur l'écran central : pneus → leur pop-up, puissance en charge → celui de la charge, sinon Statistiques. */
+    private fun detail(app: Context, loc: Context, def: com.mg4.control.model.ClusterModuleDef) {
+        val type = com.mg4.control.model.ClusterModuleDefs.module(def)
+        val enCharge = runCatching { com.mg4.control.hardware.EnergyReader.charging() }.getOrNull() == true
+        when {
+            type == ClusterModule.TYRES -> lancer(app, com.mg4.control.shortcut.ShortcutAction.TYRE_POPUP.name, "cluster:${def.id}:detail", null)
+            type == ClusterModule.POWER && enCharge -> lancer(app, com.mg4.control.shortcut.ShortcutAction.CHARGE_POPUP.name, "cluster:${def.id}:detail", null)
+            else -> runCatching {
+                app.startActivity(Intent(app, com.mg4.control.MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(com.mg4.control.MainActivity.EXTRA_OPEN_PAGE, com.mg4.control.MainActivity.PAGE_STATS)
+                })
+            }.onFailure { AppLogger.w(TAG, "Statistiques non ouvertes : ${it.message}") }
+        }
+        bandeau(loc.getString(com.mg4.control.R.string.cluster_press_opened))
+    }
+
+    /** Premier appui : demander le second ; second appui dans les 3 s : les compteurs du module à zéro. */
+    private fun remiseAZero(loc: Context, def: com.mg4.control.model.ClusterModuleDef) {
+        if (!remise.press(def.id, SystemClock.elapsedRealtime())) {
+            bandeau(loc.getString(com.mg4.control.R.string.cluster_press_reset_confirm), com.mg4.control.model.ClusterResetConfirm.DELAI_MS)
+            return
+        }
+        val periodes = com.mg4.control.model.ClusterModuleViews.periods(def)
+        trajet.reset()
+        TripMeter.reset(periodes)
+        bandeau(loc.getString(com.mg4.control.R.string.cluster_press_reset_done))
+        lecteur.removeCallbacks(tic)
+        lecteur.post(tic)
+    }
+
+    /** Un raccourci, par le chemin des bulles (raccourcis avancés), Mode Garage compris. */
+    private fun lancer(app: Context, action: String, slot: String, customId: String?) {
+        val i = Intent(app, MG4ControlService::class.java).apply {
+            this.action = MG4ControlService.ACTION_ADV_SHORTCUT
+            putExtra(MG4ControlService.EXTRA_ADV_ACTION, action)
+            putExtra(MG4ControlService.EXTRA_ADV_SLOT, slot)
+            customId?.let { putExtra(MG4ControlService.EXTRA_ADV_CUSTOM, it) }
+        }
+        runCatching { app.startForegroundService(i) }.onFailure { AppLogger.w(TAG, "clic central : relais impossible — ${it.message}") }
+    }
+
+    /** Le bandeau du module, [duree] ms. */
+    private fun bandeau(texte: String, duree: Long = BANDEAU_MS) {
+        main.post {
+            val v = vue ?: return@post
+            finBandeau?.let { main.removeCallbacks(it) }
+            v.bandeau = texte
+            finBandeau = Runnable { vue?.bandeau = null }.also { main.postDelayed(it, duree) }
+        }
+    }
+
+    /** L'aide des touches du module : « Appui : Vue · Maintien : Détail ». */
+    private fun aide(loc: Context, def: com.mg4.control.model.ClusterModuleDef): String? {
+        fun nom(p: com.mg4.control.model.ClusterPress): String? = when (p.kind) {
+            com.mg4.control.model.ClusterPressKind.NONE -> null
+            com.mg4.control.model.ClusterPressKind.VIEW -> loc.getString(com.mg4.control.R.string.cluster_hint_view)
+            com.mg4.control.model.ClusterPressKind.DETAIL -> loc.getString(com.mg4.control.R.string.cluster_hint_detail)
+            com.mg4.control.model.ClusterPressKind.RESET -> loc.getString(com.mg4.control.R.string.cluster_hint_reset)
+            com.mg4.control.model.ClusterPressKind.SHORTCUT -> com.mg4.control.ui.ShortcutCatalog.items(loc)
+                .firstOrNull { it.action.name == p.action }?.label
+        }
+        val court = nom(com.mg4.control.model.ClusterPress.of(def, false))?.let { loc.getString(com.mg4.control.R.string.cluster_hint_press, it) }
+        val long = nom(com.mg4.control.model.ClusterPress.of(def, true))?.let { loc.getString(com.mg4.control.R.string.cluster_hint_hold, it) }
+        return listOfNotNull(court, long).joinToString(" · ").ifEmpty { null }
     }
 
     /** L'onglet choisi à cet instant ; illisible, celui du dernier relevé. Fil du lecteur. */
@@ -437,6 +579,7 @@ internal object ClusterModuleOverlay {
             })
             vue = v
             fenetres = wm
+            aideJusqua = SystemClock.elapsedRealtime() + AIDE_MS
             ecranId = ecran.displayId
             poseeMs = SystemClock.elapsedRealtime()
             AppLogger.i(TAG, "$origine : fenêtre posée (navigation=" +
@@ -709,6 +852,8 @@ internal object ClusterModuleOverlay {
                     pneus = if (it == ClusterModule.TYRES) pneus(ctx) else null,
                     graphe = if (it == ClusterModule.GRAPH) com.mg4.control.ui.widget.ClusterGraphs.build(ctx, def,
                         com.mg4.control.util.ClusterHistoryStore.bins(ctx), ctx.resources.configuration.locales[0]) else null,
+                    aide = if (def != null && SystemClock.elapsedRealtime() < aideJusqua && ClusterModuleSettings.pressHint(ctx))
+                        aide(LocaleHelper.applyLocale(ctx), def) else null,
                 )
             }
             main.post {

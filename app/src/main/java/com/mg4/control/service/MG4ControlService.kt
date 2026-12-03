@@ -171,6 +171,7 @@ class MG4ControlService : Service() {
 
     private var hardkeyReceiver: BroadcastReceiver? = null
     private val joystickCombine = com.mg4.control.model.ClusterJoystick()
+    private val clicCombine = com.mg4.control.model.ClusterCenterPress()
 
     // ── [BT-PROFILES] Receiver ACL Bluetooth ─────────────────────────────────
     private var btAclReceiver: BroadcastReceiver? = null
@@ -597,6 +598,13 @@ class MG4ControlService : Service() {
         // clim, indépendant des raccourcis classiques ; la touche n'est qu'observée.
         joystickCombine.step(keycode, isDown, isLong, android.os.SystemClock.elapsedRealtime())?.let { pas ->
             ClusterModuleOverlay.joystick(this, pas)
+            return
+        }
+        // Clic central sur un module (issue #295) : sans effet de la voiture quand le joystick commande
+        // l'écran conducteur ; c'est l'écran conducteur qui vérifie qu'il le commande.
+        if (com.mg4.control.model.ClusterCenterPress.handles(keycode)) {
+            clicCombine.press(keycode, isDown, isLong, android.os.SystemClock.elapsedRealtime())
+                ?.let { long -> ClusterModuleOverlay.centre(this, long) }
             return
         }
         if (keycode == SaicHvacPanel.KEYCODE) {

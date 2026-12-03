@@ -18,6 +18,7 @@ import android.widget.Switch
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.mg4.control.R
+import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.AverageUnit
 import com.mg4.control.model.BubbleIcon
@@ -297,6 +298,90 @@ class ClusterLayoutEditor(
                 }
             })
         }
+        panneauClic()
+    }
+
+    // ── Clic central du joystick (issue #295) ────────────────────────────────
+
+    private fun panneauClic() {
+        etiquette(R.string.cluster_press_section)
+        note(R.string.cluster_press_note)
+        for (long in listOf(false, true)) {
+            val p = com.mg4.control.model.ClusterPress.of(def, long)
+            etiquette(if (long) R.string.cluster_press_long else R.string.cluster_press_short)
+            bouton("${nomClic(p)}  ▾") { choisirClic(long) }
+            explicationClic(p)?.let { note(it) }
+        }
+    }
+
+    private fun nomClic(p: com.mg4.control.model.ClusterPress): String = when (p.kind) {
+        com.mg4.control.model.ClusterPressKind.NONE -> ctx.getString(R.string.cluster_press_none)
+        com.mg4.control.model.ClusterPressKind.VIEW -> ctx.getString(R.string.cluster_press_view)
+        com.mg4.control.model.ClusterPressKind.DETAIL -> ctx.getString(R.string.cluster_press_detail)
+        com.mg4.control.model.ClusterPressKind.RESET -> ctx.getString(R.string.cluster_press_reset)
+        com.mg4.control.model.ClusterPressKind.SHORTCUT ->
+            ShortcutCatalog.items(ctx).firstOrNull { it.action.name == p.action }?.label ?: p.action.orEmpty()
+    }
+
+    private fun explicationClic(p: com.mg4.control.model.ClusterPress): String? = when (p.kind) {
+        com.mg4.control.model.ClusterPressKind.VIEW -> ctx.getString(when (module) {
+            ClusterModule.GRAPH -> R.string.cluster_press_view_graph
+            ClusterModule.CONSUMPTION -> R.string.cluster_press_view_consumption
+            ClusterModule.TYRES -> R.string.cluster_press_view_tyres
+            ClusterModule.POWER -> R.string.cluster_press_view_power
+        })
+        com.mg4.control.model.ClusterPressKind.DETAIL -> ctx.getString(when (module) {
+            ClusterModule.TYRES -> R.string.cluster_press_detail_tyres
+            ClusterModule.POWER -> R.string.cluster_press_detail_power
+            else -> R.string.cluster_press_detail_stats
+        })
+        com.mg4.control.model.ClusterPressKind.RESET -> ctx.getString(R.string.cluster_press_reset_note)
+        else -> null
+    }
+
+    private fun choisirClic(long: Boolean) {
+        val actuel = com.mg4.control.model.ClusterPress.of(def, long).kind
+        val genres = com.mg4.control.model.ClusterPressKind.entries
+        val noms = mapOf(
+            com.mg4.control.model.ClusterPressKind.NONE to R.string.cluster_press_none,
+            com.mg4.control.model.ClusterPressKind.VIEW to R.string.cluster_press_view,
+            com.mg4.control.model.ClusterPressKind.DETAIL to R.string.cluster_press_detail,
+            com.mg4.control.model.ClusterPressKind.RESET to R.string.cluster_press_reset,
+            com.mg4.control.model.ClusterPressKind.SHORTCUT to R.string.cluster_press_shortcut,
+        )
+        AppDialog.choisir(ctx, ctx.getString(if (long) R.string.cluster_press_long else R.string.cluster_press_short),
+            genres.map { AppDialog.Choix(ctx.getString(noms.getValue(it))) },
+            annuler = ctx.getString(android.R.string.cancel), choisi = genres.indexOf(actuel)) { rang ->
+            val g = genres[rang]
+            if (g == com.mg4.control.model.ClusterPressKind.SHORTCUT) choisirRaccourci(long)
+            else regler(long, com.mg4.control.model.ClusterPress(g))
+        }
+    }
+
+    /** Un raccourci MG4Control : la fenêtre des bulles, sans profil à appliquer ni appli à lancer. */
+    private fun choisirRaccourci(long: Boolean) {
+        val exclues = setOf(ShortcutAction.NONE, ShortcutAction.APPLY_PROFILE, ShortcutAction.OPEN_CUSTOM_APP)
+        val actions = ShortcutCatalog.items(ctx).filter { it.action !in exclues }
+        val actuel = com.mg4.control.model.ClusterPress.of(def, long)
+        AppDialog.choisir(ctx, ctx.getString(R.string.floating_choose_action),
+            actions.map { AppDialog.Choix(it.label, icone = ctx.getDrawable(ShortcutIcons.of(it.action)), teinte = true) },
+            annuler = ctx.getString(android.R.string.cancel),
+            choisi = actions.indexOfFirst { it.action.name == actuel.action }, compact = true) { rang ->
+            val a = actions[rang].action
+            fun choisi(perso: String?) = regler(long,
+                com.mg4.control.model.ClusterPress(com.mg4.control.model.ClusterPressKind.SHORTCUT, a.name, perso))
+            when (a) {
+                ShortcutAction.CUSTOM -> CustomShortcutDialog.choisir(ctx, actuel.customId) { c -> choisi(c.id) }
+                ShortcutAction.RUN_RULE -> RuleChooser.choisir(ctx, actuel.customId) { r -> choisi(r.id) }
+                else -> choisi(null)
+            }
+        }
+    }
+
+    private fun regler(long: Boolean, p: com.mg4.control.model.ClusterPress) {
+        val v = com.mg4.control.model.ClusterPress.store(p, long)
+        def = if (long) def.copy(pressLong = v) else def.copy(pressShort = v)
+        maj()
     }
 
     /** Module « Graphique » (issue #217) : sa place, l'information, la distance, la forme, la moyenne, les couleurs. */

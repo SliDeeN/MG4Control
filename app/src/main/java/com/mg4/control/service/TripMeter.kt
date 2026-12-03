@@ -52,6 +52,12 @@ object TripMeter {
     private var baseDemarrage = TripTotals()
     private var baseCharge = TripTotals()
 
+    /**
+     * Remises à zéro faites au joystick (issue #295) : ce que comptait la période à cet instant, retranché
+     * ensuite. Chacune tombe quand sa période repart d'elle-même (READY, démarrage, charge).
+     */
+    private val remises = HashMap<TripPeriod, TripTotals>()
+
     /** Au démarrage du service. */
     fun start(context: Context) {
         val ctx = context.applicationContext
@@ -94,6 +100,7 @@ object TripMeter {
         val avant = if (p.contains("soc_off")) p.getFloat("soc_off", 0f) else null
         if (TripPeriod.chargedMeanwhile(avant, soc)) remettreCharge(ctx, "batterie passée de $avant à $soc % depuis la sortie de READY")
         synchronized(verrou) {
+            remises.remove(TripPeriod.READY)
             energie.reset()
             vitesses.reset()
             debutReadyMs = SystemClock.elapsedRealtime()
@@ -135,19 +142,41 @@ object TripMeter {
     }
 
     private fun remettreCharge(ctx: Context, pourquoi: String) {
-        synchronized(verrou) { baseCharge = TripTotals() }
-        prefs(ctx).edit().apply { ecrire(this, "charge", baseCharge) }.apply()
+        synchronized(verrou) { baseCharge = TripTotals(); remises.remove(TripPeriod.CHARGE) }
+        prefs(ctx).edit().apply { ecrire(this, "charge", baseCharge); effacer(this, "reset_charge") }.apply()
         AppLogger.i(TAG, "période « depuis la dernière charge » remise à zéro : $pourquoi")
     }
 
-    /** Totaux de la période [p], trajet en cours compris. */
+    /** Totaux de la période [p], trajet en cours compris, remise à zéro déduite. */
     fun totals(p: TripPeriod): TripTotals = synchronized(verrou) {
+        val brut = brutLocked(p)
+        remises[p]?.let { brut - it } ?: brut
+    }
+
+    private fun brutLocked(p: TripPeriod): TripTotals {
         val courant = if (compte && p != TripPeriod.READY) TripTotals() else courantLocked()
-        when (p) {
+        return when (p) {
             TripPeriod.READY -> courant
             TripPeriod.BOOT -> baseDemarrage + courant
             TripPeriod.CHARGE -> baseCharge + courant
         }
+    }
+
+    /**
+     * Remet à zéro les [periodes] (clic central du joystick, issue #295) : ce qu'elles comptent maintenant
+     * sera retranché jusqu'à ce qu'elles repartent d'elles-mêmes. Démarrage et charge sont gardées.
+     */
+    fun reset(periodes: Set<TripPeriod>) {
+        val ctx = app
+        val gardees = synchronized(verrou) {
+            periodes.forEach { remises[it] = brutLocked(it) }
+            HashMap(remises)
+        }
+        ctx?.let { c -> prefs(c).edit().apply {
+            gardees[TripPeriod.BOOT]?.let { ecrire(this, "reset_boot", it) }
+            gardees[TripPeriod.CHARGE]?.let { ecrire(this, "reset_charge", it) }
+        }.apply() }
+        AppLogger.i(TAG, "remise à zéro au joystick : ${periodes.joinToString { it.key }}")
     }
 
     /** Les infos du combiné pour la période [p]. */
@@ -167,8 +196,10 @@ object TripMeter {
         synchronized(verrou) {
             baseDemarrage = if (memeDemarrage) lire(p, "boot") else TripTotals()
             baseCharge = lire(p, "charge")
+            if (memeDemarrage && p.contains("reset_boot_ms")) remises[TripPeriod.BOOT] = lire(p, "reset_boot")
+            if (p.contains("reset_charge_ms")) remises[TripPeriod.CHARGE] = lire(p, "reset_charge")
         }
-        if (!memeDemarrage) p.edit().putInt("boot_count", demarrages).apply { ecrire(this, "boot", TripTotals()) }.apply()
+        if (!memeDemarrage) p.edit().putInt("boot_count", demarrages).apply { ecrire(this, "boot", TripTotals()); effacer(this, "reset_boot") }.apply()
         AppLogger.i(TAG, "compteurs par période : démarrage n° $demarrages (${if (memeDemarrage) "repris" else "nouveau"}), " +
             "depuis la charge ${fmt(baseCharge)}")
     }
@@ -182,6 +213,10 @@ object TripMeter {
     private fun ecrire(e: android.content.SharedPreferences.Editor, k: String, t: TripTotals) {
         e.putFloat("${k}_kwh", t.consumedKwh.toFloat()).putFloat("${k}_regen", t.regenKwh.toFloat())
             .putFloat("${k}_km", t.km.toFloat()).putLong("${k}_ms", t.readyMs)
+    }
+
+    private fun effacer(e: android.content.SharedPreferences.Editor, k: String) {
+        listOf("kwh", "regen", "km", "ms").forEach { e.remove("${k}_$it") }
     }
 
     private fun fmt(t: TripTotals) = String.format(java.util.Locale.US, "%.1f km, %.2f kWh − %.2f kWh, %d min",

@@ -819,6 +819,14 @@ class SettingsFragment : Fragment() {
                 updateClusterCard()
             }
         })
+        view.findViewById<Switch>(R.id.switch_cluster_press_hint).apply {
+            isChecked = ClusterModuleSettings.pressHint(requireContext())
+            setOnCheckedChangeListener { _, coche ->
+                ClusterModuleSettings.setPressHint(requireContext(), coche)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Aide du clic central → ${if (coche) "affichée" else "masquée"} (commune)")
+                ClusterModuleOverlay.relire()
+            }
+        }
         sliderAnimation.addOnChangeListener { _, v, fromUser ->
             if (fromUser) tvClusterAnimation.text = texteActualisation(ClusterModuleSettings.animationFromSlider(v))
         }
