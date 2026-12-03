@@ -152,11 +152,9 @@ object MG4Hardware {
     private const val VCONTROL_CLASS = "com.saicmotor.sdk.vehiclesettings.manager.VehicleControlManager"
     private const val LAUNCHER68_PKG = "com.saicmotor.hmi.launcher"
 
-    // Luminosité écran — ancien SDK (SWI133/68/165) : GeneralManager.setBrightness(Int)/getBrightness().
-    // Plage native 0..255 (constantes DARKEST_VALUE=0x0 / BRIGHTEST_VALUE=0xff confirmées dans le smali).
-    // A9 (SWI132/131/69) = phase 2 (setScreenBrightness(III), params non décodables sans SystemUI).
+    // GeneralManager (ancien SDK) : la luminosité n'y passe plus depuis l'issue #300 (2026-12-03), elle
+    // s'écrit directement dans Settings.System comme le fait ce service (voir ScreenBrightness).
     private const val GENERAL_MANAGER_CLASS = "com.saicmotor.sdk.systemsettings.GeneralManager"
-    private const val BRIGHTNESS_NATIVE_MAX = 255
 
     // Volume média — ancien SDK (SWI133/68/165) : SmartSoundManager.getVolume/setVolume/getMaxVolume(type).
     // Même SDK systemsettings/BaseManager que GeneralManager (singleton sInstance + init(Context, listener)).
@@ -1085,80 +1083,31 @@ object MG4Hardware {
      * seconde (réglage à la main ?) et l'écrit par petits pas (fondu) : journalisé, chaque trajet
      * chasserait du rapport tout le reste.
      */
-    fun getScreenBrightnessPercent(journal: Boolean = true): Int =
-        if (isA9Brightness()) getBrightnessA9() else getBrightnessOldSdk(journal)
+    fun getScreenBrightnessPercent(journal: Boolean = true): Int {
+        val resolver = sAppContext?.contentResolver ?: return -1
+        return try {
+            ScreenBrightness.read(resolver).also { if (journal) AppLogger.d(TAG, "  luminosité lue : $it %") }
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "  luminosité illisible : ${e.message}"); -1
+        }
+    }
 
     /**
-     * Règle la luminosité écran en % (0–100), jamais sous [brightnessMinPercent].
+     * Règle la luminosité écran en % (0–100), jamais sous [brightnessMinPercent]. Les 6 firmwares passent
+     * par `Settings.System.screen_brightness` ([ScreenBrightness], issue #300) : c'est tout ce que fait le
+     * service SAIC de l'ancien SDK, et ce que fait l'application Réglages A9.
      */
     fun setScreenBrightnessPercent(pct: Int, journal: Boolean = true): Boolean {
         val clamped = pct.coerceIn(brightnessMinPercent(), 100)
-        return if (isA9Brightness()) setBrightnessA9(clamped, journal) else setBrightnessOldSdk(clamped, journal)
-    }
-
-    // ── Ancien SDK (SWI133/68/165) — GeneralManager.setBrightness(Int), plage native 0..255 ──
-
-    private fun getBrightnessOldSdk(journal: Boolean = true): Int {
-        val g = sGeneral ?: return -1
-        return try {
-            val native = (g.javaClass.getMethod("getBrightness").invoke(g) as? Int) ?: return -1
-            if (native < 0) return -1
-            val pct = (native * 100 / BRIGHTNESS_NATIVE_MAX).coerceIn(0, 100)
-            if (journal) AppLogger.d(TAG, "  getBrightness native=$native → $pct%")
-            pct
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "  getBrightness exc: ${e.message}")
-            -1
-        }
-    }
-
-    private fun setBrightnessOldSdk(clampedPct: Int, journal: Boolean = true): Boolean {
-        val g = sGeneral ?: return false
-        val native = (clampedPct * BRIGHTNESS_NATIVE_MAX / 100).coerceIn(0, BRIGHTNESS_NATIVE_MAX)
-        if (logEnabled && journal) AppLogger.i(TAG, "setBrightness → $clampedPct% (native=$native/255)")
-        return try {
-            g.javaClass.getMethod("setBrightness", Int::class.javaPrimitiveType).invoke(g, native)
-            true
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "  setBrightness exc: ${e.message}")
-            false
-        }
-    }
-
-    // ── A9 (SWI132/131/69) — luminosité via Settings.System.SCREEN_BRIGHTNESS ──
-    // L'app Settings A9 (GeneralModel.setBrightness) pilote réellement la dalle par
-    // Settings.System.putInt("screen_brightness", 0..255) + passage en mode manuel.
-    // CarGeneralClient.setScreenBrightness(mode,day,night) ne stocke que le jour/nuit
-    // et n'a AUCUN effet sur la dalle (confirmé par les logs SWI132 : valeur lue=0,
-    // aucun changement visuel). L'app étant uid.system, elle peut écrire Settings.System.
-    private const val A9_BRIGHTNESS_NATIVE_MAX = 255
-
-    private fun getBrightnessA9(): Int {
-        val resolver = sAppContext?.contentResolver ?: return -1
-        val native = try {
-            android.provider.Settings.System.getInt(resolver, android.provider.Settings.System.SCREEN_BRIGHTNESS)
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "  A9 getBrightness Settings.System exc: ${e.message}"); return -1
-        }
-        if (native < 0) return -1
-        return (native * 100 / A9_BRIGHTNESS_NATIVE_MAX).coerceIn(0, 100)
-    }
-
-    private fun setBrightnessA9(clampedPct: Int, journal: Boolean = true): Boolean {
         val resolver = sAppContext?.contentResolver ?: return false
-        val native = (clampedPct.coerceIn(0, 100) * A9_BRIGHTNESS_NATIVE_MAX / 100).coerceIn(1, A9_BRIGHTNESS_NATIVE_MAX)
+        // A9 : jamais 0 (dalle éteinte) ; ancien SDK : 0 permis, comme le curseur SAIC.
+        val plancher = if (isA9Brightness()) 1 else 0
         return try {
-            // Mode manuel, sinon l'auto-luminosité écrase aussitôt la valeur
-            android.provider.Settings.System.putInt(resolver,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-            android.provider.Settings.System.putInt(resolver,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS, native)
-            if (logEnabled && journal) AppLogger.i(TAG, "A9 brightness → Settings.System.SCREEN_BRIGHTNESS=$native ($clampedPct%)")
-            true
+            ScreenBrightness.write(resolver, clamped, plancher).also {
+                if (logEnabled && journal) AppLogger.i(TAG, "luminosité → $clamped % (natif ${ScreenBrightness.toNative(clamped, plancher)}/255) → $it")
+            }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "  A9 setBrightness Settings.System exc: ${e.message}")
-            false
+            AppLogger.w(TAG, "  luminosité non écrite : ${e.message}"); false
         }
     }
 
