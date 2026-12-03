@@ -2584,7 +2584,7 @@ object MG4Hardware {
     // Décodé du smali de com.saicmotor.hmi.vehiclesettings, classe VehiclePropertyID :
     //   ID_AAD_UDW_MAIN_SWITCH             0x3010005   1=OFF, 2=ON, 0=OFF
     //   ID_AAD_UDW_ALARM_TONE_SENSITIVITY  0x3010007   1=Faible, 2=Moyen, 3=Élevé
-    //   ID_ZONED_VEHICLE_ESP               0x4020003   lecture 0=OFF, 1=ON, 2=OFF
+    //   ID_ZONED_VEHICLE_ESP               0x4020003   lecture 0=OFF, 1=ON, 2=indisponible (#289)
     //
     // UDW = « Unfit Driver Warning » : la sensibilité appartient bien à la somnolence et non au
     // FCW — le handler d'origine s'appelle unsteadyDrivingWarningSenOnClick.
@@ -2715,13 +2715,44 @@ object MG4Hardware {
         else                      -> setIntPropertyVpmRecovery(PROP_ESC, value)
     }
 
-    /** ESC : true=ON, false=OFF, null=illisible. Lecture 0=OFF, 1=ON, 2=OFF. */
+    /** ESC : true=ON, false=OFF, null=illisible ou indisponible — voir [escFromRaw]. */
     fun isEscOn(): Boolean? {
         if (!hasDrowsinessAndEsc()) return null
-        return when (readEscRaw()) {
-            1    -> true
-            0, 2 -> false
-            else -> null
+        return escFromRaw(readEscRaw())
+    }
+
+    /**
+     * Valeur brute de l'ESC → état. Les 6 firmwares lisent la même propriété voiture
+     * (VEHICLE_ESP 0x11403805, sans transformation) ; les écrans d'origine SWI133/68/165 font
+     * 0 = décoché, 1 = coché, et **2 = interrupteur grisé, case inchangée** : l'ESC est
+     * indisponible, PAS coupé (code SAIC relu le 2026-12-03, issue #289). Lire 2 comme OFF faisait
+     * basculer — donc couper — un ESC actif.
+     */
+    internal fun escFromRaw(raw: Int): Boolean? = when (raw) {
+        1    -> true
+        0    -> false
+        else -> null
+    }
+
+    /**
+     * Attend que l'ESC soit disponible (lecture 0 ou 1), [maxMs] au plus, une lecture toutes les
+     * [pasMs] : la valeur lue, ou `null` si l'ESC est resté indisponible ou si le contexte a changé.
+     */
+    internal suspend fun attendreEscDisponible(
+        lire: () -> Int,
+        contexteValide: () -> Boolean,
+        maxMs: Long = ESC_DISPO_MAX_MS,
+        pasMs: Long = ESC_DISPO_PAS_MS,
+        pause: suspend (Long) -> Unit = { delay(it) },
+    ): Int? {
+        var ecoule = 0L
+        while (true) {
+            if (!contexteValide()) return null
+            val v = lire()
+            if (v == 0 || v == 1) return v
+            if (ecoule >= maxMs) return null
+            pause(pasMs)
+            ecoule += pasMs
         }
     }
 
@@ -2733,6 +2764,9 @@ object MG4Hardware {
     // Première relecture à 600 ms, puis sept autres jusqu'à 4,1 s.
     private const val ESC_SWI133_RELECTURES = 8
     private val escMutex = Mutex()
+    // Issue #289 : ESC indisponible (lecture 2) au moment du profil — on attend qu'il revienne.
+    private const val ESC_DISPO_MAX_MS = 60_000L
+    private const val ESC_DISPO_PAS_MS = 1_000L
 
     /**
      * ESC d'un profil, sur tous les firmwares depuis le 2026-11-25 (issue #277, SWI68 : ESC coupé au
@@ -2763,10 +2797,24 @@ object MG4Hardware {
             AppLogger.i(SAFE_TAG, "ESC profil : ${attente} ms restantes avant la première lecture")
             delay(attente)
         }
-        return setEscConfirmed(on, profil = true, contexteValide = {
+        val contexte = {
             lastVcmIgnition === reveil && !GarageMode.isOn(appContext()) &&
                 getCurrentIgnitionState() == CarIgnitionItem.RUN
-        }, avantBascule = {
+        }
+        // Issue #289 : lecture 2 = ESC indisponible (pas coupé). On attend qu'il redevienne lisible
+        // avant de décider ; sinon on n'écrit rien.
+        val premiere = readEscRaw()
+        if (premiere != 0 && premiere != 1) {
+            AppLogger.i(SAFE_TAG, "ESC profil : indisponible (valeur brute $premiere), attente ${ESC_DISPO_MAX_MS / 1000} s au plus")
+            val debutAttente = SystemClock.elapsedRealtime()
+            val dispo = attendreEscDisponible({ readEscRaw() }, contexte)
+            if (dispo == null) {
+                AppLogger.w(SAFE_TAG, "ESC profil : toujours indisponible (valeur brute ${readEscRaw()}) ou contexte changé — aucune bascule")
+                return false
+            }
+            AppLogger.i(SAFE_TAG, "ESC profil : disponible après ${SystemClock.elapsedRealtime() - debutAttente} ms (valeur brute $dispo)")
+        }
+        return setEscConfirmed(on, profil = true, contexteValide = contexte, avantBascule = {
             // Le conducteur peut déjà avoir quitté sa place de stationnement durant l'attente.
             // Vitesse illisible : le levier en P suffit.
             val vitesse = getVehicleSpeedKmh()
@@ -2795,33 +2843,34 @@ object MG4Hardware {
     ): Boolean = escMutex.withLock {
         val swi133 = profil || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133
         val intervalle = if (swi133) ESC_SWI133_INTERVALLE_MS else ESC_INTERVALLE_MS
-        val lectures = ArrayList<Boolean?>(ESC_LECTURES)
+        // Valeurs brutes gardées pour le journal (#289) : 0 = OFF, 1 = ON, 2 = indisponible.
+        val brutes = ArrayList<Int>(ESC_LECTURES)
         repeat(ESC_LECTURES) { i ->
             if (i > 0) delay(intervalle)
             if (!contexteValide()) {
                 AppLogger.w(SAFE_TAG, "ESC : contexte véhicule changé pendant les lectures")
                 return@withLock false
             }
-            lectures.add(isEscOn())
+            brutes.add(readEscRaw())
         }
-        val stable = escConfirme(lectures)
+        val stable = escConfirme(brutes.map(::escFromRaw))
         if (stable == null) {
-            AppLogger.w(SAFE_TAG, "ESC : lectures illisibles ou divergentes ($lectures)")
+            AppLogger.w(SAFE_TAG, "ESC : lectures illisibles, indisponibles ou divergentes (brutes=$brutes) — aucune bascule")
             return@withLock false
         }
         if (stable == on) {
-            AppLogger.i(SAFE_TAG, "ESC déjà ${if (on) "ON" else "OFF"} (confirmé $ESC_LECTURES fois)")
+            AppLogger.i(SAFE_TAG, "ESC déjà ${if (on) "ON" else "OFF"} (confirmé $ESC_LECTURES fois, brutes=$brutes)")
             return@withLock true
         }
         if (!avantBascule() || !contexteValide()) return@withLock false
         currentCoroutineContext().ensureActive()
-        AppLogger.i(SAFE_TAG, "ESC → ${if (on) "ON" else "OFF"} : état confirmé=$stable, bascule demandée")
+        AppLogger.i(SAFE_TAG, "ESC → ${if (on) "ON" else "OFF"} : état confirmé=$stable (brutes=$brutes), bascule demandée")
         if (!writeEscRaw(1)) return@withLock false
 
         // Une commande déjà envoyée continue côté voiture. Garder le verrou ESC jusqu'à la
         // relecture évite qu'une nouvelle demande interprète son état transitoire.
         withContext(NonCancellable) {
-            val confirmations = ArrayList<Boolean?>()
+            val relues = ArrayList<Int>()
             val nombre = if (swi133) ESC_SWI133_RELECTURES else 1
             repeat(nombre) { i ->
                 delay(if (i == 0) ESC_STABILISATION_MS else intervalle)
@@ -2829,13 +2878,13 @@ object MG4Hardware {
                     AppLogger.w(SAFE_TAG, "ESC : contexte véhicule changé avant la confirmation")
                     return@withContext false
                 }
-                confirmations.add(isEscOn())
+                relues.add(readEscRaw())
             }
-            val obtenu = escConfirme(confirmations.takeLast(2))
+            val obtenu = escConfirme(relues.takeLast(2).map(::escFromRaw))
             if (obtenu != on) {
-                AppLogger.w(SAFE_TAG, "ESC : cible=$on, relectures=$confirmations — aucune nouvelle bascule")
+                AppLogger.w(SAFE_TAG, "ESC : cible=$on, relectures brutes=$relues — aucune nouvelle bascule")
             } else {
-                AppLogger.i(SAFE_TAG, "ESC conforme après écriture : $on (relectures=$confirmations)")
+                AppLogger.i(SAFE_TAG, "ESC conforme après écriture : $on (relectures brutes=$relues)")
             }
             obtenu == on
         }
@@ -2897,7 +2946,7 @@ object MG4Hardware {
         val esc = readEscRaw()
         AppLogger.i(SAFE_TAG, "UDW_MAIN_SWITCH(0x3010005) = $dms (2=ON, 1 et 0=OFF) → ${isDrowsinessOn()}")
         AppLogger.i(SAFE_TAG, "UDW_SENSITIVITY(0x3010007) = $sen (1=Faible, 2=Moyen, 3=Élevé)")
-        AppLogger.i(SAFE_TAG, "ESP(0x4020003)             = $esc (0=OFF, 1=ON, 2=OFF) → ${isEscOn()}")
+        AppLogger.i(SAFE_TAG, "ESP(0x4020003)             = $esc (0=OFF, 1=ON, 2=indisponible) → ${isEscOn()}")
 
         AppLogger.i(SAFE_TAG, "── fin DIAG ──")
     }
