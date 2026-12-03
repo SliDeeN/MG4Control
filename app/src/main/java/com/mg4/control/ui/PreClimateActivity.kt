@@ -1,5 +1,7 @@
 package com.mg4.control.ui
 
+import androidx.core.animation.doOnEnd
+import androidx.core.graphics.ColorUtils
 import android.graphics.Color
 import android.graphics.Typeface
 import android.app.AlertDialog
@@ -36,6 +38,9 @@ import com.mg4.control.model.PreClimatePlan
 import com.mg4.control.model.PreClimateScreenMode
 import com.mg4.control.model.PreClimateTrend
 import com.mg4.control.service.DashcamRemote
+import com.mg4.control.model.DashcamEventType
+import com.mg4.control.model.DashcamEvents
+import com.mg4.control.ui.widget.KeeperEventIconView
 import com.mg4.control.service.OverlayKit
 import com.mg4.control.service.PreClimate
 import com.mg4.control.service.PreClimateScreen
@@ -76,6 +81,8 @@ class PreClimateActivity : Activity() {
     private var boutonsJusqua = 0L
     private var gesteAvale = false
     private var sceneAffichee = false
+    /** Le choc dont le cadre rouge a déjà clignoté : une fois par choc, pas à chaque relevé. */
+    private var cadreClignote: String? = null
     /** Voile posé : (atténuer, mode) — repeint seulement quand l'un change. */
     private var attenue: Pair<Boolean, PreClimateScreenMode>? = null
     private val ecoute: (PreClimate.Etat) -> Unit = { e -> peindre(e) }
@@ -138,8 +145,11 @@ class PreClimateActivity : Activity() {
         PreClimate.ecouteur = ecoute
         // État de l'appli caméra : la pastille « REC » suit sans attendre le relevé suivant.
         DashcamRemote.ecouteur = {
-            val r = PreClimate.etat?.req
-            if (r?.surveillance == true || r?.camping != null) peindreRec()
+            val e = PreClimate.etat
+            if (e != null && (e.req.surveillance || e.req.camping != null)) {
+                peindreRec()
+                peindreEvenement(e, SystemClock.elapsedRealtime())
+            }
         }
         val e = PreClimate.etat
         if (e == null) finish() else peindre(e)
@@ -214,6 +224,10 @@ class PreClimateActivity : Activity() {
         val hide: TextView = racine.findViewById(R.id.keeper_hide)
         val stop: TextView = racine.findViewById(R.id.keeper_stop)
         val rec: TextView = racine.findViewById(R.id.keeper_rec)
+        val evenement: View = racine.findViewById(R.id.keeper_event)
+        val evenementIcone: KeeperEventIconView = racine.findViewById(R.id.keeper_event_icon)
+        val evenementTexte: TextView = racine.findViewById(R.id.keeper_event_text)
+        val evenementCompte: TextView = racine.findViewById(R.id.keeper_event_count)
 
         val alerte = themed.getColor(R.color.dash_warn)
         val alerteDoux = themed.getColor(R.color.dash_warn_dim)
@@ -541,7 +555,66 @@ class PreClimateActivity : Activity() {
                 RelativeSizeSpan(0.8f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (surveillance || camp != null) peindreRec() else v.rec.visibility = View.GONE
+        peindreEvenement(e, maintenant)
     }
+
+    /**
+     * Événement de l'application caméra (2026-12-03, variante B) : pastille sous le message — mini voiture
+     * dont le côté s'allume, puis « Personne · côté gauche · ~2 m · 22:14 » — et compteur sous l'état.
+     * Seulement pendant une surveillance ou un camping qu'elle filme pour nous. Un choc fait clignoter le
+     * cadre rouge de la surveillance 3 s.
+     */
+    private fun peindreEvenement(e: PreClimate.Etat, maintenant: Long) {
+        val tableau = if (e.phase == PreClimate.Phase.ACTIVE && (e.req.surveillance || e.req.camping != null))
+            DashcamRemote.evenements() else null
+        val dernier = tableau?.last
+        if (tableau == null || dernier == null) {
+            v.evenement.visibility = View.GONE
+            v.evenementCompte.visibility = View.GONE
+            v.evenementIcone.pulse = false
+            return
+        }
+        val ev = dernier.event
+        val couleur = when (DashcamEvents.colorKey(ev.type)) {
+            "person" -> v.themed.getColor(R.color.keeper_event_person)
+            "motion" -> v.themed.getColor(R.color.keeper_event_motion)
+            else -> v.danger
+        }
+        v.evenementIcone.couleur = couleur
+        v.evenementIcone.cote = ev.side
+        v.evenementIcone.pulse = tableau.highlighted(maintenant) && v.voile.visibility != View.VISIBLE
+        v.evenementTexte.text = DashcamEvents.label(ev, ::motEvenement, { v.s(R.string.keeper_event_distance, it) },
+            heure(dernier.minuteOfDay))
+        OverlayKit.fond(v.evenement, ColorUtils.setAlphaComponent(couleur, 0x40), couleur, v.dp(2f), v.dp(40f).toFloat())
+        v.evenement.visibility = View.VISIBLE
+        v.evenementCompte.text = v.loc.resources.getQuantityString(R.plurals.keeper_event_count, tableau.count, tableau.count)
+        v.evenementCompte.visibility = View.VISIBLE
+        if (e.req.surveillance && ev.type == DashcamEventType.IMPACT && tableau.flashing(maintenant) && cadreClignote != ev.id) {
+            cadreClignote = ev.id
+            v.cadreRouge.animate().cancel()
+            android.animation.ObjectAnimator.ofFloat(v.cadreRouge, View.ALPHA, 1f, 0.15f).apply {
+                duration = 250
+                repeatCount = 11
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                doOnEnd { v.cadreRouge.alpha = 1f }
+                start()
+            }
+        }
+    }
+
+    private fun motEvenement(cle: String): String = v.s(when (cle) {
+        "person" -> R.string.keeper_event_person
+        "vehicle" -> R.string.keeper_event_vehicle
+        "movement" -> R.string.keeper_event_movement
+        "impact" -> R.string.keeper_event_impact
+        "side_front" -> R.string.keeper_event_side_front
+        "side_rear" -> R.string.keeper_event_side_rear
+        "side_left" -> R.string.keeper_event_side_left
+        "side_right" -> R.string.keeper_event_side_right
+        "level_low" -> R.string.keeper_event_level_low
+        "level_high" -> R.string.keeper_event_level_high
+        else -> R.string.keeper_event_level_medium
+    })
 
     /** La phrase destinée aux passants : plus grande que le reste du texte. */
     private fun grand(texte: String) = SpannableStringBuilder().append(texte, RelativeSizeSpan(1.25f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

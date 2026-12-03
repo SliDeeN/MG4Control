@@ -1481,6 +1481,50 @@
     <string name="preclim_surv_warning">Gözetimin hâlâ etkin olduğunu düzenli olarak kontrol edin: düşük batarya veya aracın uyku moduna geçmesi onu durdurur.</string>
     <string name="preclim_plan_surv">Gözetim · klima kapalı · ekran açık · bitiş yaklaşık %1$s</string>
     <string name="preclim_cd_surv">Gözetim: klima kapalı, ekran yoldan geçenler için açık</string>
+    <string name="keeper_event_person">Kişi</string>
+    <string name="keeper_event_vehicle">Araç</string>
+    <string name="keeper_event_movement">Hareket</string>
+    <string name="keeper_event_impact">Darbe</string>
+    <string name="keeper_event_side_front">ön</string>
+    <string name="keeper_event_side_rear">arka</string>
+    <string name="keeper_event_side_left">sol taraf</string>
+    <string name="keeper_event_side_right">sağ taraf</string>
+    <string name="keeper_event_level_low">hafif</string>
+    <string name="keeper_event_level_medium">orta</string>
+    <string name="keeper_event_level_high">güçlü</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">Başlangıçtan beri %d olay</item>
+        <item quantity="other">Başlangıçtan beri %d olay</item>
+    </plurals>
+    <string name="keeper_events_title_away">Siz yokken</string>
+    <string name="keeper_events_title_night">Gece boyunca</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">kilit açılınca durdu</string>
+    <string name="keeper_events_end_stopped">Durdur ile durduruldu</string>
+    <string name="keeper_events_end_done">süre doldu</string>
+    <string name="keeper_events_end_battery">batarya eşiğin altında</string>
+    <string name="keeper_events_end_driving">araç hareket etti</string>
+    <string name="keeper_events_full_rate">Tam kare hızında video: %1$d sn</string>
+    <string name="keeper_events_note">Her olay, o ana yakın tam kare hızında kaydedilen videoda işaretlenir.</string>
+    <string name="keeper_events_open">%1$s uygulamasını aç</string>
+    <string name="keeper_events_open_camera">Kamera uygulamasını aç</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d darbe</item>
+        <item quantity="other">%d darbe</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d kişi</item>
+        <item quantity="other">%d kişi</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d araç veya hareket</item>
+        <item quantity="other">%d araç veya hareket</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d olay daha, listelenmedi</item>
+        <item quantity="other">+ %d olay daha, listelenmedi</item>
+    </plurals>
     <string name="preclim_surv_screen_title">KAMERA GÖZETİMİ</string>
     <string name="preclim_surv_screen_text">Bu araç sürekli olarak 360° kaydediliyor.</string>
     <string name="preclim_unlimited_ok">Anladım</string>

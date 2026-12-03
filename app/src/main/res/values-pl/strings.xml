@@ -1481,6 +1481,60 @@
     <string name="preclim_surv_warning">Regularnie sprawdzaj, czy nadzór jest nadal aktywny: niski poziom baterii lub uśpienie samochodu go zatrzymują.</string>
     <string name="preclim_plan_surv">Nadzór · klimatyzacja wyłączona · ekran włączony · koniec około %1$s</string>
     <string name="preclim_cd_surv">Nadzór: klimatyzacja wyłączona, ekran włączony dla przechodniów</string>
+    <string name="keeper_event_person">Osoba</string>
+    <string name="keeper_event_vehicle">Pojazd</string>
+    <string name="keeper_event_movement">Ruch</string>
+    <string name="keeper_event_impact">Uderzenie</string>
+    <string name="keeper_event_side_front">przód</string>
+    <string name="keeper_event_side_rear">tył</string>
+    <string name="keeper_event_side_left">lewa strona</string>
+    <string name="keeper_event_side_right">prawa strona</string>
+    <string name="keeper_event_level_low">słabe</string>
+    <string name="keeper_event_level_medium">średnie</string>
+    <string name="keeper_event_level_high">silne</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d zdarzenie od startu</item>
+        <item quantity="few">%d zdarzenia od startu</item>
+        <item quantity="many">%d zdarzeń od startu</item>
+        <item quantity="other">%d zdarzenia od startu</item>
+    </plurals>
+    <string name="keeper_events_title_away">Podczas Twojej nieobecności</string>
+    <string name="keeper_events_title_night">W nocy</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">zatrzymano przy odblokowaniu</string>
+    <string name="keeper_events_end_stopped">zatrzymano przyciskiem Zatrzymaj</string>
+    <string name="keeper_events_end_done">czas minął</string>
+    <string name="keeper_events_end_battery">akumulator poniżej progu</string>
+    <string name="keeper_events_end_driving">samochód ruszył</string>
+    <string name="keeper_events_full_rate">Wideo z pełną liczbą klatek: %1$d s</string>
+    <string name="keeper_events_note">Każde zdarzenie jest oznaczone w nagraniu, zapisanym z pełną liczbą klatek wokół tej chwili.</string>
+    <string name="keeper_events_open">Otwórz %1$s</string>
+    <string name="keeper_events_open_camera">Otwórz aplikację kamery</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d uderzenie</item>
+        <item quantity="few">%d uderzenia</item>
+        <item quantity="many">%d uderzeń</item>
+        <item quantity="other">%d uderzenia</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d osoba</item>
+        <item quantity="few">%d osoby</item>
+        <item quantity="many">%d osób</item>
+        <item quantity="other">%d osoby</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d pojazd lub ruch</item>
+        <item quantity="few">%d pojazdy lub ruchy</item>
+        <item quantity="many">%d pojazdów lub ruchów</item>
+        <item quantity="other">%d pojazdu lub ruchu</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d zdarzenie więcej, niewymienione</item>
+        <item quantity="few">+ %d zdarzenia więcej, niewymienione</item>
+        <item quantity="many">+ %d zdarzeń więcej, niewymienionych</item>
+        <item quantity="other">+ %d zdarzenia więcej, niewymienione</item>
+    </plurals>
     <string name="preclim_surv_screen_title">MONITORING KAMER</string>
     <string name="preclim_surv_screen_text">Ten pojazd jest nagrywany bez przerwy, w 360°.</string>
     <string name="preclim_unlimited_ok">Rozumiem</string>

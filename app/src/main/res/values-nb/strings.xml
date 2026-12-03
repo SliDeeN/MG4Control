@@ -1482,6 +1482,50 @@
     <string name="preclim_surv_warning">Sjekk regelmessig at overvåking fortsatt er aktiv: et lavt batteri eller bilen som går i dvale stopper den.</string>
     <string name="preclim_plan_surv">Overvåking · klima av · skjermen på · stopper rundt %1$s</string>
     <string name="preclim_cd_surv">Overvåking: klima av, skjerm på for forbipasserende</string>
+    <string name="keeper_event_person">Person</string>
+    <string name="keeper_event_vehicle">Kjøretøy</string>
+    <string name="keeper_event_movement">Bevegelse</string>
+    <string name="keeper_event_impact">Støt</string>
+    <string name="keeper_event_side_front">foran</string>
+    <string name="keeper_event_side_rear">bak</string>
+    <string name="keeper_event_side_left">venstre side</string>
+    <string name="keeper_event_side_right">høyre side</string>
+    <string name="keeper_event_level_low">svakt</string>
+    <string name="keeper_event_level_medium">middels</string>
+    <string name="keeper_event_level_high">kraftig</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d hendelse siden start</item>
+        <item quantity="other">%d hendelser siden start</item>
+    </plurals>
+    <string name="keeper_events_title_away">Mens du var borte</string>
+    <string name="keeper_events_title_night">I løpet av natten</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">stoppet ved opplåsing</string>
+    <string name="keeper_events_end_stopped">stoppet med Stopp</string>
+    <string name="keeper_events_end_done">tiden er ute</string>
+    <string name="keeper_events_end_battery">batteriet under grensen</string>
+    <string name="keeper_events_end_driving">bilen kjørte</string>
+    <string name="keeper_events_full_rate">Video med full bildefrekvens: %1$d s</string>
+    <string name="keeper_events_note">Hver hendelse er merket i videoen, tatt opp med full bildefrekvens rundt øyeblikket.</string>
+    <string name="keeper_events_open">Åpne %1$s</string>
+    <string name="keeper_events_open_camera">Åpne kameraappen</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d støt</item>
+        <item quantity="other">%d støt</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d personer</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d kjøretøy eller bevegelse</item>
+        <item quantity="other">%d kjøretøy eller bevegelser</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d hendelse til, ikke listet</item>
+        <item quantity="other">+ %d hendelser til, ikke listet</item>
+    </plurals>
     <string name="preclim_surv_screen_title">KAMERAOVERVÅKNING</string>
     <string name="preclim_surv_screen_text">Denne bilen filmes kontinuerlig, i 360°.</string>
     <string name="preclim_unlimited_ok">Skjønner</string>

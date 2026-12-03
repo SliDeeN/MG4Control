@@ -1481,6 +1481,55 @@
     <string name="preclim_surv_warning">Comprueba con regularidad que la vigilancia sigue activa: una batería demasiado baja o la suspensión del coche la detienen.</string>
     <string name="preclim_plan_surv">Vigilancia · clima apagado · pantalla encendida · fin hacia las %1$s</string>
     <string name="preclim_cd_surv">Vigilancia: clima apagado, pantalla encendida para los transeúntes</string>
+    <string name="keeper_event_person">Persona</string>
+    <string name="keeper_event_vehicle">Vehículo</string>
+    <string name="keeper_event_movement">Movimiento</string>
+    <string name="keeper_event_impact">Golpe</string>
+    <string name="keeper_event_side_front">delante</string>
+    <string name="keeper_event_side_rear">detrás</string>
+    <string name="keeper_event_side_left">lado izquierdo</string>
+    <string name="keeper_event_side_right">lado derecho</string>
+    <string name="keeper_event_level_low">leve</string>
+    <string name="keeper_event_level_medium">medio</string>
+    <string name="keeper_event_level_high">fuerte</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d evento desde el inicio</item>
+        <item quantity="many">%d eventos desde el inicio</item>
+        <item quantity="other">%d eventos desde el inicio</item>
+    </plurals>
+    <string name="keeper_events_title_away">Durante su ausencia</string>
+    <string name="keeper_events_title_night">Durante la noche</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">detenida al desbloquear</string>
+    <string name="keeper_events_end_stopped">detenida con Parar</string>
+    <string name="keeper_events_end_done">tiempo agotado</string>
+    <string name="keeper_events_end_battery">batería bajo el umbral</string>
+    <string name="keeper_events_end_driving">el coche se puso en marcha</string>
+    <string name="keeper_events_full_rate">Vídeo a velocidad completa: %1$d s</string>
+    <string name="keeper_events_note">Cada evento queda marcado en el vídeo, grabado a velocidad completa alrededor del momento.</string>
+    <string name="keeper_events_open">Abrir %1$s</string>
+    <string name="keeper_events_open_camera">Abrir la app de cámara</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d golpe</item>
+        <item quantity="many">%d golpes</item>
+        <item quantity="other">%d golpes</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d persona</item>
+        <item quantity="many">%d personas</item>
+        <item quantity="other">%d personas</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d vehículo o movimiento</item>
+        <item quantity="many">%d vehículos o movimientos</item>
+        <item quantity="other">%d vehículos o movimientos</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d evento más, sin detallar</item>
+        <item quantity="many">+ %d eventos más, sin detallar</item>
+        <item quantity="other">+ %d eventos más, sin detallar</item>
+    </plurals>
     <string name="preclim_surv_screen_title">VIGILANCIA POR CÁMARA</string>
     <string name="preclim_surv_screen_text">Este vehículo se graba de forma continua, en 360°.</string>
     <string name="preclim_unlimited_ok">Entendido</string>

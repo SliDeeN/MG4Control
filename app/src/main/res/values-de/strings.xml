@@ -1481,6 +1481,50 @@
     <string name="preclim_surv_warning">Prüfen Sie regelmäßig, ob die Überwachung noch aktiv ist: Ein zu niedriger Akkustand oder der Ruhemodus des Autos beendet sie.</string>
     <string name="preclim_plan_surv">Überwachung · Klima aus · Bildschirm an · Ende gegen %1$s</string>
     <string name="preclim_cd_surv">Überwachung: Klima aus, Bildschirm an für Passanten</string>
+    <string name="keeper_event_person">Person</string>
+    <string name="keeper_event_vehicle">Fahrzeug</string>
+    <string name="keeper_event_movement">Bewegung</string>
+    <string name="keeper_event_impact">Stoß</string>
+    <string name="keeper_event_side_front">vorne</string>
+    <string name="keeper_event_side_rear">hinten</string>
+    <string name="keeper_event_side_left">linke Seite</string>
+    <string name="keeper_event_side_right">rechte Seite</string>
+    <string name="keeper_event_level_low">leicht</string>
+    <string name="keeper_event_level_medium">mittel</string>
+    <string name="keeper_event_level_high">stark</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d Ereignis seit dem Start</item>
+        <item quantity="other">%d Ereignisse seit dem Start</item>
+    </plurals>
+    <string name="keeper_events_title_away">Während Ihrer Abwesenheit</string>
+    <string name="keeper_events_title_night">Während der Nacht</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">beim Entriegeln beendet</string>
+    <string name="keeper_events_end_stopped">mit Stoppen beendet</string>
+    <string name="keeper_events_end_done">Dauer abgelaufen</string>
+    <string name="keeper_events_end_battery">Akku unter der Schwelle</string>
+    <string name="keeper_events_end_driving">das Auto ist losgefahren</string>
+    <string name="keeper_events_full_rate">Video mit voller Bildrate: %1$d s</string>
+    <string name="keeper_events_note">Jedes Ereignis ist im Video markiert, das rund um den Moment mit voller Bildrate aufgenommen wird.</string>
+    <string name="keeper_events_open">%1$s öffnen</string>
+    <string name="keeper_events_open_camera">Kamera-App öffnen</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d Stoß</item>
+        <item quantity="other">%d Stöße</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d Person</item>
+        <item quantity="other">%d Personen</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d Fahrzeug oder Bewegung</item>
+        <item quantity="other">%d Fahrzeuge oder Bewegungen</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d weiteres Ereignis, nicht aufgeführt</item>
+        <item quantity="other">+ %d weitere Ereignisse, nicht aufgeführt</item>
+    </plurals>
     <string name="preclim_surv_screen_title">KAMERAÜBERWACHUNG</string>
     <string name="preclim_surv_screen_text">Dieses Fahrzeug wird ständig gefilmt, in 360°.</string>
     <string name="preclim_unlimited_ok">Verstanden</string>

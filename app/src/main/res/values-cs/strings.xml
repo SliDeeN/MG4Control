@@ -1383,6 +1383,60 @@
     <string name="preclim_surv_warning">Pravidelně kontrolujte, zda je dohled stále aktivní: nízký stav nabití baterie nebo uspání vozu jej zastaví.</string>
     <string name="preclim_plan_surv">Dohled · klimatizace vypnuta · obrazovka zapnutá · skončí kolem %1$s</string>
     <string name="preclim_cd_surv">Dohled: klimatizace vypnuta, obrazovka zapnutá pro kolemjdoucí</string>
+    <string name="keeper_event_person">Osoba</string>
+    <string name="keeper_event_vehicle">Vozidlo</string>
+    <string name="keeper_event_movement">Pohyb</string>
+    <string name="keeper_event_impact">Náraz</string>
+    <string name="keeper_event_side_front">vpředu</string>
+    <string name="keeper_event_side_rear">vzadu</string>
+    <string name="keeper_event_side_left">levá strana</string>
+    <string name="keeper_event_side_right">pravá strana</string>
+    <string name="keeper_event_level_low">slabý</string>
+    <string name="keeper_event_level_medium">střední</string>
+    <string name="keeper_event_level_high">silný</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d událost od spuštění</item>
+        <item quantity="few">%d události od spuštění</item>
+        <item quantity="many">%d události od spuštění</item>
+        <item quantity="other">%d událostí od spuštění</item>
+    </plurals>
+    <string name="keeper_events_title_away">Během vaší nepřítomnosti</string>
+    <string name="keeper_events_title_night">Během noci</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">zastaveno odemčením</string>
+    <string name="keeper_events_end_stopped">zastaveno tlačítkem Zastavit</string>
+    <string name="keeper_events_end_done">čas vypršel</string>
+    <string name="keeper_events_end_battery">baterie pod prahem</string>
+    <string name="keeper_events_end_driving">vůz se rozjel</string>
+    <string name="keeper_events_full_rate">Video v plné snímkové frekvenci: %1$d s</string>
+    <string name="keeper_events_note">Každá událost je ve videu označena; kolem ní se nahrává v plné snímkové frekvenci.</string>
+    <string name="keeper_events_open">Otevřít %1$s</string>
+    <string name="keeper_events_open_camera">Otevřít aplikaci kamery</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d náraz</item>
+        <item quantity="few">%d nárazy</item>
+        <item quantity="many">%d nárazu</item>
+        <item quantity="other">%d nárazů</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d osoba</item>
+        <item quantity="few">%d osoby</item>
+        <item quantity="many">%d osoby</item>
+        <item quantity="other">%d osob</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d vozidlo nebo pohyb</item>
+        <item quantity="few">%d vozidla nebo pohyby</item>
+        <item quantity="many">%d vozidla nebo pohybu</item>
+        <item quantity="other">%d vozidel nebo pohybů</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d další událost, nevypsaná</item>
+        <item quantity="few">+ %d další události, nevypsané</item>
+        <item quantity="many">+ %d další události, nevypsané</item>
+        <item quantity="other">+ %d dalších událostí, nevypsaných</item>
+    </plurals>
     <string name="preclim_surv_screen_title">KAMEROVÝ DOHLED</string>
     <string name="preclim_surv_screen_text">Toto vozidlo je nepřetržitě monitorováno kamerami se záznamem v rozsahu 360°.</string>
     <string name="preclim_unlimited_ok">Rozumím</string>

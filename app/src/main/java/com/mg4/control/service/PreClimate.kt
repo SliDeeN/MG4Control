@@ -554,6 +554,10 @@ object PreClimate {
         // Avant l'extinction ; sans effet si l'appli caméra n'a pas été lancée.
         if (e.req.surveillance || campRecAt > 0L) DashcamRemote.arreter(fin.name)
         campRecAt = 0L
+        // Bilan des événements caméra (2026-12-03) : seulement s'il y en a eu ; attend l'arrêt si la voiture roule.
+        if (e.req.surveillance || e.req.camping != null) appContext?.let {
+            KeeperEventsPopup.apresSeance(it, e.req.camping != null, e.startWallMinute.toInt(), minuteDuJour().toInt(), fin)
+        }
 
         val pas = PreClimateClimate.restoreSteps(e.snapshot, presetApplied, MG4Hardware.getClimateState()?.powerOn)
         val ok = pas.map { p ->

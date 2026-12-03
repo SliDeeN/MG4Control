@@ -1502,6 +1502,55 @@
     <string name="preclim_surv_warning">Vérifiez régulièrement que la surveillance est toujours active : une batterie trop faible ou une mise en veille de la voiture l’arrête.</string>
     <string name="preclim_plan_surv">Surveillance · clim coupée · écran allumé · arrêt vers %1$s</string>
     <string name="preclim_cd_surv">Surveillance : clim coupée, écran allumé pour les passants</string>
+    <string name="keeper_event_person">Personne</string>
+    <string name="keeper_event_vehicle">Véhicule</string>
+    <string name="keeper_event_movement">Mouvement</string>
+    <string name="keeper_event_impact">Choc</string>
+    <string name="keeper_event_side_front">avant</string>
+    <string name="keeper_event_side_rear">arrière</string>
+    <string name="keeper_event_side_left">côté gauche</string>
+    <string name="keeper_event_side_right">côté droit</string>
+    <string name="keeper_event_level_low">faible</string>
+    <string name="keeper_event_level_medium">moyen</string>
+    <string name="keeper_event_level_high">fort</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d événement depuis le départ</item>
+        <item quantity="many">%d événements depuis le départ</item>
+        <item quantity="other">%d événements depuis le départ</item>
+    </plurals>
+    <string name="keeper_events_title_away">Pendant votre absence</string>
+    <string name="keeper_events_title_night">Pendant la nuit</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">arrêtée au déverrouillage</string>
+    <string name="keeper_events_end_stopped">arrêtée avec Arrêter</string>
+    <string name="keeper_events_end_done">durée écoulée</string>
+    <string name="keeper_events_end_battery">batterie sous le seuil</string>
+    <string name="keeper_events_end_driving">la voiture a roulé</string>
+    <string name="keeper_events_full_rate">Vidéo pleine cadence : %1$d s</string>
+    <string name="keeper_events_note">Chaque événement est marqué dans la vidéo, filmée en pleine cadence autour de l\'instant.</string>
+    <string name="keeper_events_open">Ouvrir %1$s</string>
+    <string name="keeper_events_open_camera">Ouvrir l\'application caméra</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d choc</item>
+        <item quantity="many">%d chocs</item>
+        <item quantity="other">%d chocs</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d personne</item>
+        <item quantity="many">%d personnes</item>
+        <item quantity="other">%d personnes</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d véhicule ou mouvement</item>
+        <item quantity="many">%d véhicules ou mouvements</item>
+        <item quantity="other">%d véhicules ou mouvements</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d autre événement, non détaillé</item>
+        <item quantity="many">+ %d autres événements, non détaillés</item>
+        <item quantity="other">+ %d autres événements, non détaillés</item>
+    </plurals>
     <string name="preclim_surv_screen_title">SURVEILLANCE CAMÉRA</string>
     <string name="preclim_surv_screen_text">Ce véhicule est filmé en continu, à 360°.</string>
     <string name="preclim_unlimited_ok">J\'ai compris</string>

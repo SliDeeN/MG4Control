@@ -1481,6 +1481,55 @@
     <string name="preclim_surv_warning">Controlla regolarmente che la sorveglianza sia ancora attiva: una batteria troppo bassa o lo standby dell’auto la interrompono.</string>
     <string name="preclim_plan_surv">Sorveglianza · clima spento · schermo acceso · fine verso le %1$s</string>
     <string name="preclim_cd_surv">Sorveglianza: clima spento, schermo acceso per i passanti</string>
+    <string name="keeper_event_person">Persona</string>
+    <string name="keeper_event_vehicle">Veicolo</string>
+    <string name="keeper_event_movement">Movimento</string>
+    <string name="keeper_event_impact">Urto</string>
+    <string name="keeper_event_side_front">davanti</string>
+    <string name="keeper_event_side_rear">dietro</string>
+    <string name="keeper_event_side_left">lato sinistro</string>
+    <string name="keeper_event_side_right">lato destro</string>
+    <string name="keeper_event_level_low">lieve</string>
+    <string name="keeper_event_level_medium">medio</string>
+    <string name="keeper_event_level_high">forte</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d evento dall\'avvio</item>
+        <item quantity="many">%d eventi dall\'avvio</item>
+        <item quantity="other">%d eventi dall\'avvio</item>
+    </plurals>
+    <string name="keeper_events_title_away">Durante la tua assenza</string>
+    <string name="keeper_events_title_night">Durante la notte</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">fermata allo sblocco</string>
+    <string name="keeper_events_end_stopped">fermata con Ferma</string>
+    <string name="keeper_events_end_done">tempo scaduto</string>
+    <string name="keeper_events_end_battery">batteria sotto la soglia</string>
+    <string name="keeper_events_end_driving">l\'auto si è mossa</string>
+    <string name="keeper_events_full_rate">Video a piena frequenza: %1$d s</string>
+    <string name="keeper_events_note">Ogni evento è segnato nel video, registrato a piena frequenza attorno al momento.</string>
+    <string name="keeper_events_open">Apri %1$s</string>
+    <string name="keeper_events_open_camera">Apri l\'app della fotocamera</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d urto</item>
+        <item quantity="many">%d urti</item>
+        <item quantity="other">%d urti</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d persona</item>
+        <item quantity="many">%d persone</item>
+        <item quantity="other">%d persone</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d veicolo o movimento</item>
+        <item quantity="many">%d veicoli o movimenti</item>
+        <item quantity="other">%d veicoli o movimenti</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d altro evento, non dettagliato</item>
+        <item quantity="many">+ %d altri eventi, non dettagliati</item>
+        <item quantity="other">+ %d altri eventi, non dettagliati</item>
+    </plurals>
     <string name="preclim_surv_screen_title">VIDEOSORVEGLIANZA</string>
     <string name="preclim_surv_screen_text">Questo veicolo è ripreso in continuo, a 360°.</string>
     <string name="preclim_unlimited_ok">Ho capito</string>

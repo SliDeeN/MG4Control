@@ -11,6 +11,10 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.DashcamContract
+import com.mg4.control.model.DashcamEventBoard
+import com.mg4.control.model.DashcamEventReport
+import com.mg4.control.model.PreClimateEnd
+import com.mg4.control.model.DashcamEvents
 import com.mg4.control.model.DashcamRecState
 import com.mg4.control.model.RecClock
 import com.mg4.control.util.DashcamApp
@@ -50,6 +54,15 @@ object DashcamRemote {
     private var actif = false
     private val horloge = RecClock()
 
+    /**
+     * Événements de l'application caméra (2026-12-03) : compteur et dernier événement de la séance.
+     * Gardés à la relance du camping (une nouvelle requête, la même nuit) ; remis à zéro au départ.
+     */
+    private val evenements = DashcamEventBoard()
+    /** L'application qui filme la séance, pour le bouton « Ouvrir … » du bilan. */
+    private var appNom: String? = null
+    private var appPaquet: String? = null
+
     /** Prévenu (fil principal) à chaque état reçu : l'écran de surveillance se repeint. */
     var ecouteur: (() -> Unit)? = null
 
@@ -61,12 +74,41 @@ object DashcamRemote {
         return Rec(horloge.state == DashcamRecState.PAUSED, RecClock.format(horloge.elapsedMs(SystemClock.elapsedRealtime())))
     }
 
+    /** Le bilan de la séance qui vient de finir (fenêtre [KeeperEventsPopup]). Fil principal. */
+    fun bilan(camping: Boolean, startMinute: Int, endMinute: Int, fin: PreClimateEnd): DashcamEventReport =
+        DashcamEventReport(camping, startMinute, endMinute, fin, evenements.count, evenements.history, appNom, appPaquet)
+
+    /** Les événements de la séance pilotée en cours ; `null` hors séance ou tant qu'il n'y en a aucun. */
+    fun evenements(): DashcamEventBoard? = evenements.takeIf { actif && it.count > 0 }
+
+    /**
+     * Un `SURVEILLANCE_EVENT` reçu. Retenu seulement s'il porte la requête du START en cours (le
+     * récepteur est ouvert à toutes les applications) et n'est pas périmé. Fil principal.
+     */
+    internal fun recevoirEvenement(extras: (String) -> Any?, nowElapsed: Long, nowWall: Long, minuteDuJour: Int) {
+        val e = DashcamEvents.parse(extras)
+        if (e == null) {
+            AppLogger.w(TAG, "événement illisible (protocole ${extras("protocol")}, type ${extras("type")}) — ignoré")
+            return
+        }
+        if (!actif || !DashcamEvents.accepts(e, requete, nowElapsed, nowWall)) {
+            AppLogger.w(TAG, "événement ${e.type.name.lowercase()} ignoré : requête ${e.requestId.ifEmpty { "absente" }}" +
+                " (attendue ${requete ?: "aucune"}), âge ${e.elapsedMs?.let { "${(nowElapsed - it) / 1000} s" } ?: "?"}")
+            return
+        }
+        if (!evenements.add(e, nowElapsed, minuteDuJour)) return
+        AppLogger.i(TAG, "événement ${e.type.name.lowercase()} : côté ${e.side.name.lowercase()}, niveau ${e.level.name.lowercase()}, " +
+            "score ${e.score ?: "?"}, distance ${e.distanceM?.let { "$it m" } ?: "?"}, plein débit ${e.fullRateS} s " +
+            "(${evenements.count} depuis le départ)")
+        ecouteur?.invoke()
+    }
+
     /**
      * Début de la surveillance : demande l'enregistrement si le réglage et l'appli le permettent.
      * [camping] (2026-11-24) : l'interrupteur de la page ne compte pas — le Oui / Non de la fenêtre du
      * camping a déjà décidé ; seule l'appli doit se piloter.
      */
-    fun demarrer(context: Context, surveillanceMin: Int, lockSeconds: Int, camping: Boolean = false) {
+    fun demarrer(context: Context, surveillanceMin: Int, lockSeconds: Int, camping: Boolean = false, relance: Boolean = false) {
         val app = context.applicationContext
         val mode = if (camping) "camping" else "surveillance"
         principal.post {
@@ -84,6 +126,9 @@ object DashcamRemote {
             appContext = app
             commandes = c
             horloge.reset()
+            if (!relance) evenements.reset()
+            appNom = d.nom
+            appPaquet = c.packageName
             val id = "mg4c-${SystemClock.elapsedRealtime()}"
             requete = id
             ecouter(app, c)
@@ -91,7 +136,10 @@ object DashcamRemote {
             val ok = envoyer(app, Intent(c.action(DashcamContract.START))
                 .setComponent(ComponentName(c.packageName, c.startClass))
                 .putExtra("max_minutes", minutes.toString())
-                .putExtra("request_id", id))
+                .putExtra("request_id", id)
+                // Événements (2026-12-03) : l'application nous les adresse à ce paquet — la version
+                // offline a le sien.
+                .putExtra("reply_package", app.packageName))
             actif = ok
             AppLogger.i(TAG, "START envoyé à ${d.nom} (${c.packageName}) : $minutes min, requête $id → ${if (ok) "ok" else "échec"}")
             ecouteur?.invoke()
@@ -124,12 +172,18 @@ object DashcamRemote {
     fun relancer(context: Context, minutes: Int, camping: Boolean = false) {
         val app = context.applicationContext
         arreter("relance")
-        principal.postDelayed({ demarrer(app, minutes, 0, camping) }, RELANCE_MS)
+        principal.postDelayed({ demarrer(app, minutes, 0, camping, relance = true) }, RELANCE_MS)
     }
 
     private fun ecouter(app: Context, c: DashcamContract.Commands) {
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
+                if (intent.action == c.action(DashcamEvents.ACTION)) {
+                    val extras = intent.extras ?: return
+                    recevoirEvenement({ extras.get(it) }, SystemClock.elapsedRealtime(), System.currentTimeMillis(),
+                        PreClimate.minuteDuJour().toInt())
+                    return
+                }
                 val etat = DashcamRecState.parse(intent.getStringExtra("state"))
                 val raison = intent.getStringExtra("reason").orEmpty()
                 val libre = intent.getLongExtra("free_bytes", -1L)
@@ -137,11 +191,18 @@ object DashcamRemote {
                 AppLogger.i(TAG, "état : ${etat.name.lowercase()}${if (raison.isNotEmpty()) " ($raison)" else ""}, " +
                     "${intent.getStringExtra("storage_level") ?: "?"}, libre ${if (libre >= 0) "${libre / (1024 * 1024)} Mio" else "?"}, " +
                     "dossier ${intent.getStringExtra("directory").orEmpty().ifEmpty { "?" }}")
+                // Événements manqués (redémarrage, diffusion perdue) : le compteur de l'application.
+                if (intent.hasExtra("events_supported") && intent.getStringExtra("request_id").let { it == null || it == requete }) {
+                    val n = intent.extras?.get("event_count").let { (it as? Number)?.toInt() ?: it?.toString()?.toIntOrNull() } ?: 0
+                    evenements.catchUp(n)
+                    AppLogger.i(TAG, "événements : pris en charge, $n depuis le START")
+                }
                 ecouteur?.invoke()
             }
         }
         runCatching {
-            ContextCompat.registerReceiver(app, r, IntentFilter(c.action(DashcamContract.STATE)), ContextCompat.RECEIVER_EXPORTED)
+            val filtre = IntentFilter(c.action(DashcamContract.STATE)).apply { addAction(c.action(DashcamEvents.ACTION)) }
+            ContextCompat.registerReceiver(app, r, filtre, ContextCompat.RECEIVER_EXPORTED)
             recepteurEtat = r
         }.onFailure { AppLogger.w(TAG, "écoute de l'état impossible : ${it.javaClass.simpleName} ${it.message}") }
     }

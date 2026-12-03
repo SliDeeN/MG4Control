@@ -1481,6 +1481,50 @@
     <string name="preclim_surv_warning">Check regularly that surveillance is still active: a low battery or the car going to sleep stops it.</string>
     <string name="preclim_plan_surv">Surveillance · climate off · screen on · stops around %1$s</string>
     <string name="preclim_cd_surv">Surveillance: climate off, screen on for passers-by</string>
+    <string name="keeper_event_person">Person</string>
+    <string name="keeper_event_vehicle">Vehicle</string>
+    <string name="keeper_event_movement">Movement</string>
+    <string name="keeper_event_impact">Impact</string>
+    <string name="keeper_event_side_front">front</string>
+    <string name="keeper_event_side_rear">rear</string>
+    <string name="keeper_event_side_left">left side</string>
+    <string name="keeper_event_side_right">right side</string>
+    <string name="keeper_event_level_low">light</string>
+    <string name="keeper_event_level_medium">medium</string>
+    <string name="keeper_event_level_high">strong</string>
+    <string name="keeper_event_distance">~%1$d m</string>
+    <plurals name="keeper_event_count">
+        <item quantity="one">%d event since start</item>
+        <item quantity="other">%d events since start</item>
+    </plurals>
+    <string name="keeper_events_title_away">While you were away</string>
+    <string name="keeper_events_title_night">During the night</string>
+    <string name="keeper_events_subtitle">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="keeper_events_end_unlocked">stopped on unlocking</string>
+    <string name="keeper_events_end_stopped">stopped with Stop</string>
+    <string name="keeper_events_end_done">time elapsed</string>
+    <string name="keeper_events_end_battery">battery below threshold</string>
+    <string name="keeper_events_end_driving">the car drove off</string>
+    <string name="keeper_events_full_rate">Full-frame-rate video: %1$d s</string>
+    <string name="keeper_events_note">Each event is marked in the video, recorded at full frame rate around the moment.</string>
+    <string name="keeper_events_open">Open %1$s</string>
+    <string name="keeper_events_open_camera">Open the camera app</string>
+    <plurals name="keeper_events_chip_impact">
+        <item quantity="one">%d impact</item>
+        <item quantity="other">%d impacts</item>
+    </plurals>
+    <plurals name="keeper_events_chip_person">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="keeper_events_chip_motion">
+        <item quantity="one">%d vehicle or movement</item>
+        <item quantity="other">%d vehicles or movements</item>
+    </plurals>
+    <plurals name="keeper_events_more">
+        <item quantity="one">+ %d more event, not listed</item>
+        <item quantity="other">+ %d more events, not listed</item>
+    </plurals>
     <string name="preclim_surv_screen_title">CAMERA SURVEILLANCE</string>
     <string name="preclim_surv_screen_text">This vehicle is being recorded continuously, in 360°.</string>
     <string name="preclim_unlimited_ok">Got it</string>
