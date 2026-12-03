@@ -1437,6 +1437,11 @@
         <item quantity="many">+ %d další události, nevypsané</item>
         <item quantity="other">+ %d dalších událostí, nevypsaných</item>
     </plurals>
+    <string name="keeper_alert_title">PROBÍHÁ NAHRÁVÁNÍ VIDEA</string>
+    <string name="keeper_alert_sub">Prosím, vzdalte se od vozidla</string>
+    <string name="keeper_alert_back">Návrat na běžnou obrazovku za %1$d s</string>
+    <string name="preclim_cfg_alert">Odstrašující upozornění</string>
+    <string name="preclim_cfg_alert_desc">Při nárazu nebo osobě do 2 m ukáže obrazovka dohledu velkým písmem „Probíhá nahrávání videa“ na červeném pozadí, s plným jasem, nejvýše 30 s. Dotyk ji zavře. Vyžaduje aplikaci kamery, která posílá své události.</string>
     <string name="preclim_surv_screen_title">KAMEROVÝ DOHLED</string>
     <string name="preclim_surv_screen_text">Toto vozidlo je nepřetržitě monitorováno kamerami se záznamem v rozsahu 360°.</string>
     <string name="preclim_unlimited_ok">Rozumím</string>

@@ -26,6 +26,7 @@ object PreClimateSettings {
     private const val KEY_SCREEN_OFF = "preclim_screen_off"
     private const val KEY_SCREEN_MODE = "preclim_screen_mode"
     private const val KEY_SURV_SCREEN = "preclim_surv_follows_screen"
+    private const val KEY_DETERRENT = "preclim_surv_deterrent_alert"
     private const val KEY_SURV_NOCAM = "preclim_surv_without_camera"
     private const val KEY_MAX = "preclim_max_min"
     private const val KEY_RUN = "preclim_run_min"
@@ -153,6 +154,13 @@ object PreClimateSettings {
      */
     fun survFollowsScreen(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SURV_SCREEN, false)
     fun setSurvFollowsScreen(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_SURV_SCREEN, on).apply()
+
+    /**
+     * Alerte dissuasive (2026-12-03) : sur un choc ou une personne tout près, l'écran de surveillance passe en
+     * grand sur fond rouge. Activée par défaut : elle ne part que sur un événement sérieux.
+     */
+    fun deterrentAlert(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DETERRENT, true)
+    fun setDeterrentAlert(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_DETERRENT, on).apply()
 
     /**
      * Surveillance permise sans appli dashcam (2026-11-13) : écran d'avertissement et clim coupée,

@@ -1039,6 +1039,13 @@ class ShortcutsFragment : Fragment() {
                 AppLogger.i(PreClimate.TAG, "surveillance : écran ${if (coche) "selon le réglage d'attente" else "toujours allumé"}")
             }
         }
+        view.findViewById<Switch>(R.id.switch_preclim_deterrent).apply {
+            isChecked = PreClimateSettings.deterrentAlert(ctx)
+            setOnCheckedChangeListener { _, coche ->
+                PreClimateSettings.setDeterrentAlert(ctx, coche)
+                AppLogger.i(PreClimate.TAG, "surveillance : alerte dissuasive ${if (coche) "activée" else "désactivée"}")
+            }
+        }
         // Fiche sur l'écran conducteur : réservée aux firmwares où le combiné montre l'écran central.
         view.findViewById<View>(R.id.row_preclim_cluster).visibility =
             if (ClusterModuleSettings.isSupported()) View.VISIBLE else View.GONE

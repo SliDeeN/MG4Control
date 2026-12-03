@@ -1530,6 +1530,11 @@
         <item quantity="many">+ %d altri eventi, non dettagliati</item>
         <item quantity="other">+ %d altri eventi, non dettagliati</item>
     </plurals>
+    <string name="keeper_alert_title">REGISTRAZIONE VIDEO IN CORSO</string>
+    <string name="keeper_alert_sub">Si prega di allontanarsi dal veicolo</string>
+    <string name="keeper_alert_back">Ritorno alla schermata normale tra %1$d s</string>
+    <string name="preclim_cfg_alert">Avviso dissuasivo</string>
+    <string name="preclim_cfg_alert_desc">In caso di urto o di una persona entro 2 m, la schermata di sorveglianza mostra in grande «Registrazione video in corso» su sfondo rosso, alla massima luminosità, per 30 s al massimo. Un tocco lo chiude. Serve un\'app della fotocamera che invii i suoi eventi.</string>
     <string name="preclim_surv_screen_title">VIDEOSORVEGLIANZA</string>
     <string name="preclim_surv_screen_text">Questo veicolo è ripreso in continuo, a 360°.</string>
     <string name="preclim_unlimited_ok">Ho capito</string>

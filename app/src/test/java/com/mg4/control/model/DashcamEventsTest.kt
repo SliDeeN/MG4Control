@@ -244,4 +244,41 @@ class DashcamEventsTest {
         assertFalse(DashcamEventReport.mustWait(0f))
         assertFalse(DashcamEventReport.mustWait(null))
     }
+
+    // ── Alerte dissuasive (2026-12-03) ───────────────────────────────────────
+
+    private fun evx(type: DashcamEventType, distance: Float?, level: DashcamEventLevel = DashcamEventLevel.MEDIUM, id: String = "x", rate: Int = 30) =
+        DashcamEvent(id, type, DashcamEventSide.LEFT, level, null, distance, null, rate, "r")
+
+    @Test
+    fun `l alerte - un choc ou une personne tout pres, jamais un vehicule ni un mouvement`() {
+        assertTrue(DashcamEvents.isAlert(evx(DashcamEventType.IMPACT, null, DashcamEventLevel.LOW)))
+        assertTrue(DashcamEvents.isAlert(evx(DashcamEventType.PERSON, 1.5f)))
+        assertTrue(DashcamEvents.isAlert(evx(DashcamEventType.PERSON, 2f)))
+        assertFalse(DashcamEvents.isAlert(evx(DashcamEventType.PERSON, 2.6f, DashcamEventLevel.HIGH)))
+        assertTrue("distance inconnue, confiance forte", DashcamEvents.isAlert(evx(DashcamEventType.PERSON, null, DashcamEventLevel.HIGH)))
+        assertFalse(DashcamEvents.isAlert(evx(DashcamEventType.PERSON, null, DashcamEventLevel.MEDIUM)))
+        assertFalse(DashcamEvents.isAlert(evx(DashcamEventType.VEHICLE, 0.5f, DashcamEventLevel.HIGH)))
+        assertFalse(DashcamEvents.isAlert(evx(DashcamEventType.MOVEMENT, 0.5f, DashcamEventLevel.HIGH)))
+    }
+
+    @Test
+    fun `l'alerte dure full_rate_s, 30 s au plus, et se ferme d'un toucher`() {
+        val b = DashcamEventBoard()
+        b.add(evx(DashcamEventType.VEHICLE, 1f, id = "v"), nowMs = 0, minuteOfDay = 0)
+        assertNull("pas d'alerte pour un véhicule", b.alert(100))
+        b.add(evx(DashcamEventType.PERSON, 1f, id = "p", rate = 20), nowMs = 1_000, minuteOfDay = 0)
+        assertEquals("p", b.alert(20_999)!!.event.id)
+        assertEquals(10, b.alertSecondsLeft(11_000))
+        assertNull(b.alert(21_000))
+        b.add(evx(DashcamEventType.IMPACT, null, id = "c", rate = 90), nowMs = 30_000, minuteOfDay = 0)
+        assertEquals("c", b.alert(59_999)!!.event.id)
+        b.dismissAlert()
+        assertNull(b.alert(31_000))
+        // Un nouvel événement sérieux la relance.
+        b.add(evx(DashcamEventType.PERSON, 0.8f, id = "p2"), nowMs = 40_000, minuteOfDay = 0)
+        assertEquals("p2", b.alert(40_001)!!.event.id)
+        b.reset()
+        assertNull(b.alert(40_002))
+    }
 }

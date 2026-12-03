@@ -1530,6 +1530,11 @@
         <item quantity="many">+ %d eventos más, sin detallar</item>
         <item quantity="other">+ %d eventos más, sin detallar</item>
     </plurals>
+    <string name="keeper_alert_title">GRABACIÓN DE VÍDEO EN CURSO</string>
+    <string name="keeper_alert_sub">Por favor, aléjese del vehículo</string>
+    <string name="keeper_alert_back">Vuelta a la pantalla normal en %1$d s</string>
+    <string name="preclim_cfg_alert">Alerta disuasoria</string>
+    <string name="preclim_cfg_alert_desc">Ante un golpe o una persona a 2 m o menos, la pantalla de vigilancia muestra en grande «Grabación de vídeo en curso» sobre fondo rojo, con el brillo al máximo, durante 30 s como mucho. Un toque la cierra. Hace falta una app de cámara que envíe sus eventos.</string>
     <string name="preclim_surv_screen_title">VIGILANCIA POR CÁMARA</string>
     <string name="preclim_surv_screen_text">Este vehículo se graba de forma continua, en 360°.</string>
     <string name="preclim_unlimited_ok">Entendido</string>

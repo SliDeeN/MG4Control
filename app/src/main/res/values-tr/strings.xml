@@ -1525,6 +1525,11 @@
         <item quantity="one">+ %d olay daha, listelenmedi</item>
         <item quantity="other">+ %d olay daha, listelenmedi</item>
     </plurals>
+    <string name="keeper_alert_title">VİDEO KAYDI YAPILIYOR</string>
+    <string name="keeper_alert_sub">Lütfen araçtan uzaklaşın</string>
+    <string name="keeper_alert_back">%1$d sn sonra normal ekrana dönülecek</string>
+    <string name="preclim_cfg_alert">Caydırıcı uyarı</string>
+    <string name="preclim_cfg_alert_desc">Bir darbe olduğunda veya 2 m içinde bir kişi algılandığında gözetim ekranı kırmızı zemin üzerinde büyük harflerle «Video kaydı yapılıyor» yazısını en yüksek parlaklıkta en fazla 30 sn gösterir. Bir dokunuş kapatır. Olaylarını gönderen bir kamera uygulaması gerekir.</string>
     <string name="preclim_surv_screen_title">KAMERA GÖZETİMİ</string>
     <string name="preclim_surv_screen_text">Bu araç sürekli olarak 360° kaydediliyor.</string>
     <string name="preclim_unlimited_ok">Anladım</string>

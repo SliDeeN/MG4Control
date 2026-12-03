@@ -1525,6 +1525,11 @@
         <item quantity="one">+ %d more event, not listed</item>
         <item quantity="other">+ %d more events, not listed</item>
     </plurals>
+    <string name="keeper_alert_title">VIDEO RECORDING IN PROGRESS</string>
+    <string name="keeper_alert_sub">Please step away from the vehicle</string>
+    <string name="keeper_alert_back">Back to the normal screen in %1$d s</string>
+    <string name="preclim_cfg_alert">Deterrent alert</string>
+    <string name="preclim_cfg_alert_desc">On an impact or a person within 2 m, the surveillance screen shows “Video recording in progress” in large type on a red background, at full brightness, for 30 s at most. A touch closes it. Needs a camera app that sends its events.</string>
     <string name="preclim_surv_screen_title">CAMERA SURVEILLANCE</string>
     <string name="preclim_surv_screen_text">This vehicle is being recorded continuously, in 360°.</string>
     <string name="preclim_unlimited_ok">Got it</string>

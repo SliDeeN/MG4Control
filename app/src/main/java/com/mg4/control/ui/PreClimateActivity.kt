@@ -81,6 +81,8 @@ class PreClimateActivity : Activity() {
     private var boutonsJusqua = 0L
     private var gesteAvale = false
     private var sceneAffichee = false
+    /** Le cadre blanc de l'alerte dissuasive, qui pulse tant qu'elle est affichée. */
+    private var pulsationAlerte: android.animation.ObjectAnimator? = null
     /** Le choc dont le cadre rouge a déjà clignoté : une fois par choc, pas à chaque relevé. */
     private var cadreClignote: String? = null
     /** Voile posé : (atténuer, mode) — repeint seulement quand l'un change. */
@@ -149,6 +151,7 @@ class PreClimateActivity : Activity() {
             if (e != null && (e.req.surveillance || e.req.camping != null)) {
                 peindreRec()
                 peindreEvenement(e, SystemClock.elapsedRealtime())
+                peindreAlerte(e, SystemClock.elapsedRealtime())
             }
         }
         val e = PreClimate.etat
@@ -228,6 +231,11 @@ class PreClimateActivity : Activity() {
         val evenementIcone: KeeperEventIconView = racine.findViewById(R.id.keeper_event_icon)
         val evenementTexte: TextView = racine.findViewById(R.id.keeper_event_text)
         val evenementCompte: TextView = racine.findViewById(R.id.keeper_event_count)
+        val ecranAlerte: View = racine.findViewById(R.id.keeper_alert)
+        val ecranAlerteCadre: View = racine.findViewById(R.id.keeper_alert_frame)
+        val alerteEvenement: TextView = racine.findViewById(R.id.keeper_alert_event)
+        val alerteRetour: TextView = racine.findViewById(R.id.keeper_alert_back)
+        val alerteRec: TextView = racine.findViewById(R.id.keeper_alert_rec)
 
         val alerte = themed.getColor(R.color.dash_warn)
         val alerteDoux = themed.getColor(R.color.dash_warn_dim)
@@ -338,6 +346,15 @@ class PreClimateActivity : Activity() {
      * noir, il ne fait QUE les ramener : rien ne doit partir d'un bouton qu'on ne voit pas.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // Alerte dissuasive : un toucher la ferme, et ne fait rien d'autre.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && v.ecranAlerte.visibility == View.VISIBLE) {
+            DashcamRemote.evenements()?.dismissAlert()
+            AppLogger.i(DashcamRemote.TAG, "alerte dissuasive fermée d'un toucher")
+            gesteAvale = true
+            finirAlerte()
+            eveiller()
+            return true
+        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && sceneAffichee) {
             gesteAvale = !boutonsMontres || v.voile.visibility == View.VISIBLE
             eveiller()
@@ -412,7 +429,8 @@ class PreClimateActivity : Activity() {
         if (actif && !sceneAffichee) boutonsJusqua = maintenant + EVEIL_MS
         sceneAffichee = actif
         montrerBoutons(!actif || PreClimatePlan.showsButtons(maintenant, boutonsJusqua, dialogue?.isShowing == true))
-        if (sommeilManuel && actif && camp) attenuer(true, PreClimateScreenMode.OFF)
+        if (peindreAlerte(e, maintenant)) Unit
+        else if (sommeilManuel && actif && camp) attenuer(true, PreClimateScreenMode.OFF)
         else attenuer(actif && maintenant > eveilJusqua && dialogue?.isShowing != true &&
             (camp || PreClimateScreenMode.mayDim(chien, surv, PreClimateSettings.survFollowsScreen(v.loc))),
             if (camp) modeEcran(e) else PreClimateSettings.screenMode(v.loc))
@@ -600,6 +618,58 @@ class PreClimateActivity : Activity() {
                 start()
             }
         }
+    }
+
+    /**
+     * Alerte dissuasive (2026-12-03, variante B) : sur un choc ou une personne tout près, en surveillance et
+     * si le réglage est actif, l'écran passe en rouge avec « ENREGISTREMENT VIDÉO EN COURS » en très grand,
+     * voile levé et luminosité au maximum, jusqu'à la fin de la vidéo pleine cadence (30 s au plus). Vrai
+     * tant qu'elle est affichée : l'atténuation attend.
+     */
+    private fun peindreAlerte(e: PreClimate.Etat, maintenant: Long): Boolean {
+        val tableau = if (e.phase == PreClimate.Phase.ACTIVE && e.req.surveillance && PreClimateSettings.deterrentAlert(v.loc))
+            DashcamRemote.evenements() else null
+        val d = tableau?.alert(maintenant)
+        if (d == null) {
+            if (v.ecranAlerte.visibility == View.VISIBLE) finirAlerte()
+            return false
+        }
+        val ev = d.event
+        v.alerteEvenement.text = DashcamEvents.label(ev, ::motEvenement, { v.s(R.string.keeper_event_distance, it) }, heure(d.minuteOfDay))
+        OverlayKit.fond(v.alerteEvenement, 0x40000000, android.graphics.Color.WHITE, v.dp(2f), v.dp(40f).toFloat())
+        v.alerteRetour.text = v.s(R.string.keeper_alert_back, tableau.alertSecondsLeft(maintenant))
+        val rec = DashcamRemote.rec()
+        v.alerteRec.visibility = if (rec != null && !rec.enPause) View.VISIBLE else View.GONE
+        if (rec != null) {
+            v.alerteRec.text = "●   " + v.s(R.string.preclim_surv_rec, rec.duree)
+            OverlayKit.fond(v.alerteRec, 0x59000000, android.graphics.Color.WHITE, v.dp(1f), v.dp(22f).toFloat())
+        }
+        if (v.ecranAlerte.visibility != View.VISIBLE) {
+            AppLogger.i(DashcamRemote.TAG, "alerte dissuasive : ${ev.type.name.lowercase()}, ${tableau.alertSecondsLeft(maintenant)} s")
+            v.ecranAlerte.visibility = View.VISIBLE
+            OverlayKit.fond(v.ecranAlerteCadre, android.graphics.Color.TRANSPARENT, android.graphics.Color.WHITE, v.dp(10f))
+            pulsationAlerte = android.animation.ObjectAnimator.ofFloat(v.ecranAlerteCadre, View.ALPHA, 1f, 0.3f).apply {
+                duration = 500
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                start()
+            }
+        }
+        // Voile levé et pleine luminosité, le temps de l'alerte.
+        v.voile.visibility = View.GONE
+        attenue = null
+        window.attributes = window.attributes.apply { screenBrightness = 1f }
+        return true
+    }
+
+    /** Fin de l'alerte : l'écran normal reprend, l'atténuation et la luminosité aussi au relevé suivant. */
+    private fun finirAlerte() {
+        pulsationAlerte?.cancel()
+        pulsationAlerte = null
+        v.ecranAlerteCadre.alpha = 1f
+        v.ecranAlerte.visibility = View.GONE
+        attenue = null
+        window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
     }
 
     private fun motEvenement(cle: String): String = v.s(when (cle) {

@@ -1535,6 +1535,11 @@
         <item quantity="many">+ %d zdarzeń więcej, niewymienionych</item>
         <item quantity="other">+ %d zdarzenia więcej, niewymienione</item>
     </plurals>
+    <string name="keeper_alert_title">TRWA NAGRYWANIE WIDEO</string>
+    <string name="keeper_alert_sub">Proszę odsunąć się od pojazdu</string>
+    <string name="keeper_alert_back">Powrót do zwykłego ekranu za %1$d s</string>
+    <string name="preclim_cfg_alert">Alert odstraszający</string>
+    <string name="preclim_cfg_alert_desc">Po uderzeniu lub gdy osoba jest w odległości do 2 m, ekran nadzoru pokazuje dużym napisem „Trwa nagrywanie wideo” na czerwonym tle, z pełną jasnością, przez najwyżej 30 s. Dotknięcie go zamyka. Wymaga aplikacji kamery, która wysyła swoje zdarzenia.</string>
     <string name="preclim_surv_screen_title">MONITORING KAMER</string>
     <string name="preclim_surv_screen_text">Ten pojazd jest nagrywany bez przerwy, w 360°.</string>
     <string name="preclim_unlimited_ok">Rozumiem</string>

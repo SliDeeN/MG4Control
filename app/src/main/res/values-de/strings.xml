@@ -1525,6 +1525,11 @@
         <item quantity="one">+ %d weiteres Ereignis, nicht aufgeführt</item>
         <item quantity="other">+ %d weitere Ereignisse, nicht aufgeführt</item>
     </plurals>
+    <string name="keeper_alert_title">VIDEOAUFNAHME LÄUFT</string>
+    <string name="keeper_alert_sub">Bitte entfernen Sie sich vom Fahrzeug</string>
+    <string name="keeper_alert_back">Zurück zur normalen Anzeige in %1$d s</string>
+    <string name="preclim_cfg_alert">Abschreckende Warnung</string>
+    <string name="preclim_cfg_alert_desc">Bei einem Stoß oder einer Person in höchstens 2 m Entfernung zeigt der Überwachungsbildschirm groß „Videoaufnahme läuft“ auf rotem Grund, mit voller Helligkeit, höchstens 30 s lang. Eine Berührung schließt sie. Erfordert eine Kamera-App, die ihre Ereignisse sendet.</string>
     <string name="preclim_surv_screen_title">KAMERAÜBERWACHUNG</string>
     <string name="preclim_surv_screen_text">Dieses Fahrzeug wird ständig gefilmt, in 360°.</string>
     <string name="preclim_unlimited_ok">Verstanden</string>

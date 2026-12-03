@@ -208,6 +208,7 @@ class KeeperEventScreenTest {
             "personne" to { evenement("person", "left", distance = 2.3f) },
             "vehicule" to { evenement("vehicle", "rear", distance = 5f) },
             "choc" to { evenement("impact", level = "high") },
+            "alerte_personne" to { evenement("person", "left", distance = 1f) },
         )) {
             (champ(DashcamRemote, "evenements").get(DashcamRemote) as com.mg4.control.model.DashcamEventBoard).reset()
             evenement("movement", "front", id = "avant1")
@@ -217,6 +218,78 @@ class KeeperEventScreenTest {
                 val b = android.graphics.Bitmap.createBitmap(1920, 720, android.graphics.Bitmap.Config.ARGB_8888)
                 r.draw(android.graphics.Canvas(b))
                 java.io.File(dossier, "surv_event_$nom.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+    }
+
+    // ── Alerte dissuasive (2026-12-03, variante B) ───────────────────────────
+
+    private fun alerte(r: ViewGroup) = r.findViewById<View>(R.id.keeper_alert)
+
+    @Test
+    fun `une personne tout pres - l'ecran passe en alerte, a pleine luminosite`() {
+        evenement("person", "left", distance = 1f)
+        ouvrir { a, r ->
+            assertEquals(View.VISIBLE, alerte(r).visibility)
+            assertEquals("ENREGISTREMENT VIDÉO EN COURS", r.findViewById<TextView>(R.id.keeper_alert_title).text.toString())
+            assertEquals("Veuillez vous éloigner du véhicule", r.findViewById<TextView>(R.id.keeper_alert_sub).text.toString())
+            assertEquals("Personne · côté gauche · ~1 m · 22:14", r.findViewById<TextView>(R.id.keeper_alert_event).text.toString())
+            assertEquals("Retour à l'écran normal dans 30 s", r.findViewById<TextView>(R.id.keeper_alert_back).text.toString())
+            assertEquals(1f, a.window.attributes.screenBrightness, 0.001f)
+            assertEquals(View.GONE, r.findViewById<View>(R.id.preclim_dim).visibility)
+        }
+    }
+
+    @Test
+    fun `un toucher ferme l'alerte, sans rien declencher d'autre`() {
+        evenement("impact", level = "high")
+        ouvrir { a, r ->
+            assertEquals(View.VISIBLE, alerte(r).visibility)
+            val stop = r.findViewById<View>(R.id.keeper_stop)
+            val p = IntArray(2).also { stop.getLocationInWindow(it) }
+            val t = SystemClock.uptimeMillis()
+            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val m = android.view.MotionEvent.obtain(t, t, action, p[0] + 5f, p[1] + 5f, 0)
+                a.dispatchTouchEvent(m)
+                m.recycle()
+            }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(View.GONE, alerte(r).visibility)
+            assertEquals("aucune confirmation d'arrêt", null, org.robolectric.shadows.ShadowDialog.getLatestDialog())
+            assertTrue(a.window.attributes.screenBrightness < 1f)
+        }
+    }
+
+    @Test
+    fun `pas d'alerte pour un vehicule, une personne loin, en camping, ou reglage coupe`() {
+        evenement("vehicle", "rear", distance = 1f)
+        evenement("person", "right", distance = 6f, level = "high")
+        ouvrir { _, r -> assertEquals(View.GONE, alerte(r).visibility) }
+        evenement("person", "left", distance = 1f, id = "pres")
+        ouvrir(demande(surv = false, camp = CampingConfig(msgCamera = true))) { _, r -> assertEquals(View.GONE, alerte(r).visibility) }
+        com.mg4.control.util.PreClimateSettings.setDeterrentAlert(ctx, false)
+        try {
+            ouvrir { _, r -> assertEquals(View.GONE, alerte(r).visibility) }
+        } finally {
+            com.mg4.control.util.PreClimateSettings.setDeterrentAlert(ctx, true)
+        }
+    }
+
+    @Test
+    fun `l'alerte tient dans toutes les langues et tailles`() {
+        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) for (taille in TextSize.entries) {
+            LocaleHelper.setLanguage(ctx, langue)
+            TextSize.set(ctx, taille)
+            (champ(DashcamRemote, "evenements").get(DashcamRemote) as com.mg4.control.model.DashcamEventBoard).reset()
+            evenement("person", "right", distance = 1.6f, id = "p$langue${taille.key}")
+            ouvrir { _, r ->
+                for (id in listOf(R.id.keeper_alert_title, R.id.keeper_alert_sub, R.id.keeper_alert_event, R.id.keeper_alert_back)) {
+                    val t = r.findViewById<TextView>(id)
+                    val l = t.layout
+                    assertTrue("$langue ${taille.key} : « ${t.text} » coupé",
+                        l != null && (0 until l.lineCount).all { l.getEllipsisCount(it) == 0 } && l.height <= t.height)
+                    assertTrue("$langue ${taille.key} : « ${t.text} » sort de l'écran", rect(t, r).right <= 1920 && rect(t, r).left >= 0)
+                }
             }
         }
     }

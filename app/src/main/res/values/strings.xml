@@ -1551,6 +1551,11 @@
         <item quantity="many">+ %d autres événements, non détaillés</item>
         <item quantity="other">+ %d autres événements, non détaillés</item>
     </plurals>
+    <string name="keeper_alert_title">ENREGISTREMENT VIDÉO EN COURS</string>
+    <string name="keeper_alert_sub">Veuillez vous éloigner du véhicule</string>
+    <string name="keeper_alert_back">Retour à l\'écran normal dans %1$d s</string>
+    <string name="preclim_cfg_alert">Alerte dissuasive</string>
+    <string name="preclim_cfg_alert_desc">Sur un choc ou une personne à 2 m ou moins, l\'écran de surveillance affiche en grand « Enregistrement vidéo en cours » sur fond rouge, à pleine luminosité, pendant 30 s au plus. Un toucher le ferme. Il faut une application caméra qui envoie ses événements.</string>
     <string name="preclim_surv_screen_title">SURVEILLANCE CAMÉRA</string>
     <string name="preclim_surv_screen_text">Ce véhicule est filmé en continu, à 360°.</string>
     <string name="preclim_unlimited_ok">J\'ai compris</string>

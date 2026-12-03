@@ -1526,6 +1526,11 @@
         <item quantity="one">+ %d hendelse til, ikke listet</item>
         <item quantity="other">+ %d hendelser til, ikke listet</item>
     </plurals>
+    <string name="keeper_alert_title">VIDEOOPPTAK PÅGÅR</string>
+    <string name="keeper_alert_sub">Vennligst gå bort fra kjøretøyet</string>
+    <string name="keeper_alert_back">Tilbake til vanlig skjerm om %1$d s</string>
+    <string name="preclim_cfg_alert">Avskrekkende varsel</string>
+    <string name="preclim_cfg_alert_desc">Ved et støt eller en person innenfor 2 m viser overvåkingsskjermen «Videoopptak pågår» med store bokstaver på rød bakgrunn, med full lysstyrke, i høyst 30 s. En berøring lukker det. Krever en kameraapp som sender hendelsene sine.</string>
     <string name="preclim_surv_screen_title">KAMERAOVERVÅKNING</string>
     <string name="preclim_surv_screen_text">Denne bilen filmes kontinuerlig, i 360°.</string>
     <string name="preclim_unlimited_ok">Skjønner</string>

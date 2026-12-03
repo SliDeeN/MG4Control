@@ -106,6 +106,19 @@ object DashcamEvents {
         return parts.joinToString(" · ")
     }
 
+    /**
+     * Alerte dissuasive de la surveillance (2026-12-03) : un choc, ou une personne à [ALERTE_M] ou moins —
+     * de confiance forte si la distance est inconnue. Pas les véhicules ni les mouvements : un parking ou
+     * une rue en produisent sans cesse. Le `level` d'une personne est la confiance de l'IA, pas la menace.
+     */
+    fun isAlert(e: DashcamEvent): Boolean = when (e.type) {
+        DashcamEventType.IMPACT -> true
+        DashcamEventType.PERSON -> e.distanceM?.let { it <= ALERTE_M } ?: (e.level == DashcamEventLevel.HIGH)
+        else -> false
+    }
+
+    const val ALERTE_M = 2f
+
     /** Une couleur par famille : la personne, ce qui bouge (véhicule, mouvement), le choc. */
     fun colorKey(t: DashcamEventType): String = when (t) {
         DashcamEventType.PERSON -> "person"
@@ -137,6 +150,8 @@ class DashcamEventBoard {
     val history: List<Last> get() = historique.toList()
     private var evidenceJusqua = 0L
     private var cadreJusqua = 0L
+    private var alerte: Last? = null
+    private var alerteJusqua = 0L
     private val vus = LinkedHashSet<String>()
 
     /**
@@ -157,6 +172,11 @@ class DashcamEventBoard {
             evidenceJusqua = nowMs + s * 1000L
         }
         if (e.type == DashcamEventType.IMPACT) cadreJusqua = nowMs + CADRE_MS
+        if (DashcamEvents.isAlert(e)) {
+            alerte = Last(e, minuteOfDay)
+            val s = if (e.fullRateS > 0) e.fullRateS.coerceAtMost(MAX_EVIDENCE_S) else MAX_EVIDENCE_S
+            alerteJusqua = nowMs + s * 1000L
+        }
         return true
     }
 
@@ -165,6 +185,18 @@ class DashcamEventBoard {
 
     /** Le cadre rouge clignote après un choc. */
     fun flashing(nowMs: Long): Boolean = nowMs < cadreJusqua
+
+    /** L'événement qui tient l'alerte dissuasive, tant qu'elle dure ; `null` sinon. */
+    fun alert(nowMs: Long): Last? = alerte?.takeIf { nowMs < alerteJusqua }
+
+    /** Secondes avant le retour à l'écran normal (arrondi au-dessus). */
+    fun alertSecondsLeft(nowMs: Long): Int = ((alerteJusqua - nowMs + 999) / 1000).toInt().coerceAtLeast(0)
+
+    /** Un toucher sur l'écran : l'alerte se ferme ; un nouvel événement sérieux la relancera. */
+    fun dismissAlert() {
+        alerte = null
+        alerteJusqua = 0
+    }
 
     /** `event_count` de `RECORDING_STATE` : rattrape des événements manqués, jamais à la baisse. */
     fun catchUp(n: Int) {
@@ -178,6 +210,7 @@ class DashcamEventBoard {
         cadreJusqua = 0
         vus.clear()
         historique.clear()
+        dismissAlert()
     }
 
     private companion object {
