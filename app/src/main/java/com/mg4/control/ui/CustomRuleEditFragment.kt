@@ -1096,6 +1096,19 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                     etiquette(b, R.string.rule_if_else)
                     actions(b, a.otherwise.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(a.copy(otherwise = l)) }
                 }
+                RuleAction.Type.CONFIRM -> {
+                    // Un bloc depuis #301 : une branche par réponse, puis la suite. Ancienne forme montrée convertie.
+                    val q = RuleLogic.withConfirmBranches(a)
+                    val b = bloc(box)
+                    val editer = { action(a, profondeur, remplacer) }
+                    ligne(b, titre, editer) { menu(titre, liste, i, put, editer) }
+                    etiquette(b, R.string.rule_confirm_if_yes)
+                    actions(b, q.then.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(q.copy(then = l)) }
+                    etiquette(b, R.string.rule_confirm_if_no)
+                    actions(b, q.otherwise.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(q.copy(otherwise = l)) }
+                    etiquette(b, R.string.rule_confirm_no_answer)
+                    actions(b, q.noAnswer.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(q.copy(noAnswer = l)) }
+                }
                 RuleAction.Type.REPEAT -> {
                     val b = bloc(box)
                     val editer = { action(a, profondeur, remplacer) }
@@ -1159,9 +1172,12 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         }
         fun question(a: RuleAction) = RuleValueDialogs.texte(ctx, s(R.string.rule_confirm_title), a.text.orEmpty()) { t ->
             RuleValueDialogs.nombre(ctx, s(R.string.rule_confirm_delay), null, a.seconds ?: 15, 5, 120, texte = { s(R.string.rule_seconds_fmt, it) }) { sec ->
-                valeurs(s(R.string.rule_confirm_no_answer), listOf(s(R.string.rule_confirm_no_answer_stop) to "no", s(R.string.rule_confirm_no_answer_go) to "yes"), a.value) { v ->
-                    ok(a.copy(type = RuleAction.Type.CONFIRM, text = t, seconds = sec, value = v))
-                }
+                // Bloc à trois branches (#301). Une nouvelle question arrête sur Non et sans réponse, comme
+                // avant ; une ancienne garde son comportement, converti en branches.
+                val arret = listOf(RuleAction(RuleAction.Type.STOP))
+                val base = if (a.type == RuleAction.Type.CONFIRM) RuleLogic.withConfirmBranches(a)
+                    else RuleAction(RuleAction.Type.CONFIRM, then = emptyList(), otherwise = arret, noAnswer = arret)
+                ok(base.copy(text = t, seconds = sec))
             }
         }
         fun son(a: RuleAction) = choisirSon(a, ok)
@@ -1307,8 +1323,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                     add(R.string.rule_act_save_value to { memoriser(RuleAction()) })
                     add(R.string.rule_act_wait to { attente(RuleAction()) })
                     add(R.string.rule_act_wait_until to { attenteQue(RuleAction()) })
-                    add(R.string.rule_act_confirm to { question(RuleAction()) })
                     if (profondeur < PROFONDEUR_MAX - 1) {
+                        // Un bloc depuis #301 : proposé là où un Si l'est.
+                        add(R.string.rule_act_confirm to { question(RuleAction()) })
                         add(R.string.rule_act_if to {
                             ok(RuleAction(RuleAction.Type.IF, condition = RuleCondition(RuleCondition.Type.ALL, children = emptyList()),
                                 then = emptyList(), otherwise = emptyList()))

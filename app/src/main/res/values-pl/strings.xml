@@ -1848,8 +1848,8 @@
     <string name="rule_confirm_delay">Czas na odpowiedź</string>
     <string name="rule_confirm_fmt">Zapytaj „%1$s”</string>
     <string name="rule_confirm_no_answer">Bez odpowiedzi</string>
-    <string name="rule_confirm_no_answer_go">Kontynuuj</string>
-    <string name="rule_confirm_no_answer_stop">Zatrzymaj</string>
+    <string name="rule_confirm_if_yes">Jeśli Tak</string>
+    <string name="rule_confirm_if_no">Jeśli Nie</string>
     <string name="rule_confirm_title">Jakie pytanie?</string>
     <string name="rule_custom_shortcut_fmt">Skrót własny %1$s</string>
     <string name="rule_disable_fmt">Wyłącz „%1$s”</string>

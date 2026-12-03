@@ -1830,8 +1830,8 @@
     <string name="rule_confirm_delay">Yanıt süresi</string>
     <string name="rule_confirm_fmt">“%1$s” diye sor</string>
     <string name="rule_confirm_no_answer">Yanıt yoksa</string>
-    <string name="rule_confirm_no_answer_go">Devam et</string>
-    <string name="rule_confirm_no_answer_stop">Durdur</string>
+    <string name="rule_confirm_if_yes">Evet ise</string>
+    <string name="rule_confirm_if_no">Hayır ise</string>
     <string name="rule_confirm_title">Hangi soru?</string>
     <string name="rule_custom_shortcut_fmt">Özel kısayol %1$s</string>
     <string name="rule_disable_fmt">“%1$s” kapat</string>

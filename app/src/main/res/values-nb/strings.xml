@@ -1831,8 +1831,8 @@
     <string name="rule_confirm_delay">Tid til å svare</string>
     <string name="rule_confirm_fmt">Spør “%1$s”</string>
     <string name="rule_confirm_no_answer">Uten svar</string>
-    <string name="rule_confirm_no_answer_go">Fortsett</string>
-    <string name="rule_confirm_no_answer_stop">Stopp</string>
+    <string name="rule_confirm_if_yes">Hvis Ja</string>
+    <string name="rule_confirm_if_no">Hvis Nei</string>
     <string name="rule_confirm_title">Hvilket spørsmål?</string>
     <string name="rule_custom_shortcut_fmt">Egendefinert snarvei %1$s</string>
     <string name="rule_disable_fmt">Slå av “%1$s”</string>

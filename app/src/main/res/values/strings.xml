@@ -1862,8 +1862,8 @@
     <string name="rule_confirm_delay">Temps pour répondre</string>
     <string name="rule_confirm_fmt">Demander « %1$s »</string>
     <string name="rule_confirm_no_answer">Sans réponse</string>
-    <string name="rule_confirm_no_answer_go">Continuer</string>
-    <string name="rule_confirm_no_answer_stop">Arrêter</string>
+    <string name="rule_confirm_if_yes">Si Oui</string>
+    <string name="rule_confirm_if_no">Si Non</string>
     <string name="rule_confirm_title">Quelle question ?</string>
     <string name="rule_custom_shortcut_fmt">Raccourci perso %1$s</string>
     <string name="rule_disable_fmt">Couper « %1$s »</string>

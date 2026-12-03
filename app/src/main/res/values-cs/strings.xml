@@ -1746,8 +1746,8 @@
     <string name="rule_confirm_delay">Čas na odpověď</string>
     <string name="rule_confirm_fmt">Zeptat se „%1$s“</string>
     <string name="rule_confirm_no_answer">Bez odpovědi</string>
-    <string name="rule_confirm_no_answer_go">Pokračovat</string>
-    <string name="rule_confirm_no_answer_stop">Zastavit</string>
+    <string name="rule_confirm_if_yes">Pokud Ano</string>
+    <string name="rule_confirm_if_no">Pokud Ne</string>
     <string name="rule_confirm_title">Jaká otázka?</string>
     <string name="rule_custom_shortcut_fmt">Vlastní zkratka %1$s</string>
     <string name="rule_disable_fmt">Vypnout „%1$s“</string>

@@ -37,6 +37,7 @@
             android:importantForAccessibility="no" />
 
         <LinearLayout
+            android:id="@+id/confirm_trigger"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
@@ -79,6 +80,7 @@
         </LinearLayout>
 
         <View
+            android:id="@+id/confirm_sep"
             android:layout_width="1dp"
             android:layout_height="match_parent"
             android:layout_marginStart="16dp"
@@ -89,12 +91,14 @@
 
         <!-- ── Le profil proposé ── -->
         <LinearLayout
+            android:id="@+id/confirm_middle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/confirm_question"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/automation_confirm_question"

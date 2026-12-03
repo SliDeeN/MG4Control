@@ -413,7 +413,7 @@ class ShortcutsFragment : Fragment() {
         if (bulles.any { it.action == action.name }) return true
         // Et Mes automatisations : une action « raccourci » qui lance cette fonction.
         fun lance(l: List<com.mg4.control.model.RuleAction>?): Boolean = l.orEmpty().any {
-            (it.type == com.mg4.control.model.RuleAction.Type.SHORTCUT && it.shortcut == action.name) || lance(it.then) || lance(it.otherwise)
+            (it.type == com.mg4.control.model.RuleAction.Type.SHORTCUT && it.shortcut == action.name) || lance(it.then) || lance(it.otherwise) || lance(it.noAnswer)
         }
         return com.mg4.control.automation.CustomRuleStore.all(ctx).any { lance(it.actions) }
     }

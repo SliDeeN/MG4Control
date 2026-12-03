@@ -244,8 +244,10 @@ data class RuleTrigger(
  * - STOP : arrêter l'automatisation ici ;
  * - REPEAT : [then] répété [count] fois (étape 2, plafonné par [RuleRun.MAX_REPEAT]) ;
  * - WAIT_UNTIL : attendre que [condition] soit vraie, [seconds] au plus, puis continuer ;
- * - CONFIRM : poser la question [text] (Oui / Non), [seconds] pour répondre ; Non arrête,
- *   sans réponse vaut Oui si [value] = "yes", sinon arrête ;
+ * - CONFIRM : poser la question [text] (Oui / Non), [seconds] pour répondre. Depuis le 2026-12-03
+ *   (#301) c'est un bloc : [then] si Oui, [otherwise] si Non, [noAnswer] sans réponse, puis la suite.
+ *   Ancienne forme (trois branches nulles) : Oui continue, Non arrête, sans réponse continue si
+ *   [value] = "yes" — lue à l'identique par [RuleLogic.withConfirmBranches] ;
  * - PLAY_SOUND : le son n° [value] des sons d'automatisation ([text] = son nom) ;
  * - OPEN_APP : ouvrir l'appli [text] (nom de paquet) ;
  * - CUSTOM_SHORTCUT : lancer le raccourci perso [text] (identifiant) ;
@@ -279,6 +281,8 @@ data class RuleAction(
     val then: List<RuleAction>? = null,
     val otherwise: List<RuleAction>? = null,
     val count: Int? = null,
+    /** Branche « sans réponse » d'une question (CONFIRM, #301). */
+    val noAnswer: List<RuleAction>? = null,
 ) {
     enum class Type {
         SET, SHORTCUT, PROFILE, WAIT, IF, NOTIFY, STOP, REPEAT,

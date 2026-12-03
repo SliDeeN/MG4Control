@@ -294,11 +294,24 @@ object ProfileConfirmOverlay {
                     setImageResource(R.drawable.ic_dialog_question)
                     imageTintList = ColorStateList.valueOf(accent)
                 }
-                view.findViewById<View>(R.id.confirm_value).visibility = View.GONE
-                view.findViewById<View>(R.id.confirm_unit).visibility = View.GONE
+                // #301 : pas de mesure ni de « Appliquer le profil ? ». Le nom de l'automatisation en
+                // petit titre, la question en grand au milieu, sur deux lignes au plus.
+                view.findViewById<View>(R.id.confirm_trigger).visibility = View.GONE
+                view.findViewById<View>(R.id.confirm_sep).visibility = View.GONE
                 view.findViewById<View>(R.id.confirm_mode).visibility = View.GONE
-                view.findViewById<TextView>(R.id.confirm_threshold).text = question
-                view.findViewById<TextView>(R.id.confirm_profile).text = titre
+                (view.findViewById<View>(R.id.confirm_middle).layoutParams as android.view.ViewGroup.MarginLayoutParams)
+                    .marginStart = OverlayKit.dp(themed, 14f)
+                view.findViewById<TextView>(R.id.confirm_question).apply {
+                    text = titre
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+                view.findViewById<TextView>(R.id.confirm_profile).apply {
+                    text = question
+                    maxWidth = Int.MAX_VALUE
+                    maxLines = 2
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 19f)
+                    setLineSpacing(0f, 0.95f)
+                }
                 val btnNo = view.findViewById<View>(R.id.confirm_btn_no)
                 val btnYes = view.findViewById<TextView>(R.id.confirm_btn_yes)
                 OverlayKit.fond(btnNo, themed.getColor(R.color.dash_btn), themed.getColor(R.color.dash_border),
