@@ -1461,6 +1461,7 @@
     <string name="preclim_started_at">Iniciada a las %1$s</string>
     <string name="preclim_outside">Exterior %1$s</string>
     <string name="preclim_battery">Batería %1$s</string>
+    <string name="preclim_power_avg">media %1$s</string>
     <string name="preclim_power">Consumo %1$s</string>
     <string name="preclim_hint">Desbloquea para parar y recuperar tus ajustes</string>
     <string name="preclim_hide">Ocultar</string>
@@ -2437,4 +2438,18 @@
     <string name="cluster_hint_reset">Cero</string>
     <string name="settings_cluster_press_hint">Ayuda de la pulsación central</string>
     <string name="settings_cluster_press_hint_desc">Muestra 3 s, al pie del módulo, qué hacen la pulsación corta y la larga del centro: cuando aparece el módulo y en cada cambio de módulo con el joystick.</string>
+    <string name="keeper_summary_title_preclim">Preclimatización terminada</string>
+    <string name="keeper_summary_title_dog">Modo perro terminado</string>
+    <string name="keeper_summary_title_surv">Vigilancia terminada</string>
+    <string name="keeper_summary_title_camp">Modo camping terminado</string>
+    <string name="keeper_summary_subtitle">%1$s → %2$s · %3$s</string>
+    <string name="keeper_summary_end_unlocked">parada al desbloquear</string>
+    <string name="keeper_summary_end_stopped">parada con Detener</string>
+    <string name="keeper_summary_events">Eventos</string>
+    <string name="keeper_summary_energy_head">Consumo</string>
+    <string name="keeper_summary_energy">Energía</string>
+    <string name="keeper_summary_average">Media</string>
+    <string name="keeper_summary_battery">Batería</string>
+    <string name="keeper_summary_duration">Duración</string>
+    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
 </resources>

@@ -1461,6 +1461,7 @@
     <string name="preclim_started_at">Başlangıç %1$s</string>
     <string name="preclim_outside">Dış %1$s</string>
     <string name="preclim_battery">Batarya %1$s</string>
+    <string name="preclim_power_avg">ort. %1$s</string>
     <string name="preclim_power">Tüketim %1$s</string>
     <string name="preclim_hint">Durdurmak ve ayarlarınızı geri almak için kilidi açın</string>
     <string name="preclim_hide">Gizle</string>
@@ -2425,4 +2426,18 @@
     <string name="cluster_hint_reset">Sıfırla</string>
     <string name="settings_cluster_press_hint">Orta tuş ipucu</string>
     <string name="settings_cluster_press_hint_desc">Modül göründüğünde ve joystick ile her modül değiştiğinde, orta tuşa kısa ve uzun basışın ne yaptığını modülün altında 3 sn gösterir.</string>
+    <string name="keeper_summary_title_preclim">Ön iklimlendirme bitti</string>
+    <string name="keeper_summary_title_dog">Köpek modu bitti</string>
+    <string name="keeper_summary_title_surv">Gözetim bitti</string>
+    <string name="keeper_summary_title_camp">Kamp modu bitti</string>
+    <string name="keeper_summary_subtitle">%1$s → %2$s · %3$s</string>
+    <string name="keeper_summary_end_unlocked">kilit açılınca durdu</string>
+    <string name="keeper_summary_end_stopped">Durdur ile durdu</string>
+    <string name="keeper_summary_events">Olaylar</string>
+    <string name="keeper_summary_energy_head">Tüketim</string>
+    <string name="keeper_summary_energy">Enerji</string>
+    <string name="keeper_summary_average">Ortalama</string>
+    <string name="keeper_summary_battery">Batarya</string>
+    <string name="keeper_summary_duration">Süre</string>
+    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
 </resources>

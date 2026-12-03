@@ -525,9 +525,13 @@ class PreClimateActivity : Activity() {
             cadrerPhoto()
         }
         v.mode.text = v.s(mode)
+        // Consommation (issue #210) : absente tant que la mesure est illisible. Variante A (2026-12-03) : une fois
+        // une minute mesurée, la moyenne et le total du programme suivent la puissance, qui perd son libellé.
+        val energie = e.energy
         v.telemetry.text = listOfNotNull(v.s(R.string.preclim_battery, batterie(e)),
-            // Consommation (issue #210) : absente tant que la mesure est illisible.
-            e.powerW?.let { v.s(R.string.preclim_power, watts(it)) },
+            e.powerW?.let { if (energie != null) watts(it) else v.s(R.string.preclim_power, watts(it)) },
+            energie?.let { v.s(R.string.preclim_power_avg, watts(it.avgW)) },
+            energie?.let { com.mg4.control.model.KeeperEnergy.kwhText(it.kwh, v.locale) },
             heure(PreClimate.minuteDuJour().toInt())).joinToString("  ·  ")
         // Surveillance et avertissement du camping : titre rouge. Le cadre, en surveillance seulement (sa demande, 2026-11-29).
         v.cadreRouge.visibility = if (surveillance) View.VISIBLE else View.GONE

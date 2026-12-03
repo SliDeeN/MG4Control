@@ -26,6 +26,9 @@ import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.model.DashcamEventReport
 import com.mg4.control.model.DashcamEventType
 import com.mg4.control.model.DashcamEvents
+import com.mg4.control.model.KeeperEnergy
+import com.mg4.control.model.KeeperKind
+import com.mg4.control.model.KeeperSessionEnergy
 import com.mg4.control.model.PreClimateEnd
 import com.mg4.control.ui.widget.KeeperEventIconView
 import java.util.Calendar
@@ -42,6 +45,8 @@ object KeeperEventsPopup {
     private const val TAG = DashcamRemote.TAG
     private const val LARGEUR_DP = 760f
     private const val HAUTEUR_DP = 470f
+    /** Carte sans événement : la consommation seule. */
+    private const val LARGEUR_SEULE_DP = 470f
     private const val MARGE_FENETRE_DP = 12f
     /** Relecture de la vitesse tant que la voiture roule. */
     private const val ATTENTE_MS = 3_000L
@@ -57,12 +62,21 @@ object KeeperEventsPopup {
      * Fin du Garde-voiture ([fin]) : le bilan des événements de la séance, s'il y en a. Appelable de
      * n'importe quel fil ; le bilan est pris sur le fil principal, où vivent les événements.
      */
-    fun apresSeance(context: Context, camping: Boolean, startMinute: Int, endMinute: Int, fin: PreClimateEnd) {
+    fun apresSeance(
+        context: Context, camping: Boolean, startMinute: Int, endMinute: Int, fin: PreClimateEnd,
+        kind: KeeperKind = if (camping) KeeperKind.CAMPING else KeeperKind.SURVEILLANCE,
+        energy: KeeperSessionEnergy? = null,
+        /** L'application caméra a filmé : ses événements comptent. Sinon, ceux d'une séance d'avant restent de côté. */
+        filmed: Boolean = true,
+    ) {
         val app = context.applicationContext
         handler.post {
-            val r = DashcamRemote.bilan(camping, startMinute, endMinute, fin)
-            if (!DashcamEventReport.shows(fin, r.count)) return@post
-            AppLogger.i(TAG, "bilan : ${r.count} événement(s), fin $fin — fenêtre ${if (camping) "de la nuit" else "d'absence"}")
+            val camera = DashcamRemote.bilan(camping, startMinute, endMinute, fin)
+            val r = if (filmed) camera.copy(kind = kind, energy = energy)
+                else camera.copy(count = 0, events = emptyList(), kind = kind, energy = energy)
+            if (!DashcamEventReport.shows(fin, r.count, r.energy)) return@post
+            AppLogger.i(TAG, "bilan : ${r.count} événement(s), ${r.energy?.let { "${it.kwh} kWh, ${it.avgW} W" } ?: "sans mesure"}, " +
+                "${r.kind}, fin $fin")
             montrer(app, r)
         }
     }
@@ -148,7 +162,20 @@ object KeeperEventsPopup {
         val titre: TextView = racine.findViewById(R.id.keeper_events_title)
         val sousTitre: TextView = racine.findViewById(R.id.keeper_events_subtitle)
         val fermer: ImageView = racine.findViewById(R.id.keeper_events_close)
-        val compte: LinearLayout = racine.findViewById(R.id.keeper_events_chips)
+        val compte: com.mg4.control.ui.FlowRow = com.mg4.control.ui.FlowRow(themed).also {
+            racine.findViewById<android.widget.FrameLayout>(R.id.keeper_events_chips_box).addView(it)
+        }
+        val carte: View = racine.findViewById(R.id.keeper_events_card)
+        val corps: View = racine.findViewById(R.id.keeper_summary_body)
+        val colonneEvenements: View = racine.findViewById(R.id.keeper_events_column)
+        val colonneEnergie: View = racine.findViewById(R.id.keeper_energy_column)
+        val kwh: View = racine.findViewById(R.id.keeper_energy_kwh)
+        val moyenne: View = racine.findViewById(R.id.keeper_energy_avg)
+        val batterie: View = racine.findViewById(R.id.keeper_energy_soc)
+        val duree: View = racine.findViewById(R.id.keeper_energy_time)
+        val accent = themed.getColor(R.color.dash_accent)
+        val accentDoux = themed.getColor(R.color.dash_accent_dim)
+        val fondValeur = themed.getColor(R.color.dash_btn)
         val liste: LinearLayout = racine.findViewById(R.id.keeper_events_list)
         val ouvrir: TextView = racine.findViewById(R.id.keeper_events_open)
         val ok: TextView = racine.findViewById(R.id.keeper_events_ok)
@@ -172,17 +199,53 @@ object KeeperEventsPopup {
     }
 
     internal fun peindre(v: Vues, r: DashcamEventReport) {
-        OverlayKit.fond(v.pastilleTitre, v.dangerDoux, rayon = v.dp(20f).toFloat())
-        v.icone.imageTintList = ColorStateList.valueOf(v.danger)
-        v.titre.text = v.s(if (r.camping) R.string.keeper_events_title_night else R.string.keeper_events_title_away)
-        v.sousTitre.text = v.s(R.string.keeper_events_subtitle, v.s(if (r.camping) R.string.preclim_camp else R.string.preclim_surv),
-            heure(v, r.startMinute), heure(v, r.endMinute), v.s(when (r.end) {
-                PreClimateEnd.UNLOCKED -> R.string.keeper_events_end_unlocked
-                PreClimateEnd.STOPPED -> R.string.keeper_events_end_stopped
+        val evenements = r.count > 0
+        // En-tête : celui des événements s'il y en a ; sinon le programme terminé, en bleu.
+        OverlayKit.fond(v.pastilleTitre, if (evenements) v.dangerDoux else v.accentDoux, rayon = v.dp(20f).toFloat())
+        v.icone.imageTintList = ColorStateList.valueOf(if (evenements) v.danger else v.accent)
+        v.icone.setImageResource(if (evenements) R.drawable.ic_preclim_cctv else when (r.kind) {
+            KeeperKind.DOG -> R.drawable.ic_preclim_paw
+            KeeperKind.CAMPING -> R.drawable.ic_preclim_tent
+            KeeperKind.SURVEILLANCE -> R.drawable.ic_preclim_cctv
+            KeeperKind.PRECLIM -> R.drawable.ic_sym_bolt
+        })
+        if (evenements) {
+            v.titre.text = v.s(if (r.camping) R.string.keeper_events_title_night else R.string.keeper_events_title_away)
+            v.sousTitre.text = v.s(R.string.keeper_events_subtitle, v.s(if (r.camping) R.string.preclim_camp else R.string.preclim_surv),
+                heure(v, r.startMinute), heure(v, r.endMinute), v.s(when (r.end) {
+                    PreClimateEnd.UNLOCKED -> R.string.keeper_events_end_unlocked
+                    PreClimateEnd.STOPPED -> R.string.keeper_events_end_stopped
+                    PreClimateEnd.BATTERY -> R.string.keeper_events_end_battery
+                    PreClimateEnd.DRIVING -> R.string.keeper_events_end_driving
+                    else -> R.string.keeper_events_end_done
+                }))
+        } else {
+            v.titre.text = v.s(when (r.kind) {
+                KeeperKind.PRECLIM -> R.string.keeper_summary_title_preclim
+                KeeperKind.DOG -> R.string.keeper_summary_title_dog
+                KeeperKind.SURVEILLANCE -> R.string.keeper_summary_title_surv
+                KeeperKind.CAMPING -> R.string.keeper_summary_title_camp
+            })
+            v.sousTitre.text = v.s(R.string.keeper_summary_subtitle, heure(v, r.startMinute), heure(v, r.endMinute), v.s(when (r.end) {
+                PreClimateEnd.UNLOCKED -> R.string.keeper_summary_end_unlocked
+                PreClimateEnd.STOPPED -> R.string.keeper_summary_end_stopped
                 PreClimateEnd.BATTERY -> R.string.keeper_events_end_battery
                 PreClimateEnd.DRIVING -> R.string.keeper_events_end_driving
                 else -> R.string.keeper_events_end_done
             }))
+        }
+        peindreEnergie(v, r.energy)
+        // Sans événement : la consommation seule, dans une carte plus étroite à sa hauteur.
+        v.colonneEvenements.visibility = if (evenements) View.VISIBLE else View.GONE
+        v.carte.layoutParams = v.carte.layoutParams.apply {
+            width = v.dp(if (evenements) LARGEUR_DP else LARGEUR_SEULE_DP)
+            height = if (evenements) v.dp(HAUTEUR_DP) else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        (v.corps.layoutParams as LinearLayout.LayoutParams).apply {
+            height = if (evenements) 0 else LinearLayout.LayoutParams.WRAP_CONTENT
+            weight = if (evenements) 1f else 0f
+        }
+        (v.colonneEnergie.layoutParams as LinearLayout.LayoutParams).marginStart = if (evenements) v.dp(16f) else 0
         // Compte par famille, sans les familles absentes.
         v.compte.removeAllViews()
         listOf(Triple(r.impacts, R.plurals.keeper_events_chip_impact, v.danger),
@@ -195,8 +258,7 @@ object KeeperEventsPopup {
                 maxLines = 1
                 setPadding(v.dp(12f), v.dp(5f), v.dp(12f), v.dp(5f))
                 OverlayKit.fond(this, ColorUtils.setAlphaComponent(couleur, 0x40), couleur, v.dp(1f), v.dp(16f).toFloat())
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { marginEnd = v.dp(8f) })
+            }, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         // La liste, du plus récent au plus ancien.
         v.liste.removeAllViews()
@@ -216,8 +278,28 @@ object KeeperEventsPopup {
         }
         val nomAppli = r.appName?.takeIf { it.isNotBlank() }
         v.ouvrir.text = if (nomAppli != null) v.s(R.string.keeper_events_open, nomAppli) else v.s(R.string.keeper_events_open_camera)
-        v.ouvrir.visibility = if (r.appPackage != null) View.VISIBLE else View.GONE
+        v.ouvrir.visibility = if (r.appPackage != null && r.count > 0) View.VISIBLE else View.GONE
+        // Seul, OK prend toute la largeur, aligné sur le reste de la carte.
+        (v.ok.layoutParams as LinearLayout.LayoutParams).marginStart = if (v.ouvrir.visibility == View.VISIBLE) v.dp(6f) else 0
         OverlayKit.fond(v.ouvrir, v.bouton, v.bordure, v.dp(1f), v.dp(14f).toFloat())
+    }
+
+    /** La consommation du programme : énergie, moyenne, batterie au début et à la fin, durée ; absente sans mesure. */
+    private fun peindreEnergie(v: Vues, e: KeeperSessionEnergy?) {
+        v.colonneEnergie.visibility = if (e == null) View.GONE else View.VISIBLE
+        if (e == null) return
+        val nombres = java.text.NumberFormat.getIntegerInstance(v.loc.resources.configuration.locales[0])
+        fun valeur(case: View, libelle: Int, texte: String) {
+            case.findViewById<TextView>(R.id.keeper_kpi_label).text = v.s(libelle)
+            case.findViewById<TextView>(R.id.keeper_kpi_value).text = texte
+            OverlayKit.fond(case, v.fondValeur, rayon = v.dp(12f).toFloat())
+        }
+        valeur(v.kwh, R.string.keeper_summary_energy, KeeperEnergy.kwhText(e.kwh, v.loc.resources.configuration.locales[0]))
+        valeur(v.moyenne, R.string.keeper_summary_average, nombres.format(e.avgW) + " W")
+        valeur(v.batterie, R.string.keeper_summary_battery,
+            if (e.socStart != null && e.socEnd != null) v.s(R.string.keeper_summary_soc, e.socStart, e.socEnd) else "–")
+        valeur(v.duree, R.string.keeper_summary_duration,
+            if (e.minutes >= 60) v.s(R.string.cluster_duration_hm, e.minutes / 60, e.minutes % 60) else v.s(R.string.cluster_duration_min, e.minutes))
     }
 
     private fun trait(v: Vues) = View(v.themed).apply {

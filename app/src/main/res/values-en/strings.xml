@@ -1461,6 +1461,7 @@
     <string name="preclim_started_at">Started at %1$s</string>
     <string name="preclim_outside">Outside %1$s</string>
     <string name="preclim_battery">Battery %1$s</string>
+    <string name="preclim_power_avg">avg. %1$s</string>
     <string name="preclim_power">Consumption %1$s</string>
     <string name="preclim_hint">Unlock to stop and get your settings back</string>
     <string name="preclim_hide">Hide</string>
@@ -2425,4 +2426,18 @@
     <string name="cluster_hint_reset">Reset</string>
     <string name="settings_cluster_press_hint">Centre press hint</string>
     <string name="settings_cluster_press_hint_desc">Shows for 3 s, at the bottom of the module, what the short and long centre presses do: when the module appears and each time the joystick changes module.</string>
+    <string name="keeper_summary_title_preclim">Pre-conditioning ended</string>
+    <string name="keeper_summary_title_dog">Dog mode ended</string>
+    <string name="keeper_summary_title_surv">Surveillance ended</string>
+    <string name="keeper_summary_title_camp">Camping mode ended</string>
+    <string name="keeper_summary_subtitle">%1$s → %2$s · %3$s</string>
+    <string name="keeper_summary_end_unlocked">stopped on unlocking</string>
+    <string name="keeper_summary_end_stopped">stopped with Stop</string>
+    <string name="keeper_summary_events">Events</string>
+    <string name="keeper_summary_energy_head">Consumption</string>
+    <string name="keeper_summary_energy">Energy</string>
+    <string name="keeper_summary_average">Average</string>
+    <string name="keeper_summary_battery">Battery</string>
+    <string name="keeper_summary_duration">Duration</string>
+    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
 </resources>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bilan des événements caméra à la fin d'une surveillance ou d'une nuit de camping (2026-12-03) :
-     en-tête, compte par famille, liste du plus récent au plus ancien, ouvrir l'application caméra, OK.
+<!-- Bilan de fin du Garde-voiture (2026-12-03) : en-tête ; à gauche les événements caméra (compte par
+     famille, liste du plus récent au plus ancien), à droite la consommation (énergie, moyenne, batterie,
+     durée) ; ouvrir l'application caméra, OK. Sans événement, la consommation seule, carte plus étroite.
      Carte de base 760 × 470 dp, agrandie comme les autres pop-ups. Remplie par KeeperEventsPopup. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/keeper_events_backdrop"
@@ -76,37 +77,108 @@
                 android:src="@drawable/ic_hvac_close" />
         </LinearLayout>
 
-        <!-- Compte par famille : pastilles peintes par le code. -->
         <LinearLayout
-            android:id="@+id/keeper_events_chips"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal" />
-
-        <ScrollView
-            android:id="@+id/keeper_events_scroll"
+            android:id="@+id/keeper_summary_body"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="10dp"
-            android:fadeScrollbars="false"
-            android:scrollbarStyle="outsideOverlay">
-            <LinearLayout
-                android:id="@+id/keeper_events_list"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </ScrollView>
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/keeper_events_note"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/keeper_events_note"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
+            <!-- Événements caméra : absents sans événement. -->
+            <LinearLayout
+                android:id="@+id/keeper_events_column"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.45"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/keeper_events_head"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/keeper_summary_events"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <!-- Compte par famille : pastilles peintes par le code, qui passent à la ligne. -->
+                <FrameLayout
+                    android:id="@+id/keeper_events_chips_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
+
+                <ScrollView
+                    android:id="@+id/keeper_events_scroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="8dp"
+                    android:fadeScrollbars="false"
+                    android:scrollbarStyle="outsideOverlay">
+                    <LinearLayout
+                        android:id="@+id/keeper_events_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </ScrollView>
+
+                <TextView
+                    android:id="@+id/keeper_events_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/keeper_events_note"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Consommation du programme : absente s'il a duré moins d'une minute. -->
+            <LinearLayout
+                android:id="@+id/keeper_energy_column"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/keeper_energy_head"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/keeper_summary_energy_head"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+                    <include android:id="@+id/keeper_energy_kwh" layout="@layout/item_keeper_kpi"
+                        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+                    <include android:id="@+id/keeper_energy_avg" layout="@layout/item_keeper_kpi"
+                        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_marginStart="8dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+                    <include android:id="@+id/keeper_energy_soc" layout="@layout/item_keeper_kpi"
+                        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+                    <include android:id="@+id/keeper_energy_time" layout="@layout/item_keeper_kpi"
+                        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_marginStart="8dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"

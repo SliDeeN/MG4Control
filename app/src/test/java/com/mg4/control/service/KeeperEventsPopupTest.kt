@@ -13,6 +13,8 @@ import com.mg4.control.model.DashcamEventLevel
 import com.mg4.control.model.DashcamEventReport
 import com.mg4.control.model.DashcamEventSide
 import com.mg4.control.model.DashcamEventType
+import com.mg4.control.model.KeeperKind
+import com.mg4.control.model.KeeperSessionEnergy
 import com.mg4.control.model.PreClimateEnd
 import com.mg4.control.util.LocaleHelper
 import com.mg4.control.util.TextSize
@@ -66,8 +68,15 @@ class KeeperEventsPopupTest {
         DashcamEventBoard.Last(ev("p2", DashcamEventType.PERSON, DashcamEventSide.RIGHT, DashcamEventLevel.MEDIUM, 12f), 21 * 60 + 52),
     )
 
-    private fun bilan(camping: Boolean = false, count: Int = 5, fin: PreClimateEnd = PreClimateEnd.UNLOCKED, nom: String? = "Rivela 360") =
-        DashcamEventReport(camping, 21 * 60 + 40, 23 * 60 + 12, fin, count, evenements, nom, "com.mg4mod.view360")
+    private fun bilan(camping: Boolean = false, count: Int = 5, fin: PreClimateEnd = PreClimateEnd.UNLOCKED, nom: String? = "Rivela 360",
+                      energie: KeeperSessionEnergy? = null) =
+        DashcamEventReport(camping, 21 * 60 + 40, 23 * 60 + 12, fin, count, evenements, nom, "com.mg4mod.view360", energy = energie)
+
+    private val conso = KeeperSessionEnergy(8.06f, 860, 92, 81, 565)
+
+    /** Programme sans caméra : ni événement ni application à ouvrir. */
+    private fun sansEvenement(kind: KeeperKind, fin: PreClimateEnd = PreClimateEnd.UNLOCKED) =
+        DashcamEventReport(false, 14 * 60 + 5, 15 * 60 + 30, fin, 0, emptyList(), null, null, kind, KeeperSessionEnergy(2.04f, 1420, 80, 77, 85))
 
     private fun peint(r: DashcamEventReport): Pair<View, KeeperEventsPopup.Vues> {
         val k = OverlayKit.contextes(app, 760f, 470f)
@@ -132,22 +141,73 @@ class KeeperEventsPopupTest {
         assertFalse(KeeperEventsPopup.isShowing())
     }
 
+    private fun valeur(case: View) = case.findViewById<TextView>(com.mg4.control.R.id.keeper_kpi_value).text.toString()
+
+    @Test
+    fun `evenements a gauche, consommation a droite`() {
+        val (_, v) = peint(bilan(camping = true, energie = conso))
+        assertEquals(View.VISIBLE, v.colonneEvenements.visibility)
+        assertEquals(View.VISIBLE, v.colonneEnergie.visibility)
+        assertEquals("8,1 kWh", valeur(v.kwh))
+        assertEquals("860 W", valeur(v.moyenne))
+        assertEquals("92 → 81 %", valeur(v.batterie))
+        assertEquals("9 h 25", valeur(v.duree))
+        assertEquals("Pendant la nuit", v.titre.text.toString())
+    }
+
+    @Test
+    fun `sans evenement, la consommation seule et le programme dans le titre`() {
+        val (_, v) = peint(sansEvenement(KeeperKind.DOG))
+        assertEquals(View.GONE, v.colonneEvenements.visibility)
+        assertEquals(View.VISIBLE, v.colonneEnergie.visibility)
+        assertEquals("Fin du mode chien", v.titre.text.toString())
+        assertTrue(v.sousTitre.text.toString(), v.sousTitre.text.endsWith("arrêt au déverrouillage"))
+        assertEquals(View.GONE, v.ouvrir.visibility)
+        assertEquals("1 h 25", valeur(v.duree))
+        assertEquals("Fin de la pré-climatisation", peint(sansEvenement(KeeperKind.PRECLIM)).second.titre.text.toString())
+    }
+
+    @Test
+    fun `sans mesure, la consommation disparait`() {
+        val (_, v) = peint(bilan())
+        assertEquals(View.GONE, v.colonneEnergie.visibility)
+    }
+
+    @Test
+    fun `a la fin d'un programme sans camera, la consommation seule, les evenements d avant restent de cote`() {
+        tableau.add(ev("vieux", DashcamEventType.IMPACT, DashcamEventSide.UNKNOWN, DashcamEventLevel.HIGH, null), SystemClock.elapsedRealtime(), 1300)
+        KeeperEventsPopup.apresSeance(app, false, 1300, 1392, PreClimateEnd.UNLOCKED, KeeperKind.PRECLIM, null, filmed = false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("ni événement ni mesure", KeeperEventsPopup.isShowing())
+        KeeperEventsPopup.apresSeance(app, false, 1300, 1392, PreClimateEnd.UNLOCKED, KeeperKind.PRECLIM,
+            KeeperSessionEnergy(0.5f, 900, 80, 79, 33), filmed = false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(KeeperEventsPopup.isShowing())
+        KeeperEventsPopup.fermer("OK")
+        KeeperEventsPopup.apresSeance(app, false, 1300, 1392, PreClimateEnd.CANCELLED, KeeperKind.PRECLIM,
+            KeeperSessionEnergy(0.5f, 900, 80, 79, 33), filmed = false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("décompte annulé", KeeperEventsPopup.isShowing())
+    }
+
     @Test
     fun `rien n'est coupe dans toutes les langues et tailles`() {
         val mal = mutableListOf<String>()
         for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs"))
-            for (r in listOf(bilan(), bilan(camping = true, count = 62, fin = PreClimateEnd.DRIVING))) {
+            for (r in listOf(bilan(), bilan(camping = true, count = 62, fin = PreClimateEnd.DRIVING, energie = conso),
+                sansEvenement(KeeperKind.PRECLIM, PreClimateEnd.STOPPED), sansEvenement(KeeperKind.CAMPING))) {
                 TextSize.set(app, taille)
                 LocaleHelper.setLanguage(app, langue)
                 val (vue, v) = peint(r)
-                val ou = "${taille.name} $langue ${if (r.camping) "camping" else "surveillance"}"
+                val ou = "${taille.name} $langue ${r.kind} ${r.count}"
                 for (t in textes(vue).filter { it.isShown }) {
                     val l = t.layout ?: continue
                     if ((0 until l.lineCount).any { l.getEllipsisCount(it) > 0 }) mal += "$ou : « … » dans « ${t.text} »"
                     if (l.height > t.height - t.compoundPaddingTop - t.compoundPaddingBottom) mal += "$ou : coupé « ${t.text} » (${l.height} pour ${t.height})"
                 }
                 val chips = v.compte
-                if (chips.getChildAt(chips.childCount - 1).right > chips.width) mal += "$ou : pastilles trop larges"
+                if (chips.childCount > 0 && chips.getChildAt(chips.childCount - 1).right > chips.width) mal += "$ou : pastilles trop larges"
+                if (v.carte.bottom > 720 || v.carte.right > 1920) mal += "$ou : carte hors de l'écran"
             }
         assertTrue(mal.size.toString() + " défauts\n" + mal.take(20).joinToString("\n"), mal.isEmpty())
     }
@@ -156,7 +216,9 @@ class KeeperEventsPopupTest {
     @Test
     fun `capture when asked`() {
         val dossier = java.io.File(System.getenv("CAPTURE_DIR") ?: return).also { it.mkdirs() }
-        for ((nom, r) in listOf("absence" to bilan(), "nuit" to bilan(camping = true, count = 62))) {
+        for ((nom, r) in listOf("absence" to bilan(energie = KeeperSessionEnergy(0.12f, 52, 80, 80, 92)),
+            "nuit" to bilan(camping = true, count = 62, energie = conso), "chien" to sansEvenement(KeeperKind.DOG),
+            "preclim" to sansEvenement(KeeperKind.PRECLIM, PreClimateEnd.DONE))) {
             val (vue, _) = peint(r)
             val b = android.graphics.Bitmap.createBitmap(1920, 720, android.graphics.Bitmap.Config.ARGB_8888)
             vue.draw(android.graphics.Canvas(b))

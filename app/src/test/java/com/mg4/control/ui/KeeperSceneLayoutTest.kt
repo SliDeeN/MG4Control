@@ -71,7 +71,8 @@ class KeeperSceneLayoutTest {
         PreClimateRequest(mode, 120, 450, 15, 3, 10, 22, camp?.fan ?: 4, chien, surv, camp)
 
     private fun etat(r: PreClimateRequest, attente: Boolean = false, verrou: PreClimate.LockState = PreClimate.LockState.LOCKED,
-                     dehors: Float? = 12f, watts: Int? = 2100): PreClimate.Etat {
+                     dehors: Float? = 12f, watts: Int? = 2100,
+                     energie: com.mg4.control.model.KeeperEnergy.Totals? = com.mg4.control.model.KeeperEnergy.Totals(12.4f, 1850)): PreClimate.Etat {
         val maintenant = SystemClock.elapsedRealtime()
         val depart = maintenant - 12 * 60_000
         val cycles = if (r.mode == PreClimateMode.NOW) PreClimatePlan.cycles(r, depart, 400.0) else (0 until 3).map { i ->
@@ -80,7 +81,7 @@ class KeeperSceneLayoutTest {
         }
         return PreClimate.Etat(PreClimate.Phase.ACTIVE, r, depart, 400.0, depart, cycles, listOf(450 to 465, 475 to 490, 500 to 515),
             PreClimatePlan.step(cycles, depart, maintenant), verrou, 78f, 80f, dehors, 30,
-            ClimateSnapshot(true, 21, 3, false, true, 0, 1), powerW = watts, temperatureRange = 16..30)
+            ClimateSnapshot(true, 21, 3, false, true, 0, 1), powerW = watts, energy = energie, temperatureRange = 16..30)
     }
 
     private fun camping(ecran: CampingScreen = CampingScreen.FULL, cam: Boolean = false, ecall: Boolean = false, auto: Boolean = false) =
@@ -189,7 +190,7 @@ class KeeperSceneLayoutTest {
             for (a in attendus) assertTrue("$cas : « $a » absent de $lus", lus.contains(a))
             lus
         }
-        val partout = arrayOf("Batterie 78 %", "Consommation 2", "Arrêt sous 30 %", "Portes verrouillées", "Déverrouillez pour arrêter")
+        val partout = arrayOf("Batterie 78 %", "moy. 1", "kWh", "Arrêt sous 30 %", "Portes verrouillées", "Déverrouillez pour arrêter")
         lire("maintenant", *partout, "Ventilation 4 · A/C", "Extérieur 12 °C", "Restant 1 h 48", "arrêt à 08:40")
         lire("cycle en marche", *partout, "Cycle 1 / 3", "Restant 13 min", "jusqu’à 07:45")
         lire("attente", *partout, "Clim dans 10 min", "à 07:30")
@@ -434,9 +435,22 @@ class KeeperSceneLayoutTest {
     }
 
     @Test
+    fun `apres une minute, la moyenne et le total suivent la puissance`() {
+        regler()
+        ouvrir(etat(demande(), watts = 2100, energie = com.mg4.control.model.KeeperEnergy.Totals(6.94f, 860))) { _, racine ->
+            assertTrue(texte(racine, R.id.keeper_telemetry), texte(racine, R.id.keeper_telemetry)
+                .startsWith("Batterie 78 %  ·  2\u202f100 W  ·  moy. 860 W  ·  6,9 kWh  ·  "))
+        }
+        ouvrir(etat(demande(), watts = 2100, energie = null)) { _, racine ->
+            assertTrue(texte(racine, R.id.keeper_telemetry).contains("Consommation"))
+            assertTrue(!texte(racine, R.id.keeper_telemetry).contains("kWh"))
+        }
+    }
+
+    @Test
     fun `la consommation disparait tant qu'elle est illisible`() {
         regler()
-        ouvrir(etat(demande(), watts = null, dehors = null)) { _, racine ->
+        ouvrir(etat(demande(), watts = null, dehors = null, energie = null)) { _, racine ->
             assertTrue(!texte(racine, R.id.keeper_telemetry).contains("Consommation"))
             assertEquals("Extérieur –", texte(racine, R.id.keeper_outside))
         }
@@ -536,6 +550,23 @@ class KeeperSceneLayoutTest {
             champ(activite, "eveilJusqua").setLong(activite, 0L)
             PreClimate.ecouteur!!.invoke(PreClimate.etat!!)
             assertEquals(View.VISIBLE, voile.visibility)
+        }
+    }
+
+    /** Captures de l'énergie du programme (2026-12-03) : `CAPTURE_DIR=… gradlew test…`. */
+    @Test
+    fun `capture energie when asked`() {
+        val dossier = java.io.File(System.getenv("CAPTURE_DIR") ?: return).also { it.mkdirs() }
+        regler()
+        val cas = linkedMapOf(
+            "surveillance" to etat(demande(surv = true), watts = 40, energie = com.mg4.control.model.KeeperEnergy.Totals(0.1f, 52)),
+            "chien" to etat(demande(chien = true), watts = 1850, energie = com.mg4.control.model.KeeperEnergy.Totals(1.2f, 1420)),
+            "maintenant" to etat(demande(), watts = 2100, energie = com.mg4.control.model.KeeperEnergy.Totals(0.4f, 2030)),
+        )
+        for ((nom, e) in cas) ouvrir(e) { _, racine ->
+            val b = android.graphics.Bitmap.createBitmap(1920, 720, android.graphics.Bitmap.Config.ARGB_8888)
+            racine.draw(android.graphics.Canvas(b))
+            java.io.File(dossier, "keeper_energy_$nom.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }

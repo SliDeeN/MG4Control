@@ -236,6 +236,10 @@ data class DashcamEventReport(
     val events: List<DashcamEventBoard.Last>,
     val appName: String?,
     val appPackage: String?,
+    /** Le programme terminé (2026-12-03) : surveillance ou camping par défaut, comme avant. */
+    val kind: KeeperKind = if (camping) KeeperKind.CAMPING else KeeperKind.SURVEILLANCE,
+    /** Sa consommation ; `null` = moins d'une minute mesurée. */
+    val energy: KeeperSessionEnergy? = null,
 ) {
     val impacts: Int get() = events.count { it.event.type == DashcamEventType.IMPACT }
     val persons: Int get() = events.count { it.event.type == DashcamEventType.PERSON }
@@ -245,7 +249,11 @@ data class DashcamEventReport(
 
     companion object {
         /** Seulement s'il s'est passé quelque chose ; jamais pour un décompte annulé. */
-        fun shows(end: PreClimateEnd, count: Int): Boolean = end != PreClimateEnd.CANCELLED && count > 0
+        fun shows(end: PreClimateEnd, count: Int): Boolean = shows(end, count, null)
+
+        /** Des événements, ou une consommation mesurée (2026-12-03) ; jamais pour un décompte annulé. */
+        fun shows(end: PreClimateEnd, count: Int, energy: KeeperSessionEnergy?): Boolean =
+            end != PreClimateEnd.CANCELLED && (count > 0 || energy != null)
 
         /** Pas de fenêtre en roulant : on attend l'arrêt. Vitesse illisible (voiture éteinte) : à l'arrêt. */
         fun mustWait(speedKmh: Float?): Boolean = speedKmh != null && speedKmh > ARRET_KMH

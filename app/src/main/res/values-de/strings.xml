@@ -1461,6 +1461,7 @@
     <string name="preclim_started_at">Gestartet um %1$s</string>
     <string name="preclim_outside">Außen %1$s</string>
     <string name="preclim_battery">Akku %1$s</string>
+    <string name="preclim_power_avg">Ø %1$s</string>
     <string name="preclim_power">Verbrauch %1$s</string>
     <string name="preclim_hint">Entriegeln, um zu stoppen und die Einstellungen zurückzubekommen</string>
     <string name="preclim_hide">Ausblenden</string>
@@ -2425,4 +2426,18 @@
     <string name="cluster_hint_reset">Null</string>
     <string name="settings_cluster_press_hint">Hinweis zur mittleren Taste</string>
     <string name="settings_cluster_press_hint_desc">Zeigt 3 s lang unten im Modul, was kurzes und langes Drücken der mittleren Taste bewirkt: wenn das Modul erscheint und bei jedem Modulwechsel mit dem Joystick.</string>
+    <string name="keeper_summary_title_preclim">Vorklimatisierung beendet</string>
+    <string name="keeper_summary_title_dog">Hundemodus beendet</string>
+    <string name="keeper_summary_title_surv">Überwachung beendet</string>
+    <string name="keeper_summary_title_camp">Campingmodus beendet</string>
+    <string name="keeper_summary_subtitle">%1$s → %2$s · %3$s</string>
+    <string name="keeper_summary_end_unlocked">beim Entriegeln beendet</string>
+    <string name="keeper_summary_end_stopped">mit Stopp beendet</string>
+    <string name="keeper_summary_events">Ereignisse</string>
+    <string name="keeper_summary_energy_head">Verbrauch</string>
+    <string name="keeper_summary_energy">Energie</string>
+    <string name="keeper_summary_average">Durchschnitt</string>
+    <string name="keeper_summary_battery">Batterie</string>
+    <string name="keeper_summary_duration">Dauer</string>
+    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
 </resources>

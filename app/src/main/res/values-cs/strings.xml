@@ -1363,6 +1363,7 @@
     <string name="preclim_started_at">Spuštěno v %1$s</string>
     <string name="preclim_outside">Venku %1$s</string>
     <string name="preclim_battery">Baterie %1$s</string>
+    <string name="preclim_power_avg">prům. %1$s</string>
     <string name="preclim_power">Příkon %1$s</string>
     <string name="preclim_hint">Odemkněte pro ukončení a obnovení nastavení</string>
     <string name="preclim_hide">Skrýt</string>
@@ -2339,4 +2340,18 @@
     <string name="cluster_hint_reset">Nula</string>
     <string name="settings_cluster_press_hint">Nápověda středového tlačítka</string>
     <string name="settings_cluster_press_hint_desc">Na 3 s ukáže dole v modulu, co dělá krátký a dlouhý stisk středu: když se modul objeví a při každé změně modulu joystickem.</string>
+    <string name="keeper_summary_title_preclim">Předklimatizace skončila</string>
+    <string name="keeper_summary_title_dog">Režim psa skončil</string>
+    <string name="keeper_summary_title_surv">Dohled skončil</string>
+    <string name="keeper_summary_title_camp">Kempovací režim skončil</string>
+    <string name="keeper_summary_subtitle">%1$s → %2$s · %3$s</string>
+    <string name="keeper_summary_end_unlocked">zastaveno odemknutím</string>
+    <string name="keeper_summary_end_stopped">zastaveno tlačítkem Zastavit</string>
+    <string name="keeper_summary_events">Události</string>
+    <string name="keeper_summary_energy_head">Spotřeba</string>
+    <string name="keeper_summary_energy">Energie</string>
+    <string name="keeper_summary_average">Průměr</string>
+    <string name="keeper_summary_battery">Baterie</string>
+    <string name="keeper_summary_duration">Doba</string>
+    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
 </resources>

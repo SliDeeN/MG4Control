@@ -6,6 +6,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import kotlin.math.roundToInt
 import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.EnergyReader
@@ -91,6 +92,8 @@ object PreClimate {
         val end: PreClimateEnd? = null,
         /** Puissance tirée de la batterie, lissée, en W (issue #210) ; null = illisible. */
         val powerW: Int? = null,
+        /** Énergie tirée depuis le début du programme, et sa moyenne (2026-12-03) ; null = moins d'une minute mesurée. */
+        val energy: com.mg4.control.model.KeeperEnergy.Totals? = null,
         /**
          * Mode camping (issue #194, 2026-11-26) : décompte suspendu tant que la voiture n'est pas passée
          * en READY depuis le lancement. Pas de limite d'attente : seul « Annuler » en sort.
@@ -126,6 +129,8 @@ object PreClimate {
     private var campRecAt = 0L
     /** Puissance des écrans (issue #210) : un relevé par seconde, moyenné sur cinq. */
     private val puissance = com.mg4.control.model.PowerSmoother()
+    /** L'énergie du programme, intégrée chaque seconde une fois actif. */
+    private val energie = com.mg4.control.model.PowerIntegrator()
 
     fun actif(): Boolean = etat?.phase.let { it == Phase.COUNTDOWN || it == Phase.ACTIVE }
 
@@ -202,6 +207,7 @@ object PreClimate {
             ticks = 0
             campRecAt = 0L
             puissance.reset()
+            energie.reset()
             // Camping (issue #194) : la voiture doit passer au moins une fois en READY ; ensuite, verrouillée
             // de l'intérieur, elle reste allumée sans READY. Déjà en READY : rien à demander.
             val attendreReady = camp != null && !enReady()
@@ -462,8 +468,11 @@ object PreClimate {
             }
         }
         val dehors = if (ticks % OUTSIDE_TICKS == 0) MG4Hardware.getOutsideTempCelsius() ?: e.outsideC else e.outsideC
-        puissance.add(runCatching { EnergyReader.dischargeKw() }.getOrNull())
-        val suite = e.copy(step = step, soc = soc ?: e.soc, outsideC = dehors, powerW = puissance.watts())
+        val kw = runCatching { EnergyReader.dischargeKw() }.getOrNull()
+        puissance.add(kw)
+        energie.add(maintenant, kw)
+        val suite = e.copy(step = step, soc = soc ?: e.soc, outsideC = dehors, powerW = puissance.watts(),
+            energy = com.mg4.control.model.KeeperEnergy.of(energie.result()))
         etat = suite
         publier(suite)
     }
@@ -552,11 +561,25 @@ object PreClimate {
         // que la clim soit rétablie. Annulé pendant le décompte : l'écran se ferme lui-même, avec un toast.
         if (!fin.powersOff && fin != PreClimateEnd.CANCELLED) PreClimateScreen.fermer("fin : $fin")
         // Avant l'extinction ; sans effet si l'appli caméra n'a pas été lancée.
-        if (e.req.surveillance || campRecAt > 0L) DashcamRemote.arreter(fin.name)
+        val filmait = e.req.surveillance || campRecAt > 0L
+        if (filmait) DashcamRemote.arreter(fin.name)
         campRecAt = 0L
-        // Bilan des événements caméra (2026-12-03) : seulement s'il y en a eu ; attend l'arrêt si la voiture roule.
-        if (e.req.surveillance || e.req.camping != null) appContext?.let {
-            KeeperEventsPopup.apresSeance(it, e.req.camping != null, e.startWallMinute.toInt(), minuteDuJour().toInt(), fin)
+        // Bilan de fin (2026-12-03) : les événements caméra s'il y en a eu, la consommation du programme ; attend
+        // l'arrêt si la voiture roule. Rien pour un décompte annulé ni pour un programme de moins d'une minute.
+        val conso = com.mg4.control.model.KeeperEnergy.of(energie.result())?.let { t ->
+            com.mg4.control.model.KeeperSessionEnergy(t.kwh, t.avgW, e.socStart?.roundToInt(),
+                (runCatching { EnergyReader.soc() }.getOrNull() ?: e.soc)?.roundToInt(),
+                ((SystemClock.elapsedRealtime() - e.lockAtMs) / 60_000L).toInt().coerceAtLeast(0))
+        }
+        val genre = when {
+            e.req.camping != null -> com.mg4.control.model.KeeperKind.CAMPING
+            e.req.surveillance -> com.mg4.control.model.KeeperKind.SURVEILLANCE
+            e.req.dog -> com.mg4.control.model.KeeperKind.DOG
+            else -> com.mg4.control.model.KeeperKind.PRECLIM
+        }
+        appContext?.let {
+            KeeperEventsPopup.apresSeance(it, e.req.camping != null, e.startWallMinute.toInt(), minuteDuJour().toInt(), fin,
+                genre, conso, filmait)
         }
 
         val pas = PreClimateClimate.restoreSteps(e.snapshot, presetApplied, MG4Hardware.getClimateState()?.powerOn)

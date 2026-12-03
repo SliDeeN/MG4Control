@@ -1462,6 +1462,7 @@
     <string name="preclim_started_at">Startet på %1$s</string>
     <string name="preclim_outside">Utenfor %1$s</string>
     <string name="preclim_battery">Batteri %1$s</string>
+    <string name="preclim_power_avg">snitt %1$s</string>
     <string name="preclim_power">Forbruk %1$s</string>
     <string name="preclim_hint">Lås opp for å stoppe og få innstillingene tilbake</string>
     <string name="preclim_hide">Skjul</string>
@@ -2426,4 +2427,18 @@
     <string name="cluster_hint_reset">Null</string>
     <string name="settings_cluster_press_hint">Hjelp for midtknappen</string>
     <string name="settings_cluster_press_hint_desc">Viser i 3 s nederst i modulen hva kort og langt trykk på midten gjør: når modulen vises og hver gang joysticken bytter modul.</string>
+    <string name="keeper_summary_title_preclim">Forhåndsklimatisering avsluttet</string>
+    <string name="keeper_summary_title_dog">Hundemodus avsluttet</string>
+    <string name="keeper_summary_title_surv">Overvåking avsluttet</string>
+    <string name="keeper_summary_title_camp">Campingmodus avsluttet</string>
+    <string name="keeper_summary_subtitle">%1$s → %2$s · %3$s</string>
+    <string name="keeper_summary_end_unlocked">stoppet ved opplåsing</string>
+    <string name="keeper_summary_end_stopped">stoppet med Stopp</string>
+    <string name="keeper_summary_events">Hendelser</string>
+    <string name="keeper_summary_energy_head">Forbruk</string>
+    <string name="keeper_summary_energy">Energi</string>
+    <string name="keeper_summary_average">Snitt</string>
+    <string name="keeper_summary_battery">Batteri</string>
+    <string name="keeper_summary_duration">Varighet</string>
+    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
 </resources>
