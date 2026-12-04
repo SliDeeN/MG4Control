@@ -193,17 +193,6 @@
 
     <!-- Diagnostica -->
     <string name="btn_diagnostic">Diagnostica</string>
-    <string name="ipk_probe_button">Test luminosità del quadro</string>
-    <string name="ipk_probe_title">Display del conducente: luminosità e giorno/notte (#302)</string>
-    <string name="ipk_probe_read_fmt">Letto: luminosità %1$s · giorno/notte %2$s</string>
-    <string name="ipk_probe_level">Luminosità — 1 bassa, 2 media, 3 alta</string>
-    <string name="ipk_probe_level_short">Luminosità</string>
-    <string name="ipk_probe_mode">Giorno/notte — 0 giorno, 1 notte, 2 automatico</string>
-    <string name="ipk_probe_mode_short">Giorno/notte</string>
-    <string name="ipk_probe_note">Auto ferma. Guarda il display del conducente dopo ogni pressione; il registro MG4_IPK conserva tutto.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, riletto %4$s</string>
-    <string name="ipk_probe_sent">inviato</string>
-    <string name="ipk_probe_refused">rifiutato</string>
     <string name="diagnostic_unlocked">Diagnostica sbloccata</string>
     <string name="diag_title">Diagnostica</string>
     <string name="diag_copy">Copia</string>

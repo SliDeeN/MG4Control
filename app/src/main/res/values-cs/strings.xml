@@ -161,17 +161,6 @@
     <string name="aeb_sensitivity_standard">Standardní</string>
     <string name="aeb_sensitivity_high">Vysoká</string>
     <string name="btn_diagnostic">Diagnostika</string>
-    <string name="ipk_probe_button">Test jasu přístrojového štítu</string>
-    <string name="ipk_probe_title">Displej řidiče: jas a den/noc (#302)</string>
-    <string name="ipk_probe_read_fmt">Přečteno: jas %1$s · den/noc %2$s</string>
-    <string name="ipk_probe_level">Jas — 1 nízký, 2 střední, 3 vysoký</string>
-    <string name="ipk_probe_level_short">Jas</string>
-    <string name="ipk_probe_mode">Den/noc — 0 den, 1 noc, 2 automaticky</string>
-    <string name="ipk_probe_mode_short">Den/noc</string>
-    <string name="ipk_probe_note">Vůz stojí. Po každém stisku sledujte displej řidiče; záznam MG4_IPK uchová vše.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, přečteno zpět %4$s</string>
-    <string name="ipk_probe_sent">odesláno</string>
-    <string name="ipk_probe_refused">odmítnuto</string>
     <string name="diagnostic_unlocked">Diagnostika odemčena</string>
     <string name="diag_title">Diagnostika</string>
     <string name="diag_copy">Kopírovat</string>

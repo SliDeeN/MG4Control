@@ -193,17 +193,6 @@
 
     <!-- Diagnostic -->
     <string name="btn_diagnostic">Diagnostyka</string>
-    <string name="ipk_probe_button">Test jasności zegarów</string>
-    <string name="ipk_probe_title">Ekran kierowcy: jasność i dzień/noc (#302)</string>
-    <string name="ipk_probe_read_fmt">Odczyt: jasność %1$s · dzień/noc %2$s</string>
-    <string name="ipk_probe_level">Jasność — 1 niska, 2 średnia, 3 wysoka</string>
-    <string name="ipk_probe_level_short">Jasność</string>
-    <string name="ipk_probe_mode">Dzień/noc — 0 dzień, 1 noc, 2 automatycznie</string>
-    <string name="ipk_probe_mode_short">Dzień/noc</string>
-    <string name="ipk_probe_note">Auto stoi. Po każdym naciśnięciu patrz na ekran kierowcy; dziennik MG4_IPK zapisuje wszystko.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, odczyt %4$s</string>
-    <string name="ipk_probe_sent">wysłano</string>
-    <string name="ipk_probe_refused">odrzucono</string>
     <string name="diagnostic_unlocked">Diagnostyka odblokowana</string>
     <string name="diag_title">Diagnostyka</string>
     <string name="diag_copy">Kopiuj</string>

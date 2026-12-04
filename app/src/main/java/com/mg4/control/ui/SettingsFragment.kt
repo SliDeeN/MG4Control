@@ -1103,11 +1103,6 @@ class SettingsFragment : Fragment() {
 
         // Bouton Diagnostic débloqué via 5 clics sur le logo (cf. MainActivity)
         btnDiagnostic.visibility = if (MainActivity.diagnosticUnlocked) View.VISIBLE else View.GONE
-        // Essai de l'issue #302, sous Diagnostic et débloqué avec lui.
-        view.findViewById<MaterialButton>(R.id.btn_ipk_probe).apply {
-            visibility = btnDiagnostic.visibility
-            setOnClickListener { IpkProbeDialog.show(requireContext()) }
-        }
 
         btnUpdate.setOnClickListener {
             btnUpdate.isEnabled = false

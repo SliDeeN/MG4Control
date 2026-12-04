@@ -193,17 +193,6 @@
 
     <!-- Diagnose -->
     <string name="btn_diagnostic">Diagnose</string>
-    <string name="ipk_probe_button">Test Helligkeit Fahrerdisplay</string>
-    <string name="ipk_probe_title">Fahrerdisplay: Helligkeit und Tag/Nacht (#302)</string>
-    <string name="ipk_probe_read_fmt">Gelesen: Helligkeit %1$s · Tag/Nacht %2$s</string>
-    <string name="ipk_probe_level">Helligkeit — 1 niedrig, 2 mittel, 3 hoch</string>
-    <string name="ipk_probe_level_short">Helligkeit</string>
-    <string name="ipk_probe_mode">Tag/Nacht — 0 Tag, 1 Nacht, 2 automatisch</string>
-    <string name="ipk_probe_mode_short">Tag/Nacht</string>
-    <string name="ipk_probe_note">Fahrzeug steht. Nach jedem Druck das Fahrerdisplay beobachten; das Protokoll MG4_IPK speichert alles.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, zurückgelesen %4$s</string>
-    <string name="ipk_probe_sent">gesendet</string>
-    <string name="ipk_probe_refused">abgelehnt</string>
     <string name="diagnostic_unlocked">Diagnose freigeschaltet</string>
     <string name="diag_title">Diagnose</string>
     <string name="diag_copy">Kopieren</string>

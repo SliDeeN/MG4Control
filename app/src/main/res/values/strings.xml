@@ -195,17 +195,6 @@
 
     <!-- Diagnostic -->
     <string name="btn_diagnostic">Diagnostic</string>
-    <string name="ipk_probe_button">Test luminosité du combiné</string>
-    <string name="ipk_probe_title">Écran conducteur : luminosité et jour/nuit (#302)</string>
-    <string name="ipk_probe_read_fmt">Lu : luminosité %1$s · jour/nuit %2$s</string>
-    <string name="ipk_probe_level">Luminosité — 1 faible, 2 moyenne, 3 forte</string>
-    <string name="ipk_probe_level_short">Luminosité</string>
-    <string name="ipk_probe_mode">Jour/nuit — 0 jour, 1 nuit, 2 automatique</string>
-    <string name="ipk_probe_mode_short">Jour/nuit</string>
-    <string name="ipk_probe_note">Voiture à l’arrêt. Regardez l’écran conducteur après chaque appui ; le journal MG4_IPK garde tout.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d : %3$s, relu %4$s</string>
-    <string name="ipk_probe_sent">envoyé</string>
-    <string name="ipk_probe_refused">refusé</string>
     <string name="diagnostic_unlocked">Diagnostic débloqué</string>
     <string name="diag_title">Diagnostic</string>
     <string name="diag_copy">Copier</string>

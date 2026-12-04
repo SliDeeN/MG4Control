@@ -193,17 +193,6 @@
 
     <!-- Diagnóstico -->
     <string name="btn_diagnostic">Diagnóstico</string>
-    <string name="ipk_probe_button">Teste de brilho do quadrante</string>
-    <string name="ipk_probe_title">Ecrã do condutor: brilho e dia/noite (#302)</string>
-    <string name="ipk_probe_read_fmt">Lido: brilho %1$s · dia/noite %2$s</string>
-    <string name="ipk_probe_level">Brilho — 1 baixo, 2 médio, 3 alto</string>
-    <string name="ipk_probe_level_short">Brilho</string>
-    <string name="ipk_probe_mode">Dia/noite — 0 dia, 1 noite, 2 automático</string>
-    <string name="ipk_probe_mode_short">Dia/noite</string>
-    <string name="ipk_probe_note">Carro parado. Observe o ecrã do condutor após cada toque; o registo MG4_IPK guarda tudo.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, relido %4$s</string>
-    <string name="ipk_probe_sent">enviado</string>
-    <string name="ipk_probe_refused">recusado</string>
     <string name="diagnostic_unlocked">Diagnóstico desbloqueado</string>
     <string name="diag_title">Diagnóstico</string>
     <string name="diag_copy">Copiar</string>

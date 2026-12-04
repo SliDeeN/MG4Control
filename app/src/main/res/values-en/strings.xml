@@ -193,17 +193,6 @@
 
     <!-- Diagnostic -->
     <string name="btn_diagnostic">Diagnostic</string>
-    <string name="ipk_probe_button">Driver display brightness test</string>
-    <string name="ipk_probe_title">Driver display: brightness and day/night (#302)</string>
-    <string name="ipk_probe_read_fmt">Read: brightness %1$s · day/night %2$s</string>
-    <string name="ipk_probe_level">Brightness — 1 low, 2 medium, 3 high</string>
-    <string name="ipk_probe_level_short">Brightness</string>
-    <string name="ipk_probe_mode">Day/night — 0 day, 1 night, 2 automatic</string>
-    <string name="ipk_probe_mode_short">Day/night</string>
-    <string name="ipk_probe_note">Car stopped. Watch the driver display after each press; the MG4_IPK log keeps everything.</string>
-    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, read back %4$s</string>
-    <string name="ipk_probe_sent">sent</string>
-    <string name="ipk_probe_refused">refused</string>
     <string name="diagnostic_unlocked">Diagnostics unlocked</string>
     <string name="diag_title">Diagnostic</string>
     <string name="diag_copy">Copy</string>
