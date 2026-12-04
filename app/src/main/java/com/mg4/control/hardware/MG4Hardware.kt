@@ -378,6 +378,21 @@ object MG4Hardware {
     /** Propriété entière en zone globale par le CarPropertyManager, -1 si illisible (Mes automatisations). */
     internal fun readIntGlobal(propId: Int): Int = getIntPropertyCPM(propId, AREA_GLOBAL)
 
+    // Issue #302 (2026-12-04) : luminosité et mode jour/nuit de l'écran conducteur, envoyés par l'écran
+    // central (FICM). Propriétés constructeur YFVehicleProperty, les mêmes sur les 7 firmwares, acceptées
+    // par le service voiture avec CAR_VENDOR_EXTENSION (insertVendorProperty). A9 : CarIpkClient
+    // set/getClusterDimLightLevel et set/getClusterDayNightMode ne font que ces écritures. Jamais vu agir.
+    /** FICM_DIM_LGHT_LVL : 1 faible, 2 moyenne, 3 forte ; 0 invalide. */
+    const val PROP_IPK_DIM_LEVEL = 0x21407b20
+    /** FICM_DAY_NIGHT_MD : 0 jour, 1 nuit, 2 automatique. */
+    const val PROP_IPK_DAY_NIGHT = 0x21407b08
+
+    /** Lecture pour l'essai #302 : -1 si illisible. */
+    fun readIpkProbe(propId: Int): Int = getIntPropertyCPM(propId, AREA_GLOBAL)
+
+    /** Écriture pour l'essai #302, à l'arrêt seulement (verrou de conduite). */
+    fun writeIpkProbe(propId: Int, value: Int): Boolean = setIntPropertyCPM(propId, AREA_GLOBAL, value)
+
     /** Lecture VPM brute (SWI133), -1 si indisponible — pour [LightProbe]. */
     internal fun vpmIntForProbe(propId: Int): Int = getIntPropertyVpm(propId)
 

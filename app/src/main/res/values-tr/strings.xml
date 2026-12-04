@@ -193,6 +193,17 @@
 
     <!-- Diagnostic -->
     <string name="btn_diagnostic">Tanılama</string>
+    <string name="ipk_probe_button">Gösterge paneli parlaklık testi</string>
+    <string name="ipk_probe_title">Sürücü ekranı: parlaklık ve gündüz/gece (#302)</string>
+    <string name="ipk_probe_read_fmt">Okunan: parlaklık %1$s · gündüz/gece %2$s</string>
+    <string name="ipk_probe_level">Parlaklık — 1 düşük, 2 orta, 3 yüksek</string>
+    <string name="ipk_probe_level_short">Parlaklık</string>
+    <string name="ipk_probe_mode">Gündüz/gece — 0 gündüz, 1 gece, 2 otomatik</string>
+    <string name="ipk_probe_mode_short">Gündüz/gece</string>
+    <string name="ipk_probe_note">Araç duruyor. Her basıştan sonra sürücü ekranına bakın; MG4_IPK kaydı her şeyi tutar.</string>
+    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, tekrar okunan %4$s</string>
+    <string name="ipk_probe_sent">gönderildi</string>
+    <string name="ipk_probe_refused">reddedildi</string>
     <string name="diagnostic_unlocked">Tanılama açıldı</string>
     <string name="diag_title">Tanılama</string>
     <string name="diag_copy">Kopyala</string>

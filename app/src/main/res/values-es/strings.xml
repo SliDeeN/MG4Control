@@ -193,6 +193,17 @@
 
     <!-- Diagnóstico -->
     <string name="btn_diagnostic">Diagnóstico</string>
+    <string name="ipk_probe_button">Prueba de brillo del cuadro</string>
+    <string name="ipk_probe_title">Pantalla del conductor: brillo y día/noche (#302)</string>
+    <string name="ipk_probe_read_fmt">Leído: brillo %1$s · día/noche %2$s</string>
+    <string name="ipk_probe_level">Brillo — 1 bajo, 2 medio, 3 alto</string>
+    <string name="ipk_probe_level_short">Brillo</string>
+    <string name="ipk_probe_mode">Día/noche — 0 día, 1 noche, 2 automático</string>
+    <string name="ipk_probe_mode_short">Día/noche</string>
+    <string name="ipk_probe_note">Coche parado. Mire la pantalla del conductor tras cada pulsación; el registro MG4_IPK lo guarda todo.</string>
+    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, releído %4$s</string>
+    <string name="ipk_probe_sent">enviado</string>
+    <string name="ipk_probe_refused">rechazado</string>
     <string name="diagnostic_unlocked">Diagnóstico desbloqueado</string>
     <string name="diag_title">Diagnóstico</string>
     <string name="diag_copy">Copiar</string>

@@ -195,6 +195,17 @@
 
     <!-- Diagnostic -->
     <string name="btn_diagnostic">Diagnostikk</string>
+    <string name="ipk_probe_button">Test av lysstyrke på instrumentpanelet</string>
+    <string name="ipk_probe_title">Førerskjerm: lysstyrke og dag/natt (#302)</string>
+    <string name="ipk_probe_read_fmt">Lest: lysstyrke %1$s · dag/natt %2$s</string>
+    <string name="ipk_probe_level">Lysstyrke — 1 lav, 2 middels, 3 høy</string>
+    <string name="ipk_probe_level_short">Lysstyrke</string>
+    <string name="ipk_probe_mode">Dag/natt — 0 dag, 1 natt, 2 automatisk</string>
+    <string name="ipk_probe_mode_short">Dag/natt</string>
+    <string name="ipk_probe_note">Bilen står stille. Se på førerskjermen etter hvert trykk; loggen MG4_IPK tar vare på alt.</string>
+    <string name="ipk_probe_result_fmt">%1$s ← %2$d: %3$s, lest tilbake %4$s</string>
+    <string name="ipk_probe_sent">sendt</string>
+    <string name="ipk_probe_refused">avvist</string>
     <string name="diagnostic_unlocked">Diagnostikk låst opp</string>
     <string name="diag_title">Diagnostikk</string>
     <string name="diag_copy">Kopier</string>
