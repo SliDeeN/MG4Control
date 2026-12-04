@@ -56,13 +56,10 @@ class ClusterPressUiTest {
 
     @Test
     fun `la personnalisation montre le clic central et ses actions par defaut`() {
-        val (a, fenetre) = ouvrir(ClusterModuleDef("p", "Pneus", ClusterModule.TYRES.key, layout = ClusterModuleDefs.defaultLayout(ClusterModule.TYRES)))
+        val (a, fenetre) = ouvrir(ClusterModuleDef("p", "Graphique", ClusterModule.GRAPH.key, layout = ClusterModuleDefs.defaultLayout(ClusterModule.GRAPH)))
         val textes = tous(fenetre.findViewById<LinearLayout>(R.id.panel_cluster_layout)).filterIsInstance<TextView>().map { it.text.toString() }
         assertTrue(a.getString(R.string.cluster_press_section) in textes)
-        assertTrue("${a.getString(R.string.cluster_press_view)}  ▾" in textes)
-        assertTrue("${a.getString(R.string.cluster_press_detail)}  ▾" in textes)
-        assertTrue(a.getString(R.string.cluster_press_view_tyres) in textes)
-        assertTrue(a.getString(R.string.cluster_press_detail_tyres) in textes)
+        assertEquals("court et long : Rien par défaut", 2, textes.count { it == "${a.getString(R.string.cluster_press_none)}  ▾" })
     }
 
     @Test
@@ -93,9 +90,9 @@ class ClusterPressUiTest {
         LocaleHelper.setLanguage(app, "fr")
         val (a, fenetre) = ouvrir(trajet())
         val rangees = puces(fenetre)
-        assertEquals("vue (court) et remise à zéro (long)", 2, rangees.size)
-        val long = rangees[1]
-        assertEquals(listOf(a.getString(R.string.cluster_press_target_gauge), "1 · Distance", "2 · Batterie", "✓ 3 · Consommation moyenne", "4 · Température extérieure")
+        assertEquals("seule la remise à zéro choisit ses informations (2026-12-04)", 1, rangees.size)
+        val long = rangees[0]
+        assertEquals(listOf(a.getString(R.string.settings_cluster_consumption), "1 · Distance", "2 · Batterie", "✓ 3 · Consommation moyenne", "4 · Température extérieure")
             .map { it.substringAfter("✓ ").substringBefore(" ·") }, long.map { it.text.toString().substringAfter("✓ ").substringBefore(" ·") })
         assertTrue("distance cochée", long[1].text.startsWith("✓"))
         assertTrue("jauge possible, non cochée", long[0].isEnabled && !long[0].text.startsWith("✓"))
@@ -103,7 +100,7 @@ class ClusterPressUiTest {
         // Décocher la distance : seule la consommation reste visée.
         long[1].performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        val apres = puces(fenetre)[1]
+        val apres = puces(fenetre)[0]
         assertTrue(!apres[1].text.startsWith("✓") && apres[3].text.startsWith("✓"))
         // Tout décocher : la note le dit.
         apres[3].performClick()
@@ -119,7 +116,7 @@ class ClusterPressUiTest {
             LocaleHelper.setLanguage(app, langue)
             val loc = LocaleHelper.applyLocale(app)
             val v = ClusterGaugeView(loc)
-            for (id in listOf(R.string.cluster_press_nothing, R.string.cluster_press_opened, R.string.cluster_press_reset_confirm,
+            for (id in listOf(R.string.cluster_press_nothing, R.string.cluster_press_reset_confirm,
                 R.string.cluster_press_reset_done, R.string.trip_period_ready, R.string.trip_period_boot, R.string.trip_period_charge)) {
                 val t = loc.getString(id)
                 val l = v.mesureBandeau(t)
@@ -131,7 +128,7 @@ class ClusterPressUiTest {
                 if (v.mesureBandeau(t).lineCount != 1) mal += "$langue : « $t » sur plus d'une ligne"
             }
             val aide = loc.getString(R.string.cluster_hint_press, loc.getString(R.string.cluster_hint_view)) + " · " +
-                loc.getString(R.string.cluster_hint_hold, loc.getString(R.string.cluster_hint_detail))
+                loc.getString(R.string.cluster_hint_hold, loc.getString(R.string.cluster_hint_reset))
             if (v.aideAffichee(aide) != aide) mal += "$langue : aide « $aide »"
         }
         assertTrue(mal.joinToString("\n"), mal.isEmpty())
@@ -161,7 +158,7 @@ class ClusterPressUiTest {
             vue.layout(0, 0, 520, 520)
             val pneus = TyrePressure.display(listOf(248, 248, 252, 252), listOf(0, 0, 0, 0), TyrePressure.PressureUnit.PSI, Locale.FRANCE)
             val aide = loc.getString(R.string.cluster_hint_press, loc.getString(R.string.cluster_hint_view)) + " · " +
-                loc.getString(R.string.cluster_hint_hold, loc.getString(R.string.cluster_hint_detail))
+                loc.getString(R.string.cluster_hint_hold, loc.getString(R.string.cluster_hint_reset))
             vue.montrer(ClusterGaugeView.Contenu(module = ClusterModule.TYRES, kw = 0f, kmh = 0f, pastille = null, moyenneWhKm = 0f,
                 recupWh = 0f, disposition = ClusterLayout(slots = listOf(null, null, null, null)), pneus = pneus, aide = aide), 0L)
             vue.bandeau = bandeau
@@ -224,9 +221,9 @@ class ClusterPressUiTest {
             rendre(jauge, "cluster_press_targets_banner.png", 520, 520)
         }
         // La fenêtre de choix de l'appui court.
-        val (_, fenetre) = ouvrir(ClusterModuleDef("t", "Pneus", ClusterModule.TYRES.key, layout = ClusterModuleDefs.defaultLayout(ClusterModule.TYRES)))
+        val (_, fenetre) = ouvrir(ClusterModuleDef("g", "Graphique", ClusterModule.GRAPH.key, layout = ClusterModuleDefs.defaultLayout(ClusterModule.GRAPH)))
         tous(fenetre.findViewById<LinearLayout>(R.id.panel_cluster_layout)).filterIsInstance<TextView>()
-            .first { it.text.toString().startsWith(app.getString(R.string.cluster_press_view)) }.performClick()
+            .first { it.text.toString().startsWith(app.getString(R.string.cluster_press_none)) }.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         val choix = ShadowDialog.getLatestDialog()
         rendre(choix.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), "cluster_press_inapp_choice.png", 900, 620)

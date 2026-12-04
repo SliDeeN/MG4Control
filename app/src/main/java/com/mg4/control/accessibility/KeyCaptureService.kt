@@ -303,6 +303,16 @@ class KeyCaptureService : AccessibilityService() {
             if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
             if (!AdvancedShortcuts.isEnabled(this)) return false
 
+            // Clic central avec le joystick sur l'écran conducteur (issue #295, 2026-12-04) : il revient au
+            // module affiché, qui le reçoit par la touche système. Un raccourci avancé sur la même touche
+            // ne doit pas passer avant (vu en voiture : AA/CarPlay à la place de la remise à zéro).
+            if (code == com.mg4.control.model.ClusterCenterPress.CENTER &&
+                AdvancedShortcuts.isClaimedNow(this, code) &&
+                com.mg4.control.service.ClusterModuleOverlay.prendLeClicCentral(this)) {
+                AppLogger.i(TAG, "touche $code — joystick sur l'écran conducteur → laissée au module")
+                return false
+            }
+
             // Seules les touches qui portent une action pour le profil ACTIF sont interceptées.
             // Tout le reste traverse : c'est ce qui garantit qu'un bug ici ne peut pas paralyser
             // le volant. Exception : le second appui d'un double appui en attente, attendu quoi

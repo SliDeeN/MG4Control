@@ -13,110 +13,86 @@ class ClusterPressTest {
         ClusterModuleDef("m", "M", type.key, layout = ClusterLayout(slots = slots.toList() + List(4 - slots.size) { null }))
 
     @Test
-    fun `actions par defaut - vue au court, detail au long`() {
-        val d = def(ClusterModule.TYRES)
-        assertEquals(ClusterPressKind.VIEW, ClusterPress.of(d, long = false).kind)
-        assertEquals(ClusterPressKind.DETAIL, ClusterPress.of(d, long = true).kind)
+    fun `par defaut aucun appui ne fait rien`() {
+        // 2026-12-04, sa demande : ni l'appui court ni l'appui long n'ont d'action tant qu'on n'en règle pas.
+        for (m in ClusterModule.entries) {
+            assertEquals(m.name, ClusterPressKind.NONE, ClusterPress.of(def(m), long = false).kind)
+            assertEquals(m.name, ClusterPressKind.NONE, ClusterPress.of(def(m), long = true).kind)
+        }
+        val g = def(ClusterModule.GRAPH)
+        assertEquals("vue réglée sur le graphique", ClusterPressKind.VIEW, ClusterPress.of(g.copy(pressShort = "view"), long = false).kind)
+        assertEquals("vue réglée sur les pneus : plus rien", ClusterPressKind.NONE,
+            ClusterPress.of(def(ClusterModule.TYRES).copy(pressShort = "view"), long = false).kind)
+        // Détail et raccourci retirés : un réglage d'une beta précédente redevient le défaut.
+        assertEquals(ClusterPressKind.NONE, ClusterPress.of(g.copy(pressLong = "shortcut:AA_CARPLAY"), long = true).kind)
+        assertEquals(ClusterPressKind.NONE, ClusterPress.of(g.copy(pressShort = "detail"), long = false).kind)
+        // Choisir « Vue suivante » s'enregistre, « Rien » non.
+        assertEquals("view", ClusterPress.store(ClusterPress(ClusterPressKind.VIEW), long = false))
+        assertNull(ClusterPress.store(ClusterPress(ClusterPressKind.NONE), long = false))
     }
 
     @Test
-    fun `codage et decodage, raccourci et identifiant perso compris`() {
-        for (p in listOf(ClusterPress(ClusterPressKind.NONE), ClusterPress(ClusterPressKind.RESET),
-            ClusterPress(ClusterPressKind.SHORTCUT, "STEERING_HEAT_TOGGLE"), ClusterPress(ClusterPressKind.SHORTCUT, "CUSTOM", "ab:12")))
+    fun `codage et decodage`() {
+        for (p in listOf(ClusterPress(ClusterPressKind.NONE), ClusterPress(ClusterPressKind.RESET), ClusterPress(ClusterPressKind.VIEW)))
             assertEquals(p, ClusterPress.decode(p.encode(), ClusterPress.DEFAULT_SHORT))
         assertEquals(ClusterPress.DEFAULT_LONG, ClusterPress.decode(null, ClusterPress.DEFAULT_LONG))
         assertEquals(ClusterPress.DEFAULT_SHORT, ClusterPress.decode("n'importe quoi", ClusterPress.DEFAULT_SHORT))
-        assertEquals(ClusterPress.DEFAULT_SHORT, ClusterPress.decode("shortcut:", ClusterPress.DEFAULT_SHORT))
         val d = def(ClusterModule.POWER).copy(pressLong = ClusterPress(ClusterPressKind.RESET).encode())
         assertEquals(ClusterPressKind.RESET, ClusterPress.of(d, long = true).kind)
     }
 
-    private val B = TyrePressure.PressureUnit.BAR
     private val trajet = ClusterInfo.TRIP_KEYS.first()
 
     @Test
-    fun `vue suivante sur la jauge - graphique, consommation, pneus`() {
+    fun `vue suivante - la distance du graphique seule`() {
         val g = def(ClusterModule.GRAPH)
-        val g1 = ClusterModuleViews.nextFor(g, B, listOf(ClusterPressTargets.GAUGE)).def
+        val g1 = ClusterModuleViews.next(g)
         assertEquals(100, g1.graphKm)
-        assertEquals(20, ClusterModuleViews.nextFor(g1, B, listOf(ClusterPressTargets.GAUGE)).def.graphKm)
-
-        val c = ClusterModuleViews.nextFor(def(ClusterModule.CONSUMPTION), B, listOf(ClusterPressTargets.GAUGE)).def
-        assertEquals(ConsumptionUnit.KWH_PER_100KM.key, c.unit)
-
-        assertEquals(TyrePressure.PressureUnit.PSI, ClusterModuleViews.nextFor(def(ClusterModule.TYRES), B, listOf(ClusterPressTargets.GAUGE)).pression)
-        assertEquals(TyrePressure.PressureUnit.BAR,
-            ClusterModuleViews.nextFor(def(ClusterModule.TYRES), TyrePressure.PressureUnit.KPA, listOf(ClusterPressTargets.GAUGE)).pression)
+        assertEquals(20, ClusterModuleViews.next(g1).graphKm)
+        assertEquals(50, ClusterModuleViews.next(g1.copy(graphKm = 20)).graphKm)
+        assertTrue(ClusterModuleViews.hasView(g))
+        for (m in listOf(ClusterModule.TYRES, ClusterModule.CONSUMPTION, ClusterModule.POWER)) {
+            val d = def(m, ClusterBlock(info = trajet))
+            assertFalse(m.name, ClusterModuleViews.hasView(d))
+            assertEquals(m.name, d, ClusterModuleViews.next(d))
+        }
     }
 
-    @Test
-    fun `vue suivante sur des cases - seules les cases visees changent de periode`() {
-        val d = def(ClusterModule.POWER, ClusterBlock(info = trajet), ClusterBlock(info = "POWER_KW"), ClusterBlock(info = trajet, period = "boot"))
-        // Toutes les cases de trajet (le comportement d'avant) : elles suivent la première.
-        val v = ClusterModuleViews.nextFor(d, B, listOf("0", "2"))
-        assertEquals(TripPeriod.BOOT, v.periode)
-        assertEquals(listOf("boot", null, "boot"), v.def.layout!!.slots!!.take(3).map { it!!.period })
-        // Une seule case : l'autre ne bouge pas.
-        val seule = ClusterModuleViews.nextFor(d, B, listOf("2"))
-        assertEquals(TripPeriod.CHARGE, seule.periode)
-        assertEquals(listOf(null, null, "charge"), seule.def.layout!!.slots!!.take(3).map { it!!.period })
-        // Retour à READY : null, comme avant l'option.
-        assertNull(ClusterModuleViews.nextFor(seule.def, B, listOf("2")).def.layout!!.slots!![2]!!.period)
-        // Rien de visé : rien ne change.
-        val rien = ClusterModuleViews.nextFor(d, B, emptyList())
-        assertEquals(d, rien.def); assertNull(rien.periode); assertNull(rien.pression)
-    }
+    // ── Informations remises à zéro (issue #295, 2026-12-04) ──────────────────────
 
     @Test
-    fun `jauge et cases a la fois`() {
-        val d = def(ClusterModule.CONSUMPTION, ClusterBlock(info = trajet))
-        val v = ClusterModuleViews.nextFor(d, B, listOf(ClusterPressTargets.GAUGE, "0"))
-        assertEquals(ConsumptionUnit.KWH_PER_100KM.key, v.def.unit)
-        assertEquals(TripPeriod.BOOT, v.periode)
-        assertEquals("boot", v.def.layout!!.slots!![0]!!.period)
-    }
-
-    // ── Blocs visés (issue #295, refonte du 2026-12-04, maquette validée) ─────────
-
-    @Test
-    fun `blocs vises - codage, decodage, cles inconnues ecartees`() {
+    fun `informations visees - codage, decodage, cles inconnues ecartees`() {
         val p = ClusterPress(ClusterPressKind.RESET, targets = listOf("2", "3"))
         assertEquals("reset/2,3", p.encode())
         assertEquals(p, ClusterPress.decode(p.encode(), ClusterPress.DEFAULT_LONG))
-        assertEquals(emptyList<String>(), ClusterPress.decode("view/", ClusterPress.DEFAULT_SHORT).targets)
+        assertEquals(emptyList<String>(), ClusterPress.decode("reset/", ClusterPress.DEFAULT_LONG).targets)
         assertEquals(listOf("g"), ClusterPress.decode("reset/9,x,g", ClusterPress.DEFAULT_LONG).targets)
-        assertNull("sans liste : le choix par défaut", ClusterPress.decode("reset", ClusterPress.DEFAULT_LONG).targets)
-        // Le raccourci n'a pas de blocs.
-        val r = ClusterPress(ClusterPressKind.SHORTCUT, "CUSTOM", "ab:12")
-        assertEquals(r, ClusterPress.decode(r.encode(), ClusterPress.DEFAULT_SHORT))
+        assertNull("sans liste : toutes", ClusterPress.decode("reset", ClusterPress.DEFAULT_LONG).targets)
+        // Vue suivante : plus de choix ; une liste enregistrée par la beta précédente est ignorée.
+        assertEquals(ClusterPress(ClusterPressKind.VIEW), ClusterPress.decode("view/g,0", ClusterPress.DEFAULT_SHORT))
+        assertEquals("view", ClusterPress(ClusterPressKind.VIEW, targets = listOf("g")).encode())
         assertNull(ClusterPress.store(ClusterPress.DEFAULT_SHORT, long = false))
-        assertEquals("view/g", ClusterPress.store(ClusterPress(ClusterPressKind.VIEW, targets = listOf("g")), long = false))
     }
 
     @Test
-    fun `blocs possibles selon l'action et le module`() {
+    fun `informations que la remise a zero peut viser`() {
         val d = def(ClusterModule.CONSUMPTION, ClusterBlock(info = trajet), ClusterBlock(info = "SOC"), null,
             ClusterBlock(info = RuleSignal.DRIVE_MINUTES.name))
-        assertEquals(listOf("g", "0", "3"), ClusterPressTargets.eligible(d, ClusterPressKind.VIEW))
         assertEquals(listOf("g", "0", "3"), ClusterPressTargets.eligible(d, ClusterPressKind.RESET))
-        assertEquals(emptyList<String>(), ClusterPressTargets.eligible(d, ClusterPressKind.DETAIL))
-        val p = def(ClusterModule.POWER, ClusterBlock(info = trajet))
-        assertEquals("la jauge de puissance n'a ni vue ni compteur", listOf("0"), ClusterPressTargets.eligible(p, ClusterPressKind.VIEW))
-        assertEquals(listOf("0"), ClusterPressTargets.eligible(p, ClusterPressKind.RESET))
-        assertEquals(listOf("g"), ClusterPressTargets.eligible(def(ClusterModule.TYRES), ClusterPressKind.VIEW))
+        assertEquals(emptyList<String>(), ClusterPressTargets.eligible(d, ClusterPressKind.VIEW))
+        assertEquals(emptyList<String>(), ClusterPressTargets.eligible(d, ClusterPressKind.NONE))
+        assertEquals(listOf("0"), ClusterPressTargets.eligible(def(ClusterModule.POWER, ClusterBlock(info = trajet)), ClusterPressKind.RESET))
         assertEquals(emptyList<String>(), ClusterPressTargets.eligible(def(ClusterModule.TYRES), ClusterPressKind.RESET))
     }
 
     @Test
-    fun `sans choix, les blocs d'avant - modules deja regles inchanges`() {
+    fun `sans choix, toutes les informations possibles`() {
         val c = def(ClusterModule.CONSUMPTION, ClusterBlock(info = trajet, period = "charge"))
-        assertEquals("vue : l'unité seule, comme avant", listOf("g"), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.VIEW), c))
-        assertEquals("remise à zéro : tout", listOf("g", "0"), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.RESET), c))
+        assertEquals(listOf("g", "0"), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.RESET), c))
         val p = def(ClusterModule.POWER, ClusterBlock(info = trajet), ClusterBlock(info = trajet))
-        assertEquals("puissance : ses cases de trajet", listOf("0", "1"), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.VIEW), p))
-        // Choisis : seulement ceux qui sont possibles, dans l'ordre de l'écran.
         assertEquals(listOf("0"), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.RESET, targets = listOf("0", "3", "g")), p))
         assertEquals(emptyList<String>(), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.RESET, targets = emptyList()), c))
+        assertEquals(emptyList<String>(), ClusterPressTargets.resolve(ClusterPress(ClusterPressKind.VIEW), c))
     }
 
     @Test
@@ -167,5 +143,32 @@ class ClusterPressTest {
         assertFalse("trop tard", r.press("m", 13_500))
         assertFalse(r.press("a", 20_000))
         assertFalse("autre module", r.press("b", 20_500))
+    }
+
+    // ── Qui prend le clic central (2026-12-04 : le raccourci avancé AA/CarPlay passait avant la remise à zéro) ──
+
+    @Test
+    fun `le module prend le clic central seulement quand le joystick commande l'ecran conducteur`() {
+        val d = def(ClusterModule.CONSUMPTION)
+        val c = ClusterJoystick.MODE_CLUSTER
+        assertTrue(ClusterCenterRoute.takes(c, ClusterTab.NAVIGATION, d, busy = false))
+        assertTrue(ClusterCenterRoute.takes(c, ClusterTab.MEDIA, d, busy = false))
+        assertFalse("joystick sur les médias", ClusterCenterRoute.takes(0, ClusterTab.NAVIGATION, d, busy = false))
+        assertFalse("focus illisible", ClusterCenterRoute.takes(null, ClusterTab.NAVIGATION, d, busy = false))
+        assertFalse("autre onglet", ClusterCenterRoute.takes(c, ClusterTab.entries.first { it != ClusterTab.NAVIGATION && it != ClusterTab.MEDIA }, d, busy = false))
+        assertFalse("aucun module", ClusterCenterRoute.takes(c, ClusterTab.NAVIGATION, null, busy = false))
+        assertFalse("fiche du Garde-voiture ou charge à l'écran", ClusterCenterRoute.takes(c, ClusterTab.NAVIGATION, d, busy = true))
+    }
+
+    @Test
+    fun `la capture avancee laisse la touche au module s'il a une action`() {
+        val c = ClusterJoystick.MODE_CLUSTER
+        val reset = def(ClusterModule.CONSUMPTION).copy(pressShort = "none", pressLong = "reset")
+        assertTrue(ClusterCenterRoute.claimsKey(c, ClusterTab.NAVIGATION, reset, busy = false))
+        assertTrue("vue réglée sur le graphique", ClusterCenterRoute.claimsKey(c, ClusterTab.NAVIGATION, def(ClusterModule.GRAPH).copy(pressShort = "view"), busy = false))
+        assertFalse("sans réglage : aucune action", ClusterCenterRoute.claimsKey(c, ClusterTab.NAVIGATION, def(ClusterModule.GRAPH), busy = false))
+        val rien = def(ClusterModule.CONSUMPTION).copy(pressShort = "none", pressLong = "none")
+        assertFalse("aucune action : le raccourci avancé garde la touche", ClusterCenterRoute.claimsKey(c, ClusterTab.NAVIGATION, rien, busy = false))
+        assertFalse("joystick ailleurs", ClusterCenterRoute.claimsKey(0, ClusterTab.NAVIGATION, reset, busy = false))
     }
 }

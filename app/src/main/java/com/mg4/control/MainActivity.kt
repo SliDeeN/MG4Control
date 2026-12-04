@@ -208,12 +208,6 @@ class MainActivity : AppCompatActivity() {
 
     /** « Choisir les tuiles » du pop-up Réglages rapides : Raccourcis › Réglages rapides. */
     private fun ouvrirPageDemandee(intent: Intent?): Boolean {
-        // Statistiques : le détail d'un module de l'écran conducteur (clic central du joystick, issue #295).
-        if (intent?.getStringExtra(EXTRA_OPEN_PAGE) == PAGE_STATS) {
-            intent.removeExtra(EXTRA_OPEN_PAGE)
-            runCatching { if (navController.currentDestination?.id != R.id.statsFragment) navController.navigate(R.id.statsFragment) }
-            return true
-        }
         if (intent?.getStringExtra(EXTRA_OPEN_PAGE) != PAGE_QUICK_SETTINGS) return false
         intent.removeExtra(EXTRA_OPEN_PAGE)
         com.mg4.control.ui.ShortcutsFragment.pageDemandee = PAGE_QUICK_SETTINGS
@@ -438,7 +432,6 @@ class MainActivity : AppCompatActivity() {
         /** Page à ouvrir, demandée par un pop-up : [PAGE_QUICK_SETTINGS]. */
         const val EXTRA_OPEN_PAGE = "com.mg4.control.extra.OPEN_PAGE"
         const val PAGE_QUICK_SETTINGS = "quick_settings"
-        const val PAGE_STATS = "stats"
 
         private const val LECTURES_COTE = 5
         private const val LECTURE_COTE_PAUSE_MS = 2_000L

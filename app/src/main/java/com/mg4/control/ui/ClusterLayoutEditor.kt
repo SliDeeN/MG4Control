@@ -133,12 +133,7 @@ class ClusterLayoutEditor(
                 (if (utilisations.isNotEmpty()) " · $utilisations" else "")
     }
 
-    private fun nomType(m: ClusterModule): String = ctx.getString(when (m) {
-        ClusterModule.CONSUMPTION -> R.string.settings_cluster_consumption
-        ClusterModule.POWER -> R.string.settings_cluster_power
-        ClusterModule.TYRES -> R.string.settings_cluster_tyres
-        ClusterModule.GRAPH -> R.string.settings_cluster_graph
-    })
+    private fun nomType(m: ClusterModule): String = ClusterBlocks.nomPrincipal(ctx, m)
 
     private fun maj() {
         apercu.graphDef = def
@@ -328,7 +323,7 @@ class ClusterLayoutEditor(
         val rangee = FlowRow(ctx)
         for (c in tous) {
             val i = cibles.index(c)
-            val nom = if (i == null) ctx.getString(R.string.cluster_press_target_gauge)
+            val nom = if (i == null) ClusterBlocks.nomPrincipal(ctx, module)
                 else "${i + 1} · ${ClusterBlocks.nom(ctx, cases[i]?.info, mots)}"
             val possible = c in possibles
             val coche = c in choisis
@@ -348,74 +343,28 @@ class ClusterLayoutEditor(
         if (choisis.isEmpty()) note(R.string.cluster_press_targets_none)
     }
 
-    private fun nomClic(p: com.mg4.control.model.ClusterPress): String = when (p.kind) {
-        com.mg4.control.model.ClusterPressKind.NONE -> ctx.getString(R.string.cluster_press_none)
-        com.mg4.control.model.ClusterPressKind.VIEW -> ctx.getString(R.string.cluster_press_view)
-        com.mg4.control.model.ClusterPressKind.DETAIL -> ctx.getString(R.string.cluster_press_detail)
-        com.mg4.control.model.ClusterPressKind.RESET -> ctx.getString(R.string.cluster_press_reset)
-        com.mg4.control.model.ClusterPressKind.SHORTCUT ->
-            ShortcutCatalog.items(ctx).firstOrNull { it.action.name == p.action }?.label ?: p.action.orEmpty()
-    }
+    private fun nomClic(p: com.mg4.control.model.ClusterPress): String = ctx.getString(when (p.kind) {
+        com.mg4.control.model.ClusterPressKind.NONE -> R.string.cluster_press_none
+        com.mg4.control.model.ClusterPressKind.VIEW -> R.string.cluster_press_view
+        com.mg4.control.model.ClusterPressKind.RESET -> R.string.cluster_press_reset
+    })
 
     private fun explicationClic(p: com.mg4.control.model.ClusterPress): String? = when (p.kind) {
-        com.mg4.control.model.ClusterPressKind.VIEW -> {
-            // Ce que change chaque bloc visé : la vue de la jauge, la période des cases de trajet.
-            val c = com.mg4.control.model.ClusterPressTargets.resolve(p, def)
-            listOfNotNull(
-                when (module) {
-                    ClusterModule.GRAPH -> R.string.cluster_press_view_graph
-                    ClusterModule.CONSUMPTION -> R.string.cluster_press_view_consumption
-                    ClusterModule.TYRES -> R.string.cluster_press_view_tyres
-                    ClusterModule.POWER -> null
-                }?.takeIf { com.mg4.control.model.ClusterPressTargets.GAUGE in c }?.let { ctx.getString(it) },
-                ctx.getString(R.string.cluster_press_view_power).takeIf { c.any { com.mg4.control.model.ClusterPressTargets.index(it) != null } },
-            ).joinToString(" ").ifEmpty { null }
-        }
-        com.mg4.control.model.ClusterPressKind.DETAIL -> ctx.getString(when (module) {
-            ClusterModule.TYRES -> R.string.cluster_press_detail_tyres
-            ClusterModule.POWER -> R.string.cluster_press_detail_power
-            else -> R.string.cluster_press_detail_stats
-        })
+        // Le graphique seul (2026-12-04).
+        com.mg4.control.model.ClusterPressKind.VIEW -> ctx.getString(R.string.cluster_press_view_graph)
         com.mg4.control.model.ClusterPressKind.RESET -> ctx.getString(R.string.cluster_press_reset_note)
         else -> null
     }
 
+    /** Rien, Vue suivante (graphique seulement) et Remise à zéro (2026-12-04, sa décision). */
     private fun choisirClic(long: Boolean) {
         val actuel = com.mg4.control.model.ClusterPress.of(def, long).kind
         val genres = com.mg4.control.model.ClusterPressKind.entries
-        val noms = mapOf(
-            com.mg4.control.model.ClusterPressKind.NONE to R.string.cluster_press_none,
-            com.mg4.control.model.ClusterPressKind.VIEW to R.string.cluster_press_view,
-            com.mg4.control.model.ClusterPressKind.DETAIL to R.string.cluster_press_detail,
-            com.mg4.control.model.ClusterPressKind.RESET to R.string.cluster_press_reset,
-            com.mg4.control.model.ClusterPressKind.SHORTCUT to R.string.cluster_press_shortcut,
-        )
+            .filter { it != com.mg4.control.model.ClusterPressKind.VIEW || com.mg4.control.model.ClusterModuleViews.hasView(def) }
         AppDialog.choisir(ctx, ctx.getString(if (long) R.string.cluster_press_long else R.string.cluster_press_short),
-            genres.map { AppDialog.Choix(ctx.getString(noms.getValue(it))) },
+            genres.map { AppDialog.Choix(nomClic(com.mg4.control.model.ClusterPress(it))) },
             annuler = ctx.getString(android.R.string.cancel), choisi = genres.indexOf(actuel)) { rang ->
-            val g = genres[rang]
-            if (g == com.mg4.control.model.ClusterPressKind.SHORTCUT) choisirRaccourci(long)
-            else regler(long, com.mg4.control.model.ClusterPress(g))
-        }
-    }
-
-    /** Un raccourci MG4Control : la fenêtre des bulles, sans profil à appliquer ni appli à lancer. */
-    private fun choisirRaccourci(long: Boolean) {
-        val exclues = setOf(ShortcutAction.NONE, ShortcutAction.APPLY_PROFILE, ShortcutAction.OPEN_CUSTOM_APP)
-        val actions = ShortcutCatalog.items(ctx).filter { it.action !in exclues }
-        val actuel = com.mg4.control.model.ClusterPress.of(def, long)
-        AppDialog.choisir(ctx, ctx.getString(R.string.floating_choose_action),
-            actions.map { AppDialog.Choix(it.label, icone = ctx.getDrawable(ShortcutIcons.of(it.action)), teinte = true) },
-            annuler = ctx.getString(android.R.string.cancel),
-            choisi = actions.indexOfFirst { it.action.name == actuel.action }, compact = true) { rang ->
-            val a = actions[rang].action
-            fun choisi(perso: String?) = regler(long,
-                com.mg4.control.model.ClusterPress(com.mg4.control.model.ClusterPressKind.SHORTCUT, a.name, perso))
-            when (a) {
-                ShortcutAction.CUSTOM -> CustomShortcutDialog.choisir(ctx, actuel.customId) { c -> choisi(c.id) }
-                ShortcutAction.RUN_RULE -> RuleChooser.choisir(ctx, actuel.customId) { r -> choisi(r.id) }
-                else -> choisi(null)
-            }
+            regler(long, com.mg4.control.model.ClusterPress(genres[rang]))
         }
     }
 

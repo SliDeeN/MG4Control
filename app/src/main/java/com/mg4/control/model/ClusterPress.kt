@@ -4,62 +4,50 @@ package com.mg4.control.model
  * Clic central du joystick droit sur un module de l'écran conducteur (issue #295, 2026-12-03). Une fois
  * le joystick basculé sur l'écran conducteur, la voiture ne fait rien de ce clic sur les onglets
  * Navigation et Musique (vu par l'utilisateur) : chaque module y attache une action pour l'appui court
- * et une pour l'appui long. Sans réglage, l'appui court passe à la vue suivante du module et l'appui
- * long ouvre son détail sur l'écran central. Kotlin pur.
+ * et une pour l'appui long. Repris de zéro le 2026-12-04, une fonction à la fois (sa décision) : seules
+ * « Vue suivante » et « Remise à zéro » restent ; le détail et le raccourci sont retirés en attendant.
+ * Sans réglage, aucun des deux appuis ne fait rien. Kotlin pur.
  */
 enum class ClusterPressKind(val key: String) {
     NONE("none"),
-    /** La vue suivante du module ([ClusterModuleViews.next]). */
+    /** La vue suivante du graphique ([ClusterModuleViews.next]). */
     VIEW("view"),
-    /** Le détail sur l'écran central : pop-up des pneus, Statistiques, pop-up de charge. */
-    DETAIL("detail"),
-    /** Les compteurs de trajet du module à zéro, après un second appui ([ClusterResetConfirm]). */
+    /** Les informations choisies à zéro, après un second appui ([ClusterResetConfirm]). */
     RESET("reset"),
-    /** Un raccourci MG4Control ([action] = nom de `ShortcutAction`). */
-    SHORTCUT("shortcut"),
 }
 
 data class ClusterPress(
     val kind: ClusterPressKind,
-    /** Nom du `ShortcutAction` pour [ClusterPressKind.SHORTCUT]. */
-    val action: String? = null,
-    /** Raccourci perso ou automatisation choisis, pour les actions qui en demandent un. */
-    val customId: String? = null,
     /**
-     * Blocs visés par « Vue suivante » et « Remise à zéro » (refonte du 2026-12-04) : [ClusterPressTargets.GAUGE]
-     * ou le rang d'une case (« 0 » à « 3 »). `null` = les blocs d'avant la refonte ([ClusterPressTargets.resolve]).
+     * Informations remises à zéro ([ClusterPressTargets.GAUGE] pour l'information principale, ou le rang d'une
+     * case, « 0 » à « 3 ») ; `null` = toutes celles possibles ([ClusterPressTargets.resolve]).
      */
     val targets: List<String>? = null,
 ) {
-    fun encode(): String = when {
-        kind == ClusterPressKind.SHORTCUT -> listOfNotNull(kind.key, action, customId).joinToString(SEP)
-        targets != null && ClusterPressTargets.aims(kind) -> kind.key + CIBLES + targets.joinToString(",")
-        else -> kind.key
-    }
+    fun encode(): String =
+        if (targets != null && ClusterPressTargets.aims(kind)) kind.key + CIBLES + targets.joinToString(",") else kind.key
 
     companion object {
-        private const val SEP = ":"
         private const val CIBLES = "/"
-        val DEFAULT_SHORT = ClusterPress(ClusterPressKind.VIEW)
-        val DEFAULT_LONG = ClusterPress(ClusterPressKind.DETAIL)
+        /** Aucune action tant qu'on n'en règle pas, ni au court ni au long (2026-12-04, sa demande). */
+        val DEFAULT_SHORT = ClusterPress(ClusterPressKind.NONE)
+        val DEFAULT_LONG = ClusterPress(ClusterPressKind.NONE)
 
-        /** [s] illisible ou absent : [defaut]. */
+        /** [s] illisible, absent ou retiré (détail, raccourci d'une beta précédente) : [defaut]. */
         fun decode(s: String?, defaut: ClusterPress): ClusterPress {
             if (s == null) return defaut
-            val parts = s.split(SEP, limit = 3)
-            val tete = parts[0].split(CIBLES, limit = 2)
+            val tete = s.split(CIBLES, limit = 2)
             val kind = ClusterPressKind.entries.firstOrNull { it.key == tete[0] } ?: return defaut
-            if (kind != ClusterPressKind.SHORTCUT) {
-                val cibles = tete.getOrNull(1)?.takeIf { ClusterPressTargets.aims(kind) }
-                    ?.split(",")?.filter { ClusterPressTargets.valid(it) }
-                return ClusterPress(kind, targets = cibles)
-            }
-            val action = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return defaut
-            return ClusterPress(kind, action, parts.getOrNull(2)?.takeIf { it.isNotBlank() })
+            val cibles = tete.getOrNull(1)?.takeIf { ClusterPressTargets.aims(kind) }
+                ?.split(",")?.filter { ClusterPressTargets.valid(it) }
+            return ClusterPress(kind, targets = cibles)
         }
 
-        fun of(d: ClusterModuleDef, long: Boolean): ClusterPress =
-            if (long) decode(d.pressLong, DEFAULT_LONG) else decode(d.pressShort, DEFAULT_SHORT)
+        /** L'action réglée ; une « Vue suivante » réglée sur un module qui n'en a plus ne fait rien. */
+        fun of(d: ClusterModuleDef, long: Boolean): ClusterPress {
+            val p = if (long) decode(d.pressLong, DEFAULT_LONG) else decode(d.pressShort, DEFAULT_SHORT)
+            return if (p.kind == ClusterPressKind.VIEW && !ClusterModuleViews.hasView(d)) ClusterPress(ClusterPressKind.NONE) else p
+        }
 
         /** Valeur à enregistrer : `null` pour l'action par défaut, pour que rien ne change chez qui n'y touche pas. */
         fun store(p: ClusterPress, long: Boolean): String? = p.encode().takeIf { p != (if (long) DEFAULT_LONG else DEFAULT_SHORT) }
@@ -73,93 +61,50 @@ data class ClusterPress(
 object ClusterPressTargets {
     const val GAUGE = "g"
 
-    /** L'action vise-t-elle des blocs ? */
-    fun aims(kind: ClusterPressKind) = kind == ClusterPressKind.VIEW || kind == ClusterPressKind.RESET
+    /** Seule la remise à zéro vise des informations (2026-12-04 : « Vue suivante » agit sur l'information principale). */
+    fun aims(kind: ClusterPressKind) = kind == ClusterPressKind.RESET
 
     fun valid(key: String) = key == GAUGE || index(key) != null
 
-    /** Rang de la case visée, `null` pour la jauge. */
+    /** Rang de la case visée, `null` pour l'information principale. */
     fun index(key: String): Int? = key.toIntOrNull()?.takeIf { it in 0 until ClusterLayouts.SLOTS }
 
     /**
-     * Blocs que [kind] peut viser sur [d], dans l'ordre de l'écran. Jauge : sa vue (distance du graphique,
-     * unité de consommation, unité de pression) ; sa remise à zéro (moyenne et récupération du trajet) sur
-     * le module Consommation seulement. Cases : celles des compteurs de trajet (période, remise à zéro).
+     * Informations que la remise à zéro peut viser sur [d], dans l'ordre de l'écran : l'information principale
+     * du module Consommation (moyenne et récupération du trajet), et les cases des compteurs de trajet.
      */
     fun eligible(d: ClusterModuleDef, kind: ClusterPressKind): List<String> {
         if (!aims(kind)) return emptyList()
-        val module = ClusterModuleDefs.module(d)
-        val jauge = when (kind) {
-            ClusterPressKind.VIEW -> module == ClusterModule.GRAPH || module == ClusterModule.CONSUMPTION || module == ClusterModule.TYRES
-            else -> module == ClusterModule.CONSUMPTION
-        }
+        val principale = ClusterModuleDefs.module(d) == ClusterModule.CONSUMPTION
         val cases = ClusterLayouts.slots(ClusterModuleDefs.layout(d)).withIndex()
             .filter { (_, b) -> b != null && TripPeriod.applies(b.info) }.map { it.index.toString() }
-        return (if (jauge) listOf(GAUGE) else emptyList()) + cases
+        return (if (principale) listOf(GAUGE) else emptyList()) + cases
     }
 
-    /**
-     * Blocs que [p] touche vraiment. Sans choix ([ClusterPress.targets] `null`), ceux d'avant la refonte, pour que
-     * rien ne change chez qui n'y touche pas : la vue de la jauge (sinon les cases), et pour la remise à zéro, tout.
-     */
+    /** Informations que [p] remet vraiment à zéro ; sans choix enregistré, toutes celles possibles. */
     fun resolve(p: ClusterPress, d: ClusterModuleDef): List<String> {
         val possibles = eligible(d, p.kind)
-        val choisis = p.targets ?: when {
-            p.kind == ClusterPressKind.VIEW && GAUGE in possibles -> listOf(GAUGE)
-            else -> possibles
-        }
+        val choisis = p.targets ?: possibles
         return possibles.filter { it in choisis }
     }
 }
 
-/** Ce que change « Vue suivante » sur les blocs visés. */
+/**
+ * « Vue suivante » (2026-12-04, sa décision) : la distance du graphique seule (20 → 50 → 100 km). L'unité de
+ * pression et celle de consommation sont des préférences qu'on règle une fois ; la puissance n'a pas d'autre vue.
+ */
 object ClusterModuleViews {
-
-    /**
-     * Le module après l'appui ([def], à enregistrer : distance du graphique, unité, périodes des cases), plus
-     * l'unité de pression des pneus ([pression], réglage commun) et la période donnée aux cases ([periode]).
-     */
-    data class Suite(
-        val def: ClusterModuleDef,
-        val pression: TyrePressure.PressureUnit? = null,
-        val periode: TripPeriod? = null,
-    )
 
     val GRAPH_KM = listOf(20, 50, 100)
     private const val GRAPH_KM_DEFAUT = 50
 
-    fun nextFor(d: ClusterModuleDef, pression: TyrePressure.PressureUnit, cibles: List<String>): Suite {
-        var def = d
-        var unitePneus: TyrePressure.PressureUnit? = null
-        if (ClusterPressTargets.GAUGE in cibles) when (ClusterModuleDefs.module(d)) {
-            ClusterModule.GRAPH -> {
-                val i = GRAPH_KM.indexOf(d.graphKm ?: GRAPH_KM_DEFAUT).coerceAtLeast(0)
-                def = def.copy(graphKm = GRAPH_KM[(i + 1) % GRAPH_KM.size])
-            }
-            ClusterModule.CONSUMPTION -> {
-                val u = ConsumptionUnit.entries
-                def = def.copy(unit = u[(u.indexOf(ConsumptionUnit.fromKey(d.unit)) + 1) % u.size].key)
-            }
-            ClusterModule.TYRES -> {
-                val u = TyrePressure.PressureUnit.entries
-                unitePneus = u[(u.indexOf(pression) + 1) % u.size]
-            }
-            ClusterModule.POWER -> Unit
-        }
-        // Cases visées : la période suivante de la première, donnée à toutes (comme avant la refonte).
-        val disposition = ClusterModuleDefs.layout(def)
-        val cases = ClusterLayouts.slots(disposition)
-        val rangs = cibles.mapNotNull { ClusterPressTargets.index(it) }
-            .filter { cases.getOrNull(it)?.let { b -> TripPeriod.applies(b.info) } == true }
-        var periode: TripPeriod? = null
-        if (rangs.isNotEmpty()) {
-            val p = TripPeriod.entries
-            val suivante = p[(p.indexOf(TripPeriod.of(cases[rangs.first()]!!.period)) + 1) % p.size]
-            periode = suivante
-            val nouvelles = cases.mapIndexed { i, b -> if (b != null && i in rangs) b.copy(period = TripPeriod.keyOf(suivante)) else b }
-            def = def.copy(layout = disposition.copy(slots = nouvelles))
-        }
-        return Suite(def, unitePneus, periode)
+    fun hasView(d: ClusterModuleDef): Boolean = ClusterModuleDefs.module(d) == ClusterModule.GRAPH
+
+    /** Le module après l'appui, à enregistrer ; inchangé s'il n'a pas de vue suivante. */
+    fun next(d: ClusterModuleDef): ClusterModuleDef {
+        if (!hasView(d)) return d
+        val i = GRAPH_KM.indexOf(d.graphKm ?: GRAPH_KM_DEFAUT).coerceAtLeast(0)
+        return d.copy(graphKm = GRAPH_KM[(i + 1) % GRAPH_KM.size])
     }
 }
 
@@ -239,6 +184,21 @@ class ClusterCenterPress {
         const val CENTER = 301
         fun handles(keyCode: Int) = keyCode == CENTER
     }
+}
+
+/**
+ * À qui revient le clic central du joystick (issue #295). Au module affiché sur l'écran conducteur quand le
+ * joystick commande l'écran conducteur, sur les onglets Navigation et Musique, sans fiche du Garde-voiture
+ * ni charge à sa place ([busy]). La capture avancée des touches lui laisse alors la touche, s'il a une
+ * action à faire (2026-12-04 : un raccourci AA/CarPlay réglé sur l'appui long passait avant la remise à zéro).
+ */
+object ClusterCenterRoute {
+    fun takes(mode: Int?, tab: ClusterTab?, def: ClusterModuleDef?, busy: Boolean): Boolean =
+        mode == ClusterJoystick.MODE_CLUSTER && (tab == ClusterTab.NAVIGATION || tab == ClusterTab.MEDIA) && def != null && !busy
+
+    fun claimsKey(mode: Int?, tab: ClusterTab?, def: ClusterModuleDef?, busy: Boolean): Boolean =
+        takes(mode, tab, def, busy) && def != null &&
+            (ClusterPress.of(def, long = false).kind != ClusterPressKind.NONE || ClusterPress.of(def, long = true).kind != ClusterPressKind.NONE)
 }
 
 /** Remise à zéro : un premier appui arme, un second sur le même module dans les [DELAI_MS] la fait. */

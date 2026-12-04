@@ -132,7 +132,7 @@ internal object ClusterModuleOverlay {
     private var abonne = false
 
     // ── Fil du lecteur ──
-    private var enMarche = false
+    @Volatile private var enMarche = false
     private val trajet = ClusterTrip()
     private var kwLisse: Float? = null
     private var dernierKwMs = 0L
@@ -156,7 +156,7 @@ internal object ClusterModuleOverlay {
     @Volatile private var altLue: Float? = null
     @Volatile private var tempLue: Float? = null
     @Volatile private var socLu: Float? = null
-    private var dernierPreClim = false
+    @Volatile private var dernierPreClim = false
     /** Appuis du joystick vus sur les médias : seuls les premiers vont au journal. */
     private var appuisMedias = 0
     private const val JOURNAL_MEDIAS = 10
@@ -374,8 +374,7 @@ internal object ClusterModuleOverlay {
             val focus = SwcFocus.lire()
             val tab = ongletActuel()
             val def = tab?.let { ClusterModuleSettings.shownDef(app, it) }
-            val ici = focus.mode == ClusterJoystick.MODE_CLUSTER && (tab == ClusterTab.NAVIGATION || tab == ClusterTab.MEDIA) &&
-                def != null && !dernierPreClim && !session.active
+            val ici = com.mg4.control.model.ClusterCenterRoute.takes(focus.mode, tab, def, busy = dernierPreClim || session.active)
             if (!ici || def == null) {
                 if (focus.mode == ClusterJoystick.MODE_CLUSTER) AppLogger.i(TAG, "clic central : ${focus.detail}, " +
                     "onglet ${tab?.name ?: "inconnu"}, ${def?.name ?: "aucun module"} → rien")
@@ -386,47 +385,40 @@ internal object ClusterModuleOverlay {
             val loc = LocaleHelper.applyLocale(app)
             when (p.kind) {
                 com.mg4.control.model.ClusterPressKind.NONE -> Unit
-                com.mg4.control.model.ClusterPressKind.VIEW -> vueSuivante(app, loc, def, p)
-                com.mg4.control.model.ClusterPressKind.DETAIL -> detail(app, loc, def)
+                com.mg4.control.model.ClusterPressKind.VIEW -> vueSuivante(app, loc, def)
                 com.mg4.control.model.ClusterPressKind.RESET -> remiseAZero(loc, def, p)
-                com.mg4.control.model.ClusterPressKind.SHORTCUT -> {
-                    val action = com.mg4.control.shortcut.ShortcutAction.entries.firstOrNull { it.name == p.action }
-                    if (action == null || action == com.mg4.control.shortcut.ShortcutAction.NONE) return@post
-                    lancer(app, action.name, "cluster:${def.id}:${if (long) "long" else "short"}", p.customId)
-                    bandeau(com.mg4.control.ui.ShortcutCatalog.items(loc).firstOrNull { it.action == action }?.label ?: action.name)
-                }
             }
         }
     }
 
-    /** Vue suivante des blocs visés (refonte du 2026-12-04) ; le bandeau dit ce qui a changé. */
-    private fun vueSuivante(app: Context, loc: Context, def: com.mg4.control.model.ClusterModuleDef,
-                            p: com.mg4.control.model.ClusterPress) {
-        val cibles = com.mg4.control.model.ClusterPressTargets.resolve(p, def)
-        val v = com.mg4.control.model.ClusterModuleViews.nextFor(def, com.mg4.control.util.TyreUnitSetting.unit(app), cibles)
-        if (v.def != def) remplacer(app, v.def)
-        v.pression?.let { com.mg4.control.util.TyreUnitSetting.set(app, it) }
-        val textes = listOfNotNull(
-            v.def.graphKm.takeIf { it != def.graphKm }?.let { "$it km" },
-            v.def.unit.takeIf { it != def.unit }?.let {
-                com.mg4.control.model.ConsumptionUnit.fromKey(it).labelFor(ClusterModuleSettings.distanceUnit(app))
-            },
-            v.pression?.label,
-            v.periode?.let { loc.getString(when (it) {
-                com.mg4.control.model.TripPeriod.READY -> com.mg4.control.R.string.trip_period_ready
-                com.mg4.control.model.TripPeriod.BOOT -> com.mg4.control.R.string.trip_period_boot
-                com.mg4.control.model.TripPeriod.CHARGE -> com.mg4.control.R.string.trip_period_charge
-            }) },
-        )
-        bandeau(textes.joinToString(" · ").ifEmpty { loc.getString(com.mg4.control.R.string.cluster_press_nothing) })
+    /** Vue suivante : la distance du graphique (2026-12-04) ; le bandeau la donne. */
+    private fun vueSuivante(app: Context, loc: Context, def: com.mg4.control.model.ClusterModuleDef) {
+        val v = com.mg4.control.model.ClusterModuleViews.next(def)
+        if (v == def) { bandeau(loc.getString(com.mg4.control.R.string.cluster_press_nothing)); return }
+        remplacer(app, v)
+        bandeau("${v.graphKm} km")
         lecteur.removeCallbacks(tic)
         lecteur.post(tic)
     }
 
-    /** Nom d'un bloc visé, pour le bandeau : « Jauge », ou le libellé court de la case, celui qu'elle affiche. */
-    private fun nomCible(loc: Context, d: com.mg4.control.model.ClusterLayout, cible: String): String {
+    /**
+     * Le clic central qui commence revient-il au module ([com.mg4.control.model.ClusterCenterRoute.claimsKey]) ?
+     * Lu par la capture avancée des touches au premier appui, sur son fil : quelques lectures binder.
+     */
+    fun prendLeClicCentral(ctx: Context): Boolean {
+        val app = ctx.applicationContext
+        if (!enMarche || !ClusterModuleSettings.isEnabled(app)) return false
+        val focus = SwcFocus.lire()
+        if (focus.mode != ClusterJoystick.MODE_CLUSTER) return false
+        val tab = ongletActuel()
+        val def = tab?.let { ClusterModuleSettings.shownDef(app, it) }
+        return com.mg4.control.model.ClusterCenterRoute.claimsKey(focus.mode, tab, def, busy = dernierPreClim || session.active)
+    }
+
+    /** Nom d'un bloc visé, pour le bandeau : celui du module pour son information principale, sinon le libellé court de la case. */
+    private fun nomCible(loc: Context, def: com.mg4.control.model.ClusterModuleDef, d: com.mg4.control.model.ClusterLayout, cible: String): String {
         val i = com.mg4.control.model.ClusterPressTargets.index(cible)
-            ?: return loc.getString(com.mg4.control.R.string.cluster_press_target_gauge)
+            ?: return com.mg4.control.ui.widget.ClusterBlocks.nomPrincipal(loc, com.mg4.control.model.ClusterModuleDefs.module(def))
         val info = com.mg4.control.model.ClusterLayouts.slots(d)[i]?.info
         val m = mots ?: com.mg4.control.ui.AndroidRuleWords(loc)
         val langue = loc.resources.configuration.locales[0]
@@ -438,23 +430,6 @@ internal object ClusterModuleOverlay {
         ClusterModuleSettings.saveLibrary(app, ClusterModuleSettings.library(app).map { if (it.id == d.id) d else it })
     }
 
-    /** Le détail sur l'écran central : pneus → leur pop-up, puissance en charge → celui de la charge, sinon Statistiques. */
-    private fun detail(app: Context, loc: Context, def: com.mg4.control.model.ClusterModuleDef) {
-        val type = com.mg4.control.model.ClusterModuleDefs.module(def)
-        val enCharge = runCatching { com.mg4.control.hardware.EnergyReader.charging() }.getOrNull() == true
-        when {
-            type == ClusterModule.TYRES -> lancer(app, com.mg4.control.shortcut.ShortcutAction.TYRE_POPUP.name, "cluster:${def.id}:detail", null)
-            type == ClusterModule.POWER && enCharge -> lancer(app, com.mg4.control.shortcut.ShortcutAction.CHARGE_POPUP.name, "cluster:${def.id}:detail", null)
-            else -> runCatching {
-                app.startActivity(Intent(app, com.mg4.control.MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    putExtra(com.mg4.control.MainActivity.EXTRA_OPEN_PAGE, com.mg4.control.MainActivity.PAGE_STATS)
-                })
-            }.onFailure { AppLogger.w(TAG, "Statistiques non ouvertes : ${it.message}") }
-        }
-        bandeau(loc.getString(com.mg4.control.R.string.cluster_press_opened))
-    }
-
     /**
      * Premier appui : demander le second ; second appui dans les 3 s : les blocs visés à zéro, eux seuls
      * (refonte du 2026-12-04). Le bandeau de fin les nomme, sur sa seconde ligne.
@@ -463,7 +438,7 @@ internal object ClusterModuleOverlay {
         val cibles = com.mg4.control.model.ClusterPressTargets.resolve(p, def)
         if (cibles.isEmpty()) { bandeau(loc.getString(com.mg4.control.R.string.cluster_press_nothing)); return }
         val disposition = com.mg4.control.model.ClusterModuleDefs.layout(def)
-        val noms = cibles.joinToString(", ") { nomCible(loc, disposition, it) }
+        val noms = cibles.joinToString(", ") { nomCible(loc, def, disposition, it) }
         if (!remise.press(def.id, SystemClock.elapsedRealtime())) {
             // Sans les noms (sa demande, 2026-12-04) : la confirmation doit rester courte.
             bandeau(loc.getString(com.mg4.control.R.string.cluster_press_reset_confirm), com.mg4.control.model.ClusterResetConfirm.DELAI_MS)
@@ -485,17 +460,6 @@ internal object ClusterModuleOverlay {
         lecteur.post(tic)
     }
 
-    /** Un raccourci, par le chemin des bulles (raccourcis avancés), Mode Garage compris. */
-    private fun lancer(app: Context, action: String, slot: String, customId: String?) {
-        val i = Intent(app, MG4ControlService::class.java).apply {
-            this.action = MG4ControlService.ACTION_ADV_SHORTCUT
-            putExtra(MG4ControlService.EXTRA_ADV_ACTION, action)
-            putExtra(MG4ControlService.EXTRA_ADV_SLOT, slot)
-            customId?.let { putExtra(MG4ControlService.EXTRA_ADV_CUSTOM, it) }
-        }
-        runCatching { app.startForegroundService(i) }.onFailure { AppLogger.w(TAG, "clic central : relais impossible — ${it.message}") }
-    }
-
     /** Le bandeau du module, [duree] ms. */
     private fun bandeau(texte: String, duree: Long = BANDEAU_MS) {
         main.post {
@@ -506,15 +470,12 @@ internal object ClusterModuleOverlay {
         }
     }
 
-    /** L'aide des touches du module : « Appui : Vue · Maintien : Détail ». */
+    /** L'aide des touches du module : « Appui : Vue · Maintien : Zéro ». */
     private fun aide(loc: Context, def: com.mg4.control.model.ClusterModuleDef): String? {
         fun nom(p: com.mg4.control.model.ClusterPress): String? = when (p.kind) {
             com.mg4.control.model.ClusterPressKind.NONE -> null
             com.mg4.control.model.ClusterPressKind.VIEW -> loc.getString(com.mg4.control.R.string.cluster_hint_view)
-            com.mg4.control.model.ClusterPressKind.DETAIL -> loc.getString(com.mg4.control.R.string.cluster_hint_detail)
             com.mg4.control.model.ClusterPressKind.RESET -> loc.getString(com.mg4.control.R.string.cluster_hint_reset)
-            com.mg4.control.model.ClusterPressKind.SHORTCUT -> com.mg4.control.ui.ShortcutCatalog.items(loc)
-                .firstOrNull { it.action.name == p.action }?.label
         }
         val court = nom(com.mg4.control.model.ClusterPress.of(def, false))?.let { loc.getString(com.mg4.control.R.string.cluster_hint_press, it) }
         val long = nom(com.mg4.control.model.ClusterPress.of(def, true))?.let { loc.getString(com.mg4.control.R.string.cluster_hint_hold, it) }

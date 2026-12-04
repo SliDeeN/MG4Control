@@ -55,6 +55,14 @@ object ClusterBlocks {
         }
     }
 
+    /** Nom de l'information principale d'un module : son type (Consommation, Puissance, Pneus, Graphique). */
+    fun nomPrincipal(ctx: Context, m: com.mg4.control.model.ClusterModule): String = ctx.getString(when (m) {
+        com.mg4.control.model.ClusterModule.CONSUMPTION -> R.string.settings_cluster_consumption
+        com.mg4.control.model.ClusterModule.POWER -> R.string.settings_cluster_power
+        com.mg4.control.model.ClusterModule.TYRES -> R.string.settings_cluster_tyres
+        com.mg4.control.model.ClusterModule.GRAPH -> R.string.settings_cluster_graph
+    })
+
     /** Signaux à lire pour [l] : ceux des cases, sauf ce que le module relève déjà (profil, mode, vitesse). */
     fun signauxLus(l: ClusterLayout): List<RuleSignal> = ClusterLayouts.slots(l).mapNotNull { b ->
         BubbleInfo.signal(b?.info)?.takeIf { it != RuleSignal.PROFILE && it != RuleSignal.DRIVE_MODE && it != RuleSignal.SPEED }
