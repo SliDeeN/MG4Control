@@ -567,8 +567,8 @@ object PreClimate {
         // Bilan de fin (2026-12-03) : les événements caméra s'il y en a eu, la consommation du programme ; attend
         // l'arrêt si la voiture roule. Rien pour un décompte annulé ni pour un programme de moins d'une minute.
         val conso = com.mg4.control.model.KeeperEnergy.of(energie.result())?.let { t ->
-            com.mg4.control.model.KeeperSessionEnergy(t.kwh, t.avgW, e.socStart?.roundToInt(),
-                (runCatching { EnergyReader.soc() }.getOrNull() ?: e.soc)?.roundToInt(),
+            com.mg4.control.model.KeeperSessionEnergy(t.kwh, t.avgW, e.socStart,
+                runCatching { EnergyReader.soc() }.getOrNull() ?: e.soc,
                 ((SystemClock.elapsedRealtime() - e.lockAtMs) / 60_000L).toInt().coerceAtLeast(0))
         }
         val genre = when {

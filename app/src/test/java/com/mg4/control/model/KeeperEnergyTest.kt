@@ -34,4 +34,16 @@ class KeeperEnergyTest {
         assertEquals("124 kWh", KeeperEnergy.kwhText(124.2f, Locale.FRANCE))
         assertEquals("1.2 kWh", KeeperEnergy.kwhText(1.2f, Locale.US))
     }
+
+    @Test
+    fun `batterie avec une decimale, baisse signee`() {
+        assertEquals("84,3", KeeperEnergy.socText(84.3f, Locale.FRANCE))
+        assertEquals("80,0", KeeperEnergy.socText(80f, Locale.FRANCE))
+        assertEquals("84.3", KeeperEnergy.socText(84.3f, Locale.US))
+        assertEquals("−0,4", KeeperEnergy.socDeltaText(84.3f, 83.9f, Locale.FRANCE))
+        assertEquals("+0,5", KeeperEnergy.socDeltaText(79.6f, 80.1f, Locale.FRANCE))
+        assertEquals("0,0", KeeperEnergy.socDeltaText(80f, 80f, Locale.FRANCE))
+        // Une baisse plus petite que l'arrondi ne s'écrit pas « −0,0 ».
+        assertEquals("0,0", KeeperEnergy.socDeltaText(80f, 79.98f, Locale.FRANCE))
+    }
 }

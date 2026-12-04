@@ -26,4 +26,15 @@
         android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end" />
+
+    <!-- Détail sous la valeur (batterie : « 84,3 → 83,9 % ») ; réservé mais invisible ailleurs. -->
+    <TextView
+        android:id="@+id/keeper_kpi_sub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:visibility="gone" />
 </LinearLayout>

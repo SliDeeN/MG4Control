@@ -289,17 +289,34 @@ object KeeperEventsPopup {
         v.colonneEnergie.visibility = if (e == null) View.GONE else View.VISIBLE
         if (e == null) return
         val nombres = java.text.NumberFormat.getIntegerInstance(v.loc.resources.configuration.locales[0])
-        fun valeur(case: View, libelle: Int, texte: String) {
+        // [detail] : la petite ligne sous la valeur. [reserver] : sans détail, garder sa place, pour que la case
+        // voisine d'une case détaillée (la durée, à côté de la batterie) aligne sa valeur sur elle.
+        fun valeur(case: View, libelle: Int, texte: String, detail: String? = null, reserver: Boolean = false) {
             case.findViewById<TextView>(R.id.keeper_kpi_label).text = v.s(libelle)
             case.findViewById<TextView>(R.id.keeper_kpi_value).text = texte
+            case.findViewById<TextView>(R.id.keeper_kpi_sub).apply {
+                text = detail ?: " "
+                visibility = when { detail != null -> View.VISIBLE; reserver -> View.INVISIBLE; else -> View.GONE }
+            }
             OverlayKit.fond(case, v.fondValeur, rayon = v.dp(12f).toFloat())
         }
+        val langue = v.loc.resources.configuration.locales[0]
         valeur(v.kwh, R.string.keeper_summary_energy, KeeperEnergy.kwhText(e.kwh, v.loc.resources.configuration.locales[0]))
         valeur(v.moyenne, R.string.keeper_summary_average, nombres.format(e.avgW) + " W")
-        valeur(v.batterie, R.string.keeper_summary_battery,
-            if (e.socStart != null && e.socEnd != null) v.s(R.string.keeper_summary_soc, e.socStart, e.socEnd) else "–")
+        // Variante B (2026-12-04) : la baisse en grand, le début et la fin dessous, une décimale.
+        val debut = e.socStart
+        val fin = e.socEnd
+        if (debut != null && fin != null) {
+            valeur(v.batterie, R.string.keeper_summary_battery,
+                v.s(R.string.keeper_summary_soc_delta, KeeperEnergy.socDeltaText(debut, fin, langue)),
+                v.s(R.string.keeper_summary_soc, KeeperEnergy.socText(debut, langue), KeeperEnergy.socText(fin, langue)))
+        } else {
+            valeur(v.batterie, R.string.keeper_summary_battery, "–")
+        }
+        // Une rangée sur deux lignes de détail : la durée réserve aussi la sienne.
         valeur(v.duree, R.string.keeper_summary_duration,
-            if (e.minutes >= 60) v.s(R.string.cluster_duration_hm, e.minutes / 60, e.minutes % 60) else v.s(R.string.cluster_duration_min, e.minutes))
+            if (e.minutes >= 60) v.s(R.string.cluster_duration_hm, e.minutes / 60, e.minutes % 60) else v.s(R.string.cluster_duration_min, e.minutes),
+            reserver = v.batterie.findViewById<View>(R.id.keeper_kpi_sub).visibility == View.VISIBLE)
     }
 
     private fun trait(v: Vues) = View(v.themed).apply {

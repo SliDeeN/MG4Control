@@ -72,11 +72,11 @@ class KeeperEventsPopupTest {
                       energie: KeeperSessionEnergy? = null) =
         DashcamEventReport(camping, 21 * 60 + 40, 23 * 60 + 12, fin, count, evenements, nom, "com.mg4mod.view360", energy = energie)
 
-    private val conso = KeeperSessionEnergy(8.06f, 860, 92, 81, 565)
+    private val conso = KeeperSessionEnergy(8.06f, 860, 92.4f, 81.2f, 565)
 
     /** Programme sans caméra : ni événement ni application à ouvrir. */
     private fun sansEvenement(kind: KeeperKind, fin: PreClimateEnd = PreClimateEnd.UNLOCKED) =
-        DashcamEventReport(false, 14 * 60 + 5, 15 * 60 + 30, fin, 0, emptyList(), null, null, kind, KeeperSessionEnergy(2.04f, 1420, 80, 77, 85))
+        DashcamEventReport(false, 14 * 60 + 5, 15 * 60 + 30, fin, 0, emptyList(), null, null, kind, KeeperSessionEnergy(2.04f, 1420, 80.3f, 77.1f, 85))
 
     private fun peint(r: DashcamEventReport): Pair<View, KeeperEventsPopup.Vues> {
         val k = OverlayKit.contextes(app, 760f, 470f)
@@ -150,7 +150,15 @@ class KeeperEventsPopupTest {
         assertEquals(View.VISIBLE, v.colonneEnergie.visibility)
         assertEquals("8,1 kWh", valeur(v.kwh))
         assertEquals("860 W", valeur(v.moyenne))
-        assertEquals("92 → 81 %", valeur(v.batterie))
+        // Variante B (2026-12-04) : la baisse en grand, le détail dessous, une décimale, rien de coupé.
+        assertEquals("−11,2 %", valeur(v.batterie))
+        val detail = v.batterie.findViewById<TextView>(com.mg4.control.R.id.keeper_kpi_sub)
+        assertEquals(View.VISIBLE, detail.visibility)
+        assertEquals("92,4 → 81,2 %", detail.text.toString())
+        for (t in listOf(v.batterie.findViewById<TextView>(com.mg4.control.R.id.keeper_kpi_value), detail))
+            t.layout?.let { assertEquals("« ${t.text} » coupé", 0, it.getEllipsisCount(0)) }
+        assertEquals("pas de détail sous la durée", View.INVISIBLE,
+            v.duree.findViewById<TextView>(com.mg4.control.R.id.keeper_kpi_sub).visibility)
         assertEquals("9 h 25", valeur(v.duree))
         assertEquals("Pendant la nuit", v.titre.text.toString())
     }
@@ -180,12 +188,12 @@ class KeeperEventsPopupTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse("ni événement ni mesure", KeeperEventsPopup.isShowing())
         KeeperEventsPopup.apresSeance(app, false, 1300, 1392, PreClimateEnd.UNLOCKED, KeeperKind.PRECLIM,
-            KeeperSessionEnergy(0.5f, 900, 80, 79, 33), filmed = false)
+            KeeperSessionEnergy(0.5f, 900, 80f, 79f, 33), filmed = false)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(KeeperEventsPopup.isShowing())
         KeeperEventsPopup.fermer("OK")
         KeeperEventsPopup.apresSeance(app, false, 1300, 1392, PreClimateEnd.CANCELLED, KeeperKind.PRECLIM,
-            KeeperSessionEnergy(0.5f, 900, 80, 79, 33), filmed = false)
+            KeeperSessionEnergy(0.5f, 900, 80f, 79f, 33), filmed = false)
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse("décompte annulé", KeeperEventsPopup.isShowing())
     }
@@ -216,7 +224,7 @@ class KeeperEventsPopupTest {
     @Test
     fun `capture when asked`() {
         val dossier = java.io.File(System.getenv("CAPTURE_DIR") ?: return).also { it.mkdirs() }
-        for ((nom, r) in listOf("absence" to bilan(energie = KeeperSessionEnergy(0.12f, 52, 80, 80, 92)),
+        for ((nom, r) in listOf("absence" to bilan(energie = KeeperSessionEnergy(0.12f, 52, 84.3f, 83.9f, 92)),
             "nuit" to bilan(camping = true, count = 62, energie = conso), "chien" to sansEvenement(KeeperKind.DOG),
             "preclim" to sansEvenement(KeeperKind.PRECLIM, PreClimateEnd.DONE))) {
             val (vue, _) = peint(r)

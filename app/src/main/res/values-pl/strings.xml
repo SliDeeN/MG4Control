@@ -2465,5 +2465,6 @@
     <string name="keeper_summary_average">Średnio</string>
     <string name="keeper_summary_battery">Bateria</string>
     <string name="keeper_summary_duration">Czas</string>
-    <string name="keeper_summary_soc">%1$d → %2$d %%</string>
+    <string name="keeper_summary_soc">%1$s → %2$s %%</string>
+    <string name="keeper_summary_soc_delta">%1$s %%</string>
 </resources>

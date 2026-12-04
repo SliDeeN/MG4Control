@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 enum class KeeperKind { PRECLIM, DOG, SURVEILLANCE, CAMPING }
 
 /** La consommation d'un programme pour le bilan de fin : énergie, moyenne, batterie au début et à la fin, durée. */
-data class KeeperSessionEnergy(val kwh: Float, val avgW: Int, val socStart: Int?, val socEnd: Int?, val minutes: Int)
+data class KeeperSessionEnergy(val kwh: Float, val avgW: Int, val socStart: Float?, val socEnd: Float?, val minutes: Int)
 
 /**
  * Énergie tirée de la batterie pendant un programme du Garde-voiture (2026-12-03, variante A) : le total
@@ -35,5 +35,27 @@ object KeeperEnergy {
         f.minimumFractionDigits = decimales
         f.maximumFractionDigits = decimales
         return f.format(kwh) + " kWh"
+    }
+
+    /** Batterie avec une décimale (« 84,3 ») : bilan de fin, variante B (2026-12-04). */
+    fun socText(soc: Float, locale: Locale): String = uneDecimale(locale).format(soc)
+
+    /**
+     * Écart de batterie signé, une décimale : « −0,4 » (vrai signe moins), « +0,5 », « 0,0 ». Calculé sur
+     * les valeurs arrondies, pour qu'il corresponde au détail « 84,3 → 83,9 » affiché dessous.
+     */
+    fun socDeltaText(start: Float, end: Float, locale: Locale): String {
+        val dixiemes = Math.round(end * 10f) - Math.round(start * 10f)
+        val texte = uneDecimale(locale).format(kotlin.math.abs(dixiemes) / 10.0)
+        return when {
+            dixiemes < 0 -> "\u2212$texte"
+            dixiemes > 0 -> "+$texte"
+            else -> texte
+        }
+    }
+
+    private fun uneDecimale(locale: Locale) = NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
     }
 }
