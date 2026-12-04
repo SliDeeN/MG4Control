@@ -75,6 +75,43 @@ class ClusterPressUiTest {
         assertTrue(a.getString(R.string.cluster_press_reset_note) in textes)
     }
 
+    // ── Blocs visés (refonte du 2026-12-04) ──────────────────────────────────
+
+    private fun trajet() = ClusterModuleDef("t", "Trajet", ClusterModule.CONSUMPTION.key, pressLong = "reset/0,2",
+        layout = ClusterLayout(slots = listOf(
+            com.mg4.control.model.ClusterBlock(info = com.mg4.control.model.ClusterInfo.TRIP_DISTANCE),
+            com.mg4.control.model.ClusterBlock(info = com.mg4.control.model.RuleSignal.SOC.name),
+            com.mg4.control.model.ClusterBlock(info = com.mg4.control.model.ClusterInfo.TRIP_AVERAGE, period = "charge"),
+            com.mg4.control.model.ClusterBlock(info = com.mg4.control.model.RuleSignal.OUTSIDE_TEMP.name))))
+
+    private fun puces(fenetre: android.app.Dialog) = tous(fenetre.findViewById<LinearLayout>(R.id.panel_cluster_layout))
+        .filterIsInstance<FlowRow>().map { r -> (0 until r.childCount).map { r.getChildAt(it) as TextView } }
+
+    @Test
+    @Config(qualifiers = "fr-w1920dp-h720dp-mdpi")
+    fun `une pastille par bloc, cochee si visee, barree si impossible`() {
+        LocaleHelper.setLanguage(app, "fr")
+        val (a, fenetre) = ouvrir(trajet())
+        val rangees = puces(fenetre)
+        assertEquals("vue (court) et remise à zéro (long)", 2, rangees.size)
+        val long = rangees[1]
+        assertEquals(listOf(a.getString(R.string.cluster_press_target_gauge), "1 · Distance", "2 · Batterie", "✓ 3 · Consommation moyenne", "4 · Température extérieure")
+            .map { it.substringAfter("✓ ").substringBefore(" ·") }, long.map { it.text.toString().substringAfter("✓ ").substringBefore(" ·") })
+        assertTrue("distance cochée", long[1].text.startsWith("✓"))
+        assertTrue("jauge possible, non cochée", long[0].isEnabled && !long[0].text.startsWith("✓"))
+        assertTrue("batterie barrée", !long[2].isEnabled)
+        // Décocher la distance : seule la consommation reste visée.
+        long[1].performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val apres = puces(fenetre)[1]
+        assertTrue(!apres[1].text.startsWith("✓") && apres[3].text.startsWith("✓"))
+        // Tout décocher : la note le dit.
+        apres[3].performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val textes = tous(fenetre.findViewById<LinearLayout>(R.id.panel_cluster_layout)).filterIsInstance<TextView>().map { it.text.toString() }
+        assertTrue(a.getString(R.string.cluster_press_targets_none) in textes)
+    }
+
     @Test
     fun `bandeau et aide tiennent dans les dix langues`() {
         val mal = mutableListOf<String>()
@@ -87,6 +124,11 @@ class ClusterPressUiTest {
                 val t = loc.getString(id)
                 val l = v.mesureBandeau(t)
                 if ((0 until l.lineCount).any { l.getEllipsisCount(it) > 0 }) mal += "$langue : bandeau « $t »"
+            }
+            // Remise à zéro : l'action sur une ligne, les blocs nommés sur la seconde.
+            for (id in listOf(R.string.cluster_press_reset_confirm, R.string.cluster_press_reset_done)) {
+                val t = loc.getString(id)
+                if (v.mesureBandeau(t).lineCount != 1) mal += "$langue : « $t » sur plus d'une ligne"
             }
             val aide = loc.getString(R.string.cluster_hint_press, loc.getString(R.string.cluster_hint_view)) + " · " +
                 loc.getString(R.string.cluster_hint_hold, loc.getString(R.string.cluster_hint_detail))
@@ -157,6 +199,29 @@ class ClusterPressUiTest {
             jauge.bandeau = bandeau
             (jauge.parent as? ViewGroup)?.removeView(jauge)
             rendre(jauge, "cluster_press_inapp_${def.type}.png", 520, 520)
+        }
+        // Refonte du 2026-12-04 : les pastilles des blocs, et le bandeau qui les nomme.
+        run {
+            val (_, f) = ouvrir(trajet())
+            val panneau = f.findViewById<LinearLayout>(R.id.panel_cluster_layout)
+            val l = 980
+            panneau.measure(View.MeasureSpec.makeMeasureSpec(l, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            panneau.layout(0, 0, l, panneau.measuredHeight)
+            val debut = tous(panneau).first { it is TextView && it.text.toString() == app.getString(R.string.cluster_press_section) }
+            var y = 0; var v: View? = debut
+            while (v != null && v !== panneau) { y += v.top; v = v.parent as? View }
+            val h = (panneau.measuredHeight - y + 8).coerceAtMost(560)
+            val b = Bitmap.createBitmap(l, h, Bitmap.Config.ARGB_8888)
+            b.eraseColor(app.getColor(R.color.dash_card))
+            val c = Canvas(b); c.translate(0f, -(y - 8).toFloat()); panneau.draw(c)
+            java.io.File(dossier, "cluster_press_targets_editor.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val jauge = tous(f.findViewById(R.id.frame_cluster_layout_preview)).first { it is ClusterGaugeView } as ClusterGaugeView
+            jauge.edition = ClusterGaugeView.Edition(cibles = setOf(0, 2))
+            (jauge.parent as? ViewGroup)?.removeView(jauge)
+            rendre(jauge, "cluster_press_targets_preview.png", 520, 520)
+            jauge.edition = null
+            jauge.bandeau = loc.getString(R.string.cluster_press_reset_done) + "\n" + listOf(R.string.cluster_lbl_trip_distance, R.string.cluster_trip_avg).joinToString(", ") { loc.getString(it) }
+            rendre(jauge, "cluster_press_targets_banner.png", 520, 520)
         }
         // La fenêtre de choix de l'appui court.
         val (_, fenetre) = ouvrir(ClusterModuleDef("t", "Pneus", ClusterModule.TYRES.key, layout = ClusterModuleDefs.defaultLayout(ClusterModule.TYRES)))

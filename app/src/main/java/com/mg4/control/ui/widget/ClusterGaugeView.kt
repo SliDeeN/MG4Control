@@ -235,6 +235,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val doigtY: Float = 0f,
         val cible: Int? = null,
         val cibleJauge: String? = null,
+        /** Blocs visés par un appui du joystick (issue #295, 2026-12-04) : cases et [JAUGE], entourés en orange. */
+        val cibles: Set<Int> = emptySet(),
     )
 
     /** Ce qu'on personnalise ([Edition]) ; `null` sur le combiné. */
@@ -1489,6 +1491,13 @@ class ClusterGaugeView(context: Context) : View(context) {
         fun entourer(box: ClusterLayouts.Box) {
             cadre.set(box.x + 1f, box.y + 1f, box.x + box.w - 1f, box.y + box.h - 1f)
             canvas.drawRoundRect(cadre, 8f, 8f, trait)
+        }
+        if (ed.glisse == null && ed.cibles.isNotEmpty()) {
+            trait.color = cConso
+            for (s in ed.cibles) {
+                if (s == JAUGE) entourer(geo.gauge) else geo.cells.firstOrNull { it.slot == s }?.let { entourer(it.box) }
+            }
+            trait.color = cAccent
         }
         when (val s = ed.selection) {
             null -> Unit

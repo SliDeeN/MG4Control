@@ -14,6 +14,7 @@ import com.mg4.control.model.DriveMode
 import com.mg4.control.model.RuleSignal
 import com.mg4.control.model.StatsTracker
 import com.mg4.control.model.TripPeriod
+import com.mg4.control.model.TripTotals
 import com.mg4.control.ui.AndroidRuleWords
 import com.mg4.control.ui.InfoIcons
 import java.util.Date
@@ -41,10 +42,17 @@ object ClusterBlocks {
         val periode: (TripPeriod) -> ClusterInfo.Trip = { trajet },
         /** Minutes en READY d'une autre période que READY ; `null` = inconnu. */
         val minutesPeriode: (TripPeriod) -> Double? = { null },
+        /** Totaux bruts d'une période (READY : ceux du module) ; `null` = inconnus. Pour les remises par case. */
+        val totaux: (TripPeriod) -> TripTotals? = { null },
+        /** Remise à zéro de la case [slot] sur la période [p] (issue #295, 2026-12-04) ; `null` = aucune. */
+        val remise: (slot: Int, p: TripPeriod) -> TripTotals? = { _, _ -> null },
     ) {
-        /** Le trajet de la période choisie par la case [b] : celui du module pour READY. */
-        fun trajetDe(b: ClusterBlock): ClusterInfo.Trip =
-            TripPeriod.of(b.period).let { if (it == TripPeriod.READY) trajet else periode(it) }
+        /** Le trajet de la période choisie par la case [b] : celui du module pour READY, sa remise à zéro déduite. */
+        fun trajetDe(slot: Int, b: ClusterBlock): ClusterInfo.Trip {
+            val p = TripPeriod.of(b.period)
+            remise(slot, p)?.let { r -> totaux(p)?.let { return (it - r).toTrip(trajet.powerKw) } }
+            return if (p == TripPeriod.READY) trajet else periode(p)
+        }
     }
 
     /** Signaux à lire pour [l] : ceux des cases, sauf ce que le module relève déjà (profil, mode, vitesse). */
@@ -108,7 +116,7 @@ object ClusterBlocks {
         ctx: Context, l: ClusterLayout, lu: Lecture, general: DistanceUnit, mots: AndroidRuleWords, locale: Locale,
     ): List<ClusterGaugeView.Bloc?> {
         val recup = l.regenColor ?: ctx.getColor(R.color.cluster_accent)
-        return ClusterLayouts.slots(l).map { b -> b?.let { bloc(ctx, it, lu, general, mots, locale, recup) } }
+        return ClusterLayouts.slots(l).mapIndexed { i, b -> b?.let { bloc(ctx, i, it, lu, general, mots, locale, recup) } }
     }
 
     /** Pictogramme de la case : celui choisi (2026-11-26), sinon celui de l'information. */
@@ -116,7 +124,7 @@ object ClusterBlocks {
         com.mg4.control.ui.BubbleSymbols.byName(com.mg4.control.model.BubbleIcon.symbolName(b.icon))?.res ?: InfoIcons.of(b.info)
 
     private fun bloc(
-        ctx: Context, b: ClusterBlock, lu: Lecture, general: DistanceUnit, mots: AndroidRuleWords, locale: Locale, recup: Int,
+        ctx: Context, slot: Int, b: ClusterBlock, lu: Lecture, general: DistanceUnit, mots: AndroidRuleWords, locale: Locale, recup: Int,
     ): ClusterGaugeView.Bloc {
         val style = ClusterInfo.style(b)
         val taille = ClusterInfo.size(b)
@@ -127,7 +135,7 @@ object ClusterBlocks {
             ClusterGaugeView.Bloc(v.first, unite(ctx, v.second), lib, icone, pastille, style, taille,
                 if (v.first != BubbleInfo.UNKNOWN) b.color ?: couleur else couleur)
 
-        ClusterInfo.tripValue(b, lu.trajetDe(b), general, locale)?.let { v ->
+        ClusterInfo.tripValue(b, lu.trajetDe(slot, b), general, locale)?.let { v ->
             return fait(v, couleur = if (b.info == ClusterInfo.TRIP_REGEN && v.first != BubbleInfo.UNKNOWN) recup else null)
         }
         return when (b.info) {
@@ -151,7 +159,11 @@ object ClusterBlocks {
                 val brut = if (s == RuleSignal.SPEED) lu.vitesseKmh?.toDouble() else lu.signaux[s.name]
                 // Temps depuis READY : en chronomètre, sans unité ; une autre période se cumule (2026-11-22).
                 val p = TripPeriod.of(b.period)
-                val minutes = if (s == RuleSignal.DRIVE_MINUTES && p != TripPeriod.READY) lu.minutesPeriode(p) else brut
+                val minutes = if (s == RuleSignal.DRIVE_MINUTES) {
+                    val base = if (p != TripPeriod.READY) lu.minutesPeriode(p) else (brut as? Number)?.toDouble()
+                    // Remise à zéro de cette case (issue #295) : les minutes comptées avant elle sont retirées.
+                    lu.remise(slot, p)?.let { r -> base?.let { (it - r.minutes).coerceAtLeast(0.0) } } ?: base ?: brut
+                } else brut
                 BubbleInfo.chrono(s, minutes)?.let { return fait(it to null) }
                 // Pression des pneus : dans l'unité choisie (bar, PSI, kPa).
                 BubbleInfo.pressure(s, brut, com.mg4.control.util.TyreUnitSetting.unit(ctx), locale)?.let { return fait(it) }

@@ -310,8 +310,42 @@ class ClusterLayoutEditor(
             val p = com.mg4.control.model.ClusterPress.of(def, long)
             etiquette(if (long) R.string.cluster_press_long else R.string.cluster_press_short)
             bouton("${nomClic(p)}  ▾") { choisirClic(long) }
+            if (com.mg4.control.model.ClusterPressTargets.aims(p.kind)) blocsVises(long, p)
             explicationClic(p)?.let { note(it) }
         }
+    }
+
+    /**
+     * Les blocs que vise l'appui (refonte du 2026-12-04, maquette validée) : une pastille par bloc du module,
+     * plusieurs au choix. Celles que l'action ne peut pas toucher sont barrées.
+     */
+    private fun blocsVises(long: Boolean, p: com.mg4.control.model.ClusterPress) {
+        val cibles = com.mg4.control.model.ClusterPressTargets
+        val possibles = cibles.eligible(def, p.kind)
+        val choisis = cibles.resolve(p, def)
+        val cases = ClusterLayouts.slots(disposition)
+        val tous = listOf(cibles.GAUGE) + cases.indices.filter { cases[it] != null }.map { it.toString() }
+        val rangee = FlowRow(ctx)
+        for (c in tous) {
+            val i = cibles.index(c)
+            val nom = if (i == null) ctx.getString(R.string.cluster_press_target_gauge)
+                else "${i + 1} · ${ClusterBlocks.nom(ctx, cases[i]?.info, mots)}"
+            val possible = c in possibles
+            val coche = c in choisis
+            rangee.addView(materiel(if (coche) "✓ $nom" else nom).apply {
+                ProfileChips.peindre(this, coche)
+                minimumHeight = dp(52f)
+                isEnabled = possible
+                alpha = if (possible) 1f else 0.4f
+                if (!possible) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                setOnClickListener {
+                    regler(long, p.copy(targets = possibles.filter { k -> if (k == c) !coche else k in choisis }))
+                }
+            }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        panneau.addView(rangee, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .also { it.topMargin = dp(6f) })
+        if (choisis.isEmpty()) note(R.string.cluster_press_targets_none)
     }
 
     private fun nomClic(p: com.mg4.control.model.ClusterPress): String = when (p.kind) {
@@ -324,12 +358,19 @@ class ClusterLayoutEditor(
     }
 
     private fun explicationClic(p: com.mg4.control.model.ClusterPress): String? = when (p.kind) {
-        com.mg4.control.model.ClusterPressKind.VIEW -> ctx.getString(when (module) {
-            ClusterModule.GRAPH -> R.string.cluster_press_view_graph
-            ClusterModule.CONSUMPTION -> R.string.cluster_press_view_consumption
-            ClusterModule.TYRES -> R.string.cluster_press_view_tyres
-            ClusterModule.POWER -> R.string.cluster_press_view_power
-        })
+        com.mg4.control.model.ClusterPressKind.VIEW -> {
+            // Ce que change chaque bloc visé : la vue de la jauge, la période des cases de trajet.
+            val c = com.mg4.control.model.ClusterPressTargets.resolve(p, def)
+            listOfNotNull(
+                when (module) {
+                    ClusterModule.GRAPH -> R.string.cluster_press_view_graph
+                    ClusterModule.CONSUMPTION -> R.string.cluster_press_view_consumption
+                    ClusterModule.TYRES -> R.string.cluster_press_view_tyres
+                    ClusterModule.POWER -> null
+                }?.takeIf { com.mg4.control.model.ClusterPressTargets.GAUGE in c }?.let { ctx.getString(it) },
+                ctx.getString(R.string.cluster_press_view_power).takeIf { c.any { com.mg4.control.model.ClusterPressTargets.index(it) != null } },
+            ).joinToString(" ").ifEmpty { null }
+        }
         com.mg4.control.model.ClusterPressKind.DETAIL -> ctx.getString(when (module) {
             ClusterModule.TYRES -> R.string.cluster_press_detail_tyres
             ClusterModule.POWER -> R.string.cluster_press_detail_power
@@ -381,6 +422,10 @@ class ClusterLayoutEditor(
     private fun regler(long: Boolean, p: com.mg4.control.model.ClusterPress) {
         val v = com.mg4.control.model.ClusterPress.store(p, long)
         def = if (long) def.copy(pressLong = v) else def.copy(pressShort = v)
+        // Les blocs visés par cet appui, entourés dans l'aperçu jusqu'au prochain toucher de celui-ci.
+        apercu.jauge.edition = (apercu.jauge.edition ?: ClusterGaugeView.Edition()).copy(cibles =
+            com.mg4.control.model.ClusterPressTargets.resolve(p, def)
+                .map { com.mg4.control.model.ClusterPressTargets.index(it) ?: ClusterGaugeView.JAUGE }.toSet())
         maj()
     }
 
