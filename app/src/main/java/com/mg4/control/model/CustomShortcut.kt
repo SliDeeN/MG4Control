@@ -34,7 +34,29 @@ data class CustomShortcut(
     val url: String? = null,
     val method: String? = null,
     val body: String? = null,
+    /**
+     * Webhook (issue #303, 2026-12-05) : valeur demandée à l'envoi — clé de [WebhookAsk], `null` =
+     * rien —, la question posée, et la dernière valeur envoyée (proposée la fois suivante).
+     */
+    val ask: String? = null,
+    val askQuestion: String? = null,
+    val lastValue: String? = null,
+    /** Webhook : jeton envoyé en `Authorization: Bearer` ; jamais au journal (les webhooks ne sont pas sauvegardés). */
+    val token: String? = null,
 )
+
+/** Webhook (issue #303) : ce que l'on demande au moment de l'envoi, mis à la place de `{value}`. */
+enum class WebhookAsk(val key: String) {
+    /** « HH:mm », minutes par pas de 5. */
+    TIME("time"),
+    /** Un nombre, point décimal (« 21.5 »). */
+    NUMBER("number"),
+    TEXT("text");
+
+    companion object {
+        fun fromKey(key: String?): WebhookAsk? = entries.firstOrNull { it.key == key }
+    }
+}
 
 enum class CustomKind(val key: String) {
     /** Ouvrir une appli. */
@@ -82,7 +104,7 @@ object CustomShortcuts {
     }
 
     /** Ce qui empêche d'enregistrer [c] ; `null` s'il est complet. */
-    enum class Problem { NAME, TARGET, TARGET_SYSTEM, ACTION, ACTION_RESERVED, LINK, URL, KIND }
+    enum class Problem { NAME, TARGET, TARGET_SYSTEM, ACTION, ACTION_RESERVED, LINK, URL, KIND, TOKEN }
 
     /**
      * Vérifie [c]. [isUserApp] dit si un paquet est une appli installée par l'utilisateur (ni
@@ -103,7 +125,11 @@ object CustomShortcuts {
                 else -> null
             }
             CustomKind.LINK -> if (linkAllowed(c.uri)) null else Problem.LINK
-            CustomKind.WEBHOOK -> if (urlAllowed(c.url)) null else Problem.URL
+            CustomKind.WEBHOOK -> when {
+                !urlAllowed(c.url) -> Problem.URL
+                !tokenAllowed(c.token) -> Problem.TOKEN
+                else -> null
+            }
         }
     }
 
@@ -143,6 +169,100 @@ object CustomShortcuts {
         val b = body?.trim().orEmpty()
         return if (b.startsWith("{") || b.startsWith("[")) "application/json; charset=utf-8" else "text/plain; charset=utf-8"
     }
+
+    // ── Valeur demandée, balises et jeton (issue #303, 2026-12-05) ─────────────
+
+    const val TAG_VALUE = "{value}"
+    const val TAG_DATE = "{date}"
+    const val TAG_TOMORROW = "{tomorrow}"
+    const val DEFAULT_TIME = "07:00"
+    /** Pas des minutes de la fenêtre d'heure. */
+    const val TIME_STEP_MIN = 5
+
+    private val HEURE = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
+    private val NOMBRE = Regex("-?[0-9]+(\\.[0-9]+)?")
+
+    /** Ce que demande [c] à l'envoi ; seul un webhook demande quelque chose. */
+    fun askOf(c: CustomShortcut): WebhookAsk? =
+        if (kindOf(c) == CustomKind.WEBHOOK) WebhookAsk.fromKey(c.ask) else null
+
+    fun valueValid(ask: WebhookAsk, v: String?): Boolean = when (ask) {
+        WebhookAsk.TIME -> v != null && HEURE.matches(v)
+        WebhookAsk.NUMBER -> v != null && NOMBRE.matches(v)
+        WebhookAsk.TEXT -> !v.isNullOrBlank()
+    }
+
+    /** La valeur proposée : la dernière envoyée si elle convient encore, sinon 07:00, 0 ou rien. */
+    fun initialValue(c: CustomShortcut): String {
+        val ask = askOf(c) ?: return ""
+        c.lastValue?.takeIf { valueValid(ask, it) }?.let { return it }
+        return when (ask) {
+            WebhookAsk.TIME -> DEFAULT_TIME
+            WebhookAsk.NUMBER -> "0"
+            WebhookAsk.TEXT -> ""
+        }
+    }
+
+    /**
+     * Un pas des minutes de [minuteDuJour] dans le sens [sens], sur une grille de [pas] minutes : une
+     * heure hors grille s'y range d'abord ; les minutes tournent sans changer l'heure.
+     */
+    fun stepMinutes(minuteDuJour: Int, sens: Int, pas: Int): Int {
+        val h = minuteDuJour / 60
+        val m = minuteDuJour % 60
+        val suivante = if (m % pas != 0 && sens > 0) (m / pas + 1) * pas
+            else if (m % pas != 0) (m / pas) * pas
+            else m + sens * pas
+        return h * 60 + Math.floorMod(suivante, 60)
+    }
+
+    private fun dates(texte: String, jour: java.time.LocalDate) =
+        texte.replace(TAG_DATE, jour.toString()).replace(TAG_TOMORROW, jour.plusDays(1).toString())
+
+    /**
+     * Le corps à envoyer : dates du jour et de demain (AAAA-MM-JJ), et [valeur] à la place de
+     * `{value}` — échappée pour une chaîne JSON si le corps est du JSON. Sans valeur, `{value}` reste.
+     */
+    fun fillBody(body: String?, valeur: String?, jour: java.time.LocalDate): String? {
+        if (body == null) return null
+        val b = dates(body, jour)
+        if (valeur == null) return b
+        val json = contentType(body).startsWith("application/json")
+        return b.replace(TAG_VALUE, if (json) echapperJson(valeur) else valeur)
+    }
+
+    /** L'adresse à appeler : mêmes balises, [valeur] encodée pour une adresse. */
+    fun fillUrl(url: String, valeur: String?, jour: java.time.LocalDate): String {
+        val u = dates(url, jour)
+        return if (valeur == null) u else u.replace(TAG_VALUE, java.net.URLEncoder.encode(valeur, "UTF-8"))
+    }
+
+    private fun echapperJson(s: String): String = buildString {
+        s.forEach { ch ->
+            when {
+                ch == '"' -> append("\\" + '"')
+                ch == '\\' -> append("\\\\")
+                ch == '\n' -> append("\\n")
+                ch == '\r' -> append("\\r")
+                ch == '\t' -> append("\\t")
+                ch < ' ' -> append(String.format(java.util.Locale.US, "\\u%04x", ch.code))
+                else -> append(ch)
+            }
+        }
+    }
+
+    /** L'adresse ou le corps de [c] portent une date : l'horloge doit être juste. */
+    fun usesDate(c: CustomShortcut): Boolean = listOfNotNull(c.url, c.body).any { it.contains(TAG_DATE) || it.contains(TAG_TOMORROW) }
+
+    /** Un jeton : sans espace ni caractère de contrôle (il part dans un en-tête). Vide = pas de jeton. */
+    fun tokenAllowed(token: String?): Boolean {
+        val t = token?.trim().orEmpty()
+        return t.isEmpty() || t.none { it.isWhitespace() || it.isISOControl() }
+    }
+
+    /** L'en-tête `Authorization` du webhook, ou `null` sans jeton. */
+    fun authorization(c: CustomShortcut): String? =
+        c.token?.trim()?.takeIf { it.isNotEmpty() && tokenAllowed(it) }?.let { "Bearer $it" }
 
     /** L'adresse d'un webhook pour le journal : l'hôte seulement, le chemin porte souvent un jeton. */
     fun maskUrl(url: String?): String {

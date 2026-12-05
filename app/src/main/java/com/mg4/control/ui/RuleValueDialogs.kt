@@ -32,10 +32,12 @@ internal object RuleValueDialogs {
      * Pose la fenêtre : titre, explication, corps rempli par [remplir], puis (Retour) / Annuler / OK.
      * [remplir] rend ce que fait OK : vrai referme la fenêtre, faux la laisse ouverte (saisie à
      * corriger). Dans une fenêtre à étapes ([Assistant.courant]), elle remplace l'étape d'avant et
-     * Retour y ramène ; sinon, une fenêtre à elle.
+     * Retour y ramène ; sinon, une fenêtre à elle. [superpose] : ouverte par le service, par-dessus
+     * l'écran (webhook de l'issue #303), jamais dans une fenêtre à étapes ; [ok] : libellé d'OK.
      */
     private fun fenetre(
         ctx: Context, titre: CharSequence, sousTitre: CharSequence?, largeurDp: Float,
+        superpose: Boolean = false, ok: CharSequence? = null,
         remplir: (LinearLayout) -> () -> Boolean,
     ): AlertDialog? {
         fun construire(surAnnule: () -> Unit, surRetour: (() -> Unit)?, surOk: (() -> Boolean) -> Unit): View {
@@ -45,7 +47,7 @@ internal object RuleValueDialogs {
                 text = sousTitre
                 visibility = if (sousTitre.isNullOrEmpty()) View.GONE else View.VISIBLE
             }
-            val ok = remplir(vue.findViewById(R.id.rule_value_body))
+            val valider = remplir(vue.findViewById(R.id.rule_value_body))
             vue.findViewById<TextView>(R.id.rule_value_cancel).apply {
                 text = ctx.getString(R.string.profile_cancel)
                 setOnClickListener { surAnnule() }
@@ -55,12 +57,12 @@ internal object RuleValueDialogs {
                 setOnClickListener { surRetour?.invoke() }
             }
             vue.findViewById<TextView>(R.id.rule_value_ok).apply {
-                text = ctx.getString(android.R.string.ok)
-                setOnClickListener { surOk(ok) }
+                text = ok ?: ctx.getString(android.R.string.ok)
+                setOnClickListener { surOk(valider) }
             }
             return vue
         }
-        val a = Assistant.courant
+        val a = Assistant.courant.takeUnless { superpose }
         if (a != null) {
             a.etape(titre) {
                 a.afficher(construire(
@@ -74,7 +76,7 @@ internal object RuleValueDialogs {
         dialog = AppDialog.afficher(ctx, construire(
             surAnnule = { dialog.dismiss() },
             surRetour = null,
-            surOk = { ok -> if (ok()) dialog.dismiss() }), largeurDp)
+            surOk = { ok -> if (ok()) dialog.dismiss() }), largeurDp, superpose = superpose)
         return dialog
     }
 
@@ -147,8 +149,8 @@ internal object RuleValueDialogs {
 
     private fun hhmm(m: Int) = String.format(Locale.US, "%02d:%02d", m / 60, m % 60)
 
-    /** Une heure de la journée, en minutes depuis minuit ; les heures et les minutes à part. */
-    private fun horloge(ctx: Context, corps: LinearLayout, depart: Int, onChange: (Int) -> Unit) {
+    /** Une heure de la journée, en minutes depuis minuit ; les heures et les minutes (par [pasMinutes]) à part. */
+    private fun horloge(ctx: Context, corps: LinearLayout, depart: Int, pasMinutes: Int = 1, onChange: (Int) -> Unit) {
         var m = depart.coerceIn(0, 24 * 60 - 1)
         val rangee = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -162,7 +164,7 @@ internal object RuleValueDialogs {
             onChange(m)
         }
         val (h, th) = pasAPas(ctx, 110f) { sens -> m = ((m / 60 + sens + 24) % 24) * 60 + m % 60; montrer() }
-        val (mn, tm) = pasAPas(ctx, 110f) { sens -> m = (m / 60) * 60 + (m % 60 + sens + 60) % 60; montrer() }
+        val (mn, tm) = pasAPas(ctx, 110f) { sens -> m = com.mg4.control.model.CustomShortcuts.stepMinutes(m, sens, pasMinutes); montrer() }
         heures = th
         minutes = tm
         val deuxPoints = TextView(ctx).apply {
@@ -178,10 +180,13 @@ internal object RuleValueDialogs {
         montrer()
     }
 
-    fun heure(ctx: Context, titre: CharSequence, minute: Int, onOk: (Int) -> Unit) {
+    fun heure(
+        ctx: Context, titre: CharSequence, minute: Int, sousTitre: CharSequence? = null, pasMinutes: Int = 1,
+        superpose: Boolean = false, ok: CharSequence? = null, onOk: (Int) -> Unit,
+    ) {
         var m = minute
-        fenetre(ctx, titre, null, LARGEUR_DP) { corps ->
-            horloge(ctx, corps, minute) { m = it }
+        fenetre(ctx, titre, sousTitre, LARGEUR_DP, superpose, ok) { corps ->
+            horloge(ctx, corps, minute, pasMinutes) { m = it }
             return@fenetre { onOk(m); true }
         }
     }
@@ -349,17 +354,25 @@ internal object RuleValueDialogs {
         }
     }
 
-    /** Un texte d'une ligne ; vide refusé. */
-    fun texte(ctx: Context, titre: CharSequence, valeur: String, onOk: (String) -> Unit) {
+    /**
+     * Un texte d'une ligne ; refusé s'il ne passe pas [valide] (vide, par défaut). [nombre] : clavier
+     * des chiffres, point décimal et signe (webhook de l'issue #303).
+     */
+    fun texte(
+        ctx: Context, titre: CharSequence, valeur: String, sousTitre: CharSequence? = null, nombre: Boolean = false,
+        valide: (String) -> Boolean = { it.isNotEmpty() }, superpose: Boolean = false, ok: CharSequence? = null,
+        onOk: (String) -> Unit,
+    ) {
         lateinit var champ: EditText
-        val dialog = fenetre(ctx, titre, null, LARGEUR_LARGE_DP) { corps ->
+        val dialog = fenetre(ctx, titre, sousTitre, LARGEUR_LARGE_DP, superpose, ok) { corps ->
             champ = EditText(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 setText(valeur)
                 setSelection(text.length)
                 setTextColor(ctx.getColor(R.color.text_primary))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                inputType = if (nombre) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                    else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
                 maxLines = 1
                 filters = arrayOf(android.text.InputFilter.LengthFilter(120))
@@ -367,7 +380,7 @@ internal object RuleValueDialogs {
             corps.addView(champ)
             return@fenetre {
                 val t = champ.text.toString().trim()
-                if (t.isEmpty()) false else { onOk(t); true }
+                if (!valide(t)) false else { onOk(t); true }
             }
         }
         // La carte de la fenêtre : le corps y est posé directement.

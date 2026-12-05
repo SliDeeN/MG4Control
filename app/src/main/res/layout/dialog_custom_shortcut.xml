@@ -401,6 +401,106 @@
 
                 </LinearLayout>
 
+                <!-- Jeton Bearer facultatif (issue #303) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="150dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/custom_field_token"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="16sp" />
+
+                    <EditText
+                        android:id="@+id/cs_token"
+                        android:imeOptions="actionDone"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:hint="@string/custom_hint_token"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp" />
+
+                </LinearLayout>
+
+                <!-- Valeur demandée à l'envoi (issue #303) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="150dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/custom_field_ask"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="16sp" />
+
+                    <LinearLayout
+                        android:id="@+id/cs_ask"
+                        android:layout_width="520dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_dialog_segments"
+                        android:orientation="horizontal"
+                        android:padding="4dp"
+                        android:baselineAligned="false" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/cs_ask_details"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="150dp"
+                            android:layout_height="wrap_content"
+                            android:text="@string/custom_field_question"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/cs_ask_question"
+                            android:imeOptions="actionDone"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:hint="@string/custom_hint_question"
+                            android:inputType="textCapSentences"
+                            android:maxLines="1"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:paddingStart="150dp"
+                        android:text="@string/custom_ask_note"
+                        android:textColor="@color/dash_text_lo"
+                        android:textSize="13sp" />
+
+                </LinearLayout>
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
