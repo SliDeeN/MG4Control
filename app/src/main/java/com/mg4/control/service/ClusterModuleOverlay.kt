@@ -335,7 +335,7 @@ internal object ClusterModuleOverlay {
             // Joystick sur les médias : les premiers appuis seulement, pour ne pas noyer le journal sous le volume.
             if (focus.mode != 0 || appuisMedias++ < JOURNAL_MEDIAS) AppLogger.i(TAG,
                 "joystick ${if (pas > 0) "bas" else "haut"} : ${focus.detail}, onglet ${tab?.name ?: "inconnu"}, $modules module(s) → " +
-                    (m?.let { "« ${it.name} »" } ?: "rien"))
+                    (m?.let { "« ${nomJournal(it)} »" } ?: "rien"))
             if (m != null) { aideJusqua = SystemClock.elapsedRealtime() + AIDE_MS; lecteur.removeCallbacks(tic); lecteur.post(tic) }
         }
     }
@@ -482,6 +482,10 @@ internal object ClusterModuleOverlay {
         return listOfNotNull(court, long).joinToString(" · ").ifEmpty { null }
     }
 
+    /** Nom d'un module pour le journal ; la page d'origine n'en a pas. */
+    private fun nomJournal(d: com.mg4.control.model.ClusterModuleDef) =
+        if (com.mg4.control.model.ClusterModuleDefs.isNative(d)) "page d'origine" else d.name
+
     /** L'onglet choisi à cet instant ; illisible, celui du dernier relevé. Fil du lecteur. */
     private fun ongletActuel(): ClusterTab? {
         val lu = runCatching { ClusterTabReader.onglet() }.getOrNull() ?: return ongletMontre
@@ -503,7 +507,7 @@ internal object ClusterModuleOverlay {
                 return@post
             }
             val m = ClusterModuleSettings.stepModule(app, tab, pas) ?: return@post
-            AppLogger.i(TAG, "module $sens (onglet ${tab.name}) → « ${m.name} »")
+            AppLogger.i(TAG, "module $sens (onglet ${tab.name}) → « ${nomJournal(m)} »")
             lecteur.removeCallbacks(tic)
             lecteur.post(tic)
         }
@@ -793,7 +797,7 @@ internal object ClusterModuleOverlay {
             val def = montre?.let { ClusterModuleSettings.shownDef(ctx, it) }
             if (def?.id != dernierDefId) {
                 dernierDefId = def?.id
-                if (def != null) AppLogger.i(TAG, "module montré : « ${def.name} » (${def.type})")
+                if (def != null) AppLogger.i(TAG, "module montré : « ${nomJournal(def)} » (${def.type})")
             }
             val disposition = def?.let(com.mg4.control.model.ClusterModuleDefs::layout)
                 ?: ClusterModuleSettings.layout(ctx, montre)

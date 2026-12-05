@@ -556,7 +556,7 @@ class SettingsFragment : Fragment() {
             val biblio = ClusterModuleSettings.library(ctx)
             listOf(ClusterTab.NAVIGATION, ClusterTab.MEDIA).forEachIndexed { rang, t ->
                 val listes = choisis.map { ClusterModuleDefs.ids(it, t) }
-                val ids = listes.first().filter { id -> biblio.any { it.id == id } }
+                val ids = listes.first().filter { id -> id == ClusterModuleDefs.NATIVE_ID || biblio.any { it.id == id } }
                 val colonne = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundResource(R.drawable.bg_dialog_tile)
@@ -577,11 +577,17 @@ class SettingsFragment : Fragment() {
                     updateClusterCard()
                 }
                 ids.forEachIndexed { i, id ->
-                    val m = biblio.first { it.id == id }
+                    // Page d'origine (2026-12-05) : sa puce en pointillés, avec l'icône de l'onglet.
+                    val origine = id == ClusterModuleDefs.NATIVE_ID
+                    val m = if (origine) ClusterModuleDefs.NATIVE.copy(name = getString(R.string.cluster_native_page))
+                        else biblio.first { it.id == id }
                     val puce = LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setBackgroundResource(R.drawable.bg_dialog_tile)
+                        if (origine) background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = dp(14).toFloat()
+                            setStroke(dp(2), requireContext().getColor(R.color.dash_border), dp(8).toFloat(), dp(5).toFloat())
+                        } else setBackgroundResource(R.drawable.bg_dialog_tile)
                         setPadding(dp(6), dp(4), dp(2), dp(4))
                     }
                     puce.addView(TextView(ctx).apply {
@@ -595,11 +601,16 @@ class SettingsFragment : Fragment() {
                             setColor(accentColor)
                         }
                     }, LinearLayout.LayoutParams(dp(30), dp(30)))
+                    if (origine) puce.addView(android.widget.ImageView(ctx).apply {
+                        setImageResource(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map)
+                        imageTintList = ColorStateList.valueOf(requireContext().getColor(R.color.text_secondary))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(dp(22), dp(22)).also { it.marginStart = dp(10) })
                     puce.addView(TextView(ctx).apply {
                         text = m.name
                         setTextColor(requireContext().getColor(R.color.text_primary))
                         textSize = 18f
-                        setPadding(dp(10), 0, dp(4), 0)
+                        setPadding(dp(if (origine) 6 else 10), 0, dp(4), 0)
                     })
                     fun petit(texte: String, desc: Int, action: () -> Unit) = TextView(ctx).apply {
                         text = texte
@@ -627,15 +638,25 @@ class SettingsFragment : Fragment() {
                     cornerRadius = dp(14)
                     insetTop = 0; insetBottom = 0
                     setOnClickListener {
-                        val dispo = biblio.filter { it.id !in ids }
+                        // La page d'origine d'abord, une seule fois par onglet, puis les modules pas encore là.
+                        val dispo = (if (ClusterModuleDefs.NATIVE_ID !in ids) listOf(ClusterModuleDefs.NATIVE) else emptyList()) +
+                            biblio.filter { it.id !in ids }
                         if (dispo.isEmpty()) {
                             android.widget.Toast.makeText(ctx, R.string.cluster_tab_pick_empty, android.widget.Toast.LENGTH_LONG).show()
                             return@setOnClickListener
                         }
                         AppDialog.choisir(ctx, titre = getString(R.string.cluster_tab_pick_title),
-                            choix = dispo.map { AppDialog.Choix("${it.name} · ${nomType(ClusterModuleDefs.module(it))}") },
+                            choix = dispo.map {
+                                if (ClusterModuleDefs.isNative(it)) AppDialog.Choix(getString(R.string.cluster_native_page),
+                                    icone = ctx.getDrawable(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map),
+                                    sousLibelle = getString(R.string.cluster_native_page_desc))
+                                else AppDialog.Choix("${it.name} · ${nomType(ClusterModuleDefs.module(it))}")
+                            },
                             annuler = getString(R.string.profile_cancel), choisi = -1) { r ->
-                            dispo.getOrNull(r)?.let { ecrire(ids + it.id, "« ${it.name} » ajouté") }
+                            dispo.getOrNull(r)?.let {
+                                val nom = if (ClusterModuleDefs.isNative(it)) "page d'origine" else it.name
+                                ecrire(ids + it.id, "« $nom » ajouté")
+                            }
                         }
                     }
                 })

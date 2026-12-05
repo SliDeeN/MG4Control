@@ -131,7 +131,7 @@ object ClusterModuleSettings {
      * Type du module montré sur [tab] (2026-11-20 : celui de la liste du profil, au rang du raccourci),
      * ou `null` sans module et pour un onglet dessiné par le combiné.
      */
-    fun moduleFor(ctx: Context?, tab: ClusterTab): ClusterModule? = shownDef(ctx, tab)?.let(ClusterModuleDefs::module)
+    fun moduleFor(ctx: Context?, tab: ClusterTab): ClusterModule? = ClusterModuleDefs.drawn(shownDef(ctx, tab))
 
     /** Module montré sur [tab] pour le profil que suit le combiné. */
     fun shownDef(ctx: Context?, tab: ClusterTab): ClusterModuleDef? {

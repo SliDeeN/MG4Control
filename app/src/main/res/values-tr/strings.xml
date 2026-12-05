@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Ekle</string>
     <string name="cluster_tab_pick_title">Sekmeye modül ekle</string>
     <string name="cluster_tab_pick_empty">Tüm modülleriniz zaten bu sekmede. «Modüllerim» içinde bir tane oluşturun.</string>
+    <string name="cluster_native_page">Orijinal sayfa</string>
+    <string name="cluster_native_page_desc">Aracın kendi ekranı</string>
     <string name="cluster_tab_move_up">Öne al</string>
     <string name="cluster_tab_move_down">Geri al</string>
     <string name="cluster_tab_remove">Kaldır</string>

@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Añadir</string>
     <string name="cluster_tab_pick_title">Añadir un módulo a la pestaña</string>
     <string name="cluster_tab_pick_empty">Todos tus módulos ya están en esta pestaña. Crea uno en «Mis módulos».</string>
+    <string name="cluster_native_page">Página original</string>
+    <string name="cluster_native_page_desc">La pantalla del propio coche</string>
     <string name="cluster_tab_move_up">Adelantar</string>
     <string name="cluster_tab_move_down">Retrasar</string>
     <string name="cluster_tab_remove">Quitar</string>

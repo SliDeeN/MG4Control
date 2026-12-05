@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Adicionar</string>
     <string name="cluster_tab_pick_title">Adicionar um módulo ao separador</string>
     <string name="cluster_tab_pick_empty">Todos os seus módulos já estão neste separador. Crie um em «Os meus módulos».</string>
+    <string name="cluster_native_page">Página original</string>
+    <string name="cluster_native_page_desc">O ecrã do próprio carro</string>
     <string name="cluster_tab_move_up">Avançar</string>
     <string name="cluster_tab_move_down">Recuar</string>
     <string name="cluster_tab_remove">Retirar</string>

@@ -1212,6 +1212,8 @@
     <string name="cluster_tab_add">+ Legg til</string>
     <string name="cluster_tab_pick_title">Legg til en modul i fanen</string>
     <string name="cluster_tab_pick_empty">Alle modulene dine er allerede på denne fanen. Lag en i «Mine moduler».</string>
+    <string name="cluster_native_page">Originalsiden</string>
+    <string name="cluster_native_page_desc">Bilens egen visning</string>
     <string name="cluster_tab_move_up">Flytt fram</string>
     <string name="cluster_tab_move_down">Flytt bak</string>
     <string name="cluster_tab_remove">Fjern</string>

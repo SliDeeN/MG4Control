@@ -194,7 +194,8 @@ class ClusterCenterPress {
  */
 object ClusterCenterRoute {
     fun takes(mode: Int?, tab: ClusterTab?, def: ClusterModuleDef?, busy: Boolean): Boolean =
-        mode == ClusterJoystick.MODE_CLUSTER && (tab == ClusterTab.NAVIGATION || tab == ClusterTab.MEDIA) && def != null && !busy
+        mode == ClusterJoystick.MODE_CLUSTER && (tab == ClusterTab.NAVIGATION || tab == ClusterTab.MEDIA) && def != null &&
+            !ClusterModuleDefs.isNative(def) && !busy
 
     fun claimsKey(mode: Int?, tab: ClusterTab?, def: ClusterModuleDef?, busy: Boolean): Boolean =
         takes(mode, tab, def, busy) && def != null &&

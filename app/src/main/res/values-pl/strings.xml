@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Dodaj</string>
     <string name="cluster_tab_pick_title">Dodaj moduł do karty</string>
     <string name="cluster_tab_pick_empty">Wszystkie Twoje moduły są już na tej karcie. Utwórz nowy w „Moje moduły”.</string>
+    <string name="cluster_native_page">Strona oryginalna</string>
+    <string name="cluster_native_page_desc">Ekran samego samochodu</string>
     <string name="cluster_tab_move_up">Do przodu</string>
     <string name="cluster_tab_move_down">Do tyłu</string>
     <string name="cluster_tab_remove">Usuń</string>

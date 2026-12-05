@@ -1114,6 +1114,8 @@
     <string name="cluster_tab_add">+ Přidat</string>
     <string name="cluster_tab_pick_title">Přidat modul na kartu</string>
     <string name="cluster_tab_pick_empty">Všechny vaše moduly už jsou na této kartě. Vytvořte nový v „Moje moduly“.</string>
+    <string name="cluster_native_page">Původní stránka</string>
+    <string name="cluster_native_page_desc">Vlastní zobrazení vozu</string>
     <string name="cluster_tab_move_up">Posunout dopředu</string>
     <string name="cluster_tab_move_down">Posunout dozadu</string>
     <string name="cluster_tab_remove">Odebrat</string>

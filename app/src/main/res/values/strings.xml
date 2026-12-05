@@ -1230,6 +1230,8 @@
     <string name="cluster_tab_add">+ Ajouter</string>
     <string name="cluster_tab_pick_title">Ajouter un module à l’onglet</string>
     <string name="cluster_tab_pick_empty">Tous vos modules sont déjà sur cet onglet. Créez-en un dans « Mes modules ».</string>
+    <string name="cluster_native_page">Page d’origine</string>
+    <string name="cluster_native_page_desc">L’affichage de la voiture</string>
     <string name="cluster_tab_move_up">Avancer</string>
     <string name="cluster_tab_move_down">Reculer</string>
     <string name="cluster_tab_remove">Retirer</string>

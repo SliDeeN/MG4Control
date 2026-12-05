@@ -43,6 +43,19 @@ data class ClusterModuleDef(
 
 object ClusterModuleDefs {
 
+    /**
+     * « Page d'origine » (2026-12-05, maquette validée) : une entrée des listes d'onglet, pas un module de la
+     * bibliothèque. Choisie, elle ne dessine rien — la fenêtre devient transparente et l'affichage de la
+     * voiture (navigation, musique) reparaît dessous — mais compte comme un cran du joystick.
+     */
+    const val NATIVE_ID = "@native"
+    val NATIVE = ClusterModuleDef(NATIVE_ID, "", type = "native")
+
+    fun isNative(d: ClusterModuleDef?): Boolean = d?.id == NATIVE_ID
+
+    /** Ce qu'il faut dessiner pour [d] : son type, ou `null` pour la page d'origine (et sans module). */
+    fun drawn(d: ClusterModuleDef?): ClusterModule? = d?.takeUnless(::isNative)?.let(::module)
+
     fun module(d: ClusterModuleDef): ClusterModule = ClusterModule.fromKey(d.type)
 
     /** Disposition d'un module : la sienne, sinon celle d'avant ; les pneus, sans case (tout le carré). */
@@ -59,9 +72,9 @@ object ClusterModuleDefs {
     fun asConfig(d: ClusterModuleDef, commun: ClusterConfig = ClusterConfig()): ClusterConfig =
         commun.copy(style = d.style, unit = d.unit, layout = layout(d), layoutMedia = null)
 
-    /** Modules de [tab] pour ces réglages de profil, dans l'ordre ; les identifiants perdus sont écartés. */
+    /** Modules de [tab] pour ces réglages de profil, dans l'ordre, page d'origine comprise ; les identifiants perdus sont écartés. */
     fun listFor(c: ClusterConfig, tab: ClusterTab, library: List<ClusterModuleDef>): List<ClusterModuleDef> =
-        ids(c, tab).mapNotNull { id -> library.firstOrNull { it.id == id } }
+        ids(c, tab).mapNotNull { id -> if (id == NATIVE_ID) NATIVE else library.firstOrNull { it.id == id } }
 
     fun ids(c: ClusterConfig, tab: ClusterTab): List<String> = when (tab) {
         ClusterTab.NAVIGATION -> c.navModules.orEmpty()

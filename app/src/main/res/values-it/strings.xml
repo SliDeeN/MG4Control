@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Aggiungi</string>
     <string name="cluster_tab_pick_title">Aggiungi un modulo alla scheda</string>
     <string name="cluster_tab_pick_empty">Tutti i tuoi moduli sono già su questa scheda. Creane uno in «I miei moduli».</string>
+    <string name="cluster_native_page">Pagina originale</string>
+    <string name="cluster_native_page_desc">La schermata dell’auto</string>
     <string name="cluster_tab_move_up">Avanti</string>
     <string name="cluster_tab_move_down">Indietro</string>
     <string name="cluster_tab_remove">Rimuovi</string>

@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Hinzufügen</string>
     <string name="cluster_tab_pick_title">Modul zum Tab hinzufügen</string>
     <string name="cluster_tab_pick_empty">Alle deine Module sind schon auf diesem Tab. Erstelle eins unter „Meine Module“.</string>
+    <string name="cluster_native_page">Originalseite</string>
+    <string name="cluster_native_page_desc">Die Anzeige des Fahrzeugs</string>
     <string name="cluster_tab_move_up">Nach vorn</string>
     <string name="cluster_tab_move_down">Nach hinten</string>
     <string name="cluster_tab_remove">Entfernen</string>

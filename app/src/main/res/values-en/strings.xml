@@ -1211,6 +1211,8 @@
     <string name="cluster_tab_add">+ Add</string>
     <string name="cluster_tab_pick_title">Add a module to the tab</string>
     <string name="cluster_tab_pick_empty">All your modules are already on this tab. Create one in “My modules”.</string>
+    <string name="cluster_native_page">Original page</string>
+    <string name="cluster_native_page_desc">The car’s own display</string>
     <string name="cluster_tab_move_up">Move forward</string>
     <string name="cluster_tab_move_down">Move back</string>
     <string name="cluster_tab_remove">Remove</string>
