@@ -131,7 +131,9 @@ class KeyCaptureService : AccessibilityService() {
     private val ouvrirApp = Runnable {
         AppLogger.i(TAG, "raccourci de secours : clic central tenu ${SECOURS_MS / 1000} s → ouverture de MG4Control")
         runCatching {
+            // En mode Garage, MG4Control propose d'en sortir (2026-12-07, variante B).
             startActivity(Intent(this, MainActivity::class.java)
+                .putExtra(com.mg4.control.ui.GarageRescueDialog.EXTRA_RESCUE, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }.onFailure { AppLogger.w(TAG, "raccourci de secours : ouverture impossible — ${it.message}") }
     }

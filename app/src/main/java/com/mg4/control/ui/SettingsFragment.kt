@@ -971,9 +971,12 @@ class SettingsFragment : Fragment() {
         }
 
         // ── Mode Garage — MG4Control en veille complète ──────────────────────
+        // (coupé aussi par le raccourci de secours : [rafraichirModeGarage])
         val switchGarage = view.findViewById<Switch>(R.id.switch_garage_mode)
         switchGarage.isChecked = GarageMode.isOn(requireContext())
         switchGarage.setOnCheckedChangeListener { _, checked ->
+            // Remis à jour par le raccourci de secours : le mode a déjà changé.
+            if (checked == GarageMode.isOn(requireContext())) return@setOnCheckedChangeListener
             GarageMode.setOn(requireContext(), checked)
             // La notification persistante est le seul repere permanent : elle doit basculer
             // tout de suite, sans attendre un redemarrage du service.
@@ -1950,4 +1953,10 @@ class SettingsFragment : Fragment() {
         )
     }
 
+
+    /** Mode Garage changé ailleurs (raccourci de secours) : l'interrupteur, s'il est là, suit. */
+    fun rafraichirModeGarage() {
+        val ctx = context ?: return
+        view?.findViewById<Switch>(R.id.switch_garage_mode)?.isChecked = GarageMode.isOn(ctx)
+    }
 }

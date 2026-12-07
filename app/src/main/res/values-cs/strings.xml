@@ -231,7 +231,11 @@
     <string name="settings_garage_mode">Režim Garáž</string>
     <string name="settings_garage_mode_desc">Úplně uspí MG4Control: vypne zkratky (tlačítkům vrátí původní funkci), plovoucí tlačítka i moduly přístrojového displeje. Při spuštění se nepoužije žádný profil a nespustí se žádná automatizace. Hodí se při předání vozu do servisu bez odinstalování aplikace. Nastavení se zachovají a po vypnutí režimu se znovu uplatní.</string>
     <string name="settings_rescue_shortcut">Nouzová zkratka</string>
-    <string name="settings_rescue_shortcut_desc">Podržením středového tlačítka pravého joysticku po dobu 5 sekund otevřete MG4Control, i v režimu Garáž. Vyžaduje službu přístupnosti (pokročilé zkratky).</string>
+    <string name="settings_rescue_shortcut_desc">Podržením středového tlačítka pravého joysticku po dobu 5 sekund otevřete MG4Control, i v režimu Garáž. V režimu Garáž nabídne jeho vypnutí. Vyžaduje službu přístupnosti (pokročilé zkratky).</string>
+    <string name="garage_rescue_title">Režim Garáž je zapnutý</string>
+    <string name="garage_rescue_msg">Vypnout režim Garáž? Zkratky, plovoucí tlačítka a displej řidiče se vrátí.</string>
+    <string name="garage_rescue_disable">Vypnout</string>
+    <string name="garage_rescue_keep">Ponechat</string>
     <string name="settings_auto_scope_title">Klimatizace · co řídí AUTO</string>
     <string name="settings_auto_scope_desc">V režimu AUTO vůz sám nastavuje ventilátor, směr proudění vzduchu a recirkulaci. Zrušte zaškrtnutí u toho, co chcete ovládat sami.</string>
     <string name="settings_auto_scope_air">Směr proudění vzduchu</string>

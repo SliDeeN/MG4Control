@@ -113,6 +113,20 @@ class MainActivity : AppCompatActivity() {
         else checkForUpdates()
         checkProfileRestore()
         annoncerJoystick()
+        com.mg4.control.ui.GarageRescueDialog.proposer(this, intent) { sortieDuModeGarage() }
+    }
+
+    /**
+     * Mode Garage coupé par le raccourci de secours : le service rend raccourcis, bulles et écran
+     * conducteur, et l'interrupteur des réglages, s'il est à l'écran, se remet à jour.
+     */
+    private fun sortieDuModeGarage() {
+        runCatching {
+            startForegroundService(Intent(this, MG4ControlService::class.java).setAction(MG4ControlService.ACTION_GARAGE_CHANGED))
+        }
+        (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+            ?.childFragmentManager?.fragments?.filterIsInstance<com.mg4.control.ui.SettingsFragment>()
+            ?.forEach { it.rafraichirModeGarage() }
     }
 
     /**
@@ -141,6 +155,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         ouvrirPageDemandee(intent)
+        com.mg4.control.ui.GarageRescueDialog.proposer(this, intent) { sortieDuModeGarage() }
         val info = UpdateNotifier.readFrom(intent) ?: return
         if (!isFinishing && !isDestroyed) UpdateDialogManager.show(this, info)
     }

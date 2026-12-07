@@ -277,7 +277,11 @@
     <string name="settings_garage_mode">Garasjemodus</string>
     <string name="settings_garage_mode_desc">Setter MG4Control helt i dvale: ingen snarveier (knappene gjenvinner sin opprinnelige funksjon), ingen flytende knapper, ingen profil brukt ved oppstart, ingen automatisering. Nyttig når du forlater bilen på et verksted uten å avinstallere appen. Innstillingene dine beholdes og kommer tilbake så snart modusen er slått av.</string>
     <string name="settings_rescue_shortcut">Nødsnarvei</string>
-    <string name="settings_rescue_shortcut_desc">Hvis du holder midtklikket på høyre joystick i 5 sekunder, åpnes MG4Control, selv i Garage-modus. Krever tilgjengelighetstjenesten (avanserte snarveier).</string>
+    <string name="settings_rescue_shortcut_desc">Hvis du holder midtklikket på høyre joystick i 5 sekunder, åpnes MG4Control, selv i Garage-modus. I garasjemodus tilbyr den å slå den av. Krever tilgjengelighetstjenesten (avanserte snarveier).</string>
+    <string name="garage_rescue_title">Garasjemodus er på</string>
+    <string name="garage_rescue_msg">Slå av garasjemodus? Snarveier, flytende knapper og førerskjermen kommer tilbake.</string>
+    <string name="garage_rescue_disable">Slå av</string>
+    <string name="garage_rescue_keep">Behold</string>
     <string name="settings_auto_scope_title">Klima · hva AUTO kontrollerer</string>
     <string name="settings_auto_scope_desc">I AUTO stiller bilen inn viften, luftretningen og resirkulasjonen selv. Fjern merket for det du vil ha under din kontroll.</string>
     <string name="settings_auto_scope_air">Luftretning</string>
