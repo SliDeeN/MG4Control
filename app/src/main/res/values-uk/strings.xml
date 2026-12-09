@@ -1315,6 +1315,7 @@
     <string name="preclim_cfg_warning">Візьміть ключ і не зачиняйте ним: автомобіль вимкнеться. Перед виходом самі переведіть світло й двірники в положення OFF. Ніколи не залишайте дитину саму в автомобілі; у режимі «Собака» не йдіть надовго: клімат може зупинитися будь-якої миті (батарея, несправність).</string>
     <string name="preclim_value_seconds">%1$d с</string>
     <string name="preclim_value_percent">%1$d %%</string>
+    <string name="preclim_value_percent_one">%1$s %%</string>
     <string name="preclim_value_celsius">%1$d °C</string>
     <string name="preclim_minus">Менше</string>
     <string name="preclim_plus">Більше</string>

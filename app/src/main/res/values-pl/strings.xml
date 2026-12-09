@@ -1413,6 +1413,7 @@
     <string name="preclim_cfg_warning">Zabierz kluczyk i nie zamykaj nim samochodu: samochód by się wyłączył. Przed wyjściem sam przełącz światła i wycieraczki na OFF. Nigdy nie zostawiaj dziecka samego w samochodzie; w trybie psa nie oddalaj się na długo: klimatyzacja może się w każdej chwili zatrzymać (bateria, usterka).</string>
     <string name="preclim_value_seconds">%1$d s</string>
     <string name="preclim_value_percent">%1$d %%</string>
+    <string name="preclim_value_percent_one">%1$s %%</string>
     <string name="preclim_value_celsius">%1$d °C</string>
     <string name="preclim_minus">Mniej</string>
     <string name="preclim_plus">Więcej</string>

@@ -1434,6 +1434,7 @@
     <string name="preclim_cfg_warning">Prenez la clé et ne verrouillez pas avec elle : la voiture s’éteindrait. Avant de sortir, mettez vous-même les feux et les essuie-glaces sur OFF. Ne laissez jamais un enfant seul à bord ; en mode chien, ne partez pas longtemps : la clim peut s’arrêter à tout moment (batterie, panne).</string>
     <string name="preclim_value_seconds">%1$d s</string>
     <string name="preclim_value_percent">%1$d %%</string>
+    <string name="preclim_value_percent_one">%1$s %%</string>
     <string name="preclim_value_celsius">%1$d °C</string>
     <string name="preclim_minus">Moins</string>
     <string name="preclim_plus">Plus</string>

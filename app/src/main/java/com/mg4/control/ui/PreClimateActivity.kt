@@ -801,8 +801,9 @@ class PreClimateActivity : Activity() {
 
     // ── Mise en forme ────────────────────────────────────────────────────────
 
+    /** « 78,4 % » : une décimale (2026-12-09, sa demande), arrondie et non tronquée. */
     private fun batterie(e: PreClimate.Etat): String =
-        e.soc?.let { v.s(R.string.preclim_value_percent, it.toInt()) } ?: "–"
+        e.soc?.let { v.s(R.string.preclim_value_percent_one, com.mg4.control.model.KeeperEnergy.socText(it, v.locale)) } ?: "–"
 
     private fun temperatureDehors(e: PreClimate.Etat): String =
         e.outsideC?.let { v.s(R.string.preclim_value_celsius, it.roundToInt()) } ?: "–"

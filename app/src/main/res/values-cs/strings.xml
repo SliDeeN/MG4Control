@@ -1315,6 +1315,7 @@
     <string name="preclim_cfg_warning">Vezměte si klíč s sebou a nezamykejte jím: vůz by se vypnul. Před vystoupením ručně přepněte světla a stěrače do polohy OFF. Nikdy nenechávejte dítě ve voze samotné; v režimu pro psa neodcházejte na dlouho: klimatizace se může kdykoli vypnout (vybitá baterie, porucha).</string>
     <string name="preclim_value_seconds">%1$d s</string>
     <string name="preclim_value_percent">%1$d %%</string>
+    <string name="preclim_value_percent_one">%1$s %%</string>
     <string name="preclim_value_celsius">%1$d °C</string>
     <string name="preclim_minus">Méně</string>
     <string name="preclim_plus">Více</string>

@@ -190,7 +190,7 @@ class KeeperSceneLayoutTest {
             for (a in attendus) assertTrue("$cas : « $a » absent de $lus", lus.contains(a))
             lus
         }
-        val partout = arrayOf("Batterie 78 %", "moy. 1", "kWh", "Arrêt sous 30 %", "Portes verrouillées", "Déverrouillez pour arrêter")
+        val partout = arrayOf("Batterie 78,0 %", "moy. 1", "kWh", "Arrêt sous 30 %", "Portes verrouillées", "Déverrouillez pour arrêter")
         lire("maintenant", *partout, "Ventilation 4 · A/C", "Extérieur 12 °C", "Restant 1 h 48", "arrêt à 08:40")
         lire("cycle en marche", *partout, "Cycle 1 / 3", "Restant 13 min", "jusqu’à 07:45")
         lire("attente", *partout, "Clim dans 10 min", "à 07:30")
@@ -439,7 +439,11 @@ class KeeperSceneLayoutTest {
         regler()
         ouvrir(etat(demande(), watts = 2100, energie = com.mg4.control.model.KeeperEnergy.Totals(6.94f, 860))) { _, racine ->
             assertTrue(texte(racine, R.id.keeper_telemetry), texte(racine, R.id.keeper_telemetry)
-                .startsWith("Batterie 78 %  ·  2\u202f100 W  ·  moy. 860 W  ·  6,9 kWh  ·  "))
+                .startsWith("Batterie 78,0 %  ·  2\u202f100 W  ·  moy. 860 W  ·  6,9 kWh  ·  "))
+        }
+        // Une décimale (2026-12-09, sa demande) : 78,46 se lit 78,5 %, jamais tronqué.
+        ouvrir(etat(demande(), watts = 2100).copy(soc = 78.46f)) { _, racine ->
+            assertTrue(texte(racine, R.id.keeper_telemetry), texte(racine, R.id.keeper_telemetry).startsWith("Batterie 78,5 %  ·  "))
         }
         ouvrir(etat(demande(), watts = 2100, energie = null)) { _, racine ->
             assertTrue(texte(racine, R.id.keeper_telemetry).contains("Consommation"))

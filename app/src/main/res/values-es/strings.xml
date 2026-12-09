@@ -1413,6 +1413,7 @@
     <string name="preclim_cfg_warning">Llévate la llave y no bloquees con ella: el coche se apagaría. Antes de salir, pon tú mismo las luces y los limpiaparabrisas en OFF. No dejes nunca a un niño solo en el coche; en modo perro, no tardes mucho: el clima puede pararse en cualquier momento (batería, avería).</string>
     <string name="preclim_value_seconds">%1$d s</string>
     <string name="preclim_value_percent">%1$d %%</string>
+    <string name="preclim_value_percent_one">%1$s %%</string>
     <string name="preclim_value_celsius">%1$d °C</string>
     <string name="preclim_minus">Menos</string>
     <string name="preclim_plus">Más</string>
