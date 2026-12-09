@@ -1986,6 +1986,7 @@
     <string name="rule_sig_sun_up">Solen er oppe</string>
     <string name="rule_sig_altitude">Høyde</string>
     <string name="rule_sig_odometer">Kilometerteller</string>
+    <string name="rule_sig_battery_power">Batterieffekt</string>
     <string name="rule_sig_tyre_min">Laveste dekktrykk</string>
     <string name="rule_sig_tyre_fl">Dekktrykk foran venstre</string>
     <string name="rule_sig_tyre_fr">Dekktrykk foran høyre</string>

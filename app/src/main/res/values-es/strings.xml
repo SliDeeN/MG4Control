@@ -1997,6 +1997,7 @@
     <string name="rule_sig_sun_up">Sol salido</string>
     <string name="rule_sig_altitude">Altitud</string>
     <string name="rule_sig_odometer">Cuentakilómetros</string>
+    <string name="rule_sig_battery_power">Potencia de la batería</string>
     <string name="rule_sig_tyre_min">Neumático con menos presión</string>
     <string name="rule_sig_tyre_fl">Presión neumático delantero izquierdo</string>
     <string name="rule_sig_tyre_fr">Presión neumático delantero derecho</string>

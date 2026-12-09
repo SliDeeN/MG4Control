@@ -1907,6 +1907,7 @@
     <string name="rule_sig_sun_up">Slunce nad obzorem</string>
     <string name="rule_sig_altitude">Nadmořská výška</string>
     <string name="rule_sig_odometer">Počítadlo kilometrů</string>
+    <string name="rule_sig_battery_power">Výkon baterie</string>
     <string name="rule_sig_tyre_min">Nejnižší tlak v pneumatice</string>
     <string name="rule_sig_tyre_fl">Tlak přední levé pneumatiky</string>
     <string name="rule_sig_tyre_fr">Tlak přední pravé pneumatiky</string>

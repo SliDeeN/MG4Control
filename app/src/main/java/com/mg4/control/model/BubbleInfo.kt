@@ -24,7 +24,9 @@ object BubbleInfo {
     // Temps depuis READY : un chronomètre (2026-11-20), ses secondes doivent défiler. Lu sur
     // l'horloge interne, sans binder : rien ne coûte à le relire chaque seconde.
     // Compteurs de trajet (2026-11-22) : lus en mémoire ([com.mg4.control.service.TripMeter]).
-    private val RAPIDES = setOf(TIME, RuleSignal.SPEED.name, RuleSignal.DRIVE_MINUTES.name) + ClusterInfo.TRIP_KEYS
+    // Puissance de la batterie (issue #309) : elle bouge à chaque coup d'accélérateur.
+    private val RAPIDES = setOf(TIME, RuleSignal.SPEED.name, RuleSignal.DRIVE_MINUTES.name, RuleSignal.BATTERY_POWER.name) +
+        ClusterInfo.TRIP_KEYS
 
     /** Ce qu'affiche une valeur illisible : jamais un chiffre inventé. */
     const val UNKNOWN = "—"

@@ -1907,6 +1907,7 @@
     <string name="rule_sig_sun_up">Сонце зійшло</string>
     <string name="rule_sig_altitude">Висота</string>
     <string name="rule_sig_odometer">Одометр</string>
+    <string name="rule_sig_battery_power">Потужність батареї</string>
     <string name="rule_sig_tyre_min">Мінімальний тиск у шинах</string>
     <string name="rule_sig_tyre_fl">Тиск передньої лівої шини</string>
     <string name="rule_sig_tyre_fr">Тиск передньої правої шини</string>

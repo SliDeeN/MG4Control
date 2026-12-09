@@ -627,7 +627,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
     }
 
     private fun declencherSur(sig: RuleSignal, m: Mode, ok: (RuleTrigger) -> Unit) {
-        val avecDuree: (RuleCondition) -> Unit = { c -> dureeDeclencheur(RuleTrigger(), c, ok) }
+        // La puissance saute à chaque coup d'accélérateur (issue #309) : 3 s proposées d'emblée.
+        val depart = RuleTrigger(forSeconds = if (sig == RuleSignal.BATTERY_POWER) 3 else 0)
+        val avecDuree: (RuleCondition) -> Unit = { c -> dureeDeclencheur(depart, c, ok) }
         fun base(op: RuleOp) = RuleCondition(RuleCondition.Type.COMPARE, signal = sig, op = op)
         when (m) {
             Mode.VERS_VRAI -> avecDuree(base(RuleOp.IS_TRUE))
@@ -832,7 +834,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL, RuleSignal.TYRE_PRESSURE_RR, RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_ALERT,
         RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> Cat.CAR
         RuleSignal.BT_DEVICE, RuleSignal.ALTITUDE -> Cat.PLACES
-        RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
+        RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.BATTERY_POWER, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
         RuleSignal.ENERGY_SAVING, RuleSignal.DRIVE_MINUTES, RuleSignal.PROFILE -> Cat.DRIVING
         RuleSignal.SOC, RuleSignal.RANGE, RuleSignal.CHARGING, RuleSignal.PLUGGED, RuleSignal.CHARGE_DC, RuleSignal.CHARGE_LIMIT,
         RuleSignal.CHARGE_CURRENT, RuleSignal.BATTERY_HEAT -> Cat.BATTERY
@@ -864,7 +866,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         val climat = setOf(RuleSignal.HVAC_ON, RuleSignal.AC_ON, RuleSignal.HVAC_AUTO, RuleSignal.HVAC_ECO, RuleSignal.HVAC_TEMP,
             RuleSignal.FAN, RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR)
         return listOf(
-            RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
+            RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.BATTERY_POWER, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
             RuleSignal.ENERGY_SAVING, RuleSignal.DRIVE_MINUTES,
             RuleSignal.SOC, RuleSignal.RANGE, RuleSignal.CHARGING, RuleSignal.PLUGGED, RuleSignal.CHARGE_DC, RuleSignal.CHARGE_LIMIT,
             RuleSignal.CHARGE_CURRENT, RuleSignal.BATTERY_HEAT,
@@ -895,6 +897,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
 
     private fun borne(s: RuleSignal) = when (s) {
         RuleSignal.SPEED -> Borne(0, 200, 50, 5)
+        // Puissance de la batterie (issue #309) : de la récupération (négative) au maximum d'une XPower.
+        RuleSignal.BATTERY_POWER -> Borne(-150, 320, 40, 5)
         RuleSignal.SOC -> Borne(0, 100, 50, 1)
         RuleSignal.RANGE -> Borne(0, 700, 100, 5)
         RuleSignal.OUTSIDE_TEMP -> Borne(-30, 50, 20, 1)

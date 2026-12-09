@@ -1997,6 +1997,7 @@
     <string name="rule_sig_sun_up">Sole sorto</string>
     <string name="rule_sig_altitude">Altitudine</string>
     <string name="rule_sig_odometer">Contachilometri</string>
+    <string name="rule_sig_battery_power">Potenza della batteria</string>
     <string name="rule_sig_tyre_min">Pneumatico meno gonfio</string>
     <string name="rule_sig_tyre_fl">Pressione pneumatico anteriore sinistro</string>
     <string name="rule_sig_tyre_fr">Pressione pneumatico anteriore destro</string>

@@ -1985,6 +1985,7 @@
     <string name="rule_sig_sun_up">Sun up</string>
     <string name="rule_sig_altitude">Altitude</string>
     <string name="rule_sig_odometer">Odometer</string>
+    <string name="rule_sig_battery_power">Battery power</string>
     <string name="rule_sig_tyre_min">Lowest tyre pressure</string>
     <string name="rule_sig_tyre_fl">Front left tyre pressure</string>
     <string name="rule_sig_tyre_fr">Front right tyre pressure</string>

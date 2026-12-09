@@ -48,6 +48,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
         RuleSignal.RANGE, RuleSignal.ODOMETER -> " km"
         RuleSignal.OUTSIDE_TEMP -> " °C"
         RuleSignal.ALTITUDE -> " m"
+        RuleSignal.BATTERY_POWER -> " kW"
         RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> " °C"
         else -> ""
     }
@@ -334,6 +335,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.SUN_UP -> R.string.rule_sig_sun_up
             RuleSignal.ALTITUDE -> R.string.rule_sig_altitude
             RuleSignal.ODOMETER -> R.string.rule_sig_odometer
+            RuleSignal.BATTERY_POWER -> R.string.rule_sig_battery_power
             RuleSignal.TYRE_PRESSURE_MIN -> R.string.rule_sig_tyre_min
             RuleSignal.TYRE_PRESSURE_FL -> R.string.rule_sig_tyre_fl
             RuleSignal.TYRE_PRESSURE_FR -> R.string.rule_sig_tyre_fr

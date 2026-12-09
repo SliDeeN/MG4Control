@@ -1985,6 +1985,7 @@
     <string name="rule_sig_sun_up">Sonne aufgegangen</string>
     <string name="rule_sig_altitude">Höhe</string>
     <string name="rule_sig_odometer">Kilometerstand</string>
+    <string name="rule_sig_battery_power">Batterieleistung</string>
     <string name="rule_sig_tyre_min">Niedrigster Reifendruck</string>
     <string name="rule_sig_tyre_fl">Reifendruck vorne links</string>
     <string name="rule_sig_tyre_fr">Reifendruck vorne rechts</string>

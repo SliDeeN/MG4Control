@@ -143,7 +143,13 @@ enum class RuleSignal(val kind: Kind) {
      * Compteur kilométrique total, en km (issue #268, 2026-11-22) : 0x21401566, la valeur déjà
      * envoyée à ABRP (relevé SWI133 : 11356 km). Affiché en miles avec l'unité générale.
      */
-    ODOMETER(Kind.NUMBER);
+    ODOMETER(Kind.NUMBER),
+    /**
+     * Puissance de la batterie, en kW arrondis (issue #309, 2026-12-09) : tension × courant, positive
+     * quand la batterie se vide, négative en récupération — celle du module Puissance du combiné.
+     * La position de l'accélérateur n'est publiée par aucun firmware (balayage du 2026-12-09).
+     */
+    BATTERY_POWER(Kind.NUMBER);
 
     /** Une pression de pneu, en kPa : affichée dans l'unité de pression choisie. */
     val isTyrePressure: Boolean get() = this == TYRE_PRESSURE_MIN || this == TYRE_PRESSURE_FL ||
@@ -155,6 +161,9 @@ enum class RuleSignal(val kind: Kind) {
         const val GEAR_PARK = "P"
         const val GEAR_DRIVE = "D"
         const val GEAR_OTHER = "OTHER"
+
+        /** Puissance lue ([com.mg4.control.hardware.EnergyReader.dischargeKw]) → valeur comparée : au kW près. */
+        fun batteryPowerKw(kw: Float?): Double? = kw?.takeUnless { it.isNaN() }?.let { Math.round(it).toDouble() }
 
         /** Rapport SAIC brut → texte comparable. P = 1, D = 4 (voir [SoundAutomationRules]). */
         fun gearText(raw: Int?): String? = when (raw) {

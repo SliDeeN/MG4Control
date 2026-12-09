@@ -1985,6 +1985,7 @@
     <string name="rule_sig_sun_up">Güneş doğmuş</string>
     <string name="rule_sig_altitude">Rakım</string>
     <string name="rule_sig_odometer">Kilometre sayacı</string>
+    <string name="rule_sig_battery_power">Batarya gücü</string>
     <string name="rule_sig_tyre_min">En düşük lastik basıncı</string>
     <string name="rule_sig_tyre_fl">Sol ön lastik basıncı</string>
     <string name="rule_sig_tyre_fr">Sağ ön lastik basıncı</string>

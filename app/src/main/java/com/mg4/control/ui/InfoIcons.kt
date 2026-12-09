@@ -68,6 +68,7 @@ object InfoIcons {
             RuleSignal.ONE_PEDAL -> R.drawable.ic_info_one_pedal
             RuleSignal.ENERGY_SAVING -> R.drawable.ic_sym_battery_saver
             RuleSignal.DRIVE_MINUTES -> R.drawable.ic_sym_timer
+            RuleSignal.BATTERY_POWER -> R.drawable.ic_sym_bolt
             RuleSignal.ODOMETER -> R.drawable.ic_sym_map
             RuleSignal.ALTITUDE -> R.drawable.ic_sym_terrain
             RuleSignal.TURN_SIGNAL -> R.drawable.ic_sym_swap_horiz

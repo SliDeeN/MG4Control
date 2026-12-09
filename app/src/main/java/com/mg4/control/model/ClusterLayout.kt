@@ -261,7 +261,9 @@ object ClusterInfo {
      * Retirées de l'écran conducteur à sa demande (2026-11-12) : projection, média en lecture,
      * appel en cours. Les bulles d'information les gardent.
      */
-    private val HORS_COMBINE = setOf(RuleSignal.PROJECTION.name, RuleSignal.MEDIA_PLAYING.name, RuleSignal.IN_CALL.name)
+    private val HORS_COMBINE = setOf(RuleSignal.PROJECTION.name, RuleSignal.MEDIA_PLAYING.name, RuleSignal.IN_CALL.name,
+        // Le combiné a déjà sa « Puissance » ([POWER]), en kW ou en ch (issue #309).
+        RuleSignal.BATTERY_POWER.name)
 
     /** Les choix : le combiné d'abord, puis les bulles ([available] écarte ce que la voiture ne lit pas). */
     fun choices(available: (RuleSignal) -> Boolean = { true }): List<String> =

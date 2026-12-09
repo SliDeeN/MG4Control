@@ -2021,6 +2021,7 @@
     <string name="rule_sig_sun_up">Soleil levé</string>
     <string name="rule_sig_altitude">Altitude</string>
     <string name="rule_sig_odometer">Odomètre</string>
+    <string name="rule_sig_battery_power">Puissance de la batterie</string>
     <string name="rule_sig_tyre_min">Pneu le moins gonflé</string>
     <string name="rule_sig_tyre_fl">Pression pneu avant gauche</string>
     <string name="rule_sig_tyre_fr">Pression pneu avant droit</string>
