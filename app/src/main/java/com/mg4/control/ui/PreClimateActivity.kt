@@ -338,7 +338,7 @@ class PreClimateActivity : Activity() {
         eveilJusqua = SystemClock.elapsedRealtime() + EVEIL_MS
         boutonsJusqua = eveilJusqua
         montrerBoutons(true)
-        attenuer(false, attenue?.second ?: PreClimateSettings.screenMode(v.loc))
+        attenuer(false, attenue?.second ?: PreClimateScreenMode.NORMAL)
     }
 
     /**
@@ -384,14 +384,17 @@ class PreClimateActivity : Activity() {
         CampingScreen.DIM -> PreClimateScreenMode.DIM
         CampingScreen.OFF -> PreClimateScreenMode.OFF
         CampingScreen.FULL -> PreClimateScreenMode.NORMAL
-        null -> PreClimateSettings.screenMode(v.loc)
+        // Les autres modes : leur propre réglage, choisi dans la fenêtre de lancement (2026-12-09) ; chien toujours allumé.
+        null -> com.mg4.control.model.KeeperMode.of(e.req).let { m ->
+            (e.cfg ?: PreClimateSettings.keeper(v.loc, m)).screenFor(m)
+        }
     }
 
     /**
      * Voile et luminosité de la fenêtre : selon le réglage, pendant l'attente ; rendus au toucher.
      * [mode] : celui de la page Garde-voiture, ou celui choisi pour le camping ([modeEcran]).
      */
-    private fun attenuer(oui: Boolean, mode: PreClimateScreenMode = PreClimateSettings.screenMode(v.loc)) {
+    private fun attenuer(oui: Boolean, mode: PreClimateScreenMode) {
         if (attenue == (oui to mode)) return
         attenue = oui to mode
         val voile = when {
@@ -416,8 +419,6 @@ class PreClimateActivity : Activity() {
     private fun peindre(e: PreClimate.Etat) {
         if (e.phase == PreClimate.Phase.ENDED) { quitter(e); return }
         val maintenant = SystemClock.elapsedRealtime()
-        val chien = e.req.dog && e.phase == PreClimate.Phase.ACTIVE
-        val surv = e.req.surveillance && e.phase == PreClimate.Phase.ACTIVE
         val actif = e.phase == PreClimate.Phase.ACTIVE
         val camp = e.req.camping != null
         v.decompte.visibility = if (e.phase == PreClimate.Phase.COUNTDOWN) View.VISIBLE else View.GONE
@@ -431,9 +432,8 @@ class PreClimateActivity : Activity() {
         montrerBoutons(!actif || PreClimatePlan.showsButtons(maintenant, boutonsJusqua, dialogue?.isShowing == true))
         if (peindreAlerte(e, maintenant)) Unit
         else if (sommeilManuel && actif && camp) attenuer(true, PreClimateScreenMode.OFF)
-        else attenuer(actif && maintenant > eveilJusqua && dialogue?.isShowing != true &&
-            (camp || PreClimateScreenMode.mayDim(chien, surv, PreClimateSettings.survFollowsScreen(v.loc))),
-            if (camp) modeEcran(e) else PreClimateSettings.screenMode(v.loc))
+        else attenuer(actif && maintenant > eveilJusqua && dialogue?.isShowing != true && modeEcran(e) != PreClimateScreenMode.NORMAL,
+            modeEcran(e))
         peindreAir(e)
     }
 
@@ -631,7 +631,8 @@ class PreClimateActivity : Activity() {
      * tant qu'elle est affichée : l'atténuation attend.
      */
     private fun peindreAlerte(e: PreClimate.Etat, maintenant: Long): Boolean {
-        val tableau = if (e.phase == PreClimate.Phase.ACTIVE && e.req.surveillance && PreClimateSettings.deterrentAlert(v.loc))
+        val tableau = if (e.phase == PreClimate.Phase.ACTIVE && e.req.surveillance &&
+            (e.cfg ?: PreClimateSettings.keeper(v.loc, com.mg4.control.model.KeeperMode.WATCH)).deterrent)
             DashcamRemote.evenements() else null
         val d = tableau?.alert(maintenant)
         if (d == null) {

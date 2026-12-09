@@ -50,6 +50,31 @@
                 android:maxLines="1"
                 android:ellipsize="end" />
 
+            <!-- Refonte du Garde-voiture (2026-12-09) : « Avancés » par mode, et la roue dentée vers la page
+                 Raccourcis › Garde-voiture. Peints par le code. -->
+            <TextView
+                android:id="@+id/preclim_advanced"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="16dp"
+                android:drawableStart="@drawable/ic_sym_tune"
+                android:drawablePadding="8dp"
+                android:text="@string/preclim_advanced"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+
+            <ImageView
+                android:id="@+id/preclim_settings"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="10dp"
+                android:contentDescription="@string/preclim_settings_open"
+                android:scaleType="center"
+                android:src="@drawable/ic_sym_settings" />
+
             <ImageView
                 android:id="@+id/preclim_close"
                 android:layout_width="44dp"
@@ -61,10 +86,19 @@
 
         </LinearLayout>
 
-        <LinearLayout
+        <!-- Le milieu défile quand « Avancés » ajoute plus de lignes que la carte n'en tient (2026-12-09). -->
+        <ScrollView
+            android:id="@+id/preclim_scroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:fillViewport="true"
+            android:scrollbarStyle="outsideOverlay"
+            android:fadeScrollbars="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:baselineAligned="false">
 
@@ -134,6 +168,15 @@
 
                 </LinearLayout>
 
+                <!-- « Avancés » (2026-12-09) : délai, batterie minimum, écran ou vidéo du mode ; lignes faites par le code. -->
+                <LinearLayout
+                    android:id="@+id/preclim_adv_prog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
                 <!-- Mode camping (2026-11-24) : ses réglages à la place des onglets et des durées —
                      délai avant activation, portes, batterie minimum, vidéo, écran la nuit, message.
                      Lignes de 42 dp construites par le code (PreClimatePopupOverlay). -->
@@ -180,6 +223,15 @@
                 <!-- Mode camping (2026-11-24) : A/C et recirculation, en plus ; lignes faites par le code. -->
                 <LinearLayout
                     android:id="@+id/preclim_camp_climate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <!-- « Avancés » de la pré-climatisation et du mode chien (2026-12-09) : la clim du camping. -->
+                <LinearLayout
+                    android:id="@+id/preclim_adv_clim"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -303,6 +355,15 @@
                         android:textColor="@color/text_primary"
                         android:textSize="14sp" />
 
+                    <!-- « Avancés » de la surveillance (2026-12-09) : vidéo et alerte dissuasive. -->
+                    <LinearLayout
+                        android:id="@+id/preclim_adv_surv"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+
                 </LinearLayout>
 
                 <!-- Mode chien choisi : avertissement (2026-10-23, son texte). Dans ce panneau et non
@@ -340,6 +401,8 @@
             </LinearLayout>
 
         </LinearLayout>
+
+        </ScrollView>
 
         <!-- ── Bas : le programme, Annuler, Démarrer ── -->
         <LinearLayout

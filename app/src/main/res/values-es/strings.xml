@@ -1417,6 +1417,8 @@
     <string name="preclim_minus">Menos</string>
     <string name="preclim_plus">Más</string>
     <string name="preclim_title">Preclimatización</string>
+    <string name="preclim_advanced">Avanzado</string>
+    <string name="preclim_settings_open">Ajustes del guardián del coche</string>
     <string name="preclim_mode_now">Ahora</string>
     <string name="preclim_mode_at">A una hora</string>
     <string name="preclim_now_caption">El clima arranca enseguida y funciona como máximo:</string>
@@ -2347,7 +2349,7 @@
     <string name="preclim_cam_incompat">%1$s detectada, pero MG4Control no puede controlarla</string>
     <string name="preclim_cam_incompat_desc">Inicia tú mismo la grabación en la app antes de iniciar la vigilancia.</string>
     <string name="preclim_surv_ban_off_title">Grabación automática desactivada</string>
-    <string name="preclim_surv_ban_off_text">Inicia tú mismo la grabación en %1$s antes de empezar, o actívala en los ajustes del Guardián del coche.</string>
+    <string name="preclim_surv_ban_off_text">Inicie usted mismo la grabación en %1$s antes de empezar, o active «Grabación de vídeo» en Avanzado.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: inicio manual</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control no puede controlar esta app. Inicia tú mismo la grabación en la app antes de empezar.</string>
     <string name="preclim_surv_ban_old_title">%1$s: versión demasiado antigua</string>

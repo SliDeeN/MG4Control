@@ -18,7 +18,6 @@ import com.mg4.control.model.DashcamEvents
 import com.mg4.control.model.DashcamRecState
 import com.mg4.control.model.RecClock
 import com.mg4.control.util.DashcamApp
-import com.mg4.control.util.PreClimateSettings
 
 /**
  * Enregistrement continu de l'appli caméra pendant la surveillance (issue #180, 2026-11-08).
@@ -104,18 +103,16 @@ object DashcamRemote {
     }
 
     /**
-     * Début de la surveillance : demande l'enregistrement si le réglage et l'appli le permettent.
-     * [camping] (2026-11-24) : l'interrupteur de la page ne compte pas — le Oui / Non de la fenêtre du
-     * camping a déjà décidé ; seule l'appli doit se piloter.
+     * Début de l'enregistrement : demandé seulement si l'appli se pilote. Le réglage (vidéo de la
+     * surveillance, du chien en « Avancés », du camping) est lu par l'appelant dans la fenêtre de
+     * lancement (2026-12-09) ; [camping] et [chien] ne servent plus qu'au journal et à la relance.
      */
-    fun demarrer(context: Context, surveillanceMin: Int, lockSeconds: Int, camping: Boolean = false, relance: Boolean = false) {
+    fun demarrer(context: Context, surveillanceMin: Int, lockSeconds: Int, camping: Boolean = false, relance: Boolean = false,
+                 chien: Boolean = false) {
         val app = context.applicationContext
-        val mode = if (camping) "camping" else "surveillance"
+        val mode = when { camping -> "camping"; chien -> "mode chien"; else -> "surveillance" }
+        // L'appelant a déjà lu le réglage du mode (2026-12-09) : vidéo de la surveillance, du chien en avancé, du camping.
         principal.post {
-            if (!camping && !PreClimateSettings.dashcamAuto(app)) {
-                AppLogger.i(TAG, "$mode : enregistrement automatique désactivé dans les réglages")
-                return@post
-            }
             val d = DashcamApp.detecter(app)
             if (d !is DashcamApp.Detection.Pilotable) {
                 AppLogger.i(TAG, "$mode : pas d'appli caméra pilotable (${d.javaClass.simpleName}) — rien n'est filmé par MG4Control")

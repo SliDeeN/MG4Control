@@ -205,6 +205,10 @@ class ShortcutsFragment : Fragment() {
             reselectTabs?.invoke()
             rootView?.findViewById<View>(R.id.btn_sc_sub_quick)?.performClick()
         }
+        if (pageDemandee == com.mg4.control.MainActivity.PAGE_CAR_KEEPER) {
+            pageDemandee = null
+            rootView?.findViewById<View>(R.id.btn_sc_sub_preclim)?.performClick()
+        }
         // L utilisateur revient peut-etre des reglages d accessibilite : l etat affiche doit
         // suivre, sinon il resterait sur "inactif" apres avoir active le service.
         wheelPage.refresh()
@@ -1002,50 +1006,12 @@ class ShortcutsFragment : Fragment() {
     }
 
     /**
-     * Page « Pré-climatisation » (issue #130) : décompte avant verrouillage, seuil de batterie et
-     * écran pendant l'attente. Enregistré à chaque appui — rien à valider.
+     * Page « Garde-voiture » (issue #130) : ce qui ne dépend d'aucun mode — fiche sur l'écran conducteur,
+     * rappel de la clé, caméra, images. Délai, seuil, écran, vidéo et alerte se règlent par mode dans la
+     * fenêtre de lancement, sous « Avancés » (2026-12-09). Enregistré à chaque appui — rien à valider.
      */
     private fun setupPreClimatePage(view: View) {
         val ctx = requireContext()
-        val tvLock = view.findViewById<TextView>(R.id.tv_preclim_lock)
-        val tvSoc = view.findViewById<TextView>(R.id.tv_preclim_soc)
-        val choix = mapOf(
-            PreClimateScreenMode.NORMAL to view.findViewById<MaterialButton>(R.id.btn_preclim_screen_normal),
-            PreClimateScreenMode.DIM to view.findViewById(R.id.btn_preclim_screen_dim),
-            PreClimateScreenMode.OFF to view.findViewById(R.id.btn_preclim_screen_off),
-        )
-        fun peindre() {
-            tvLock.text = getString(R.string.preclim_value_seconds, PreClimateSettings.lockSeconds(ctx))
-            tvSoc.text = getString(R.string.preclim_value_percent, PreClimateSettings.minSoc(ctx))
-            highlightConfig(choix.mapKeys { it.key.ordinal }, PreClimateSettings.screenMode(ctx).ordinal)
-        }
-        AppDialog.repeter(view.findViewById(R.id.btn_preclim_lock_minus)) {
-            PreClimateSettings.setLockSeconds(ctx, PreClimateSettings.lockSeconds(ctx) - PreClimatePlan.LOCK_STEP_S); peindre()
-        }
-        AppDialog.repeter(view.findViewById(R.id.btn_preclim_lock_plus)) {
-            PreClimateSettings.setLockSeconds(ctx, PreClimateSettings.lockSeconds(ctx) + PreClimatePlan.LOCK_STEP_S); peindre()
-        }
-        AppDialog.repeter(view.findViewById(R.id.btn_preclim_soc_minus)) {
-            PreClimateSettings.setMinSoc(ctx, PreClimateSettings.minSoc(ctx) - PreClimatePlan.SOC_STEP); peindre()
-        }
-        AppDialog.repeter(view.findViewById(R.id.btn_preclim_soc_plus)) {
-            PreClimateSettings.setMinSoc(ctx, PreClimateSettings.minSoc(ctx) + PreClimatePlan.SOC_STEP); peindre()
-        }
-        choix.forEach { (mode, bouton) -> bouton.setOnClickListener { PreClimateSettings.setScreenMode(ctx, mode); peindre() } }
-        view.findViewById<Switch>(R.id.switch_preclim_surv_screen).apply {
-            isChecked = PreClimateSettings.survFollowsScreen(ctx)
-            setOnCheckedChangeListener { _, coche ->
-                PreClimateSettings.setSurvFollowsScreen(ctx, coche)
-                AppLogger.i(PreClimate.TAG, "surveillance : écran ${if (coche) "selon le réglage d'attente" else "toujours allumé"}")
-            }
-        }
-        view.findViewById<Switch>(R.id.switch_preclim_deterrent).apply {
-            isChecked = PreClimateSettings.deterrentAlert(ctx)
-            setOnCheckedChangeListener { _, coche ->
-                PreClimateSettings.setDeterrentAlert(ctx, coche)
-                AppLogger.i(PreClimate.TAG, "surveillance : alerte dissuasive ${if (coche) "activée" else "désactivée"}")
-            }
-        }
         // Fiche sur l'écran conducteur : réservée aux firmwares où le combiné montre l'écran central.
         view.findViewById<View>(R.id.row_preclim_cluster).visibility =
             if (ClusterModuleSettings.isSupported()) View.VISIBLE else View.GONE
@@ -1065,7 +1031,6 @@ class ShortcutsFragment : Fragment() {
                 AppLogger.i(PreClimate.TAG, "rappel avant le départ ${if (coche) "activé" else "désactivé"}")
             }
         }
-        peindre()
         setupCameraCard(view)
         imagesCard.bind(view.findViewById(R.id.group_preclim_images))
     }
@@ -1153,13 +1118,6 @@ class ShortcutsFragment : Fragment() {
         }
         peindre()
         rafraichirCamera = { if (isAdded) peindre() }
-        view.findViewById<Switch>(R.id.switch_preclim_cam_auto).apply {
-            isChecked = PreClimateSettings.dashcamAuto(ctx)
-            setOnCheckedChangeListener { _, coche ->
-                PreClimateSettings.setDashcamAuto(ctx, coche)
-                AppLogger.i(DashcamRemote.TAG, "enregistrement automatique ${if (coche) "activé" else "désactivé"}")
-            }
-        }
         tester.setOnClickListener {
             usb.text = getString(R.string.preclim_cam_usb_testing)
             usb.setTextColor(ctx.getColor(R.color.text_secondary))

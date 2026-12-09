@@ -1417,6 +1417,8 @@
     <string name="preclim_minus">Weniger</string>
     <string name="preclim_plus">Mehr</string>
     <string name="preclim_title">Vorklimatisierung</string>
+    <string name="preclim_advanced">Erweitert</string>
+    <string name="preclim_settings_open">Einstellungen Fahrzeugwächter</string>
     <string name="preclim_mode_now">Jetzt</string>
     <string name="preclim_mode_at">Zu einer Uhrzeit</string>
     <string name="preclim_now_caption">Die Klimaanlage startet sofort und läuft höchstens:</string>
@@ -2335,7 +2337,7 @@
     <string name="preclim_cam_incompat">%1$s erkannt, aber MG4Control kann sie nicht steuern</string>
     <string name="preclim_cam_incompat_desc">Starten Sie die Aufnahme selbst in der App, bevor Sie die Überwachung starten.</string>
     <string name="preclim_surv_ban_off_title">Automatische Aufnahme aus</string>
-    <string name="preclim_surv_ban_off_text">Starten Sie die Aufnahme selbst in %1$s, bevor Sie starten, oder schalten Sie sie in den Einstellungen des Fahrzeugwächters ein.</string>
+    <string name="preclim_surv_ban_off_text">Starten Sie die Aufnahme vor dem Start selbst in %1$s oder schalten Sie unter Erweitert „Videoaufnahme“ ein.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: manueller Start</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control kann diese App nicht steuern. Starten Sie die Aufnahme selbst in der App, bevor Sie starten.</string>
     <string name="preclim_surv_ban_old_title">%1$s: Version zu alt</string>

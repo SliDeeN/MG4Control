@@ -223,9 +223,10 @@ class MainActivity : AppCompatActivity() {
 
     /** « Choisir les tuiles » du pop-up Réglages rapides : Raccourcis › Réglages rapides. */
     private fun ouvrirPageDemandee(intent: Intent?): Boolean {
-        if (intent?.getStringExtra(EXTRA_OPEN_PAGE) != PAGE_QUICK_SETTINGS) return false
+        val page = intent?.getStringExtra(EXTRA_OPEN_PAGE)
+        if (page != PAGE_QUICK_SETTINGS && page != PAGE_CAR_KEEPER) return false
         intent.removeExtra(EXTRA_OPEN_PAGE)
-        com.mg4.control.ui.ShortcutsFragment.pageDemandee = PAGE_QUICK_SETTINGS
+        com.mg4.control.ui.ShortcutsFragment.pageDemandee = page
         runCatching {
             if (navController.currentDestination?.id == R.id.shortcutsFragment) return true
             navController.navigate(R.id.shortcutsFragment)
@@ -450,6 +451,8 @@ class MainActivity : AppCompatActivity() {
         /** Page à ouvrir, demandée par un pop-up : [PAGE_QUICK_SETTINGS]. */
         const val EXTRA_OPEN_PAGE = "com.mg4.control.extra.OPEN_PAGE"
         const val PAGE_QUICK_SETTINGS = "quick_settings"
+        /** Roue dentée de la fenêtre du Garde-voiture (2026-12-09) : Raccourcis › Garde-voiture. */
+        const val PAGE_CAR_KEEPER = "car_keeper"
 
         private const val LECTURES_COTE = 5
         private const val LECTURE_COTE_PAUSE_MS = 2_000L

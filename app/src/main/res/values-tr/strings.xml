@@ -1417,6 +1417,8 @@
     <string name="preclim_minus">Azalt</string>
     <string name="preclim_plus">Artır</string>
     <string name="preclim_title">Ön iklimlendirme</string>
+    <string name="preclim_advanced">Gelişmiş</string>
+    <string name="preclim_settings_open">Araç bekçisi ayarları</string>
     <string name="preclim_mode_now">Şimdi</string>
     <string name="preclim_mode_at">Belirli saatte</string>
     <string name="preclim_now_caption">Klima hemen başlar ve en fazla şu süre çalışır:</string>
@@ -2335,7 +2337,7 @@
     <string name="preclim_cam_incompat">%1$s bulundu, ancak MG4Control onu kontrol edemiyor</string>
     <string name="preclim_cam_incompat_desc">Gözetimi başlatmadan önce kaydı uygulamada kendiniz başlatın.</string>
     <string name="preclim_surv_ban_off_title">Otomatik kayıt kapalı</string>
-    <string name="preclim_surv_ban_off_text">Başlatmadan önce kaydı %1$s içinde kendiniz başlatın veya Araç bekçisi ayarlarından açın.</string>
+    <string name="preclim_surv_ban_off_text">Başlamadan önce kaydı %1$s içinde kendiniz başlatın veya Gelişmiş bölümünde «Video kaydı»nı açın.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: elle başlatma</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control bu uygulamayı kontrol edemiyor. Başlatmadan önce kaydı uygulamada kendiniz başlatın.</string>
     <string name="preclim_surv_ban_old_title">%1$s: sürüm çok eski</string>

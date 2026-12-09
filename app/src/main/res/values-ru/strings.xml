@@ -1319,6 +1319,8 @@
     <string name="preclim_minus">Меньше</string>
     <string name="preclim_plus">Больше</string>
     <string name="preclim_title">Предварительная климатизация</string>
+    <string name="preclim_advanced">Дополнительно</string>
+    <string name="preclim_settings_open">Настройки «Страж авто»</string>
     <string name="preclim_mode_now">Сейчас</string>
     <string name="preclim_mode_at">В заданное время</string>
     <string name="preclim_now_caption">Климат включается сразу и работает не дольше:</string>
@@ -2255,7 +2257,7 @@
     <string name="preclim_cam_incompat">Найдено %1$s, но MG4Control не может им управлять</string>
     <string name="preclim_cam_incompat_desc">Сами начните запись в приложении перед запуском наблюдения.</string>
     <string name="preclim_surv_ban_off_title">Автоматическая запись выключена</string>
-    <string name="preclim_surv_ban_off_text">Сами начните запись в %1$s перед запуском или включите её в настройках «Страж авто».</string>
+    <string name="preclim_surv_ban_off_text">Сами начните запись в %1$s перед запуском или включите «Видеозапись» в разделе «Дополнительно».</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: ручной запуск</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control не может управлять этим приложением. Сами начните запись в приложении перед запуском.</string>
     <string name="preclim_surv_ban_old_title">%1$s: слишком старая версия</string>

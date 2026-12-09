@@ -1417,6 +1417,8 @@
     <string name="preclim_minus">Mniej</string>
     <string name="preclim_plus">Więcej</string>
     <string name="preclim_title">Klimatyzacja wstępna</string>
+    <string name="preclim_advanced">Zaawansowane</string>
+    <string name="preclim_settings_open">Ustawienia opiekuna auta</string>
     <string name="preclim_mode_now">Teraz</string>
     <string name="preclim_mode_at">O ustalonej godzinie</string>
     <string name="preclim_now_caption">Klimatyzacja startuje od razu i działa najwyżej:</string>
@@ -2361,7 +2363,7 @@
     <string name="preclim_cam_incompat">Wykryto %1$s, ale MG4Control nie może nią sterować</string>
     <string name="preclim_cam_incompat_desc">Uruchom nagrywanie samodzielnie w aplikacji przed rozpoczęciem nadzoru.</string>
     <string name="preclim_surv_ban_off_title">Automatyczne nagrywanie wyłączone</string>
-    <string name="preclim_surv_ban_off_text">Uruchom nagrywanie samodzielnie w %1$s przed startem albo włącz je w ustawieniach Opiekuna auta.</string>
+    <string name="preclim_surv_ban_off_text">Uruchom nagrywanie samodzielnie w %1$s przed startem albo włącz „Nagrywanie wideo” w Zaawansowane.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: uruchamianie ręczne</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control nie może sterować tą aplikacją. Uruchom nagrywanie samodzielnie w aplikacji przed startem.</string>
     <string name="preclim_surv_ban_old_title">%1$s: zbyt stara wersja</string>

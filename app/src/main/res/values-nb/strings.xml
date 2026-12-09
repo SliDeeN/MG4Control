@@ -1418,6 +1418,8 @@
     <string name="preclim_minus">Mindre</string>
     <string name="preclim_plus">Mer</string>
     <string name="preclim_title">Forbehandling</string>
+    <string name="preclim_advanced">Avansert</string>
+    <string name="preclim_settings_open">Innstillinger for bilholder</string>
     <string name="preclim_mode_now">Nå</string>
     <string name="preclim_mode_at">På et bestemt tidspunkt</string>
     <string name="preclim_now_caption">Klimaet starter med en gang og varer i maksimalt:</string>
@@ -2336,7 +2338,7 @@
     <string name="preclim_cam_incompat">%1$s funnet, men MG4Control kan ikke styre den</string>
     <string name="preclim_cam_incompat_desc">Start opptaket selv i appen før du starter overvåkingen.</string>
     <string name="preclim_surv_ban_off_title">Automatisk opptak av</string>
-    <string name="preclim_surv_ban_off_text">Start opptaket selv i %1$s før du starter, eller slå det på i innstillingene for bilvakt.</string>
+    <string name="preclim_surv_ban_off_text">Start opptaket selv i %1$s før du starter, eller slå på «Videoopptak» under Avansert.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: manuell start</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control kan ikke styre denne appen. Start opptaket selv i appen før du starter.</string>
     <string name="preclim_surv_ban_old_title">%1$s: for gammel versjon</string>

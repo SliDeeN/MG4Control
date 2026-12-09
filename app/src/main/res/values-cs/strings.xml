@@ -1319,6 +1319,8 @@
     <string name="preclim_minus">Méně</string>
     <string name="preclim_plus">Více</string>
     <string name="preclim_title">Temperování interiéru</string>
+    <string name="preclim_advanced">Pokročilé</string>
+    <string name="preclim_settings_open">Nastavení hlídání vozu</string>
     <string name="preclim_mode_now">Hned</string>
     <string name="preclim_mode_at">V určený čas</string>
     <string name="preclim_now_caption">Klimatizace se spustí ihned a poběží nejvýše:</string>
@@ -2255,7 +2257,7 @@
     <string name="preclim_cam_incompat">Nalezena aplikace %1$s, ale MG4Control ji nemůže ovládat</string>
     <string name="preclim_cam_incompat_desc">Spusťte nahrávání sami v aplikaci před zahájením dohledu.</string>
     <string name="preclim_surv_ban_off_title">Automatické nahrávání vypnuto</string>
-    <string name="preclim_surv_ban_off_text">Před zahájením dohledu spusťte nahrávání ručně v aplikaci %1$s nebo zapněte automatické nahrávání v nastavení Hlídání vozu.</string>
+    <string name="preclim_surv_ban_off_text">Spusťte nahrávání sami v %1$s před spuštěním, nebo zapněte „Nahrávání videa“ v části Pokročilé.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: ruční spuštění</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control tuto aplikaci nemůže ovládat. Před zahájením dohledu v ní spusťte nahrávání ručně.</string>
     <string name="preclim_surv_ban_old_title">%1$s: příliš stará verze</string>

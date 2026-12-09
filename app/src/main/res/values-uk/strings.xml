@@ -1319,6 +1319,8 @@
     <string name="preclim_minus">Менше</string>
     <string name="preclim_plus">Більше</string>
     <string name="preclim_title">Попереднє кондиціонування</string>
+    <string name="preclim_advanced">Додатково</string>
+    <string name="preclim_settings_open">Налаштування «Вартовий авто»</string>
     <string name="preclim_mode_now">Зараз</string>
     <string name="preclim_mode_at">У заданий час</string>
     <string name="preclim_now_caption">Клімат вмикається одразу й працює не довше ніж:</string>
@@ -2255,7 +2257,7 @@
     <string name="preclim_cam_incompat">Знайдено %1$s, але MG4Control не може ним керувати</string>
     <string name="preclim_cam_incompat_desc">Самі почніть запис у застосунку перед запуском спостереження.</string>
     <string name="preclim_surv_ban_off_title">Автоматичний запис вимкнено</string>
-    <string name="preclim_surv_ban_off_text">Самі почніть запис у %1$s перед запуском або увімкніть його в налаштуваннях «Вартовий авто».</string>
+    <string name="preclim_surv_ban_off_text">Самі почніть запис у %1$s перед запуском або увімкніть «Відеозапис» у розділі «Додатково».</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: ручний запуск</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control не може керувати цим застосунком. Самі почніть запис у застосунку перед запуском.</string>
     <string name="preclim_surv_ban_old_title">%1$s: надто стара версія</string>

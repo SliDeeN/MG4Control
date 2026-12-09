@@ -1417,6 +1417,8 @@
     <string name="preclim_minus">Less</string>
     <string name="preclim_plus">More</string>
     <string name="preclim_title">Pre-conditioning</string>
+    <string name="preclim_advanced">Advanced</string>
+    <string name="preclim_settings_open">Car keeper settings</string>
     <string name="preclim_mode_now">Now</string>
     <string name="preclim_mode_at">At a set time</string>
     <string name="preclim_now_caption">The climate starts right away and runs for at most:</string>
@@ -2335,7 +2337,7 @@
     <string name="preclim_cam_incompat">%1$s found, but MG4Control can\'t control it</string>
     <string name="preclim_cam_incompat_desc">Start recording yourself in the app before starting surveillance.</string>
     <string name="preclim_surv_ban_off_title">Automatic recording off</string>
-    <string name="preclim_surv_ban_off_text">Start recording yourself in %1$s before starting, or turn it on in the Car keeper settings.</string>
+    <string name="preclim_surv_ban_off_text">Start recording yourself in %1$s before starting, or turn on “Video recording” under Advanced.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s: manual start</string>
     <string name="preclim_surv_ban_incompat_text">MG4Control can\'t control this app. Start recording yourself in the app before starting.</string>
     <string name="preclim_surv_ban_old_title">%1$s: version too old</string>

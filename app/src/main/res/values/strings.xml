@@ -1438,6 +1438,8 @@
     <string name="preclim_minus">Moins</string>
     <string name="preclim_plus">Plus</string>
     <string name="preclim_title">Pré-climatisation</string>
+    <string name="preclim_advanced">Avancés</string>
+    <string name="preclim_settings_open">Réglages du Garde-voiture</string>
     <string name="preclim_mode_now">Maintenant</string>
     <string name="preclim_mode_at">À une heure</string>
     <string name="preclim_now_caption">La clim démarre tout de suite et tourne au plus :</string>
@@ -2374,7 +2376,7 @@
     <string name="preclim_cam_incompat">%1$s détectée, mais elle ne peut pas être pilotée par MG4Control</string>
     <string name="preclim_cam_incompat_desc">Lancez vous-même l’enregistrement dans l’application avant de démarrer la surveillance.</string>
     <string name="preclim_surv_ban_off_title">Enregistrement automatique désactivé</string>
-    <string name="preclim_surv_ban_off_text">Lancez vous-même l’enregistrement dans %1$s avant de démarrer, ou activez-le dans les réglages du Garde-voiture.</string>
+    <string name="preclim_surv_ban_off_text">Lancez vous-même l’enregistrement dans %1$s avant de démarrer, ou activez « Enregistrement vidéo » dans Avancés.</string>
     <string name="preclim_surv_ban_incompat_title">%1$s : lancement manuel</string>
     <string name="preclim_surv_ban_incompat_text">Cette application ne peut pas être pilotée par MG4Control. Lancez vous-même l’enregistrement dans l’application avant de démarrer.</string>
     <string name="preclim_surv_ban_old_title">%1$s : version trop ancienne</string>
