@@ -388,8 +388,7 @@ car must be in P, checked before anything else.
 - **Camping mode** (#194, *Now* only), to sleep in the car with the heating or the climate on, with
   no time limit. Picking its tile shows a warning every time. Its own settings replace the
   durations: delay before activation (10 s to 10 min), minimum battery (10–60 %), video recording
-  (when the camera app can be controlled; the *Start recording automatically* switch does not
-  apply), night screen (dimmed, full or off) and the messages *Video surveillance
+  (when the camera app can be controlled), night screen (dimmed, full or off) and the messages *Video surveillance
   on* and *eCall on*. It has a full climate panel: temperature, AUTO or manual fan, airflow in AUTO,
   air direction, A/C, ECO, rear defrost and recirculation. These settings are kept for the next
   night; choosing camping never is. The car must reach **READY at least once** (foot on the
@@ -414,7 +413,7 @@ car must be in P, checked before anything else.
 MG4-360-Camera-App, MG4Control starts continuous recording as soon as you press *Start*
 (surveillance duration plus the countdown, 120 min at most) and stops it however surveillance ends.
 The *Car keeper* page has a **Surveillance camera** card: the detected app (checked again each time
-the tab is shown), the *Start recording automatically* switch (on by default), the location (chosen by
+the tab is shown), the location (chosen by
 the camera app, depending on its storage setting) and *Test USB drive*, with the free space and, for
 MG4-360-Camera-App, an estimated recording time. **If several apps can be controlled**, one button per
 app sets which one records: the choice applies to surveillance, camping recording and the USB drive
@@ -422,7 +421,7 @@ test. With no choice made, it is the first by package name; if the chosen app is
 MG4Control falls back to that one and takes your choice up again once reinstalled.
 
 In the window, a line says the app will record and the space on the drive; otherwise a warning shows
-in the right-hand column: automatic recording off, an app MG4Control can't control, or a version too
+in the right-hand column: *Video recording* off under *Advanced*, an app MG4Control can't control, or a version too
 old — recording is then started by hand in the app. A recording failure doesn't stop the surveillance.
 The state sent back by the app is only used for display. MG4Control starts one app only, but doesn't
 stop another one that is already recording.
@@ -449,8 +448,26 @@ outside temperature, the cabin one being unreadable —, only while it runs; the
 colour. Animations stop when the screen dims. *Temperature* changes the setpoint while the program runs
 (not in surveillance; during a pause, it waits for the next cycle), *Cycles* shows where they
 are, *Turn screen off* makes the screen black when camping, *Hide* leaves the program running and *Stop*
-asks for confirmation. When the program ends, the screen simply closes: a short message appears only if
-the car could not be switched off.
+asks for confirmation. The top bar shows the battery **with one decimal**, the power and, once a minute
+has been measured, the **average power and the energy used** since the start (`KeeperEnergy`).
+
+**End summary** — when a programme ends (except a cancelled countdown or one under a minute), the screen
+closes and a window gives the energy, the average power, the battery drop with one decimal ("84.3 → 83.9 %")
+and the duration, with what stopped it (unlocking, *Stop*, time up, battery below the threshold, the car
+moving). With camera events, it is titled *While you were away* (*During the night* when camping),
+counts impacts, people and vehicles or movements and lists them, with a button to open the camera app
+(`KeeperEventsPopup`). A short message still appears if the car could not be switched off.
+
+**Camera events** — a camera app that sends its events (Rivela 360) feeds them to MG4Control
+(`DashcamEvents`): on the surveillance and camping screens, the latest one shows as a pill — type
+(impact, person, vehicle, movement, red / orange / yellow), side, distance, time, with a small car marking
+the side — and a counter since the start; an impact flashes the red frame. Each event is marked in the
+video, recorded at full frame rate around that moment.
+
+**Deterrent alert** (surveillance, variant B) — on an impact or a person within 2 m, when *Deterrent
+alert* is on (default), the screen turns red with "VIDEO RECORDING IN PROGRESS" at full brightness, the
+event and a countdown back to the normal screen, for as long as the full-rate video lasts (30 s at most);
+a touch closes it and dimming waits.
 
 The **buttons fade out** (0.8 s) after 10 s without a touch, in every mode, counted from the screen and
 not from the countdown before it. Any touch brings them back (0.3 s) and does nothing else, also when
@@ -475,10 +492,20 @@ locking with the key would switch the car off. Before getting out, switch the li
 OFF **yourself**: the app doesn't do it (the countdown screen reminds you). At the end, the climate goes back to its previous
 settings and the car switches off. Everything stops if the car is unlocked (it then stays on), if
 it moves, or below an adjustable battery level. While waiting, the screen stays normal, dims (the default) or turns
-off — *Also apply to surveillance* (No by default) lets the surveillance screen follow that choice,
-and *Off* turns it fully black. The floating buttons disappear from the countdown until the end of the program. On SWI133, SWI68 and SWI165, a card on the driver display also shows the countdown, the time
-left and the setpoint, or the surveillance in progress. The settings (lock delay 10–60 s, battery
-threshold 10–40 %, screen, cluster card, reminder before leaving) are on the *Car keeper* page of the Shortcuts tab.
+off, set for each mode (surveillance *Normal* by default, dog mode always on), and *Off* turns it fully black. The floating buttons disappear from the countdown until the end of the program. On SWI133, SWI68 and SWI165, a card on the driver display also shows the countdown, the time
+left and the setpoint, or the surveillance in progress.
+
+**Settings per mode — *Advanced*** (2.7.2, `KeeperModes`): in the launch window, an *Advanced* button,
+remembered for each mode, adds the settings of the mode shown, and a gear opens *Shortcuts → Car keeper*.
+Pre-conditioning: lock delay (10–60 s), minimum battery (10–40 %), screen while waiting, and the full
+camping climate (AUTO or manual, AUTO air volume, air direction, A/C, ECO, rear defrost, recirculation),
+applied only with *Advanced* on. Dog mode: delay, minimum battery, video recording (when the camera app
+can be controlled) and the same climate. Surveillance: delay, minimum battery, screen, video recording
+and deterrent alert. Camping keeps its settings, its message, air direction, options and recirculation
+moving under *Advanced*. Each mode keeps its own values (`PreClimateSettings.keeper`, keys
+`keeper_<mode>_…`), first read from the former global settings; delay and battery apply even with
+*Advanced* closed. With *Advanced*, the middle of the window scrolls. The *Car keeper* page keeps the
+cluster card, the reminder before leaving, *Surveillance without a camera*, the camera and the images.
 
 > ⚠️ **Warning**
 >
@@ -531,6 +558,12 @@ shortcut can:
 - send a broadcast (with extras);
 - open a link;
 - call a webhook, over HTTPS only (online version).
+
+A webhook can **ask for a value** when it is sent (#303): a time (5-minute steps), a number or some text,
+with an optional question; the last value is offered next time. `{value}`, `{date}` (today) and
+`{tomorrow}` (YYYY-MM-DD) are filled in the address and the body. An optional **token** is sent as
+`Authorization: Bearer`; with a token no redirect is followed, and nothing is sent while the head unit is
+on its factory clock. The form scrolls, *Test / Cancel / Save* staying visible at the bottom.
 
 It can then be assigned to the steering-wheel buttons, advanced shortcuts and floating buttons.
 System targets (`android.`, `com.android.`, `com.saicmotor.`, `com.mg4.control.`) and `intent:`
@@ -643,14 +676,17 @@ of Home Assistant. The automations above stay separate, as they are.
   disconnected, active profile changing, manual run…
 - **And if**: *All* / *At least one* / *None* groups, nested three levels deep — time, days,
   season, random, variables, places (GPS) and some sixty vehicle and Android values
-  (regeneration, ADAS, climate, seats, lock, brightness, volume, Wi-Fi, Bluetooth, Android Auto /
+  (**battery power** in kW, negative when regenerating, −150 to 320 kW, also a trigger and an information
+  bubble but not on the driver display (#309); regeneration, ADAS, climate, seats, lock, brightness, volume, Wi-Fi, Bluetooth, Android Auto /
   CarPlay, media, call, sun up, altitude, **odometer** (0 to 500,000 km in steps of 500), tyre
   pressures and temperatures, tyre alert, AC charging current, turn signal…)
 - **Then**: vehicle and climate settings (also to a variable's value, `$NAME`), brightness,
   volume, media (including play and pause), windows, sound (beep with its volume, or your own
   sounds imported from a USB drive, 12 at most, at the chosen volume), open an app, custom
   shortcut, run, enable or stop another automation, remember a value in a variable, add or
-  subtract, wait, wait until, If / Else, Repeat, Yes / No question in a banner, navigation,
+  subtract, wait, wait until, If / Else, Repeat, **Yes / No question** in a banner — a block with
+  three branches, *If Yes*, *If No*, *With no answer*, then the rest (#301; a former question keeps its
+  behaviour; the banner shows the automation name as title and the question on up to two lines) —, navigation,
   Android actions (home, back, close an app, open a settings page), live data to ABRP, **AC
   charging current**, **start / stop charging**, **charge port lock**; the **air direction** is
   picked with the three vent buttons of the Climate page (#275), combinable, the last lit one
@@ -827,6 +863,16 @@ there, and the card does not appear in the settings.
   profile and per tab until the next start-up. *Next module* and *Previous module* are offered to
   floating buttons and automations, whatever the joystick controls; they are no longer offered to
   steering wheel buttons: those that used *Next module* are freed, and a message explains it at launch
+- **Joystick centre press** (#295, `ClusterPress`): with the joystick on the driver display, each module
+  can have a *short* and a *long* press action, set in its editor — *Nothing* (default), *Reset the
+  counters* (blocks chosen among the Consumption module's main value and the trip counter slots, the
+  others keep counting; a second press within 3 s confirms) or *Next view* (Graph module: 20 → 50 →
+  100 km). A banner on the module confirms; *Centre press hint* (common settings, off by default) shows
+  for 3 s at the bottom of the module what both presses do. The press is claimed only on the Navigation
+  and Music tabs, when the module has an action
+- **Original page** (`@native`): an entry of the tab lists, not a module, once per tab and dashed; when
+  its turn comes MG4Control draws nothing and the car's own navigation or music page shows. The joystick
+  moves between your modules and it
 - **Graph module** (#217): 10 to 50 points (50 by default, each at least 200 m) over the last 20, 50
   or 100 km, the latest on the right, as bars or a rounded line (monotone smoothing, never beyond the
   minimum or maximum): consumption (the module's unit, blue below zero), regeneration, average speed,
@@ -949,9 +995,10 @@ unplugged, the range instead of the end time, and the port lock button.
 ### Settings
 Screen organised into **four tabs**:
 - **Languages**: French, English, German, Spanish, Italian, Portuguese, Turkish, Polish,
-  Norwegian (Bokmål, #239) and Czech (#257) — on first launch, MG4Control takes the car's language
-  if it is translated (pop-ups shown before the app is first opened too), otherwise it asks in a
-  window with ten large tiles, two rows of five
+  Norwegian (Bokmål, #239), Czech (#257), Russian and Ukrainian (#307, translated by AI; the car's
+  `ua` code maps to `uk`) — on first launch, MG4Control takes the car's language if it is translated
+  (pop-ups shown before the app is first opened too), otherwise it asks in a window with twelve large
+  tiles, two rows of six
 - **Interface**: screen shown at startup, appearance (auto / dark / light), text size (standard /
   large / extra large), **full screen** (status and navigation bars hidden, off by default),
   **pop-up closing delay** (1 to 60 s, 10 by default), **charging pop-up** (off by default),
@@ -968,7 +1015,8 @@ Screen organised into **four tabs**:
   of the stock panel** (SWI133, SWI68, SWI165, off by default: the stock panel opened by the physical
   climate button or the top bar is dismissed and the pop-up shows instead),
   **emergency shortcut** (hold the
-  right joystick's centre click for 5 s: MG4Control opens, even in Garage mode; on by default,
+  right joystick's centre click for 5 s: MG4Control opens, even in Garage mode, where it offers to
+  turn Garage mode off — `GarageRescueDialog`; on by default,
   through the accessibility service), update check at launch, **update alert on the vehicle
   screen**, **beta channel**, power the car off while keeping the screen on, block driving settings
   above a given speed, **external API** and **Profiles API** (see the dedicated section)
@@ -1023,6 +1071,7 @@ no more keyboard input.
 | Car keeper | Start window (Now / At a time, dog mode, camping, surveillance), then a full-screen photo scene for the mode, with the windows *Temperature*, *Cycles* and *Stop* |
 | Charging pop-up | Full frame: level and charge limit, curve since the start, end time, power, energy, range gained, cost, duration; AC current, start / stop, port lock |
 | Tyre pressure pop-up | 760 dp card: the car from above, pressure, temperature and status of each tyre, unit in the header |
+| Car keeper end summary | Consumption tiles (energy, average, battery, duration) and, after camera events, their chips and list with *Open* the camera app |
 | Automation confirmation | Banner at the bottom of the screen: reading, threshold, proposed profile, NO / YES — or the Yes / No question of one of your automations |
 | Update available | Banner: versions, Later / Skip this version / Install update |
 | Vehicle power-off | Banner: Cancel / Power off — or "Cannot power off" outside P |
@@ -1293,6 +1342,7 @@ MG4Control/
 │   │   │   ├── ClusterGauge.kt        # Driver display: gauge scales, square placement, trip average
 │   │   │   ├── ClusterLayout.kt       # Driver display: layout (gauge + 4 slots), information, units, horsepower
 │   │   │   ├── ClusterModules.kt      # Driver display: module library, tab lists, next-module rank
+│   │   │   ├── ClusterPress.kt        # Driver display: joystick centre press, reset targets
 │   │   │   ├── ClusterJoystick.kt     # Driver display: module changes with the right joystick
 │   │   │   ├── ClusterHistory.kt      # Graph module: 200 m slices, axis and bars
 │   │   │   ├── SmoothCurve.kt         # Monotone smoothing of the graph line
@@ -1307,6 +1357,9 @@ MG4Control/
 │   │   │   ├── ChargeModule.kt        # Cluster charge module: target, time left, energy
 │   │   │   ├── ChargePopupModel.kt    # Charging pop-up: limit, curve scale, charge log
 │   │   │   ├── KeeperImages.kt       # Car keeper: modes, rules and framing of imported images
+│   │   │   ├── KeeperModes.kt         # Car keeper: settings per mode, advanced climate
+│   │   │   ├── KeeperEnergy.kt        # Car keeper: energy, average power, battery text
+│   │   │   ├── DashcamEvents.kt       # Camera app events: table, labels, deterrent alert
 │   │   │   ├── PreClimatePlan.kt      # Car keeper: cycles, endings, climate snapshot and restore
 │   │   │   ├── HeatEquipment.kt       # Heated seats and wheel: rules of the stock climate screens
 │   │   │   ├── FloatingButtons.kt     # Floating buttons: list, sizes, position (+ FloatingSet, FloatingButtonStyle)
@@ -1420,6 +1473,8 @@ MG4Control/
 │   │   │   ├── KeeperImagesCard.kt   # Car keeper: images card (+ KeeperImportDialog, KeeperFramingDialog)
 │   │   │   ├── widget/KeeperEffectView.kt # Car keeper: base of the animations (KeeperAirView, KeeperNightView, KeeperWatchView)
 │   │   │   ├── AppDialog.kt           # App windows: confirmation, choice grid, lists, − / + buttons
+│   │   │   ├── WebhookAskDialog.kt    # Custom shortcut: value asked before a webhook is sent
+│   │   │   ├── GarageRescueDialog.kt  # Emergency shortcut in Garage mode: turn it off?
 │   │   │   ├── ImmersiveAppsDialog.kt # Full-screen apps: Normal / Banner / Bar / All per app
 │   │   │   ├── RestoreProfilesDialog.kt # "Restore profiles?" — lists the profiles found
 │   │   │   ├── StatsDialogs.kt        # Complete a charge, fix a tariff (no keyboard)
@@ -1452,6 +1507,7 @@ MG4Control/
 │   │   │   ├── ChargePopupOverlay.kt  # Charging pop-up (full frame)
 │   │   │   ├── PreClimate.kt          # Car keeper: program, locking, stops (+ window and follow-up screen)
 │   │   │   ├── DashcamRemote.kt       # Surveillance: camera app START / STOP, REC state, drive test
+│   │   │   ├── KeeperEventsPopup.kt   # Car keeper: end summary, camera events
 │   │   │   ├── FloatingButtonsOverlay.kt # Bubbles on top of every app (+ FloatingButtonState, FloatingHalo)
 │   │   │   ├── CustomShortcutRunner.kt # Runs a custom shortcut
 │   │   │   ├── QuickSettingsOverlay.kt # Quick settings pop-up (+ QuickTiles, reading and writing the tiles)
@@ -1487,7 +1543,7 @@ MG4Control/
 │   │   │   ├── NavSide.kt             # Menu side: Auto / Left / Right
 │   │   │   ├── ButtonLines.kt         # Button labels on two lines, otherwise "…"
 │   │   │   ├── FirmwareHelper.kt      # Full firmware version string reader (async)
-│   │   │   ├── LocaleHelper.kt        # Language management (10 languages) and text size
+│   │   │   ├── LocaleHelper.kt        # Language management (12 languages) and text size
 │   │   │   ├── DashcamApp.kt          # Car keeper: controllable camera apps and the chosen one, outdated or missing
 │   │   │   ├── ThemeHelper.kt         # Auto / dark / light theme
 │   │   │   └── DataUsage.kt           # Data usage (Ethernet interface)
@@ -2363,8 +2419,7 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
 - **Mode camping** (#194, *Maintenant* seulement), pour dormir dans la voiture avec le chauffage ou
   la clim, sans limite de durée. Choisir sa tuile affiche à chaque fois un avertissement. Ses propres
   réglages remplacent les durées : délai avant activation (10 s à 10 min), batterie minimum
-  (10–60 %), enregistrement vidéo (si l'application caméra se pilote ; l'interrupteur *Lancer
-  l'enregistrement automatiquement* ne compte pas), écran la nuit (atténué, plein ou éteint)
+  (10–60 %), enregistrement vidéo (si l'application caméra se pilote), écran la nuit (atténué, plein ou éteint)
   et les messages *Surveillance vidéo active* et *eCall actif*. Il a un panneau de clim complet :
   température, AUTO ou ventilation manuelle, débit en AUTO, sens de l'air, A/C, ECO, dégivrage arrière
   et recirculation. Ces réglages sont retenus pour la nuit suivante ; le choix du camping, jamais. La
@@ -2391,8 +2446,7 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
 comme une version récente de MG4-360-Camera-App, MG4Control lance l'enregistrement continu dès
 *Démarrer* (durée de la surveillance plus le décompte, 120 min au plus) et l'arrête à toutes les fins.
 La page *Garde-voiture* a une carte **Caméra de surveillance** : l'application détectée (relue à chaque
-affichage de l'onglet), l'interrupteur *Lancer l'enregistrement automatiquement* (activé par défaut),
-l'emplacement (choisi par l'application caméra, selon son réglage de stockage) et *Tester la clé USB*,
+affichage de l'onglet), l'emplacement (choisi par l'application caméra, selon son réglage de stockage) et *Tester la clé USB*,
 avec l'espace libre et, pour MG4-360-Camera-App, une durée d'enregistrement estimée. **Si plusieurs
 applications savent être pilotées**, un bouton par application fixe celle qui filme : le choix vaut pour
 la surveillance, l'enregistrement du camping et le test de la clé USB. Sans choix, c'est la première par
@@ -2400,7 +2454,7 @@ nom de paquet ; si l'application choisie est désinstallée, MG4Control revient 
 choix à la réinstallation.
 
 Dans la fenêtre, une ligne dit que l'application filmera et la place sur la clé ; sinon un avertissement
-s'affiche dans la colonne de droite : enregistrement automatique coupé, application que MG4Control ne
+s'affiche dans la colonne de droite : *Enregistrement vidéo* coupé dans *Avancés*, application que MG4Control ne
 sait pas piloter, ou version trop ancienne — l'enregistrement se lance alors à la main dans
 l'application. Un échec d'enregistrement n'arrête pas la surveillance. L'état renvoyé par l'application
 ne sert qu'à l'affichage. MG4Control ne lance qu'une application, mais n'arrête pas une autre qui filme
@@ -2429,9 +2483,28 @@ Les particules sont **orange et montent quand la clim chauffe, bleues et descend
 elle tourne ; la consigne prend leur couleur. Les animations s'arrêtent quand l'écran s'atténue.
 *Température* change la consigne pendant le programme (sauf en surveillance ; pendant une
 pause, elle attend le cycle suivant), *Cycles* montre où ils en sont, *Éteindre l'écran* le rend noir en
-camping, *Masquer* laisse le programme tourner et *Arrêter* demande confirmation. À la fin du
-programme, l'écran se ferme simplement : un court message n'apparaît que si la voiture n'a pas pu être
-éteinte.
+camping, *Masquer* laisse le programme tourner et *Arrêter* demande confirmation. La barre du haut montre
+la batterie **à une décimale**, la puissance et, une fois une minute mesurée, la **puissance moyenne et
+l'énergie consommée** depuis le départ (`KeeperEnergy`).
+
+**Bilan de fin** — à la fin d'un programme (sauf un décompte annulé ou moins d'une minute), l'écran se
+ferme et une fenêtre donne l'énergie, la puissance moyenne, la baisse de batterie à une décimale
+(« 84,3 → 83,9 % ») et la durée, avec ce qui l'a arrêté (déverrouillage, *Arrêter*, durée écoulée,
+batterie sous le seuil, voiture qui roule). Avec des événements caméra, elle s'intitule *Pendant votre
+absence* (*Pendant la nuit* en camping), compte chocs, personnes et véhicules ou mouvements et les liste,
+avec un bouton pour ouvrir l'application caméra (`KeeperEventsPopup`). Un court message apparaît
+toujours si la voiture n'a pas pu être éteinte.
+
+**Événements de la caméra** — une application caméra qui envoie ses événements (Rivela 360) les transmet
+à MG4Control (`DashcamEvents`) : sur les écrans de surveillance et de camping, le dernier s'affiche en
+pastille — type (choc, personne, véhicule, mouvement, rouge / orange / jaune), côté, distance, heure, une
+petite voiture marquant le côté — avec un compteur depuis le départ ; un choc fait clignoter le cadre
+rouge. Chaque événement est marqué dans la vidéo, filmée en pleine cadence autour de l'instant.
+
+**Alerte dissuasive** (surveillance, variante B) — sur un choc ou une personne à 2 m au plus, si *Alerte
+dissuasive* est active (par défaut), l'écran passe au rouge avec « ENREGISTREMENT VIDÉO EN COURS » à
+pleine luminosité, l'événement et le retour à l'écran normal décompté, tant que dure la vidéo pleine
+cadence (30 s au plus) ; un toucher la ferme et l'atténuation attend.
 
 Les **boutons s'effacent en fondu** (0,8 s) après 10 s sans toucher, dans tous les modes, comptées depuis
 l'écran et non depuis le décompte qui le précède. N'importe quel toucher les ramène (0,3 s) et ne fait
@@ -2457,11 +2530,22 @@ verrouiller avec la clé éteindrait la voiture. Avant de sortir, mettez **vous-
 les essuie-glaces sur OFF : l'application ne s'en charge pas (l'écran de décompte le rappelle). À la fin, la clim retrouve ses réglages d'avant et
 la voiture s'éteint. Tout s'arrête si la voiture est déverrouillée (elle reste alors allumée), si
 elle roule, ou sous un niveau de batterie réglable. Pendant l'attente, l'écran reste normal, s'atténue (par défaut)
-ou s'éteint — *Appliquer aussi à la surveillance* (Non par défaut) fait suivre ce choix à l'écran de
-surveillance, et *Éteint* le rend entièrement noir. Les boutons flottants disparaissent du décompte jusqu'à la fin du programme. Sur SWI133, SWI68 et SWI165, une fiche sur l'écran conducteur montre aussi le décompte,
-le temps restant et la consigne, ou la surveillance en cours. Les réglages (délai de verrouillage
-10–60 s, seuil de batterie 10–40 %, écran, fiche du combiné, rappel avant le départ) sont sur la page *Garde-voiture* de
-l'onglet Raccourcis.
+ou s'éteint, réglé pour chaque mode (surveillance *Normal* par défaut, mode chien toujours allumé), et
+*Éteint* le rend entièrement noir. Les boutons flottants disparaissent du décompte jusqu'à la fin du programme. Sur SWI133, SWI68 et SWI165, une fiche sur l'écran conducteur montre aussi le décompte,
+le temps restant et la consigne, ou la surveillance en cours.
+
+**Réglages par mode — *Avancés*** (2.7.2, `KeeperModes`) : dans la fenêtre de lancement, un bouton
+*Avancés*, retenu pour chaque mode, ajoute les réglages du mode montré, et une roue dentée ouvre
+*Raccourcis → Garde-voiture*. Pré-climatisation : délai de verrouillage (10–60 s), batterie minimum
+(10–40 %), écran pendant l'attente, et toute la clim du camping (AUTO ou manuel, débit en AUTO, sens de
+l'air, A/C, ECO, dégivrage arrière, recirculation), appliquée seulement *Avancés* coché. Mode chien :
+délai, batterie minimum, enregistrement vidéo (si l'application caméra se pilote) et la même clim.
+Surveillance : délai, batterie minimum, écran, enregistrement vidéo et alerte dissuasive. Le camping
+garde ses réglages, son message, le sens de l'air, les options et la recirculation passant sous
+*Avancés*. Chaque mode garde ses valeurs (`PreClimateSettings.keeper`, clés `keeper_<mode>_…`), lues
+d'abord dans les anciens réglages communs ; délai et batterie valent même *Avancés* fermé. Avec
+*Avancés*, le milieu de la fenêtre défile. La page *Garde-voiture* garde la fiche du combiné, le rappel
+avant le départ, *Surveillance sans caméra*, la caméra et les images.
 
 > ⚠️ **Attention**
 >
@@ -2518,6 +2602,13 @@ raccourci perso peut :
 - envoyer une diffusion (avec extras) ;
 - ouvrir un lien ;
 - appeler un webhook, en HTTPS seulement (version en ligne).
+
+Un webhook peut **demander une valeur** à l'envoi (#303) : une heure (par 5 minutes), un nombre ou un
+texte, avec une question facultative ; la dernière valeur est proposée la fois suivante. `{value}`,
+`{date}` (aujourd'hui) et `{tomorrow}` (AAAA-MM-JJ) sont remplis dans l'adresse et le corps. Un **jeton**
+facultatif part en `Authorization: Bearer` ; avec un jeton, aucune redirection n'est suivie, et rien ne
+part tant que l'écran est sur son horloge d'usine. La fiche défile, *Tester / Annuler / Enregistrer*
+restant visibles en bas.
 
 Il s'attribue ensuite aux boutons du volant, aux raccourcis avancés et aux boutons flottants. Les
 cibles système (`android.`, `com.android.`, `com.saicmotor.`, `com.mg4.control.`) et les liens
@@ -2633,7 +2724,8 @@ colonne, façon Home Assistant. Les automatisations ci-dessus restent à part, t
   profil actif, lancement manuel…
 - **Et si** : groupes *Toutes* / *Au moins une* / *Aucune*, imbriqués sur trois niveaux — heure,
   jours, saison, hasard, variables, lieux (GPS) et une soixantaine de valeurs du véhicule et
-  d'Android (récupération, ADAS, clim, sièges, verrouillage, luminosité, volume, Wi-Fi, Bluetooth,
+  d'Android (**puissance de la batterie** en kW, négative en récupération, de −150 à 320 kW, aussi
+  déclencheur et bulle d'information mais pas sur l'écran conducteur, #309 ; récupération, ADAS, clim, sièges, verrouillage, luminosité, volume, Wi-Fi, Bluetooth,
   Android Auto / CarPlay, média, appel, soleil levé, altitude, **compteur kilométrique** (0 à
   500 000 km par pas de 500), pressions et températures des pneus, alerte pneu, courant de charge AC,
   clignotant…)
@@ -2641,7 +2733,10 @@ colonne, façon Home Assistant. Les automatisations ci-dessus restent à part, t
   luminosité, volume, média (dont lecture et pause), vitres, son (bip avec son volume, ou vos sons
   importés d'une clé USB, 12 au plus, au volume choisi), ouvrir une application, raccourci perso, lancer,
   activer ou arrêter une autre automatisation, retenir une valeur dans une variable, ajouter ou
-  retirer, attendre, attendre que, Si / Sinon, Répéter, question Oui / Non en bandeau, navigation,
+  retirer, attendre, attendre que, Si / Sinon, Répéter, **question Oui / Non** en bandeau — un bloc à
+  trois branches, *Si Oui*, *Si Non*, *Sans réponse*, puis la suite (#301 ; une ancienne question garde
+  son comportement ; le bandeau montre le nom de l'automatisation en titre et la question sur deux
+  lignes au plus) —, navigation,
   actions Android (retour à l'accueil, retour, fermer une application, ouvrir une page des paramètres),
   données en direct vers ABRP, **courant de charge AC**, **démarrer / arrêter la charge**, **verrou de
   la prise** ; le **sens de l'air** se choisit avec les trois boutons de bouches de la page Clim
@@ -2831,6 +2926,17 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   *Module précédent* sont proposés aux boutons flottants et aux automatisations, quel que soit l'écran
   que commande le joystick ; ils ne le sont plus aux boutons du volant : ceux qui portaient *Module
   suivant* sont libérés, et un message l'explique au lancement
+- **Clic central du joystick** (#295, `ClusterPress`) : joystick sur l'écran conducteur, chaque module
+  peut avoir une action à l'appui *court* et une à l'appui *long*, réglées dans son éditeur — *Rien*
+  (par défaut), *Remettre les compteurs à zéro* (blocs choisis parmi l'information principale du module
+  Consommation et les cases des compteurs de trajet, les autres gardent leur compte ; un second appui
+  dans les 3 s confirme) ou *Vue suivante* (module Graphique : 20 → 50 → 100 km). Un bandeau sur le
+  module confirme ; *Aide du clic central* (réglages communs, désactivée par défaut) montre 3 s en bas du
+  module ce que font les deux appuis. Le clic n'est pris que sur les onglets Navigation et Musique,
+  quand le module a une action
+- **Page d'origine** (`@native`) : une entrée des listes d'onglet, pas un module, une fois par onglet et
+  en pointillés ; à son tour, MG4Control ne dessine rien et la page navigation ou musique de la voiture
+  s'affiche. Le joystick passe de vos modules à elle
 - **Module Graphique** (#217) : 10 à 50 points (50 par défaut, chacun d'au moins 200 m) sur les
   derniers 20, 50 ou 100 km, le plus récent à droite, en barres ou en courbe arrondie (lissage
   monotone, jamais au-delà du minimum ou du maximum) : consommation (unité du module, en bleu sous
@@ -2961,9 +3067,10 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
 ### Réglages
 Écran organisé en **quatre onglets** :
 - **Langues** : français, anglais, allemand, espagnol, italien, portugais, turc, polonais,
-  norvégien (bokmål, #239) et tchèque (#257) — au premier lancement, MG4Control prend la langue de la
-  voiture si elle est traduite (les pop-ups affichés avant la première ouverture aussi), sinon il la
-  demande dans une fenêtre à dix grandes tuiles, deux rangées de cinq
+  norvégien (bokmål, #239), tchèque (#257), russe et ukrainien (#307, traduits par IA ; le code `ua` de la
+  voiture renvoie à `uk`) — au premier lancement, MG4Control prend la langue de la voiture si elle est
+  traduite (les pop-ups affichés avant la première ouverture aussi), sinon il la demande dans une fenêtre
+  à douze grandes tuiles, deux rangées de six
 - **Interface** : écran affiché au démarrage, apparence (auto / sombre / clair), taille du texte
   (standard / grand / très grand), **plein écran** (barres d'état et de navigation masquées,
   désactivé par défaut), **délai avant la fermeture des pop-ups** (1 à 60 s, 10 par défaut),
@@ -2981,7 +3088,8 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
   activé, **ouvrir le pop-up HVAC de MG4Control au lieu du panneau d'origine** (SWI133, SWI68,
   SWI165, désactivés par défaut : le panneau d'origine ouvert par la touche clim physique ou la
   barre du haut est refermé et le pop-up s'affiche à sa place), **raccourci de secours** (clic central
-  du joystick droit tenu 5 s : MG4Control s'ouvre, même en Mode Garage ; activé par défaut, par le
+  du joystick droit tenu 5 s : MG4Control s'ouvre, même en Mode Garage, où il propose de le désactiver
+  — `GarageRescueDialog` ; activé par défaut, par le
   service d'accessibilité), vérification des mises à jour au lancement, **alerte de mise à jour sur
   l'écran du véhicule**, **canal bêta**, extinction du véhicule écran allumé, blocage des réglages
   de conduite au-delà d'une vitesse donnée, **API externe** et **API Profils** (cf. section dédiée)
@@ -3041,6 +3149,7 @@ gros boutons, et plus aucune saisie au clavier.
 | Garde-voiture | Fenêtre de lancement (Maintenant / À une heure, mode chien, camping, surveillance), puis une scène plein écran, en photo, pour le mode, avec les fenêtres *Température*, *Cycles* et *Arrêter* |
 | Pop-up de charge | Plein cadre : niveau et limite de charge, courbe depuis le début, heure de fin, puissance, énergie, autonomie gagnée, coût, durée ; courant AC, démarrer / arrêter, verrou de la prise |
 | Pop-up Pression des pneus | Carte de 760 dp : la voiture vue de dessus, pression, température et état de chaque pneu, unité dans l'en-tête |
+| Bilan de fin du Garde-voiture | Tuiles de consommation (énergie, moyenne, batterie, durée) et, après des événements caméra, leurs pastilles et leur liste, avec *Ouvrir* l'application caméra |
 | Confirmation d'une automatisation | Bandeau en bas de l'écran : mesure, seuil, profil proposé, NON / OUI — ou la question Oui / Non d'une de vos automatisations |
 | Mise à jour disponible | Bandeau : versions, Plus tard / Ignorer cette version / Installer la MAJ |
 | Extinction du véhicule | Bandeau : Annuler / Éteindre — ou « Extinction impossible » hors de P |
@@ -3319,6 +3428,7 @@ MG4Control/
 │   │   │   ├── ClusterGauge.kt        # Écran conducteur : échelles des jauges, place du carré, moyenne du trajet
 │   │   │   ├── ClusterLayout.kt       # Écran conducteur : disposition (jauge + 4 cases), informations, unités, chevaux
 │   │   │   ├── ClusterModules.kt      # Écran conducteur : bibliothèque de modules, listes par onglet, rang du module suivant
+│   │   │   ├── ClusterPress.kt        # Écran conducteur : clic central du joystick, blocs remis à zéro
 │   │   │   ├── ClusterJoystick.kt     # Écran conducteur : changement de module au joystick droit
 │   │   │   ├── ClusterHistory.kt      # Module Graphique : tranches de 200 m, axe et barres
 │   │   │   ├── SmoothCurve.kt         # Lissage monotone de la courbe du graphique
@@ -3333,6 +3443,9 @@ MG4Control/
 │   │   │   ├── ChargeModule.kt        # Module de charge du combiné : cible, temps restant, énergie
 │   │   │   ├── ChargePopupModel.kt    # Pop-up de charge : limite, échelle de la courbe, relevés de la charge
 │   │   │   ├── KeeperImages.kt       # Garde-voiture : modes, règles et cadrage des images importées
+│   │   │   ├── KeeperModes.kt         # Garde-voiture : réglages par mode, clim avancée
+│   │   │   ├── KeeperEnergy.kt        # Garde-voiture : énergie, puissance moyenne, texte de la batterie
+│   │   │   ├── DashcamEvents.kt       # Événements de l'application caméra : tableau, libellés, alerte dissuasive
 │   │   │   ├── HeatEquipment.kt       # Sièges et volant chauffants : règles des écrans d'origine
 │   │   │   ├── PreClimatePlan.kt      # Garde-voiture : cycles, fins, instantané et rétablissement de la clim
 │   │   │   ├── FloatingButtons.kt     # Boutons flottants : liste, tailles, place (+ FloatingSet, FloatingButtonStyle)
@@ -3446,6 +3559,8 @@ MG4Control/
 │   │   │   ├── KeeperImagesCard.kt   # Garde-voiture : carte des images (+ KeeperImportDialog, KeeperFramingDialog)
 │   │   │   ├── widget/KeeperEffectView.kt # Garde-voiture : socle des animations (KeeperAirView, KeeperNightView, KeeperWatchView)
 │   │   │   ├── AppDialog.kt           # Fenêtres de l'app : confirmation, grille de choix, listes, boutons − / +
+│   │   │   ├── WebhookAskDialog.kt    # Raccourci perso : valeur demandée avant l'envoi d'un webhook
+│   │   │   ├── GarageRescueDialog.kt  # Raccourci de secours en Mode Garage : le désactiver ?
 │   │   │   ├── ImmersiveAppsDialog.kt # Applications en plein écran : Normal / Bandeau / Barre / Tout par application
 │   │   │   ├── RestoreProfilesDialog.kt # « Restaurer les profils ? » — liste des profils retrouvés
 │   │   │   ├── StatsDialogs.kt        # Compléter une recharge, corriger un tarif (sans clavier)
@@ -3478,6 +3593,7 @@ MG4Control/
 │   │   │   ├── ChargePopupOverlay.kt  # Pop-up de charge (plein cadre)
 │   │   │   ├── PreClimate.kt          # Garde-voiture : programme, verrouillage, arrêts (+ fenêtre et écran de suivi)
 │   │   │   ├── DashcamRemote.kt       # Surveillance : START / STOP de l'application caméra, état REC, test de la clé
+│   │   │   ├── KeeperEventsPopup.kt   # Garde-voiture : bilan de fin, événements caméra
 │   │   │   ├── FloatingButtonsOverlay.kt # Bulles par-dessus les applications (+ FloatingButtonState, FloatingHalo)
 │   │   │   ├── CustomShortcutRunner.kt # Exécution d'un raccourci perso
 │   │   │   ├── QuickSettingsOverlay.kt # Pop-up Réglages rapides (+ QuickTiles, lecture et écriture des tuiles)
@@ -3513,7 +3629,7 @@ MG4Control/
 │   │   │   ├── NavSide.kt             # Côté du menu : Auto / Gauche / Droite
 │   │   │   ├── ButtonLines.kt         # Libellés de bouton sur deux lignes, sinon « … »
 │   │   │   ├── FirmwareHelper.kt      # Lecture version firmware complète (async)
-│   │   │   ├── LocaleHelper.kt        # Gestion de la langue (10 langues) et de la taille du texte
+│   │   │   ├── LocaleHelper.kt        # Gestion de la langue (12 langues) et de la taille du texte
 │   │   │   ├── DashcamApp.kt          # Garde-voiture : applications caméra pilotables et celle choisie, ancienne ou absente
 │   │   │   ├── ThemeHelper.kt         # Thème auto / sombre / clair
 │   │   │   └── DataUsage.kt           # Consommation de données (interface Ethernet)
