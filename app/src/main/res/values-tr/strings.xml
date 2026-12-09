@@ -367,6 +367,8 @@
     <string name="settings_language_pl">Polski</string>
     <string name="settings_language_nb">Norsk</string>
     <string name="settings_language_cs">Čeština</string>
+    <string name="settings_language_ru">Русский</string>
+    <string name="settings_language_uk">Українська</string>
     <string name="settings_language_pick_title">Dilinizi seçin</string>
     <string name="settings_firmware_version">Firmware sürümü</string>
     <string name="settings_firmware_loading">Okunuyor…</string>

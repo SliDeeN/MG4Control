@@ -162,7 +162,9 @@ class SettingsFragment : Fragment() {
             "tr" to view.findViewById(R.id.btn_lang_tr),
             "pl" to view.findViewById(R.id.btn_lang_pl),
             "nb" to view.findViewById(R.id.btn_lang_nb),
-            "cs" to view.findViewById(R.id.btn_lang_cs)
+            "cs" to view.findViewById(R.id.btn_lang_cs),
+            "ru" to view.findViewById(R.id.btn_lang_ru),
+            "uk" to view.findViewById(R.id.btn_lang_uk)
         )
 
         fun updateLangButtons(lang: String) {

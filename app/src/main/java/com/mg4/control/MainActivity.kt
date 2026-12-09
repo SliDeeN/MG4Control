@@ -413,7 +413,8 @@ class MainActivity : AppCompatActivity() {
         dialogView.findViewById<TextView>(R.id.tv_language_subtitle).apply {
             if (text.toString() == getString(R.string.settings_language_pick_title)) visibility = View.GONE
         }
-        val dialog = AppDialog.afficher(this, dialogView, 820f, annulable = false)
+        // Six tuiles par rangée (issue #307) : « Українська » doit tenir sur une ligne.
+        val dialog = AppDialog.afficher(this, dialogView, 1080f, annulable = false)
 
         val buttons = mapOf(
             R.id.btn_pick_fr to "fr",
@@ -425,7 +426,9 @@ class MainActivity : AppCompatActivity() {
             R.id.btn_pick_tr to "tr",
             R.id.btn_pick_pl to "pl",
             R.id.btn_pick_nb to "nb",
-            R.id.btn_pick_cs to "cs"
+            R.id.btn_pick_cs to "cs",
+            R.id.btn_pick_ru to "ru",
+            R.id.btn_pick_uk to "uk"
         )
         buttons.forEach { (viewId, code) ->
             dialogView.findViewById<View>(viewId).setOnClickListener {

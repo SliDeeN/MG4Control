@@ -134,7 +134,7 @@ class KeeperSceneLayoutTest {
     @Test
     fun `rien n'est coupe ni ne se chevauche`() {
         val defauts = StringBuilder()
-        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             regler(taille = taille, langue = langue)
             for (rec in listOf(false, true)) for ((cas, e) in cas()) {
                 if (rec && e.req.camping == null && !e.req.surveillance) continue
@@ -516,7 +516,7 @@ class KeeperSceneLayoutTest {
 
     @Test
     fun `en camping, les quatre boutons laissent le seuil de batterie sur une ligne`() {
-        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             regler(taille = taille, langue = langue)
             ouvrir(cas().getValue("camping caméra + eCall"), rec = true) { _, racine ->
                 assertEquals("$langue ${taille.name}", 1, racine.findViewById<TextView>(R.id.keeper_threshold).lineCount)

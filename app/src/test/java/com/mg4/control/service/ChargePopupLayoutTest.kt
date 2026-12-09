@@ -58,7 +58,7 @@ class ChargePopupLayoutTest {
 
     @Test
     fun `se peint dans les sept langues`() {
-        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             val loc = localise(langue)
             val themed = ContextThemeWrapper(loc, R.style.Theme_MG4Control)
             for (e in listOf(etat(), etat(finie = true, restant = null), etat(limite = null, restant = null))) {
@@ -71,7 +71,7 @@ class ChargePopupLayoutTest {
 
     @Test
     fun `A9 en LFP - barre inerte, heure de fin en grand, dans les sept langues`() {
-        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             val loc = localise(langue)
             val themed = ContextThemeWrapper(loc, R.style.Theme_MG4Control)
             for (e in listOf(etat(), etat(finie = true, restant = null), etat(limite = null, restant = null))) {
@@ -124,7 +124,7 @@ class ChargePopupLayoutTest {
             "terminée" to etat(finie = true, restant = null),
             "sans charge" to sansCharge(),
         )
-        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs"))
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk"))
             for ((a9, code) in listOf(false to null, true to ChargeLimitSupport.CODE_LFP, true to null)) for ((nom, e) in etats) {
                 val loc = app.createConfigurationContext(Configuration(app.resources.configuration).apply {
                     setLocale(Locale.forLanguageTag(langue))
@@ -212,7 +212,7 @@ class ChargePopupLayoutTest {
 
     @Test
     fun `sans charge suivie, le pop-up s ouvre quand meme dans les dix langues`() {
-        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             val loc = localise(langue)
             val themed = ContextThemeWrapper(loc, R.style.Theme_MG4Control)
             for (e in listOf(ChargeMonitor.vide(), sansCharge(), sansCharge(branchee = false), sansCharge(branchee = null, verrou = null))) {
