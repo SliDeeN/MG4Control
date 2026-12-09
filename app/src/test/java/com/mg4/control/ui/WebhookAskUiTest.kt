@@ -91,6 +91,34 @@ class WebhookAskUiTest {
     }
 
     @Test
+    fun `issue 303 - avec Heure, Tester et Enregistrer restent dans l écran de la voiture`() {
+        assumeFalse(BuildConfig.OFFLINE)
+        val a = activite()
+        CustomShortcutDialog.ouvrir(a, chauffage) {}
+        shadowOf(Looper.getMainLooper()).idle()
+        val d = ShadowDialog.getLatestDialog()
+        // L'écran de la voiture : 720 dp de haut, moins encore avec la barre du haut et les marges.
+        val decor = d.window!!.decorView
+        for (haut in listOf(720, 560)) {
+            decor.measure(View.MeasureSpec.makeMeasureSpec(860, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(haut, View.MeasureSpec.AT_MOST))
+            decor.layout(0, 0, decor.measuredWidth, decor.measuredHeight)
+            for (id in listOf(R.id.cs_test, R.id.cs_cancel, R.id.cs_save)) {
+                val b = d.findViewById<View>(id)
+                val pos = IntArray(2).also { b.getLocationInWindow(it) }
+                assertTrue("$haut : bouton hors de la fenêtre, bas ${pos[1] + b.height} > ${decor.measuredHeight}",
+                    b.height > 0 && pos[1] + b.height <= decor.measuredHeight)
+            }
+        }
+        System.getenv("CAPTURE_DIR")?.let { dossier ->
+            val bm = Bitmap.createBitmap(decor.measuredWidth, decor.measuredHeight, Bitmap.Config.ARGB_8888)
+            bm.eraseColor(0xFF101214.toInt())
+            decor.draw(Canvas(bm))
+            File(dossier, "issue303_webhook_editor_buttons.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test
     fun `l heure proposée est la dernière envoyée, les minutes avancent de 5, Envoyer rend la valeur`() {
         val a = activite()
         var envoyee: String? = null

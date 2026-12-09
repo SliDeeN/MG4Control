@@ -60,10 +60,13 @@
 
     </LinearLayout>
 
+    <!-- Hauteur restante seulement (issue #303, 2026-12-09) : la fiche défile, Tester / Annuler /
+         Enregistrer restent toujours visibles en bas, même quand « Heure » ajoute des lignes. -->
     <ScrollView
         android:id="@+id/cs_scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:layout_marginTop="14dp">
 
         <LinearLayout
