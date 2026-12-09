@@ -1280,6 +1280,14 @@
 .mw-vers .mw-ico { width: 20px; height: 20px; color: var(--dash-accent); }
 /* Langue */
 .mw-langs { display: flex; gap: 12px; margin-top: 18px; }
+/* Raccourci perso : la fiche défile, Tester / Annuler / Enregistrer restent en bas (#303). */
+.mw-cm .rask-q { display: block; text-align: center; font-size: calc(18px * var(--ts, 1)); }
+.cs-scroll { max-height: 330px; overflow-y: auto; scrollbar-width: thin; }
+.cs-time { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 16px 0 4px; }
+.cs-time b { min-width: 70px; text-align: center; font-size: calc(34px * var(--ts, 1)); }
+.cs-time > span { font-size: calc(30px * var(--ts, 1)); color: var(--text-secondary); }
+.cs-time .mw-step { width: 74px; height: 74px; }
+.cs-askin { display: block; width: 100%; margin: 16px 0 4px; font-size: calc(20px * var(--ts, 1)); }
 .mw-langs.three { margin-top: 12px; padding: 0 98px; }
 .mw-lang { flex: 1; height: 84px; padding: 0; border-radius: 12px; background: var(--dash-btn); border: 1px solid var(--dash-border); color: var(--text-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .mw-lang b { font-size: calc(21px * var(--ts, 1)); }
@@ -1669,6 +1677,51 @@
 @keyframes pcs-in { from { opacity: 0; } to { opacity: 1; } }
 .pcs-b { height: 49px; padding: 0 19px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.5); border-radius: 12px; background: rgba(38,48,57,.9); color: #fff; font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pcs-frame { position: absolute; inset: 0; border: 8px solid #F43F5E; pointer-events: none; z-index: 4; }
+/* Événements de l'application caméra (2026-12-03) : le dernier en pastille, le nombre dessous ; un choc fait clignoter le cadre. */
+.pcs-frame.flash { animation: pcsflash .5s ease-in-out 6 alternate; }
+@keyframes pcsflash { to { opacity: .15; } }
+.pcs-ev { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 5px 18px 5px 10px; border-radius: 26px; border: 2px solid; font-size: 21px; font-weight: 700; text-shadow: none; }
+.pcs-ev.red { border-color: #F43F5E; background: rgba(244,63,94,.25); }
+.pcs-ev.orange { border-color: #F97316; background: rgba(249,115,22,.25); }
+.pcs-ev.yellow { border-color: #EAB308; background: rgba(234,179,8,.25); }
+.pcs-evcar { flex: none; position: relative; width: 14px; height: 30px; border-radius: 6px; background: #E5E7EB; box-shadow: inset 0 0 0 3px #374151; }
+.pcs-evcar::after { content: ''; position: absolute; border-radius: 2px; background: var(--ev, #F97316); }
+.pcs-ev.red .pcs-evcar, .pcs-evcar.red { --ev: #F43F5E; } .pcs-ev.orange .pcs-evcar, .pcs-evcar.orange { --ev: #F97316; } .pcs-ev.yellow .pcs-evcar, .pcs-evcar.yellow { --ev: #EAB308; }
+.pcs-evcar.s-left::after { left: -6px; top: 2px; bottom: 2px; width: 3px; } .pcs-evcar.s-right::after { right: -6px; top: 2px; bottom: 2px; width: 3px; }
+.pcs-evcar.s-front::after { left: 0; right: 0; top: -6px; height: 3px; } .pcs-evcar.s-rear::after { left: 0; right: 0; bottom: -6px; height: 3px; }
+.pcs-evcar.s-all { box-shadow: inset 0 0 0 3px #374151, 0 0 0 3px var(--ev, #F43F5E); }
+.pcs-evn { margin-top: 4px; font-size: 17px; }
+/* Alerte dissuasive (variante B) : rouge plein, cadre blanc qui pulse, retour à l'écran normal dans 30 s. */
+.a-pcs.pcs-alert { background: #B71C1C; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; cursor: pointer; }
+.pcs-alert > .mw-ico { width: 64px; height: 64px; color: #fff; }
+.pcs-alert > b { font-size: 52px; line-height: 1.05; letter-spacing: .01em; }
+.pcs-alert > span { font-size: 26px; }
+.pcs-alert > em { font-style: normal; font-weight: 700; font-size: 21px; padding: 6px 22px; border: 2px solid #fff; border-radius: 26px; background: rgba(0,0,0,.25); }
+.pcs-alert > small { position: absolute; right: 52px; bottom: 32px; font-size: 16px; }
+.pcs-al-frame { position: absolute; inset: 6px; border: 7px solid #fff; animation: pcsflash .5s ease-in-out infinite alternate; pointer-events: none; }
+/* Bilan de fin du Garde-voiture */
+.keeper-sum .ks-h { margin: 14px 0 8px; font-size: calc(15px * var(--ts, 1)); color: var(--text-secondary); }
+.keeper-sum .ks-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.keeper-sum .ks-tile { padding: 10px 14px; border-radius: 12px; background: var(--dash-section); border: 1px solid var(--dash-border); display: flex; flex-direction: column; gap: 2px; }
+.keeper-sum .ks-tile small { font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); }
+.keeper-sum .ks-tile b { font-size: calc(24px * var(--ts, 1)); }
+.keeper-sum .ks-tile em { font-style: normal; font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); }
+.keeper-sum .ks-cols { display: flex; gap: 18px; }
+.keeper-sum .ks-evs { flex: 1.25; min-width: 0; }
+.keeper-sum .ks-con { flex: 1; min-width: 0; }
+.keeper-sum .ks-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.keeper-sum .ks-chip { padding: 4px 12px; border-radius: 16px; border: 1px solid; font-size: calc(14px * var(--ts, 1)); }
+.keeper-sum .ks-chip.red { border-color: #F43F5E; background: rgba(244,63,94,.18); } .keeper-sum .ks-chip.orange { border-color: #F97316; background: rgba(249,115,22,.18); } .keeper-sum .ks-chip.yellow { border-color: #EAB308; background: rgba(234,179,8,.18); }
+.keeper-sum .ks-list { max-height: 196px; overflow-y: auto; border: 1px solid var(--dash-border); border-radius: 12px; }
+.keeper-sum .ks-ev { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--dash-border); }
+.keeper-sum .ks-ev:last-child { border-bottom: 0; }
+.keeper-sum .ks-ev > div { flex: 1; min-width: 0; }
+.keeper-sum .ks-ev b { display: block; font-size: calc(16px * var(--ts, 1)); }
+.keeper-sum .ks-ev small { font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); }
+.keeper-sum .ks-ev > span { font-size: calc(18px * var(--ts, 1)); }
+.keeper-sum .ks-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: 2px; background: #EAB308; }
+.keeper-sum .ks-dot.red { background: #F43F5E; } .keeper-sum .ks-dot.orange { background: #F97316; }
+.keeper-sum .pcs-evcar { width: 12px; height: 26px; }
 /* Fenêtres par-dessus l'écran du Garde-voiture. */
 .pcs-dlg > .a-scrim { z-index: 40; }
 .pcs-step { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
@@ -1840,6 +1893,24 @@
 .pcp-ban.red .mw-ico { color: var(--dash-danger); }
 .pcp-cam { font-size: calc(13px * var(--ts, 1)); text-align: center; }
 .pcp-cam i, .pcs-rec i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--dash-danger); margin-right: 8px; vertical-align: 0; }
+/* « Avancés » et roue dentée de l'en-tête (2026-12-09) ; le milieu défile quand les lignes s'ajoutent. */
+.pcp-advb { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; margin-right: 10px; border-radius: 12px;
+  background: var(--dash-btn); border: 1px solid var(--dash-border); color: var(--text-secondary); font-size: calc(15px * var(--ts, 1)); font-weight: 700; }
+.pcp-advb .mw-ico { width: 22px; height: 22px; }
+.pcp-advb.on { background: var(--dash-accent-dim); border-color: var(--dash-accent); color: var(--dash-accent); }
+.pcp-gear { position: relative; z-index: 1; flex: none; width: 44px; height: 44px; margin-right: 10px; padding: 0; border-radius: 50%; background: none; border: 0; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; }
+.pcp-gear .mw-ico { width: 24px; height: 24px; }
+.pcp-body.adv .ov-pan { overflow-y: auto; scrollbar-width: thin; }
+.pcp-body.adv .ov-pan > * { flex-shrink: 0; }
+.pcp-adv { display: flex; flex-direction: column; gap: 8px; }
+/* Lignes Avancés : l'intitulé prend la place, les segments gardent la leur (comme l'application, 300 dp). */
+.pcp-body.adv .pcp-row > span { flex: 1 1 auto; min-width: 0; }
+.pcp-body.adv .pcp-row .ov-seg { flex: 0 0 250px; }
+.pcp-airs { flex: 1; display: flex; justify-content: flex-end; gap: 6px; }
+.pcp-air { width: 62px; height: 38px; padding: 0; border-radius: 12px; background: var(--dash-btn); border: 1px solid var(--dash-border); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; }
+.pcp-air svg { width: 26px; height: 26px; }
+.pcp-air.on { background: var(--dash-accent-dim); border: 2px solid var(--dash-accent); color: var(--text-primary); }
+.pcp-chips.end { flex: 1; justify-content: flex-end; }
 .pcp-foot .mw-b.off { background: var(--dash-btn); border-color: var(--dash-border); color: var(--text-secondary); opacity: .35; cursor: default; }
 .pcs-rec { position: absolute; top: 22px; right: 26px; z-index: 3; padding: 6px 16px; border-radius: 22px; border: 1px solid #F43F5E; background: rgba(244,63,94,.16); color: #F4F4F5; font-size: 18px; font-weight: 700; }
 .cam-st { display: flex; gap: 12px; align-items: flex-start; padding: 6px 0 10px; }
@@ -2134,6 +2205,13 @@
   border: 1px solid var(--dash-border); background: var(--dash-btn); font-size: calc(18px * var(--ts, 1));
 }
 .clt-chip.first { border-color: var(--dash-accent); }
+/* Page d'origine (2026-12-05) : puce en pointillés, avec le symbole de l'onglet. */
+.clt-chip.native { border-style: dashed; border-width: 2px; background: transparent; }
+.clt-chip.native em { font-style: normal; color: var(--text-secondary); margin: 0 2px 0 -2px; }
+/* Clic central du joystick dans l'éditeur de module (#295) */
+.clp { margin-top: 6px; }
+.clp-targets { margin-top: 6px; }
+.clp-targets .cl-chip.dis { opacity: .4; text-decoration: line-through; }
 .clt-chip i {
   font-style: normal; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   background: var(--dash-section); color: var(--text-secondary); font-size: calc(13px * var(--ts, 1)); font-weight: 700;

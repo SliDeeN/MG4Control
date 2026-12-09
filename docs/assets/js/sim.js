@@ -39,7 +39,8 @@
   /** Pluriel de l'app (<plurals>, clés « nom#one », « nom#few »…), choisi comme Android le fait. */
   function P(key, n, ...args) {
     const l = appLang(), d = STR[l] || {}, f = STR.fr || {}, m10 = n % 10, m100 = n % 100;
-    const q = n === 1 || (l === 'fr' && n === 0) ? 'one' : l === 'pl' ? (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : l === 'cs' && n >= 2 && n <= 4 ? 'few' : 'other';
+    const q = n === 1 || (l === 'fr' && n === 0) ? 'one' : l === 'pl' ? (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : l === 'cs' && n >= 2 && n <= 4 ? 'few'
+      : l === 'ru' || l === 'uk' ? (m10 === 1 && m100 !== 11 ? 'one' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : 'other';
     const t = d[key + '#' + q] ?? d[key + '#other'] ?? f[key + '#' + q] ?? f[key + '#other'] ?? key;
     return fmt(t, [n, ...args]);
   }
@@ -247,8 +248,13 @@
       // Boutons flottants : un jeu par profil (FloatingSets), masquage en marche arrière commun.
       floating: { hideReverse: true, sets: {}, color: '#A6C8FF' },
       // Garde-voiture : derniers choix de la fenêtre et réglages de sa page (PreClimateSettings).
-      preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, camAuto: true, usb: null, survScreen: false, nocam: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
-                 lock: 20, soc: 20, screen: 'dim', cluster: true, unlock: true,
+      preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, eco: false, air: 2, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, usb: null, nocam: false,
+                 // Réglages par mode (KeeperModeConfig, 2026-12-09) : délai, batterie, écran, vidéo, alerte, clim avancée.
+                 cfg: { warm: { adv: false, lock: 20, soc: 20, screen: 'dim', record: false, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } },
+                        dog: { adv: false, lock: 20, soc: 20, screen: 'normal', record: false, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } },
+                        watch: { adv: false, lock: 20, soc: 20, screen: 'normal', record: true, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } } },
+                 campAdv: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
+                 cluster: true, unlock: true,
                  // Images des écrans (KeeperImageStore) : une par mode ; null = celle d'origine.
                  img: { warm: null, dog: null, watch: null, camp: null } },
       pc: null,                    // programme en cours (pcStart)
@@ -282,7 +288,7 @@
       { id: 'mt', name: L('Pneus', 'Tyres'), type: 'tyres', style: 'dynamic', unit: 'wh', layout: null },
       { id: 'mg', name: L('Graphique', 'Graph'), type: 'graph', style: 'dynamic', unit: 'wh', layout: null, gInfo: 'consumption', gKm: 50 },
     ];
-    st.clRot = {}; st.clTab = 'nav'; st.clBanner = null; st.joyCluster = false;
+    st.clRot = {}; st.clTab = 'nav'; st.clBanner = null; st.joyCluster = false; st.clZero = {}; st.clResetAsk = null; st.clHint = null;
     return st;
   }
 
@@ -343,7 +349,9 @@
   // ── Bibliothèque de modules (ClusterModuleDefs) ───────────────────────────
   const CL_TYPES = ['consumption', 'power', 'tyres', 'graph'];
   const clTypeName = (t) => S({ consumption: 'settings_cluster_consumption', power: 'settings_cluster_power', tyres: 'settings_cluster_tyres', graph: 'settings_cluster_graph' }[t] || 'settings_cluster_consumption');
-  const clDef = (id) => state.clLib.find((d) => d.id === id) || null;
+  /** « Page d'origine » (2026-12-05) : une entrée des listes d'onglet, pas un module ; l'affichage de la voiture reparaît. */
+  const CL_NATIVE = '@native';
+  const clDef = (id) => id === CL_NATIVE ? { id, type: 'native', name: S('cluster_native_page') } : state.clLib.find((d) => d.id === id) || null;
   const clField = (tab) => (tab === 'media' ? 'mediaMods' : 'navMods');
   /** Les modules d'un onglet, dans l'ordre ; un module supprimé de la bibliothèque n'y est plus. */
   const clList = (cfg, tab) => (cfg[clField(tab)] || []).filter((id) => clDef(id));
@@ -358,10 +366,10 @@
   /** Ce qu'affiche le combiné, recopié dans les réglages que lisent les dessins (style, unité, disposition). */
   function clMirror() {
     const s = state.settings, pid = flFollowed(), nav = clShown(s, 'nav', pid), media = clShown(s, 'media', pid);
-    s.clusterNav = nav ? nav.type : 'none'; s.clusterMedia = media ? media.type : 'none';
+    s.clusterNav = nav && nav.type !== 'native' ? nav.type : 'none'; s.clusterMedia = media && media.type !== 'native' ? media.type : 'none';
     const cur = (state.clTab === 'media' ? media : nav) || null;
     s.clusterShown = cur ? cur.id : null;
-    if (cur) { s.clusterStyle = cur.style || 'dynamic'; s.clusterUnit = cur.unit || 'wh'; s.clusterLayout = cur.layout || clDefaultLayout(cur); }
+    if (cur && cur.type !== 'native') { s.clusterStyle = cur.style || 'dynamic'; s.clusterUnit = cur.unit || 'wh'; s.clusterLayout = cur.layout || clDefaultLayout(cur); }
   }
   /**
    * Bulle ou automatisation : le module suivant (1) ou précédent (-1) de l'onglet affiché, en boucle. Il faut deux
@@ -373,13 +381,45 @@
     if (l.length < 2) return S(l.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none');
     const key = (pid || '') + tab;
     state.clRot[key] = ((state.clRot[key] || 0) + step + l.length) % l.length;
-    clMirror();
+    clMirror(); clHintShow();
     return clShown(state.settings, tab, pid).name;
   }
   /**
    * Joystick droit (ClusterJoystick) : Bas = suivant, Haut = précédent, quand il commande l'écran conducteur et que
    * l'onglet a au moins deux modules — pas pendant une charge ni le Garde-voiture, qui prennent la place du module.
    */
+  /**
+   * Clic central du joystick (issue #295) : l'action réglée sur le module affiché, appui court ou long. Rien par
+   * défaut ; « Vue suivante » change la distance du graphique, « Remise à zéro » demande un second appui dans les 3 s.
+   */
+  const clPressOf = (d, long) => { const p = (long ? d.pressLong : d.pressShort) || { kind: 'none' }; return p.kind === 'view' && d.type !== 'graph' ? { kind: 'none' } : p; };
+  /** Blocs que la remise à zéro peut viser : l'information principale de Consommation, les cases des compteurs de trajet. */
+  const clPressEligible = (d) => (d.type === 'consumption' ? ['g'] : []).concat(((d.layout || clDefaultLayout(d)).slots || []).map((b, i) => (b && tripPeriodOk(b.info) ? String(i) : null)).filter(Boolean));
+  const clPressTargets = (d, p) => { const ok = clPressEligible(d); return p.targets ? p.targets.filter((t) => ok.includes(t)) : ok; };
+  const clBan = (text, ms) => { state.clBanner = { text, until: performance.now() + (ms || 2500) }; };
+  function clHintShow() {
+    if (!state.settings.clusterPressHint) return;
+    const d = clDef(state.settings.clusterShown); if (!d || d.type === 'native') return;
+    const nm = (p) => (p.kind === 'view' ? S('cluster_hint_view') : p.kind === 'reset' ? S('cluster_hint_reset') : null);
+    const a = nm(clPressOf(d, false)), b = nm(clPressOf(d, true));
+    const t = [a && S('cluster_hint_press', a), b && S('cluster_hint_hold', b)].filter(Boolean).join(' · ');
+    state.clHint = t ? { text: t, until: performance.now() + 3000 } : null;
+  }
+  function clPress(long) {
+    if (!state.joyCluster || !caps().cluster || !state.settings.cluster || car().charge || state.pc) return null;
+    const d = clDef(state.settings.clusterShown); if (!d || d.type === 'native') return null;
+    const p = clPressOf(d, long);
+    if (p.kind === 'view') { const ks = [20, 50, 100]; d.gKm = ks[(ks.indexOf(d.gKm || 50) + 1) % 3]; clBan(d.gKm + ' km'); return S('cluster_press_view') + ' · ' + d.gKm + ' km'; }
+    if (p.kind !== 'reset') return null;
+    const t = clPressTargets(d, p);
+    if (!t.length) { clBan(S('cluster_press_nothing')); return S('cluster_press_nothing'); }
+    const now = performance.now(), ask = state.clResetAsk;
+    if (!ask || ask.id !== d.id || now > ask.until) { state.clResetAsk = { id: d.id, until: now + 3000 }; clBan(S('cluster_press_reset_confirm'), 3000); return S('cluster_press_reset_confirm'); }
+    state.clResetAsk = null;
+    // Les cases visées repartent de zéro : leur valeur du moment est retenue au prochain dessin, puis soustraite.
+    t.forEach((x) => { if (x !== 'g') state.clZero[d.id + ':' + x] = { pending: true }; });
+    clBan(S('cluster_press_reset_done')); return S('cluster_press_reset_done');
+  }
   function clJoystick(code) {
     const step = code === 298 ? 1 : code === 297 ? -1 : 0;
     if (!step || !state.joyCluster || !caps().cluster || !state.settings.cluster || car().charge || state.pc) return null;
@@ -1105,10 +1145,19 @@
     } else state.appTasks = [name, ...state.appTasks.filter((app) => app !== name)];
     return state.appTasks[0];
   }
+  /** Valeur proposée : la dernière envoyée ; une heure part de 07:00, minutes par 5. */
+  const csAskInit = (cs) => cs.last != null ? cs.last : cs.ask === 'time' ? '07:00' : cs.ask === 'number' ? '21' : '';
+  /** {value}, {date} aujourd'hui et {tomorrow} demain (AAAA-MM-JJ) dans l'adresse et le corps. */
+  function csFill(t, v) {
+    const d = (k) => { const x = new Date(Date.now() + k * 86400000); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    return String(t || '').split('{value}').join(v).split('{date}').join(d(0)).split('{tomorrow}').join(d(1));
+  }
   function runCustom(extra, toggle = true) {
     const cs = extra && state.sc.custom.find((x) => x.id === extra.customId);
     if (!cs) { toastActive(S('custom_missing')); return ''; }
     if (cs.kind === 'APP') visitApp(cs.app, toggle);
+    // Valeur demandée (#303) : une fenêtre la demande avant l'envoi ; la dernière est proposée.
+    if (cs.kind === 'WEBHOOK' && cs.ask && cs.ask !== 'none') { const s = activeSim(); if (s) { s.ui.dialog = { type: 'csAsk', id: cs.id, v: csAskInit(cs) }; s.render(); } return 'custom'; }
     if (cs.kind === 'WEBHOOK') toastActive(S('custom_webhook_result', cs.name, 200));
     else hud(S('shortcuts_custom_prefix') + ' ' + cs.name + ' → ' + customTarget(cs));
     return 'custom';
@@ -1145,7 +1194,10 @@
     const cl = car().clim, r = state.pc.req;
     if (!on) { cl.power = false; return; }
     // Camping : ses propres réglages (température, AUTO ou ventilation, A/C, recirculation).
-    if (r.camping) { const k = r.camp; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(k.temp, cl.tMin, cl.tMax), fan: clamp(k.fan, cl.fMin, cl.fMax), loop: k.loop }); return; }
+    const air = (m) => ({ face: !!(m & AIR.FACE), feet: !!(m & AIR.FEET), ws: !!(m & AIR.WS) });
+    if (r.camping) { const k = r.camp; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(k.temp, cl.tMin, cl.tMax), fan: clamp(k.fan, cl.fMin, cl.fMax), loop: k.loop, air: air(k.air) }); return; }
+    // Avancés (pré-climatisation, chien) : AUTO ou manuel, sens de l'air, A/C, recirculation choisis.
+    if (r.adv) { const k = r.clim; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(r.temp, cl.tMin, cl.tMax), fan: clamp(r.fan, cl.fMin, cl.fMax), loop: k.loop, air: air(k.air) }); return; }
     // Le compresseur tourne toujours : refroidir comme réchauffer.
     Object.assign(cl, { power: true, ac: true, auto: false, temp: clamp(r.temp, cl.tMin, cl.tMax), fan: clamp(r.fan, cl.fMin, cl.fMax) });
   }
@@ -1153,10 +1205,11 @@
     const cl = car().clim;
     const started = pcMinute();
     // Surveillance : l'application caméra pilotable filme dès « Démarrer » (START), si l'interrupteur est allumé.
-    const rec = state.preclim.cam === 'ok' && !!(r.camping ? r.camp.record : r.surv && state.preclim.camAuto);
+    const rec = state.preclim.cam === 'ok' && !!(r.camping ? r.camp.record : r.record);
     // Camping (#194) : hors READY, le décompte attend que la voiture passe une fois en READY.
     const total = r.camping ? r.camp.delay : r.lock;
     state.pc = { req: JSON.parse(JSON.stringify(r)), phase: r.camping && !car().ready ? 'ready' : 'cd', left: total, total, min: 0, plan: pcPlan(r, started), rec,
+                 wh: 0, liveMin: 0, soc0: null, events: [], alert: null,
                  snap: { power: cl.power, ac: cl.ac, auto: cl.auto, temp: cl.temp, fan: cl.fan, loop: cl.loop }, hidden: false, wake: Date.now(), started };
     // « À une heure » conserve la clim pendant le décompte et applique le premier état au verrouillage.
     if (r.surv) cl.power = false;
@@ -1180,11 +1233,15 @@
       return commit();
     }
     if (!c.locked) return pcEnd('back');
-    if (c.soc < (pc.req.camping ? pc.req.camp.soc : pc.req.soc)) return pcEnd('battery');
+    if (pcSoc() < (pc.req.camping ? pc.req.camp.soc : pc.req.soc)) return pcEnd('battery');
     const cur = pc.plan.find(([a, b]) => pc.min >= a && pc.min < b);
     const next = pc.plan.find(([a]) => a > pc.min);
     if (!cur && !next) return pcEnd('done');
+    const m0 = pc.min;
     pc.min = Math.min(pc.min + (cur ? 1 : 10) * PC_TICK / 1000, cur ? cur[1] : next[0]);
+    // Consommation (2026-12-03) : la puissance relevée, intégrée sur le temps simulé.
+    if (pc.soc0 == null) pc.soc0 = c.soc;
+    pc.wh += pcPowerNum() * (pc.min - m0) / 60; pc.liveMin += pc.min - m0;
     if (pc.min >= pc.plan[pc.plan.length - 1][1]) return pcEnd('done');
     const running = pc.plan.some(([a, b]) => pc.min >= a && pc.min < b);
     if (!pc.req.surv && running !== !!cur) pcClim(running);
@@ -1197,12 +1254,17 @@
     clearInterval(pcTimer); pcTimer = null;
     Object.assign(c.clim, pc.snap);
     if (kind === 'done' || kind === 'battery') { c.on = false; c.ready = false; }
-    // Pas d'écran de fin (2026-11-29) : il se ferme, avec sa fenêtre ouverte.
+    // L'écran se ferme ; un bilan suit (2026-12-03), sauf un décompte annulé ou un programme de moins d'une minute.
+    const sum = pc.phase === 'live' && pc.liveMin >= 1 ? { type: 'pcSum', kind, m: pcMode(pc.req), wh: pc.wh, min: pc.liveMin, soc0: pc.soc0, soc1: pcSoc(), events: pc.events,
+      from: pcClock(Math.floor(pc.started + pc.total / 60)), to: pcClock(Math.floor(pc.started + pc.min)) } : null;
     state.pc = null;
     const u = (activeSim() || {}).ui;
     if (u && u.dialog && PC_DIALOGS.includes(u.dialog.type)) u.dialog = null;
+    if (u && sum) u.dialog = sum;
     commit();
   }
+  /** Démonstration : arrêter le programme en cours sans bilan de fin. */
+  function pcQuiet() { if (state.pc) { state.pc.phase = 'cd'; pcEnd('cancelled'); } }
   /** La fiche du combiné (ClusterGaugeView.PreClim) : seulement sur les firmwares qui l'affichent. */
   function pcClusterInfo() {
     const pc = state.pc;
@@ -1521,6 +1583,8 @@
   function rescue() {
     const s = activeSim();
     if (s) { s.ui.overlay = null; s.ui.dialog = null; s.go(state.settings.defaultScreen); }
+    // En mode Garage, MG4Control propose d'en sortir (GarageRescueDialog, 2026-12-07).
+    if (s && garage()) { s.ui.dialog = { type: 'garageRescue' }; s.render(); }
     hud(L('Raccourci de secours : MG4Control ouvert', 'Emergency shortcut: MG4Control opened'));
   }
   function keyDown(code) {
@@ -1582,6 +1646,10 @@
     const held = Math.round(performance.now() - rt.t0);
     emit('up', { code, path: rt.path, held });
     // Joystick sur l'écran conducteur : la touche est seulement observée, et un appui long ne compte pas.
+    if (rt.path === 'launcher' && code === 301) {
+      const msg = clPress(held >= LONG_MS);
+      if (msg) { hud(msg); emit('cluster', { code, name: msg }); commit(); return; }
+    }
     if (rt.path === 'launcher' && held < LONG_MS) {
       const msg = clJoystick(code);
       if (msg) { hud(msg); emit('cluster', { code, name: msg }); commit(); return; }
@@ -1864,6 +1932,12 @@
   const ruleDrive = () => DRIVE.map((v) => [v, driveName(v)]);
   const ruleRecirc = () => ['INNER', 'OUTSIDE', 'AUTO'].map((v, i) => [v, valTxt('recirc', i)]);
   const ruleBool = (label, cat, read, cap) => ({ label, cat, read, cap, type: 'bool' });
+  /** Puissance batterie (#309) : ce que la batterie fournit, en kW ; négative quand elle reçoit (récupération, charge). */
+  function batPowerKw() {
+    const c = car(); if (c.charge) return c.charge.done ? 0 : -Math.round(c.charge.kw * 10) / 10;
+    if (!c.on) return 0;
+    const v = c.speed; return Math.round((v < 2 ? 1.8 : (125 + 0.0075 * v * v) * v / 1000) * 10) / 10;
+  }
   const ruleNum = (label, cat, read, number, cap, changes = false) => ({ label, cat, read, cap, type: 'number', number, changes });
   const ruleText = (label, cat, read, choices, cap) => ({ label, cat, read, choices, cap, type: 'text' });
   const R_SIGNALS = {
@@ -1876,6 +1950,7 @@
     ENERGY_SAVING: ruleBool('rule_sig_energy_saving', 'driving', () => car().energy),
     DRIVE_MINUTES: ruleNum('rule_sig_drive_minutes', 'driving', () => car().ready ? (Date.now() - (car().ruleReadyAt || Date.now())) / 60000 : 0, [0, 600, 30, 5]),
     SOC: ruleNum('rule_sig_soc', 'battery', () => car().soc, [0, 100, 50, 1, ' %']),
+    BATTERY_POWER: ruleNum('rule_sig_battery_power', 'battery', () => batPowerKw(), [-150, 320, 50, 5, ' kW']),
     RANGE: ruleNum('rule_sig_range', 'battery', () => rangeKm(car().soc), [0, 700, 100, 5, ' km']),
     CHARGING: ruleBool('rule_sig_charging', 'battery', () => !!car().charge && !car().charge.done),
     PLUGGED: ruleBool('rule_sig_plugged', 'battery', () => !!car().charge),
@@ -2063,7 +2138,7 @@
     run_rule: { cat: 'shortcuts', name: () => S('rule_act_rule'), txt: (a) => S('rule_run_fmt', ruleName(a.id)) },
     notify: { cat: 'screen', def: { msg: '' }, name: () => S('rule_act_notify'), txt: (a) => S('rule_act_notify_fmt', a.msg) },
     speak: { cat: 'screen', def: { msg: '' }, name: () => S('rule_act_speak'), txt: (a) => S('rule_speak_fmt', a.msg) },
-    confirm: { cat: 'flow', def: { msg: '', s: 15, timeoutAnswer: false }, name: () => S('rule_act_confirm'), txt: (a) => S('rule_confirm_fmt', a.msg) },
+    confirm: { cat: 'flow', def: { msg: '', s: 15, then: [], else: [{ k: 'stop' }], none: [{ k: 'stop' }] }, name: () => S('rule_act_confirm'), txt: (a) => S('rule_confirm_fmt', a.msg) },
     wait: { cat: 'flow', def: { s: 10 }, name: () => S('rule_act_wait'), txt: (a) => S('rule_act_wait_fmt', a.s) },
     wait_until: { cat: 'flow', def: { s: 60, until: [] }, name: () => S('rule_act_wait_until'), txt: (a) => S('rule_wait_until_fmt', rConditionSummary(a), a.s) },
     if: { cat: 'flow', name: () => S('rule_act_if'), txt: (a) => S('rule_act_if_fmt', rConditionSummary(a)) },
@@ -2122,7 +2197,7 @@
     const k = caps(), out = [];
     const subj = (id, cat, name, modes) => { const m = modes.filter(Boolean); if (m.length) out.push({ id, cat, name, modes: m }); };
     const md = (label, key, pre) => ({ label, k: key, pre: pre || {} });
-    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else)/g) || []).length;
+    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else|none)/g) || []).length;
     if (kind !== 'act') {
       const trigger = kind === 'trg';
       for (const [id, sig] of rSignals()) {
@@ -2226,7 +2301,7 @@
     return l;
   }
   function rFits(kind, item, path, ruleId) {
-    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else)/g) || []).length;
+    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else|none)/g) || []).length;
     if (kind === 'cond' && /\.until$/.test(path) && item.k === 'group') return false;
     if (kind === 'cond') {
       const fits = (c, at) => c.k !== 'group' || (at < 2 && c.children.every((child) => fits(child, at + 1)));
@@ -2235,8 +2310,8 @@
     if (kind !== 'act') return true;
     const fits = (a, at) => {
       if (['run_rule', 'stop_rule'].includes(a.k) && a.id === ruleId) return false;
-      if (a.k !== 'if' && a.k !== 'repeat') return true;
-      return at < 2 && [...a.then, ...(a.else || [])].every((child) => fits(child, at + 1));
+      if (a.k !== 'if' && a.k !== 'repeat' && a.k !== 'confirm') return true;
+      return at < 2 && [...(a.then || []), ...(a.else || []), ...(a.none || [])].every((child) => fits(child, at + 1));
     };
     return fits(item, depth);
   }
@@ -2251,8 +2326,11 @@
   function rNormalizeActions(list) {
     for (const a of list) {
       if (a.k === 'if' && !a.conditions) { a.conditions = a.c ? [a.c] : []; delete a.c; }
+      // Ancienne question (sans branche) : Oui continue, Non arrête, sans réponse selon son réglage (withConfirmBranches).
+      if (a.k === 'confirm' && !a.then) { Object.assign(a, { then: [], else: [{ k: 'stop' }], none: a.timeoutAnswer ? [] : [{ k: 'stop' }] }); delete a.timeoutAnswer; }
       if (a.then) rNormalizeActions(a.then);
       if (a.else) rNormalizeActions(a.else);
+      if (a.none) rNormalizeActions(a.none);
     }
   }
   function rSummary(r) {
@@ -2398,13 +2476,18 @@
           j.push((ready === true ? '✓ ' : '… ') + rTxt('act', a)); continue;
         }
         if (a.k === 'confirm') {
+          // Un bloc depuis #301 : une branche par réponse, puis la suite ; bandeau remplacé ou règle arrêtée, rien ne part.
+          if (!a.then) rNormalizeActions([a]);
           const s = activeSim();
-          const yes = s ? await new Promise((done) => {
-            const result = s.ruleAsk(a.msg, a.s ?? 15, a.timeoutAnswer ?? false);
-            job.wake = () => { if (s.ui.dialog?.type === 'rAsk') s.act('rAskNo'); done(false); };
+          const ans = s ? await new Promise((done) => {
+            const result = s.ruleAsk(a.msg, a.s ?? 15, r.name);
+            job.wake = () => { if (s.ui.dialog?.type === 'rAsk') { const d = s.ui.dialog; s.ui.dialog = null; s.render(); d.done('stop'); } done('stop'); };
             result.then(done);
-          }) : false;
-          j.push((yes ? '✓ ' : '■ ') + rTxt('act', a)); if (!yes) return false; continue;
+          }) : 'stop';
+          j.push((ans === 'yes' ? '✓ ' : ans === 'no' ? '✗ ' : ans === 'none' ? '… ' : '■ ') + rTxt('act', a));
+          if (ans === 'stop') return false;
+          if (await steps(ans === 'yes' ? a.then || [] : ans === 'no' ? a.else || [] : a.none || []) === false) return false;
+          continue;
         }
         // Fait (✓), seulement envoyé (↗) ou refusé (✗), avec la raison (2026-11-14).
         const res = rResult(a);
@@ -2604,7 +2687,11 @@
       const nodes = this.app.querySelectorAll('[data-hl~="' + this.hl + '"]');
       nodes.forEach((n) => n.classList.add('hl-on'));
       const first = nodes[0];
-      const scroller = first && first.closest('.a-scroll');
+      // Zone qui défile : celle de l'écran, ou celle d'une fenêtre (éditeur de module, fiche d'un raccourci).
+      let scroller = first && first.closest('.a-scroll');
+      for (let p = first && first.parentElement; first && !scroller && p && p !== this.app; p = p.parentElement) {
+        const oy = getComputedStyle(p).overflowY; if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) scroller = p;
+      }
       if (first && scroller) {
         // Bloc entièrement visible s'il tient dans la zone (cadre compris), sinon aligné en haut.
         // Positions mesurées à l'écran puis ramenées à l'échelle de l'app (la maquette est réduite
@@ -2807,13 +2894,20 @@
      */
     pcLiveHtml() {
       const pc = state.pc, r = pc.req, c = car(), u = this.ui, m = pcMode(r), img = state.preclim.img[m];
+      // Alerte dissuasive : écran rouge plein, « ENREGISTREMENT VIDÉO EN COURS », un toucher la ferme.
+      if (pc.alert && Date.now() >= pc.alert.until) pc.alert = null;
+      if (pc.alert) {
+        const left = Math.max(1, Math.ceil((pc.alert.until - Date.now()) / 1000));
+        return '<div class="a-pcs pcs-alert" data-a="pcAlertX" data-hl="preclim-alert"><div class="pcs-al-frame"></div>' + MW.warning + '<b>' + esc(S('keeper_alert_title')) + '</b><span>' + esc(S('keeper_alert_sub')) + '</span>' +
+          '<em>' + esc(pcEvLabel(pc.alert.e, true)) + '</em><small>' + esc(S('keeper_alert_back', left)) + '</small></div>';
+      }
       const dur = (x) => clDur(Math.max(0, Math.round(x))), two = (x) => String(x).padStart(2, '0');
       const plan = pc.plan, start = pcClock(Math.floor(pc.started));
       const cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
       const at = r.mode === 'at' && !r.dog && !r.surv && !r.camping, idx = Math.max(0, plan.indexOf(cur || next));
       const k = r.camp, cam = !!(r.surv || (r.camping && k.msgCam)), ecall = !!(r.camping && k.msgEcall);
       // Le voile : jamais en mode chien ; en surveillance si le réglage le demande ; le camping suit son propre choix.
-      const mode = r.dog ? 'normal' : r.surv ? (r.survScreen ? r.screen : 'normal') : r.camping ? { dim: 'dim', off: 'off', full: 'normal' }[k.screen] : r.screen;
+      const mode = r.dog ? 'normal' : r.camping ? { dim: 'dim', off: 'off', full: 'normal' }[k.screen] : r.screen;
       // Les boutons s'effacent au bout de 10 s ; un toucher les ramène et ne fait rien d'autre. Fenêtre
       // ouverte, ils restent, et les 10 s repartent à sa fermeture.
       const now = Date.now();
@@ -2855,7 +2949,12 @@
         status: esc(status) + (r.dog ? '\n<small>' + esc(S('preclim_dog_outside', c.outside + ' °C')) + '</small>' : ''),
         rec: pc.rec ? S('preclim_surv_rec', two(Math.floor(rs / 3600)) + ':' + two(Math.floor(rs / 60) % 60) + ':' + two(rs % 60)) : '',
         low: S('preclim_lock_ok'), low2: S('preclim_scene_threshold', r.camping ? k.soc : r.soc), hint: S(r.surv || r.camping ? 'preclim_scene_unlock' : 'preclim_hint'),
-        tele: [S('preclim_battery', c.soc + ' %'), S('preclim_power', pcPowerW()), pcClock(Math.floor(pc.started + pc.min))].join('  ·  '),
+        // Batterie à une décimale ; après une minute mesurée, la moyenne et l'énergie du programme suivent (variante A).
+        tele: [S('preclim_battery', S('preclim_value_percent_one', pcNum(pcSoc(), 1))), pc.liveMin >= 1 ? pcPowerW() : S('preclim_power', pcPowerW()),
+          pc.liveMin >= 1 ? S('preclim_power_avg', pcW(pc.wh / (pc.liveMin / 60))) : null, pc.liveMin >= 1 ? pcKwh(pc.wh) : null, pcClock(Math.floor(pc.started + pc.min))].filter(Boolean).join('  ·  '),
+        // Événements de l'application caméra : le dernier en pastille, le nombre dessous (surveillance, camping).
+        event: (r.surv || r.camping) && pc.events.length ? pc.events[pc.events.length - 1] : null, evCount: pc.events.length,
+        flash: r.surv && pc.events.some((e) => e.type === 'impact' && Date.now() - e.t < 6000),
         btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (r.surv ? '' : btn(S('preclim_temp'), 'pcSetTemp')) + (r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : '') +
           btn(S('preclim_hide'), 'pcHide') + btn(S('preclim_stop'), 'pcStop'),
       });
@@ -3298,8 +3397,8 @@
     setLang() {
       const cur = appLang();
       const b = (code) => '<button class="b nc' + (cur === code ? ' on' : '') + '" data-a="lang" data-v="' + code + '">' + esc(S('settings_language_' + code)) + '</button>';
-      return '<div class="a-sec" data-hl="s-lang"><div class="a-h">' + esc(S('settings_language')) + '</div><div class="a-grid g5">' +
-        ['fr', 'en', 'de', 'es', 'pt', 'it', 'tr', 'pl', 'nb', 'cs'].map(b).join('') + '</div></div>';
+      return '<div class="a-sec" data-hl="s-lang"><div class="a-h">' + esc(S('settings_language')) + '</div><div class="a-grid g6">' +
+        ['fr', 'en', 'de', 'es', 'pt', 'it', 'tr', 'pl', 'nb', 'cs', 'ru', 'uk'].map(b).join('') + '</div></div>';
     }
     setUi() {
       const s = state.settings, k = caps();
@@ -3389,7 +3488,8 @@
       if (!active) return h + '</div>';
       const tabRow = (tab, key) => {
         const lists = selected.map((c) => JSON.stringify(clList(c, tab))), ids = clList(cfg, tab), mix = lists.some((x) => x !== lists[0]);
-        const chips = ids.map((id, i) => '<span class="clt-chip' + (i === 0 ? ' first' : '') + '"><i>' + (i + 1) + '</i><b>' + esc(clDef(id).name) + '</b>' +
+        const chips = ids.map((id, i) => '<span class="clt-chip' + (i === 0 ? ' first' : '') + (id === CL_NATIVE ? ' native' : '') + '"><i>' + (i + 1) + '</i>' +
+          (id === CL_NATIVE ? '<em aria-hidden="true">' + (tab === 'media' ? '♫' : '⌖') + '</em>' : '') + '<b>' + esc(clDef(id).name) + '</b>' +
           (i > 0 ? '<button data-a="clTabMove" data-x="' + tab + '" data-v="' + i + '" data-dir="-1" aria-label="' + esc(S('cluster_tab_move_up')) + '">‹</button>' : '') +
           (i < ids.length - 1 ? '<button data-a="clTabMove" data-x="' + tab + '" data-v="' + i + '" data-dir="1" aria-label="' + esc(S('cluster_tab_move_down')) + '">›</button>' : '') +
           '<button data-a="clTabDel" data-x="' + tab + '" data-v="' + i + '" aria-label="' + esc(S('cluster_tab_remove')) + '">✕</button></span>').join('');
@@ -3420,9 +3520,28 @@
           '<div class="a-desc">' + esc(S('settings_cluster_refresh_desc')) + '</div>' +
           '<div class="a-sub">' + esc(S('settings_cluster_animation')) + '</div>' +
           '<div class="a-row set-level">' + range('clusterAnim', 2, 20, anim) + '<span class="a-val" data-out="clusterAnim">' + esc(fmtS(cfg.clusterAnim) + ' s') + '</span></div>' +
-          '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div></div>' : '');
+          '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div>' +
+          '<div class="a-row" data-hl="s-cluster-presshint"><span class="lbl">' + esc(S('settings_cluster_press_hint')) + '<small>' + esc(S('settings_cluster_press_hint_desc')) + '</small></span>' + sw(!!state.settings.clusterPressHint, 'clPressHint') + '</div></div>' : '');
       return h + '<div class="cls-set cls-lib"><div class="a-sub">' + esc(S('cluster_tabs_title')) + '</div><div class="cls-group" data-hl="s-cluster-tabs">' +
         tabRow('nav', 'settings_cluster_row_nav') + tabRow('media', 'settings_cluster_row_media') + '</div>' + lib + commonBox + '</div></div>';
+    }
+    /** Clic central du joystick (#295) : appui court et long, et les blocs que vise la remise à zéro. */
+    clPressPanel(c) {
+      const d = { ...c, layout: c.L }, el = clPressEligible(d), slots = c.L.slots || [];
+      const row = (long) => {
+        const p = clPressOf(d, long), kinds = ['none'].concat(c.type === 'graph' ? ['view'] : [], ['reset']);
+        const seg = '<div class="ov-seg mw-seg">' + kinds.map((k) => '<button' + (p.kind === k ? ' class="on"' : '') + ' data-a="clPressKind" data-x="' + (long ? 'l' : 's') + '" data-v="' + k + '">' + esc(S('cluster_press_' + k)) + '</button>').join('') + '</div>';
+        let extra = '';
+        if (p.kind === 'reset') {
+          const chosen = clPressTargets(d, p), all = ['g'].concat(slots.map((b, i) => (b ? String(i) : null)).filter(Boolean));
+          extra = '<div class="cl-chips clp-targets">' + all.map((t) => {
+            const ok = el.includes(t), on = chosen.includes(t), nm = t === 'g' ? clTypeName(c.type) : (+t + 1) + ' · ' + clInfoName(slots[+t].info);
+            return '<button class="cl-chip' + (on ? ' on' : '') + (ok ? '' : ' dis') + '" data-a="clPressTarget" data-x="' + (long ? 'l' : 's') + '" data-v="' + t + '"' + (ok ? '' : ' disabled') + '>' + (on ? '✓ ' : '') + esc(nm) + '</button>';
+          }).join('') + '</div>' + (chosen.length ? '' : '<div class="mw-hint">' + esc(S('cluster_press_targets_none')) + '</div>') + '<div class="mw-hint">' + esc(S('cluster_press_reset_note')) + '</div>';
+        } else if (p.kind === 'view') extra = '<div class="mw-hint">' + esc(S('cluster_press_view_graph')) + '</div>';
+        return '<div class="mw-cap">' + esc(S(long ? 'cluster_press_long' : 'cluster_press_short')) + '</div>' + seg + extra;
+      };
+      return '<div class="clp" data-hl="cl-press"><div class="mw-t">' + esc(S('cluster_press_section')) + '</div><div class="mw-hint">' + esc(S('cluster_press_note')) + '</div>' + row(false) + row(true) + '</div>';
     }
     /** Réglages montrés par la carte : ceux du premier profil choisi. */
     clEditCfg() { const p = state.profiles.find((p) => (this.ui.clSel || []).includes(p.id)); return p ? clCfg(p.id) : state.settings; }
@@ -3626,15 +3745,7 @@
     /** Page « Garde-voiture » : apparaît quand l'action est attribuée (PreClimateSettings). */
     scPreclim() {
       const p = state.preclim, k = caps();
-      const sl = (id, label, min, max, val, step) => '<div class="a-row"><span class="lbl">' + esc(label) + '</span><div class="pc-step">' +
-        '<button class="b" data-a="pcStep" data-v="' + id + ':-' + step + ':' + min + ':' + max + '"' + (val <= min ? ' disabled' : '') + '>−</button><b>' + esc(outText(id, val)) + '</b>' +
-        '<button class="b" data-a="pcStep" data-v="' + id + ':' + step + ':' + min + ':' + max + '"' + (val >= max ? ' disabled' : '') + '>+</button></div></div>';
-      const scr = (v, key) => '<button class="b' + (p.screen === v ? ' on' : '') + '" data-a="pcScreenMode" data-v="' + v + '">' + esc(S(key)) + '</button>';
       return '<div class="a-sec" data-hl="sc-preclim"><div class="a-h">' + esc(S('shortcuts_cat_preclim')) + '</div><div class="a-desc">' + esc(S('preclim_cfg_hint')) + '</div>' +
-        sl('pcLock', S('preclim_cfg_lock'), 10, 60, p.lock, 5) + sl('pcSoc', S('preclim_cfg_soc'), 10, 40, p.soc, 5) +
-        '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_screen')) + '</span><div class="a-grid g3 sc-screen-modes">' + scr('normal', 'preclim_screen_normal') + scr('dim', 'preclim_screen_dim') + scr('off', 'preclim_screen_off') + '</div></div>' +
-        // La surveillance suit-elle ce réglage ? Non par défaut : l'écran rouge reste allumé (2026-11-13).
-        '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_surv_screen')) + '<small>' + esc(S('preclim_cfg_surv_screen_desc')) + '</small></span>' + sw(p.survScreen, 'pcSurvScreen') + '</div>' +
         (k.cluster ? '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_cluster')) + '<small>' + esc(S('preclim_cfg_cluster_desc')) + '</small></span>' + sw(p.cluster, 'pcCluster') + '</div>' : '') +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_unlock')) + '<small>' + esc(S('preclim_cfg_unlock_desc')) + '</small></span>' + sw(p.unlock, 'pcUnlockSw') + '</div>' +
         '<div class="a-desc" style="margin-top:8px;color:var(--dash-warn)">⚠ ' + esc(S('preclim_cfg_warning')) + '</div></div>' + this.camCard() + this.imgCard();
@@ -3676,7 +3787,6 @@
         // Sans application dashcam : surveillance permise après un avertissement « aucune vidéo » (2026-11-13).
         (p.cam === 'none' ? '<div class="a-row" data-hl="sc-preclim-nocam"><span class="lbl">' + esc(S('preclim_cam_nocam')) + '<small>' + esc(S('preclim_cam_nocam_desc')) + '</small></span>' + sw(p.nocam, 'pcNoCam') + '</div>' : '') +
         '<div class="cam-opts' + (ok ? '' : ' dis') + '">' +
-        '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_auto')) + '<small>' + esc(S('preclim_cam_auto_desc')) + '</small></span>' + sw(p.camAuto && ok, 'pcCamAuto') + '</div>' +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_place')) + '<small>' + esc(S('preclim_cam_place_desc')) + '</small></span></div>' +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_usb')) + '<small' + (p.usb === 'ok' ? ' style="color:var(--dash-eco)"' : '') + '>' + esc(usb) + '</small></span>' +
         '<button class="b" style="flex:0 0 auto;padding:0 18px" data-a="pcUsbTest"' + (ok ? '' : ' disabled') + '>' + esc(S('preclim_cam_usb_test')) + '</button></div></div>' + demo + '</div>';
@@ -4754,13 +4864,17 @@
       p.fan ??= car().clim.fan;
       p.at.first = pcFirst(p.at, pcMinute());
       // Le choix du camping n'est jamais retenu ; ses réglages, si.
-      const camping = now && p.camping && !p.dog && !p.surv;
-      pcStart({ ...p, camping, surv: now && p.surv, dog: now && p.dog && !p.surv });
+      const camping = now && p.camping && !p.dog && !p.surv, surv = now && p.surv, dog = now && p.dog && !surv;
+      const g = p.cfg[surv ? 'watch' : dog ? 'dog' : 'warm'];
+      // MG4Control demande la vidéo : surveillance selon son réglage, chien seulement en Avancés (KeeperModeConfig.records).
+      const record = surv ? g.record : dog ? g.adv && g.record : false;
+      pcStart({ ...p, camping, surv, dog, lock: g.lock, soc: g.soc, screen: dog ? 'normal' : g.screen, record, deter: g.deter, adv: g.adv && !surv, clim: JSON.parse(JSON.stringify(g.clim)) });
       p.camping = false;
     }
     preclimPopupHtml() {
       const p = state.preclim, cl = car().clim, now = p.mode === 'now', minute = pcMinute();
       const surv = now && p.surv, dog = now && p.dog && !surv, camp = now && p.camping && !dog && !surv, k = p.camp;
+      const pm = pcPopMode(), g = p.cfg[pm] || p.cfg.warm, adv = camp ? p.campAdv : g.adv;
       const durNow = p.dur;
       const step = (label, val, act, min = false, max = false) => '<div class="pcp-step"><span>' + esc(label) + '</span><button class="mw-step" data-a="' + act + '" data-v="-1" data-rep' + (min ? ' disabled' : '') + '>' + MW.minus + '</button><b>' + esc(val) + '</b><button class="mw-step" data-a="' + act + '" data-v="1" data-rep' + (max ? ' disabled' : '') + '>' + MW.plus + '</button></div>';
       const tabs = '<div class="ov-seg pcp-tabs">' + [['now', 'preclim_mode_now'], ['at', 'preclim_mode_at']].map(([v, key]) => '<button' + (p.mode === v ? ' class="on"' : '') + ' data-a="pcMode" data-v="' + v + '">' + esc(S(key)) + '</button>').join('') + '</div>';
@@ -4774,21 +4888,28 @@
           step(S('preclim_camp_soc'), k.soc + ' %', 'pcCampSoc', k.soc <= 10, k.soc >= 60) +
           (p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], k.record ? '1' : '0', 'pcCampRec') : '') +
           seg(S('preclim_camp_screen'), [['dim', S('preclim_camp_screen_dim')], ['full', S('preclim_camp_screen_full')], ['off', S('preclim_camp_screen_off')]], k.screen, 'pcCampScreen') +
-          '<div class="pcp-row"><span>' + esc(S('preclim_camp_message')) + '</span><div class="pcp-chips">' +
+          // Le message passe sous « Avancés » (2026-12-09).
+          (adv ? '<div class="pcp-row"><span>' + esc(S('preclim_camp_message')) + '</span><div class="pcp-chips">' +
           [['cam', 'preclim_camp_msg_cam', k.msgCam], ['ecall', 'preclim_camp_msg_ecall', k.msgEcall]].map(([v, t, on]) => '<button class="pcp-chip' + (on ? ' on' : '') + '" data-a="pcCampMsg" data-v="' + v + '">' + esc(S(t)) + '</button>').join('') +
-          '</div></div><div class="pcp-text pcp-kept">' + esc(S('preclim_camp_kept')) + '</div></div>';
+          '</div></div>' : '') + '<div class="pcp-text pcp-kept">' + esc(S('preclim_camp_kept')) + '</div></div>';
       } else if (now) {
         left = '<div class="ov-cap">' + esc(S(surv ? 'preclim_surv_caption' : 'preclim_now_caption')) + '</div><div class="ov-seg pcp-durs">' +
           [15, 30, 60, 120].map((m) => { const off = dog && m !== 120, on = dog ? m === 120 : durNow === m; return '<button class="' + (on ? 'on' : '') + (off ? ' dis' : '') + '" data-a="pcDur" data-v="' + m + '"' + (off ? ' disabled' : '') + '>' + esc(clDur(m)) + '</button>'; }).join('') + '</div>' +
-          (surv ? '<div class="pcp-text">' + esc(S('preclim_surv_stops', p.soc)) + '</div>' : '');
+          (surv ? '<div class="pcp-text">' + esc(S('preclim_surv_stops', p.cfg.watch.soc)) + '</div>' : '');
       } else {
         const a = p.at;
         left = step(S('preclim_first'), pcClock(pcFirst(a, minute)), 'pcAtTime') + step(S('preclim_run'), clDur(a.run), 'pcAtRun', a.run === 5, a.run === 60) +
           step(S('preclim_runs'), String(a.runs), 'pcAtRuns', a.runs === 1, a.runs === 5) +
           (a.runs > 1 ? step(S('preclim_pause'), clDur(a.pause), 'pcAtPause', a.pause === 10, a.pause === 120) : '');
       }
+      // Avancés, colonne de gauche : délai, batterie minimum, puis l'écran (pré-climatisation, surveillance)
+      // ou la vidéo (chien, si l'application caméra se pilote).
+      if (adv && !camp) left += '<div class="pcp-adv" data-hl="preclim-adv">' + step(S('preclim_cfg_lock'), S('preclim_value_seconds', g.lock), 'pcCfgLock', g.lock <= 10, g.lock >= 60) +
+        step(S('preclim_camp_soc'), S('preclim_value_percent', g.soc), 'pcCfgSoc', g.soc <= 10, g.soc >= 40) +
+        (pm !== 'dog' ? seg(S('preclim_cfg_screen'), [['normal', S('preclim_screen_normal')], ['dim', S('preclim_screen_dim')], ['off', S('preclim_screen_off')]], g.screen, 'pcCfgScreen') : '') +
+        (pm === 'dog' && p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.record ? '1' : '0', 'pcCfgRec') : '') + '</div>';
       const warn = (key, red) => '<div class="pcp-warn' + (red ? ' red' : '') + '">' + MW.warning + '<span>' + esc(S(key)) + '</span></div>';
-      const cam = p.cam, filmera = surv && cam === 'ok' && p.camAuto, camName = this.camName();
+      const cam = p.cam, filmera = surv && cam === 'ok' && p.cfg.watch.record, camName = this.camName();
       const camLine = filmera ? '<div class="pcp-cam"><i></i>' + esc(S('preclim_surv_cam_on', camName)) + ' · ' + esc(S('preclim_surv_cam_usb_ok', appLang() === 'fr' ? '41 Go' : '41 GB')) + '</div>' : '';
       const ban = !surv || filmera ? null : cam === 'ok' ? [S('preclim_surv_ban_off_title'), S('preclim_surv_ban_off_text', camName), false]
         : cam === 'old' ? [S('preclim_surv_ban_old_title', camName), S('preclim_surv_ban_old_text'), false]
@@ -4805,12 +4926,19 @@
         ? step(S('preclim_temp'), S('preclim_value_celsius', k.temp), 'pcCampTemp', k.temp <= cl.tMin, k.temp >= cl.tMax) +
           seg(S('preclim_camp_hvac_mode'), [['1', S('clim_auto')], ['0', S('preclim_camp_manual')]], k.auto ? '1' : '0', 'pcCampAuto') +
           (k.auto ? '' : step(S('preclim_fan'), String(k.fan), 'pcCampFan', k.fan <= cl.fMin, k.fan >= cl.fMax)) +
-          seg('A/C', [['0', S('segment_no')], ['1', S('segment_yes')]], k.ac ? '1' : '0', 'pcCampAc') +
-          seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(k.loop), 'pcCampLoop')
+          // Sens de l'air, options et recirculation : sous « Avancés » (2026-12-09).
+          (adv ? this.pcAirRow(k.air) + this.pcOptRow(k) + seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(k.loop), 'pcCampLoop') : '')
         : surv
         // L'avertissement caméra prend la place du texte « 0,2 kW » (proposition 1, 2026-11-08).
-        ? '<div class="ov-cap">' + esc(S('preclim_surv_off_title')) + '</div>' + (banner || '<div class="pcp-text">' + esc(S('preclim_surv_off_text')) + '</div>') + camLine + warn('preclim_surv_warning', true)
+        ? '<div class="ov-cap">' + esc(S('preclim_surv_off_title')) + '</div>' + (banner || '<div class="pcp-text">' + esc(S('preclim_surv_off_text')) + '</div>') + camLine + warn('preclim_surv_warning', true) +
+          // Avancés : la vidéo (si l'application se pilote) et l'alerte dissuasive, sous « Clim coupée ».
+          (adv ? (cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.record ? '1' : '0', 'pcCfgRec') : '') +
+            '<div data-hl="preclim-deter">' + seg(S('preclim_cfg_alert'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.deter ? '1' : '0', 'pcCfgDeter') + '</div>' : '')
         : '<div class="ov-cap">' + esc(S('preclim_clim_caption')) + '</div>' + step(S('preclim_temp'), S('preclim_value_celsius', p.temp ?? cl.temp), 'pcTemp') + step(S('preclim_fan'), String(fan), 'pcFan') + fanBar +
+          // Avancés : la clim du camping pour la pré-climatisation et le mode chien.
+          (adv ? '<div class="pcp-adv" data-hl="preclim-adv-clim">' + seg(S('preclim_camp_hvac_mode'), [['1', S('clim_auto')], ['0', S('preclim_camp_manual')]], g.clim.auto ? '1' : '0', 'pcClAuto') +
+            (g.clim.auto ? seg(S('clim_section_autovol'), [['2', S('rule_level_low')], ['1', S('rule_level_medium')], ['0', S('rule_level_high')]], String(g.clim.vol), 'pcClVol') : '') +
+            this.pcAirRow(g.clim.air) + this.pcOptRow(g.clim) + seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(g.clim.loop), 'pcClLoop') + '</div>' : '') +
           (dog ? warn('preclim_dog_warning') : '') + '<div class="pcp-text pcp-current">' + esc(S('preclim_current', S('preclim_summary', cl.temp + ' °C', cl.auto ? S('clim_auto') : cl.fan))) + '</div>';
       const plan = pcPlan({ ...p, dur: durNow, dog, surv, camping: false }, minute), off = pcClock(minute + plan[plan.length - 1][1]);
       const times = plan.map(([start]) => pcClock(minute + start)).join(' · ');
@@ -4822,10 +4950,23 @@
         '<button class="ov-tile pcp-mode' + (camp ? ' on' : '') + '" data-a="pcCamp" data-hl="preclim-camp-tile" aria-pressed="' + camp + '">' + MW.tent + '<span>' + esc(S('preclim_camp_short')) + '</span></button>' : '';
       const icon = surv ? MW.cam : camp ? MW.tent : MW.fan;
       return '<div class="a-scrim" data-a="pcBg"><div class="ov-card pcp' + (surv ? ' surv' : '') + '" data-hl="preclim-popup">' +
-        '<div class="ov-head">' + icon + '<div class="ov-title">' + esc(S(surv ? 'preclim_surv' : camp ? 'preclim_camp' : 'preclim_title')) + '</div><button class="ov-x" data-a="pcClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
-        '<div class="pcp-body"><div class="ov-pan pcp-left">' + (camp ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
+        '<div class="ov-head">' + icon + '<div class="ov-title">' + esc(S(surv ? 'preclim_surv' : camp ? 'preclim_camp' : 'preclim_title')) + '</div>' +
+        '<button class="pcp-advb' + (adv ? ' on' : '') + '" data-a="pcAdv" data-hl="preclim-adv-chip" aria-pressed="' + adv + '">' + MW.tune + '<span>' + esc(S('preclim_advanced')) + '</span></button>' +
+        '<button class="pcp-gear" data-a="pcGear" data-hl="preclim-gear" aria-label="' + esc(S('preclim_settings_open')) + '" title="' + esc(S('preclim_settings_open')) + '">' + MW.gear + '</button><button class="ov-x" data-a="pcClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
+        '<div class="pcp-body' + (adv ? ' adv' : '') + '"><div class="ov-pan pcp-left">' + (camp ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
         '<div class="pcp-foot"><span>' + esc(planTxt) + '</span>' + modes + '<button class="mw-b sm" data-a="pcClose"><span>' + esc(S('preclim_cancel')) + '</span></button>' +
         '<button class="mw-b sm ' + (blocked ? 'off' : surv ? 'd' : 'p') + '" data-a="pcGo"' + (blocked ? ' disabled' : '') + '><span>' + esc(S('preclim_start')) + '</span></button></div></div></div>';
+    }
+    /** Sens de l'air de la clim avancée : visage, pieds, pare-brise. */
+    pcAirRow(mask) {
+      const b = (bit, ic, key) => '<button class="pcp-air' + (mask & bit ? ' on' : '') + '" data-a="pcClAir" data-v="' + bit + '" aria-label="' + esc(S(key)) + '" aria-pressed="' + !!(mask & bit) + '">' + AIR_ICON[ic] + '</button>';
+      return '<div class="pcp-row"><span>' + esc(S('clim_section_airflow')) + '</span><div class="pcp-airs">' + b(AIR.FACE, 'face', 'clim_air_face') + b(AIR.FEET, 'feet', 'clim_air_feet') + b(AIR.WS, 'ws', 'clim_air_windshield_front') + '</div></div>';
+    }
+    /** Options cumulables : A/C, ECO et dégivrage arrière (les deux derniers si la voiture les expose). */
+    pcOptRow(k) {
+      const c = (v, key, on) => '<button class="pcp-chip' + (on ? ' on' : '') + '" data-a="pcClOpt" data-v="' + v + '" aria-pressed="' + !!on + '">' + esc(S(key)) + '</button>';
+      return '<div class="pcp-row"><span>' + esc(S('rule_sec_options')) + '</span><div class="pcp-chips end">' + c('ac', 'clim_ac', k.ac) +
+        (caps().ecoHvac !== false ? c('eco', 'clim_eco', k.eco) : '') + c('rear', 'clim_air_windshield_rear', k.air & AIR.REAR) + '</div></div>';
     }
     /**
      * Pop-up de charge (overlay_charge_popup.xml, 1140 × 400 dp) : à gauche le niveau, la barre qui
@@ -5211,7 +5352,7 @@
         const pv = kind + '|' + path + '|' + i;
         // Un seul ⋮ par ligne, comme l'éditeur : Modifier, Monter, Descendre, Dupliquer, Copier, Couper, Supprimer.
         const tools = '<button class="rl-more" data-a="rLineMenu" data-v="' + pv + '" aria-label="⋮">⋮</button>';
-        let h = '<div class="rl-line" style="margin-left:' + depth * 26 + 'px"><button class="rl-txt" data-a="rEditLine" data-v="' + kind + '|' + path + '|' + i + '">' + esc(rTxt(kind, it)) + '</button>' + tools + '</div>';
+        let h = '<div class="rl-line"' + (kind === 'act' && it.k === 'confirm' ? ' data-hl="rule-confirm"' : '') + ' style="margin-left:' + depth * 26 + 'px"><button class="rl-txt" data-a="rEditLine" data-v="' + kind + '|' + path + '|' + i + '">' + esc(rTxt(kind, it)) + '</button>' + tools + '</div>';
         // « Bouton, bulle ou automatisation » : ce qui la lance (RuleLaunchers), ou comment la lancer.
         if (kind === 'trg' && it.k === 'manual') {
           const by = this.ruleLaunchers(r.id);
@@ -5222,6 +5363,8 @@
         if (kind === 'act' && it.k === 'wait_until') h += branch('cond', 'until', 'rule_if_condition', it.until);
         if (kind === 'act' && (it.k === 'if' || it.k === 'repeat')) h += branch('act', 'then', it.k === 'if' ? 'rule_sec_then' : null, it.then);
         if (kind === 'act' && it.k === 'if') h += branch('act', 'else', 'rule_if_else', it.else);
+        // Question (#301) : Si Oui, Si Non, Sans réponse, puis la suite.
+        if (kind === 'act' && it.k === 'confirm') h += branch('act', 'then', 'rule_confirm_if_yes', it.then || []) + branch('act', 'else', 'rule_confirm_if_no', it.else || []) + branch('act', 'none', 'rule_confirm_no_answer', it.none || []);
         return h;
 
         function branch(type, field, label, children) {
@@ -5279,17 +5422,17 @@
         if (b.action === 'RUN_RULE' && (b.ruleId || (b.extra || {}).ruleId) === id) out.push(S('rule_manual_bubble_fmt', b.title || S(ACTION_KEY.RUN_RULE)));
       }));
       const lance = (l) => l.some((a) => (a.k === 'run_rule' && a.id === id) ||
-        (a.then && lance(a.then)) || (a.else && lance(a.else)));
+        (a.then && lance(a.then)) || (a.else && lance(a.else)) || (a.none && lance(a.none)));
       state.rules.list.forEach((x) => { if (x.id !== id && lance(x.act)) out.push(S('rule_manual_rule_fmt', x.name)); });
       return Array.from(new Set(out));
     }
-    /** Question Oui / Non d'une automatisation (bandeau en bas de l'écran) : sans réponse, Non. */
-    ruleAsk(msg, seconds = popupDelay(), timeoutAnswer = false) {
+    /** Question Oui / Non d'une automatisation : « yes », « no », « none » sans réponse, « stop » si un autre bandeau la remplace. */
+    ruleAsk(msg, seconds = popupDelay(), rule = '') {
       return new Promise((ok) => {
-        if (this.ui.dialog?.type === 'rAsk') this.act('rAskNo');
-        this.ui.dialog = { type: 'rAsk', msg, done: ok };
+        if (this.ui.dialog?.type === 'rAsk') { const d = this.ui.dialog; clearTimeout(this._askT); d.done('stop'); }
+        this.ui.dialog = { type: 'rAsk', msg, rule, done: ok };
         clearTimeout(this._askT);
-        this._askT = setTimeout(() => { const d = this.ui.dialog; if (d && d.type === 'rAsk') { this.ui.dialog = null; this.render(); d.done(timeoutAnswer); } }, seconds * 1000);
+        this._askT = setTimeout(() => { const d = this.ui.dialog; if (d && d.type === 'rAsk') { this.ui.dialog = null; this.render(); d.done('none'); } }, seconds * 1000);
         this.render();
       });
     }
@@ -5347,7 +5490,7 @@
               (c.type === 'consumption' || c.type === 'power' ? cap('settings_cluster_row_style') +
                 opt('clLayStyle', c.style, [['dynamic', S('settings_cluster_style_dynamic')], ['discreet', S('settings_cluster_style_discreet')]]) : '') +
               (c.type === 'consumption' || (c.type === 'graph' && gi === 'consumption') ? cap('cluster_module_unit') +
-                opt('clModUnit', c.unit || 'wh', [['wh', clMiles() ? 'Wh/mi' : 'Wh/km'], ['kwh', clMiles() ? 'kWh/100 mi' : 'kWh/100 km']]) : '');
+                opt('clModUnit', c.unit || 'wh', [['wh', clMiles() ? 'Wh/mi' : 'Wh/km'], ['kwh', clMiles() ? 'kWh/100 mi' : 'kWh/100 km']]) : '') + this.clPressPanel(c);
             const pos = cap('cluster_layout_position') + opt('clLayPos', L.gauge || 'middle', [['top', S('cluster_layout_position_top')], ['middle', S('cluster_layout_position_middle')], ['bottom', S('cluster_layout_position_bottom')]]);
             if (c.type === 'tyres') {
               panel = top + '<div class="mw-t">' + esc(clTypeName('tyres')) + '</div>' + pos;
@@ -5406,7 +5549,9 @@
         }
         case 'clTabPick': {
           const have = clList(this.clEditCfg(), d.tab);
-          const items = state.clLib.filter((m) => !have.includes(m.id)).map((m) => '<button class="mw-choice" data-a="clTabPicked" data-v="' + m.id + '"><b>' + esc(m.name) +
+          // La page d'origine d'abord, une seule fois par onglet, puis les modules pas encore là.
+          const items = (have.includes(CL_NATIVE) ? '' : '<button class="mw-choice" data-a="clTabPicked" data-v="' + CL_NATIVE + '" data-hl="cl-native"><b>' + esc(S('cluster_native_page')) + '</b><small>' + esc(S('cluster_native_page_desc')) + '</small></button>') +
+            state.clLib.filter((m) => !have.includes(m.id)).map((m) => '<button class="mw-choice" data-a="clTabPicked" data-v="' + m.id + '"><b>' + esc(m.name) +
             '</b><small>' + esc(clTypeName(m.type)) + '</small></button>').join('');
           return win(1040, head(MW.list, S('cluster_tab_pick_title')) + '<div class="mw-grid long">' + items + '</div><div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + '</div>', 'set-dialog', 'cl-tab-pick');
         }
@@ -5520,7 +5665,8 @@
             '<div class="mw-acts">' + B(S('nav_close'), 'dlgClose', 'p') + '</div>');
         }
         case 'rAsk':
-          return confirm({ title: d.msg || '?', yes: S('rule_on'), no: S('rule_off'), yesAct: 'rAskYes', noAct: 'rAskNo' });
+          // Le nom de l'automatisation en titre, la question au milieu, sur deux lignes au plus (#301).
+          return confirm({ title: d.rule || S('rule_act_confirm'), html: '<span class="rask-q">' + esc(d.msg || '?') + '</span>', yes: S('rule_on'), no: S('rule_off'), yesAct: 'rAskYes', noAct: 'rAskNo' });
         case 'rDelete':
           return confirm({ tone: 'danger', title: S('rule_delete_confirm_fmt', ruleName(d.id)), yes: S('rule_delete'), no: S('profile_cancel'), yesAct: 'rDelOk' });
         case 'wkMenu': {
@@ -5674,8 +5820,7 @@
           '<button class="mw-choice' + (it.a === a ? ' on' : '') + '" data-a="rvSet" data-v="' + esc('a=' + JSON.stringify(a)) + '"><b>' + esc(S(ACTION_KEY[a])) + '</b></button>').join('') + '</div>'; break;
         case 'notify': case 'speak': case 'confirm':
           body = input('msg', S(it.k === 'notify' ? 'rule_notify_title' : it.k === 'speak' ? 'rule_speak_title' : 'rule_confirm_title'));
-          if (it.k === 'confirm') body += stepper('s', S('rule_confirm_delay'), ' s', 5, 120) +
-            choose('timeoutAnswer', S('rule_confirm_no_answer'), [[false, S('rule_confirm_no_answer_stop')], [true, S('rule_confirm_no_answer_go')]]);
+          if (it.k === 'confirm') body += stepper('s', S('rule_confirm_delay'), ' s', 5, 120);
           break;
         case 'if': body = '<div class="mw-hint">' + esc(rConditionSummary(it)) + '</div>'; break;
         default: body = '<div class="mw-cm">' + esc(rTxt(d.kind, it)) + '</div>';
@@ -5895,7 +6040,7 @@
           u.dialog = { type: 'rImport' }; this.render(); return true;
         }
         case 'rImpBack': u.dialog = { type: 'rImport' }; this.render(); return true;
-        case 'rAskYes': case 'rAskNo': { const d = u.dialog; clearTimeout(this._askT); u.dialog = null; this.render(); if (d && d.done) d.done(a === 'rAskYes'); return true; }
+        case 'rAskYes': case 'rAskNo': { const d = u.dialog; clearTimeout(this._askT); u.dialog = null; this.render(); if (d && d.done) d.done(a === 'rAskYes' ? 'yes' : 'no'); return true; }
         // Éditeur
         case 'rEditOn': if (e) { e.rule.on = !e.rule.on; this.render(); } return true;
         case 'rOptReady': if (e) { e.rule.opt.ready = !e.rule.opt.ready; this.render(); } return true;
@@ -5931,7 +6076,7 @@
           const [kind, path, i] = v.split('|'), it = rList(e.rule, path)[+i];
           const copy = rClone(it); if (copy.k === 'time_range') { copy.a0 = copy.a[0]; copy.a1 = copy.a[1]; copy.b0 = copy.b[0]; copy.b1 = copy.b[1]; }
           if (copy.k === 'place' || copy.k === 'navigate') copy.radius = 200;
-          if (copy.k === 'confirm') { copy.s ??= 15; copy.timeoutAnswer ??= false; }
+          if (copy.k === 'confirm') { copy.s ??= 15; rNormalizeActions([copy]); }
           if (copy.k === 'sound') { copy.sound ??= 'beep'; copy.volume ??= 70; }
           if (copy.k === 'variable' && kind === 'cond' && !copy.op) copy.op = 'yes';
           u.dialog = { type: 'rVal', kind, path, idx: +i, item: copy }; this.render(); return true;
@@ -6093,8 +6238,8 @@
           // Chaque langue s'écrit dans SA langue ; la question est redite en anglais sous le titre.
           const tile = (code) => '<button class="mw-lang" data-a="pickLang" data-v="' + code + '"><b>' + esc(S('settings_language_' + code)) + '</b><span>' + code.toUpperCase() + '</span></button>';
           const title = S('settings_language_pick_title'), en = 'Choose your language';
-          return win(820, '<span class="mw-badge mid">' + MW.language + '</span><div class="mw-ct">' + esc(title) + '</div>' + (title !== en ? '<div class="mw-s center">' + en + '</div>' : '') +
-            [['fr', 'en', 'de', 'es', 'pt'], ['it', 'tr', 'pl', 'nb', 'cs']].map((r) => '<div class="mw-langs">' + r.map(tile).join('') + '</div>').join(''), 'c set-dialog', 'language-dialog');
+          return win(1080, '<span class="mw-badge mid">' + MW.language + '</span><div class="mw-ct">' + esc(title) + '</div>' + (title !== en ? '<div class="mw-s center">' + en + '</div>' : '') +
+            [['fr', 'en', 'de', 'es', 'pt', 'it'], ['tr', 'pl', 'nb', 'cs', 'ru', 'uk']].map((r) => '<div class="mw-langs">' + r.map(tile).join('') + '</div>').join(''), 'c set-dialog', 'language-dialog');
         }
         case 'update': {
           // Trois états sous le même en-tête (UpdateDialogManager) : les nouveautés et les actions,
@@ -6156,6 +6301,28 @@
         case 'pcSetTemp':
           return '<div class="pcs-dlg">' + win(640, '<div class="mw-ct">' + esc(S('preclim_scene_setpoint')) + '</div><div class="pcs-step">' + B('−', 'pcSetTempStep', '', -1) +
             '<b>' + esc(S('preclim_value_celsius', d.v)) + '</b>' + B('+', 'pcSetTempStep', '', 1) + '</div><div class="mw-acts tall">' + B(S('preclim_cancel'), 'dlgClose') + B(S('preclim_unlock_ok'), 'pcSetTempOk', 'p') + '</div>', 'c', 'keeper-temp') + '</div>';
+        case 'pcSum': {
+          // Bilan de fin (KeeperEventsPopup) : les événements s'il y en a, puis la consommation.
+          const ev = d.events || [], camp = d.m === 'camp';
+          const endKey = { back: 'unlocked', stopped: 'stopped', done: 'done', battery: 'battery', driving: 'driving' }[d.kind] || 'done';
+          const endTxt = ev.length ? S('keeper_events_end_' + endKey) : (endKey === 'unlocked' || endKey === 'stopped' ? S('keeper_summary_end_' + endKey) : S('keeper_events_end_' + endKey));
+          const title = ev.length ? S(camp ? 'keeper_events_title_night' : 'keeper_events_title_away') : S('keeper_summary_title_' + { warm: 'preclim', dog: 'dog', watch: 'surv', camp: 'camp' }[d.m]);
+          const sub = ev.length ? S('keeper_events_subtitle', S(PC_NAME[d.m]), d.from, d.to, endTxt) : S('keeper_summary_subtitle', d.from, d.to, endTxt);
+          const nb = (t) => ev.filter((e) => t.includes(e.type)).length;
+          const chips = [['impact', 'keeper_events_chip_impact', ['impact']], ['person', 'keeper_events_chip_person', ['person']], ['motion', 'keeper_events_chip_motion', ['vehicle', 'movement']]]
+            .map(([c, k, t]) => nb(t) ? '<span class="ks-chip ' + pcEvColor(t[0]) + '">' + esc(P(k, nb(t))) + '</span>' : '').join('');
+          const list = ev.slice().reverse().map((e) => '<div class="ks-ev"><i class="pcs-evcar s-' + (e.side || 'all') + ' ' + pcEvColor(e.type) + '"></i><div><b><i class="ks-dot ' + pcEvColor(e.type) + '"></i>' + esc(pcEvLabel(e, false)) + '</b>' +
+            '<small>' + esc(S('keeper_events_full_rate', 30)) + '</small></div><span>' + esc(pcClock(e.at)) + '</span></div>').join('');
+          const h = Math.floor(d.min / 60), mn = Math.round(d.min % 60), dur = h ? S('cluster_duration_hm', h, mn) : S('cluster_duration_min', mn);
+          const s0 = Math.round(d.soc0 * 10) / 10, s1 = Math.round(d.soc1 * 10) / 10, dl = Math.round((s1 - s0) * 10) / 10;
+          const tile = (k, v, sm) => '<div class="ks-tile"><small>' + esc(S(k)) + '</small><b>' + esc(v) + '</b>' + (sm ? '<em>' + esc(sm) + '</em>' : '') + '</div>';
+          const conso = '<div class="ks-h">' + esc(S('keeper_summary_energy_head')) + '</div><div class="ks-tiles">' + tile('keeper_summary_energy', pcKwh(d.wh)) + tile('keeper_summary_average', pcW(d.wh / (d.min / 60))) +
+            tile('keeper_summary_battery', S('keeper_summary_soc_delta', (dl < 0 ? '−' : dl > 0 ? '+' : '') + pcNum(Math.abs(dl), 1)), S('keeper_summary_soc', pcNum(s0, 1), pcNum(s1, 1))) + tile('keeper_summary_duration', dur) + '</div>';
+          const body = ev.length ? '<div class="ks-cols"><div class="ks-evs"><div class="ks-h">' + esc(S('keeper_summary_events')) + '</div><div class="ks-chips">' + chips + '</div><div class="ks-list">' + list + '</div>' +
+            '<div class="mw-hint">' + esc(S('keeper_events_note')) + '</div></div><div class="ks-con">' + conso + '</div></div>' : conso;
+          return win(ev.length ? 950 : 590, head(ev.length ? MW.cam : MW.bolt, title, sub, '', ev.length ? 'danger' : '') + body +
+            '<div class="mw-acts">' + (ev.length ? B(S('keeper_events_open', 'Rivela 360'), 'pcSumOpen') : '') + B('OK', 'dlgClose', 'p') + '</div>', 'keeper-sum', 'preclim-summary');
+        }
         case 'pcStopQ':
           return '<div class="pcs-dlg">' + confirm({ tone: 'danger', title: S('preclim_scene_exit'), yes: S('preclim_stop'), no: S('preclim_cancel'), yesAct: 'pcStopYes' }) + '</div>';
         case 'pcRuns': {
@@ -6287,11 +6454,26 @@
           else if (cs.kind === 'LINK') fields = field(S('custom_field_link'), input('csLink', cs.link, S('custom_hint_link')));
           else fields = field(S('custom_field_url'), input('csUrl', cs.url, S('custom_hint_url'))) +
             field(S('custom_field_method'), '<div class="ov-seg mw-seg sm">' + ['GET', 'POST'].map((m) => '<button' + ((cs.method || 'POST') === m ? ' class="on"' : '') + ' data-a="csMethod" data-v="' + m + '">' + m + '</button>').join('') + '</div>') +
-            field(S('custom_field_body'), input('csBody', cs.body, S('custom_hint_body')), S('custom_webhook_note'));
-          return win(1040, head(MW.edit, S('custom_title'), S('custom_subtitle')) + '<div class="mw-pan mt14">' + field(S('custom_field_name'), input('csName', cs.name)) +
+            field(S('custom_field_body'), input('csBody', cs.body, S('custom_hint_body'))) +
+            field(S('custom_field_token'), '<input class="a-input" type="password" data-c="csToken" data-fid="csToken" value="' + esc(cs.token || '') + '" placeholder="' + esc(S('custom_hint_token')) + '">') +
+            '<div data-hl="cs-ask">' + field(S('custom_field_ask'), '<div class="ov-seg mw-seg sm">' + ['none', 'time', 'number', 'text'].map((m) => '<button' + ((cs.ask || 'none') === m ? ' class="on"' : '') + ' data-a="csAsk" data-v="' + m + '">' + esc(S('custom_ask_' + m)) + '</button>').join('') + '</div>') +
+            ((cs.ask || 'none') !== 'none' ? field(S('custom_field_question'), input('csQuestion', cs.question, S('custom_hint_question')), S('custom_ask_note')) : '') + '</div>' +
+            '<div class="cs-note">' + esc(S('custom_webhook_note')) + '</div>';
+          return win(1040, head(MW.edit, S('custom_title'), S('custom_subtitle')) + '<div class="mw-pan mt14 cs-scroll" data-sk="cs">' + field(S('custom_field_name'), input('csName', cs.name)) +
             '<div class="ov-seg mw-seg" style="margin:10px 0">' + CS_KINDS.map((x) => '<button' + (cs.kind === x ? ' class="on"' : '') + ' data-a="csKind" data-v="' + x + '">' + esc(S(CS_KIND_KEY[x])) + '</button>').join('') + '</div>' +
             fields + (d.problem ? '<div class="mw-warn" style="margin-top:8px">' + esc(d.problem) + '</div>' : '') + '</div>' +
             '<div class="mw-acts">' + B(S('custom_test'), 'csDlgTest') + B(S('profile_cancel'), 'dlgClose') + B(S('custom_save'), 'csSave', 'p') + '</div>');
+        }
+        case 'garageRescue':
+          return confirm({ tone: 'warn', ico: MW.warning, title: S('garage_rescue_title'), msg: S('garage_rescue_msg'), yes: S('garage_rescue_disable'), no: S('garage_rescue_keep'), yesAct: 'garageRescueOff' });
+        case 'csAsk': {
+          // Valeur demandée à l'envoi (WebhookAskDialog) : le nom en titre, la question dessous.
+          const cs = state.sc.custom.find((x) => x.id === d.id) || {}, [hh, mm] = String(d.v).split(':');
+          const st = (x, val) => '<button class="mw-step big" data-a="csAskStep" data-x="' + x + '" data-v="-1" data-rep>' + MW.minus + '</button><b>' + esc(val) + '</b><button class="mw-step big" data-a="csAskStep" data-x="' + x + '" data-v="1" data-rep>' + MW.plus + '</button>';
+          const body = cs.ask === 'time' ? '<div class="cs-time">' + st('h', hh) + '<span>:</span>' + st('m', mm) + '</div>'
+            : '<input class="a-input cs-askin" type="' + (cs.ask === 'number' ? 'text" inputmode="decimal' : 'text') + '" data-c="csAskVal" data-fid="csAskVal" value="' + esc(d.v) + '" placeholder="' + esc(cs.ask === 'number' ? S('custom_ask_number_hint') : '') + '">';
+          return win(760, '<div class="mw-ct">' + esc(cs.name || '') + '</div><div class="mw-s center">' + esc(cs.question || cs.name || '') + '</div>' + body +
+            '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('custom_ask_send'), 'csAskSend', 'p') + '</div>', 'c set-dialog', 'cs-ask-dialog');
         }
         case 'replace':
           return confirm({ ico: MW.swap, title: S('adv_sc_replace_title'), yes: S('adv_sc_replace_ok'), no: S('profile_cancel'), yesAct: 'replaceOk',
@@ -6911,10 +7093,11 @@
         case 'pcUnlockSw': state.preclim.unlock = !state.preclim.unlock; return r();
         case 'pcCam': state.preclim.cam = v === 'two' ? 'ok' : v; state.preclim.cam2 = v === 'two'; state.preclim.usb = null; return r();
         case 'pcCamSel': if (state.preclim.camSel !== +v) { state.preclim.camSel = +v; state.preclim.usb = null; } return r();
-        case 'pcCamAuto': if (state.preclim.cam === 'ok') state.preclim.camAuto = !state.preclim.camAuto; return r();
         case 'pcUsbTest': state.preclim.usb = 'testing'; r(); setTimeout(() => { if (state.preclim.usb === 'testing') { state.preclim.usb = 'ok'; commit(); } }, 1200); return;
         // Garde-voiture : écran de suivi
         case 'pcHide': if (state.pc) state.pc.hidden = true; return r();
+        case 'pcAlertX': if (state.pc) { state.pc.alert = null; state.pc.wake = Date.now(); } return r();
+        case 'pcSumOpen': u.dialog = null; return this.toast(L('Simulation · ouverture de Rivela 360', 'Simulation · opening Rivela 360'));
         case 'pcStop': {
           const pc = state.pc;
           if (!pc) return;
@@ -6950,14 +7133,22 @@
         case 'kiReset': u.dialog = { type: 'kiReset', m: v }; return r();
         case 'kiResetOk': state.preclim.img[u.dialog.m] = null; u.dialog = null; return commit();
         case 'pcWake': if (state.pc) { state.pc.wake = Date.now(); state.pc.sleep = false; } return r();
-        case 'pcScreenMode': state.preclim.screen = v; return r();
-        case 'pcSurvScreen': state.preclim.survScreen = !state.preclim.survScreen; return r();
         case 'pcNoCam': if (state.preclim.nocam) { state.preclim.nocam = false; return r(); } u.dialog = { type: 'pcNoCam' }; return r();
         case 'pcNoCamOk': state.preclim.nocam = true; u.dialog = null; return r();
-        case 'pcStep': {
-          const [id, d, min, max] = v.split(':'), key = id === 'pcLock' ? 'lock' : 'soc';
-          state.preclim[key] = clamp(state.preclim[key] + +d, +min, +max); return r();
-        }
+        // Fenêtre du Garde-voiture : « Avancés » et réglages du mode montré (2026-12-09).
+        case 'pcAdv': { const p = state.preclim, m = pcPopMode(); if (m === 'camp') p.campAdv = !p.campAdv; else p.cfg[m].adv = !p.cfg[m].adv; return r(); }
+        case 'pcGear': this.closeOverlay(); u.screen = 'shortcuts'; u.tabs.sc = 'preclim'; return r();
+        case 'pcCfgLock': { const g = state.preclim.cfg[pcPopMode()]; g.lock = clamp(g.lock + n * 5, 10, 60); return r(); }
+        case 'pcCfgSoc': { const g = state.preclim.cfg[pcPopMode()]; g.soc = clamp(g.soc + n * 5, 10, 40); return r(); }
+        case 'pcCfgScreen': state.preclim.cfg[pcPopMode()].screen = v; return r();
+        case 'pcCfgRec': state.preclim.cfg[pcPopMode()].record = v === '1'; return r();
+        case 'pcCfgDeter': state.preclim.cfg.watch.deter = v === '1'; return r();
+        case 'pcClAuto': state.preclim.cfg[pcPopMode()].clim.auto = v === '1'; return r();
+        case 'pcClVol': state.preclim.cfg[pcPopMode()].clim.vol = +v; return r();
+        case 'pcClLoop': state.preclim.cfg[pcPopMode()].clim.loop = +v; return r();
+        case 'pcClOpt': { const k = pcPopMode() === 'camp' ? state.preclim.camp : state.preclim.cfg[pcPopMode()].clim; if (v === 'rear') k.air ^= AIR.REAR; else k[v] = !k[v]; return r(); }
+        // Sens de l'air : le dernier allumé reste allumé (KeeperClimate.toggleAir).
+        case 'pcClAir': { const k = pcPopMode() === 'camp' ? state.preclim.camp : state.preclim.cfg[pcPopMode()].clim, m = k.air ^ +v; if (m & (AIR.FACE | AIR.FEET | AIR.WS)) k.air = m; return r(); }
         case 'pcCluster': state.preclim.cluster = !state.preclim.cluster; return r();
         case 'hpAc': if (u.overlay) u.overlay.left = u.overlay.total; c.clim.ac = !c.clim.ac; return r();
         // Chauffages : le niveau d'un siège se choisit d'un toucher — l'application y amène la voiture
@@ -7027,6 +7218,7 @@
           return this.render();
         }
         case 'garage': s.garage = !s.garage; return r();
+        case 'garageRescueOff': s.garage = false; u.dialog = null; this.toast(S('settings_garage_mode') + ' · ' + S('rule_off')); return r();
         case 'profMoment': s.profMoment = v; return r();
         case 'readyDefault': s.readyDefault = !s.readyDefault; return r();
         case 'cluster': return this.clEditSet('cluster', !(u.clSel?.length ? u.clSel.every((id) => clCfg(id).cluster) : s.cluster));
@@ -7158,10 +7350,16 @@
           b.wide = !b.wide; return this.render();
         }
         case 'clLayReset': u.clLay.L = clDefaultLayout(u.clLay); u.clLay.sel = 'g'; return this.render();
+        case 'clPressHint': this.clCommon('clusterPressHint', !state.settings.clusterPressHint); return;
+        case 'clPressKind': { const c = u.clLay, f = el.dataset.x === 'l' ? 'pressLong' : 'pressShort'; c[f] = v === 'none' ? null : { kind: v }; return this.render(); }
+        case 'clPressTarget': {
+          const c = u.clLay, f = el.dataset.x === 'l' ? 'pressLong' : 'pressShort', d = { ...c, layout: c.L }, p = clPressOf(d, f === 'pressLong'), cur = clPressTargets(d, p);
+          c[f] = { kind: 'reset', targets: clPressEligible(d).filter((t) => (t === v ? !cur.includes(t) : cur.includes(t))) }; return this.render();
+        }
         case 'clLaySave': {
           const c = u.clLay; u.dialog = null; u.clLay = null;
           const def = { id: c.id, name: (c.name || '').trim() || clTypeName(c.type), type: c.type, style: c.style || 'dynamic', unit: c.unit || 'wh', layout: rClone(c.L),
-            gInfo: c.gInfo, gKm: c.gKm, gPoints: c.gPoints, gLine: c.gLine, gAvg: c.gAvg, gMinMax: c.gMinMax };
+            pressShort: c.pressShort || null, pressLong: c.pressLong || null, gInfo: c.gInfo, gKm: c.gKm, gPoints: c.gPoints, gLine: c.gLine, gAvg: c.gAvg, gMinMax: c.gMinMax };
           const i = state.clLib.findIndex((d) => d.id === c.id);
           if (i >= 0) state.clLib[i] = def; else state.clLib.push(def);
           clMirror(); return commit();
@@ -7267,6 +7465,16 @@
         case 'csTest': runCustom({ customId: v }); return;
         case 'csKind': u.dialog.cs.kind = v; u.dialog.problem = null; return this.render();
         case 'csMethod': u.dialog.cs.method = v; return this.render();
+        case 'csAsk': u.dialog.cs.ask = v; return this.render();
+        // Fenêtre de la valeur demandée : heure (pas de 5 min), nombre ou texte, puis Envoyer.
+        case 'csAskStep': { const d = u.dialog; let [h, m] = d.v.split(':').map(Number); if (el.dataset.x === 'h') h = (h + n + 24) % 24; else m = (m + n * 5 + 60) % 60; d.v = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return this.render(); }
+        case 'csAskSend': {
+          const d = u.dialog, cs = sc.custom.find((x) => x.id === d.id); u.dialog = null;
+          if (!cs) return this.render();
+          cs.last = d.v; this.render();
+          hud((cs.method || 'POST') + ' ' + csFill(cs.url, d.v) + (cs.method === 'GET' ? '' : ' · ' + csFill(cs.body, d.v)) + (cs.token ? ' · Authorization: Bearer ••••' : ''));
+          return this.toast(S('custom_webhook_result', cs.name, 200));
+        }
         case 'csDlgTest': case 'csSave': {
           const d = u.dialog, pb = customProblem(d.cs);
           if (pb) { d.problem = pb; return this.render(); }
@@ -7436,8 +7644,6 @@
       switch (id) {
         case 'climTemp': acAfterTemp(c.clim.ac); c.clim.temp = +t.value; return commit();
         case 'climFan': setClimAuto(false); c.clim.fan = +t.value; return commit();
-        case 'pcLock': state.preclim.lock = +t.value; return commit();
-        case 'pcSoc': state.preclim.soc = +t.value; return commit();
         case 'flColorCode': state.floating.color = parseColor(t.value) ?? state.floating.color; return commit();
         case 'clLayColor': {
           const color = parseColor(t.value);
@@ -7452,9 +7658,10 @@
         // Taille de la bulle : aimantée à ±3 % autour de Petit, Moyen et Grand.
         case 'flSize': if (fb) { let v = +t.value; [0, 50, 100].forEach((m) => { if (Math.abs(v - m) <= 3) v = m; }); fb.size = v; } return commit();
         case 'flText': if (fb) fb.text = +t.value; return commit();
-        case 'csName': case 'csApp': case 'csFn': case 'csAction': case 'csTarget': case 'csExtras': case 'csLink': case 'csUrl': case 'csBody':
-          if (d && d.cs) { d.cs[{ csName: 'name', csApp: 'app', csFn: 'fn', csAction: 'action', csTarget: 'target', csExtras: 'extras', csLink: 'link', csUrl: 'url', csBody: 'body' }[id]] = t.value; d.problem = null; }
+        case 'csName': case 'csApp': case 'csFn': case 'csAction': case 'csTarget': case 'csExtras': case 'csLink': case 'csUrl': case 'csBody': case 'csToken': case 'csQuestion':
+          if (d && d.cs) { d.cs[{ csName: 'name', csApp: 'app', csFn: 'fn', csAction: 'action', csTarget: 'target', csExtras: 'extras', csLink: 'link', csUrl: 'url', csBody: 'body', csToken: 'token', csQuestion: 'question' }[id]] = t.value; d.problem = null; }
           return this.render();
+        case 'csAskVal': if (d && d.type === 'csAsk') d.v = t.value; return;
         case 'pkBri': c.brightness = +t.value; if (u.overlay) u.overlay.left = popupDelay(); return commit();
         case 'doorLevel': state.door.level = +t.value; return commit();
         case 'eName': if (u.edit) u.edit.name = t.value; return;
@@ -7739,11 +7946,11 @@
           if (!caps().clim) return this.toast(L('Garde-voiture : climatisation non exposée par ce firmware. Changez de firmware au-dessus de la maquette.', 'Car keeper: climate not exposed by this firmware. Switch firmware above the mockup.'), 3600);
           if (!this.assigned('PRE_CLIMATE')) { state.sc.map.btn2_single = 'PRE_CLIMATE'; delete state.sc.extra.btn2_single; }
           if (name === 'preclimCfg') { u.screen = 'shortcuts'; u.tabs.sc = 'preclim'; return commit(); }
-          if (state.pc) { pcEnd(state.pc.phase === 'cd' ? 'cancelled' : 'stopped'); }
+          pcQuiet();
           const c = car(); c.speed = 0; c.inPark = true; c.locked = false; if (!c.on) { c.on = true; c.ready = true; }
           state.preclim.dog = name === 'dogMode'; state.preclim.surv = name === 'surveillance'; state.preclim.camping = false;
           this.closeOverlay();
-          if (name === 'preclimRun') { state.preclim.mode = 'now'; pcStart({ ...state.preclim, lock: 8, dur: 15, temp: state.preclim.temp ?? c.clim.temp, fan: state.preclim.fan ?? c.clim.fan }); return; }
+          if (name === 'preclimRun') { state.preclim.mode = 'now'; pcStart({ ...state.preclim, lock: 8, soc: state.preclim.cfg.warm.soc, screen: state.preclim.cfg.warm.screen, record: false, adv: false, dur: 15, temp: state.preclim.temp ?? c.clim.temp, fan: state.preclim.fan ?? c.clim.fan }); return; }
           state.preclim.mode = 'now'; u.overlay = { type: 'preclim' }; return commit();
         }
         case 'floating': {
@@ -7864,6 +8071,60 @@
           return this.render();
         }
         case 'backup': u.screen = 'settings'; u.tabs.set = 3; commit(); this.highlight('s-backup'); return true;
+        // 2.7.2 : Garde-voiture « Avancés », événements caméra, alerte dissuasive, bilan de fin.
+        // (Une démonstration arrête d'abord un programme en cours, sans bilan : son écran couvrirait tout.)
+        case 'keeperAdvanced': {
+          this.demo('preclim'); if (u.overlay?.type !== 'preclim') return true;
+          state.preclim.cfg.warm.adv = true; commit(); this.highlight('preclim-adv-chip'); return true;
+        }
+        case 'keeperEvents': case 'deterrent': {
+          this.demo('surveillance'); if (u.overlay?.type !== 'preclim') return true;
+          if (state.preclim.cam === 'none' && !state.preclim.nocam) state.preclim.cam = 'ok';
+          state.preclim.cfg.watch.deter = true; this.pcLaunch(); if (!state.pc) return true;
+          state.pc.left = 0; state.pc.phase = 'live'; car().locked = true; state.pc.wake = Date.now();
+          pcEvent('vehicle'); if (name === 'deterrent') pcEvent('person');
+          this.toast(L('Véhicule virtuel › Caméra 360 (Rivela) : Choc, Personne, Véhicule.', 'Virtual vehicle › 360 camera (Rivela): Impact, Person, Vehicle.'), 4200);
+          return true;
+        }
+        case 'keeperSummary': {
+          pcQuiet();
+          const t = pcMinute();
+          u.overlay = null; u.dialog = { type: 'pcSum', kind: 'back', m: 'watch', wh: 128, min: 92, soc0: 84.3, soc1: 83.9, from: pcClock(Math.floor(t - 92)), to: pcClock(Math.floor(t)),
+            events: [{ type: 'movement', side: 'front', at: Math.floor(t - 70) }, { type: 'vehicle', side: 'rear', dist: 5, at: Math.floor(t - 43) }, { type: 'person', side: 'left', dist: 2, at: Math.floor(t - 16) }, { type: 'impact', level: 'high', at: Math.floor(t - 12) }] };
+          this.render(); return true;
+        }
+        // Écran conducteur : clic central du joystick, page d'origine.
+        case 'clusterPress': {
+          pcQuiet();
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          const d = clDef('mc') || state.clLib[0]; if (!d) return true;
+          if (!d.pressLong) d.pressLong = { kind: 'reset' };
+          state.joyCluster = true; this.act('clModOpen', d.id); this.highlight('cl-press'); return true;
+        }
+        case 'clusterNative': {
+          pcQuiet();
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          this.act('clTabAdd', 'nav'); this.highlight('cl-native'); return true;
+        }
+        // Mes automatisations : puissance batterie, question à trois branches.
+        case 'batteryPower': {
+          pcQuiet();
+          u.rEdit = { rule: rNew({ id: 'blank', trg: [], cond: [], act: [] }), isNew: true }; u.screen = 'ruleEdit';
+          u.dialog = { type: 'rPick', kind: 'trg', path: 'trg', q: S('rule_sig_battery_power'), cat: null }; this.render(); return true;
+        }
+        case 'confirmBlock': {
+          pcQuiet();
+          const rule = rNew({ id: 'blank', trg: [{ k: 'manual' }], cond: [], act: [{ k: 'confirm', msg: L('Préchauffer la voiture ?', 'Preheat the car?'), s: 15, then: [{ k: 'notify', msg: L('Préchauffage lancé', 'Preheating started') }], else: [{ k: 'stop' }], none: [{ k: 'notify', msg: L('Pas de réponse', 'No answer') }] }] });
+          rule.name = L('Préchauffage', 'Preheating'); u.rEdit = { rule, isNew: true }; u.screen = 'ruleEdit'; this.render(); this.highlight('rule-confirm'); return true;
+        }
+        case 'webhookAsk': {
+          pcQuiet();
+          u.screen = 'shortcuts'; u.tabs.sc = 'custom';
+          u.dialog = { type: 'custom', cs: { id: null, name: L('Chauffage demain', 'Heating tomorrow'), kind: 'WEBHOOK', url: 'https://maison.example/api/departure', method: 'POST',
+            body: '{"date":"{tomorrow}","time":"{value}"}', token: 'secret', ask: 'time', question: L('Heure de chauffage demain', 'Heating time tomorrow') } };
+          this.render(); this.highlight('cs-ask'); return true;
+        }
+        case 'garageRescue': pcQuiet(); state.settings.garage = true; u.screen = 'settings'; u.tabs.set = 2; u.dialog = { type: 'garageRescue' }; commit(); return true;
         case 'preclimUnlimited': case 'camping': {
           this.demo('preclim'); if (!state.preclim || u.overlay?.type !== 'preclim') return true;
           state.preclim.dog = false; state.preclim.surv = false; state.preclim.camping = true;
@@ -7914,7 +8175,7 @@
   const FL_SYM = {"one_pedal":["M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5v1.8h6v-1.8zM9,9.1v1.8h6v-1.8zM9,12.7v1.8h6v-1.8zM10,19h4v3h-4z"],"car_door":["M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"fan_auto":["M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"directions_car":["M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z","M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0"],"electric_car":["M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z","M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"speed":["M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z","M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"garage":["M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z","M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0","M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0","M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z"],"local_parking":["M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"key":["M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"lock":["M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"warning":["M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"highlight":["M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z"],"videocam":["M15,8v8H5V8h10m1,-2H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4V7c0,-0.55 -0.45,-1 -1,-1z"],"ac_unit":["M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"air":["M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"thermostat":["M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"whatshot":["M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z"],"water_drop":["M12,2c-5.33,4.55 -8,8.48 -8,11.8c0,4.98 3.8,8.2 8,8.2s8,-3.22 8,-8.2C20,10.48 17.33,6.55 12,2zM12,20c-3.35,0 -6,-2.57 -6,-6.2c0,-2.34 1.95,-5.44 6,-9.14c4.05,3.7 6,6.79 6,9.14C18,17.43 15.35,20 12,20zM7.83,14c0.37,0 0.67,0.26 0.74,0.62c0.41,2.22 2.28,2.98 3.64,2.87c0.43,-0.02 0.79,0.32 0.79,0.75c0,0.4 -0.32,0.73 -0.72,0.75c-2.13,0.13 -4.62,-1.09 -5.19,-4.12C7.01,14.42 7.37,14 7.83,14z"],"severe_cold":["M12,10.41l4,-4l-1.41,-1.41l-2.59,2.59l0,-3.59l-2,0l0,3.59l-2.59,-2.59l-1.41,1.41l4,4l0,1.59l-1.59,0l-4,-4l-1.41,1.41l2.59,2.59l-3.59,0l0,2l3.59,0l-2.59,2.59l1.41,1.41l4,-4l1.59,0l0,1.59l-4,4l1.41,1.41l2.59,-2.59l0,3.59l2,0l0,-3.59l2.59,2.59l1.41,-1.41l-4,-4l0,-1.59l1.59,0l4,4l1.41,-1.41l-2.59,-2.59l3.59,0l0,-2l-8,0z","M19,2h2v5h-2z","M19,8h2v2h-2z"],"wb_sunny":["M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"hvac":["M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z","M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z"],"battery_full":["M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"battery_charging_full":["M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"bolt":["M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"ev_station":["M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"power":["M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"power_settings_new":["M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"play_arrow":["M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z"],"pause":["M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z"],"skip_next":["M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z"],"music_note":["M12,3l0.01,10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55C7.79,13 6,14.79 6,17s1.79,4 4.01,4S14,19.21 14,17L14,7h4L18,3h-6zM10.01,19c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"],"headphones":["M12,3c-4.97,0 -9,4.03 -9,9v7c0,1.1 0.9,2 2,2h4v-8H5v-1c0,-3.87 3.13,-7 7,-7s7,3.13 7,7v1h-4v8h4c1.1,0 2,-0.9 2,-2v-7C21,7.03 16.97,3 12,3zM7,15v4H5v-4H7zM19,19h-2v-4h2V19z"],"radio":["M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z","M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"podcasts":["M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"volume_up":["M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"mic":["M12,14c1.66,0 3,-1.34 3,-3V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6C9,12.66 10.34,14 12,14z","M17,11c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5H5c0,3.53 2.61,6.43 6,6.92V21h2v-3.08c3.39,-0.49 6,-3.39 6,-6.92H17z"],"smart_display":["M9.5,7.5l0,9l7,-4.5z","M20,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.9 21.1,4 20,4zM20,18.01H4V5.99h16V18.01z"],"map":["M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"navigation":["M12,7.27l4.28,10.43 -3.47,-1.53 -0.81,-0.36 -0.81,0.36 -3.47,1.53L12,7.27M12,2L4.5,20.29l0.71,0.71L12,18l6.79,3 0.71,-0.71L12,2z"],"home":["M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z"],"work":["M20,6h-4L16,4c0,-1.11 -0.89,-2 -2,-2h-4c-1.11,0 -2,0.89 -2,2v2L4,6c-1.11,0 -1.99,0.89 -1.99,2L2,19c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM14,6h-4L10,4h4v2z"],"restaurant":["M16,6v8h3v8h2L21,2c-2.76,0 -5,2.24 -5,4zM11,9L9,9L9,2L7,2v7L5,9L5,2L3,2v7c0,2.21 1.79,4 4,4v9h2v-9c2.21,0 4,-1.79 4,-4L13,2h-2v7z"],"local_cafe":["M16,5v8c0,1.1 -0.9,2 -2,2L8,15c-1.1,0 -2,-0.9 -2,-2L6,5h10m4,-2L4,3v10c0,2.21 1.79,4 4,4h6c2.21,0 4,-1.79 4,-4v-3h2c1.11,0 2,-0.89 2,-2L22,5c0,-1.11 -0.89,-2 -2,-2zM18,8L18,5h2v3h-2zM20,19L2,19v2h18v-2z"],"flag":["M12.36,6l0.4,2H18v6h-3.36l-0.4,-2H7V6h5.36M14,4H5v17h2v-7h5.6l0.4,2h7V6h-5.6L14,4z"],"terrain":["M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"phone":["M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"bluetooth":["M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"wifi":["M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"apps":["M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z"],"star":["M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2L9.19,8.63L2,9.24l5.46,4.73L5.82,21L12,17.27z"],"favorite":["M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z"],"settings":["M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"],"schedule":["M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"dark_mode":["M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"light_mode":["M12,9c1.65,0 3,1.35 3,3s-1.35,3 -3,3s-3,-1.35 -3,-3S10.35,9 12,9M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S14.76,7 12,7L12,7zM2,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S1.45,13 2,13zM20,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S19.45,13 20,13zM11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1S11,1.45 11,2zM11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1C11.45,19 11,19.45 11,20zM5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0s0.39,-1.03 0,-1.41L5.99,4.58zM18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0c0.39,-0.39 0.39,-1.03 0,-1.41L18.36,16.95zM19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L19.42,5.99zM7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L7.05,18.36z"],"pets":["M4.5,9.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M9,5.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M15,5.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M19.5,9.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M17.34,14.86c-0.87,-1.02 -1.6,-1.89 -2.48,-2.91 -0.46,-0.54 -1.05,-1.08 -1.75,-1.32 -0.11,-0.04 -0.22,-0.07 -0.33,-0.09 -0.25,-0.04 -0.52,-0.04 -0.78,-0.04s-0.53,0 -0.79,0.05c-0.11,0.02 -0.22,0.05 -0.33,0.09 -0.7,0.24 -1.28,0.78 -1.75,1.32 -0.87,1.02 -1.6,1.89 -2.48,2.91 -1.31,1.31 -2.92,2.76 -2.62,4.79 0.29,1.02 1.02,2.03 2.33,2.32 0.73,0.15 3.06,-0.44 5.54,-0.44h0.18c2.48,0 4.81,0.58 5.54,0.44 1.31,-0.29 2.04,-1.31 2.33,-2.32 0.31,-2.04 -1.3,-3.49 -2.61,-4.8z"],"person":["M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"shopping_cart":["M15.55,13c0.75,0 1.41,-0.41 1.75,-1.03l3.58,-6.49c0.37,-0.66 -0.11,-1.48 -0.87,-1.48L5.21,4l-0.94,-2L1,2v2h2l3.6,7.59 -1.35,2.44C4.52,15.37 5.48,17 7,17h12v-2L7,15l1.1,-2h7.45zM6.16,6h12.15l-2.76,5L8.53,11L6.16,6zM7,18c-1.1,0 -1.99,0.9 -1.99,2S5.9,22 7,22s2,-0.9 2,-2 -0.9,-2 -2,-2zM17,18c-1.1,0 -1.99,0.9 -1.99,2s0.89,2 1.99,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"],"lightbulb":["M9,21c0,0.55 0.45,1 1,1h4c0.55,0 1,-0.45 1,-1v-1L9,20v1zM12,2C8.14,2 5,5.14 5,9c0,2.38 1.19,4.47 3,5.74L8,17c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1v-2.26c1.81,-1.27 3,-3.36 3,-5.74 0,-3.86 -3.14,-7 -7,-7zM14.85,13.1l-0.85,0.6L14,16h-4v-2.3l-0.85,-0.6C7.8,12.16 7,10.63 7,9c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,1.63 -0.8,3.16 -2.15,4.1z"],"touch_app":["M18.19,12.44l-3.24,-1.62c1.29,-1 2.12,-2.56 2.12,-4.32c0,-3.03 -2.47,-5.5 -5.5,-5.5s-5.5,2.47 -5.5,5.5c0,2.13 1.22,3.98 3,4.89v3.26c-2.15,-0.46 -2.02,-0.44 -2.26,-0.44c-0.53,0 -1.03,0.21 -1.41,0.59L4,16.22l5.09,5.09C9.52,21.75 10.12,22 10.74,22h6.3c0.98,0 1.81,-0.7 1.97,-1.67l0.8,-4.71C20.03,14.32 19.38,13.04 18.19,12.44zM17.84,15.29L17.04,20h-6.3c-0.09,0 -0.17,-0.04 -0.24,-0.1l-3.68,-3.68l4.25,0.89V6.5c0,-0.28 0.22,-0.5 0.5,-0.5c0.28,0 0.5,0.22 0.5,0.5v6h1.76l3.46,1.73C17.69,14.43 17.91,14.86 17.84,15.29zM8.07,6.5c0,-1.93 1.57,-3.5 3.5,-3.5s3.5,1.57 3.5,3.5c0,0.95 -0.38,1.81 -1,2.44V6.5c0,-1.38 -1.12,-2.5 -2.5,-2.5c-1.38,0 -2.5,1.12 -2.5,2.5v2.44C8.45,8.31 8.07,7.45 8.07,6.5z"],"rocket_launch":["M6,15c-0.83,0 -1.58,0.34 -2.12,0.88C2.7,17.06 2,22 2,22s4.94,-0.7 6.12,-1.88C8.66,19.58 9,18.83 9,18C9,16.34 7.66,15 6,15zM6.71,18.71c-0.28,0.28 -2.17,0.76 -2.17,0.76s0.47,-1.88 0.76,-2.17C5.47,17.11 5.72,17 6,17c0.55,0 1,0.45 1,1C7,18.28 6.89,18.53 6.71,18.71zM17.42,13.65L17.42,13.65c6.36,-6.36 4.24,-11.31 4.24,-11.31s-4.95,-2.12 -11.31,4.24l-2.49,-0.5C7.21,5.95 6.53,6.16 6.05,6.63L2,10.69l5,2.14L11.17,17l2.14,5l4.05,-4.05c0.47,-0.47 0.68,-1.15 0.55,-1.81L17.42,13.65zM7.41,10.83L5.5,10.01l1.97,-1.97l1.44,0.29C8.34,9.16 7.83,10.03 7.41,10.83zM13.99,18.5l-0.82,-1.91c0.8,-0.42 1.67,-0.93 2.49,-1.5l0.29,1.44L13.99,18.5zM16,12.24c-1.32,1.32 -3.38,2.4 -4.04,2.73l-2.93,-2.93c0.32,-0.65 1.4,-2.71 2.73,-4.04c4.68,-4.68 8.23,-3.99 8.23,-3.99S20.68,7.56 16,12.24zM15,11c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2S13.9,11 15,11z"]};
   const FL_SYM_CATS = [["car","rule_cat_car",["directions_car","electric_car","speed","garage","local_parking","key","lock","warning","highlight","videocam","one_pedal","car_door"]],["climate","rule_cat_climate",["ac_unit","air","thermostat","whatshot","water_drop","severe_cold","wb_sunny","hvac","fan_auto"]],["battery","rule_cat_battery",["battery_full","battery_charging_full","bolt","ev_station","power","power_settings_new"]],["media","rule_cat_media",["play_arrow","pause","skip_next","music_note","headphones","radio","podcasts","volume_up","mic","smart_display"]],["places","rule_cat_places",["map","navigation","home","work","restaurant","local_cafe","flag","terrain","phone","bluetooth","wifi","apps"]],["misc","floating_icon_cat_misc",["star","favorite","settings","schedule","dark_mode","light_mode","pets","person","shopping_cart","lightbulb","touch_app","rocket_launch"]]];
   /** Bulles d'information (#236) : des valeurs lues par les automatisations, et l'heure. */
-  const FL_INFOS = ['SOC', 'RANGE', 'OUTSIDE_TEMP', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'AC_ON', 'TIME', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'ALTITUDE', 'ODOMETER', 'DRIVE_MINUTES', 'CHARGE_CURRENT', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
+  const FL_INFOS = ['SOC', 'BATTERY_POWER', 'RANGE', 'OUTSIDE_TEMP', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'AC_ON', 'TIME', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'ALTITUDE', 'ODOMETER', 'DRIVE_MINUTES', 'CHARGE_CURRENT', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
   /** Pneus (2026-11-20) : nom, et valeur dans l'unité de pression choisie (température en °C). */
   const TYRE_SIG = {
     TYRE_PRESSURE_MIN: ['rule_sig_tyre_min', () => tyreMin(), true], TYRE_PRESSURE_FL: ['rule_sig_tyre_fl', () => car().tyres.FL[0], true],
@@ -7927,8 +8188,8 @@
   const flInfoName = (i) => S({ SOC: 'rule_sig_soc', RANGE: 'rule_sig_range', OUTSIDE_TEMP: 'rule_sig_outside_temp', SPEED: 'rule_sig_speed', HVAC_TEMP: 'rule_key_hvac_temp',
     DRIVE_MODE: 'rule_sig_drive_mode', REGEN: 'rule_key_regen', PROFILE: 'rule_sig_profile', VOLUME: 'rule_sig_volume', AC_ON: 'rule_key_ac', TIME: 'floating_info_time', ALTITUDE: 'rule_sig_altitude',
     DRIVE_MINUTES: 'rule_sig_drive_minutes', TYRE_ALERT: 'rule_sig_tyre_alert', CHARGE_CURRENT: 'charge_popup_current', ODOMETER: 'rule_sig_odometer',
-    TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_REGEN: 'cluster_info_trip_regen' }[i] || TYRE_SIG[i]?.[0]);
-  const FL_ICON = { SOC: '🔋', RANGE: '🛣', OUTSIDE_TEMP: '🌡', SPEED: '⏱', HVAC_TEMP: '🌡', DRIVE_MODE: '⚙', REGEN: '♻', PROFILE: '☆', VOLUME: '🔊', AC_ON: '❄', TIME: '🕒', ALTITUDE: '⛰', DRIVE_MINUTES: '⏱', TYRE_ALERT: '🛞', ODOMETER: '⏲', TRIP_AVERAGE: '📈', TRIP_DISTANCE: '🛣', TRIP_ENERGY: '⚡', TRIP_REGEN: '♻' };
+    TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_REGEN: 'cluster_info_trip_regen', BATTERY_POWER: 'rule_sig_battery_power' }[i] || TYRE_SIG[i]?.[0]);
+  const FL_ICON = { BATTERY_POWER: '⚡', SOC: '🔋', RANGE: '🛣', OUTSIDE_TEMP: '🌡', SPEED: '⏱', HVAC_TEMP: '🌡', DRIVE_MODE: '⚙', REGEN: '♻', PROFILE: '☆', VOLUME: '🔊', AC_ON: '❄', TIME: '🕒', ALTITUDE: '⛰', DRIVE_MINUTES: '⏱', TYRE_ALERT: '🛞', ODOMETER: '⏲', TRIP_AVERAGE: '📈', TRIP_DISTANCE: '🛣', TRIP_ENERGY: '⚡', TRIP_REGEN: '♻' };
   function flInfoValue(i, b) {
     const c = car(), mi = clMiles();
     // Compteurs de trajet, temps depuis READY et odomètre : comme une case de l'écran conducteur (unité, brut / net, période).
@@ -7949,6 +8210,7 @@
       case 'AC_ON': return c.clim.ac ? 'ON' : 'OFF';
       case 'TIME': return nowHM();
       case 'ALTITUDE': return altTxt(mi).join(' ');
+      case 'BATTERY_POWER': return batPowerKw().toLocaleString(appLang() === 'en' ? 'en-GB' : appLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kW';
       case 'DRIVE_MINUTES': return clChrono();
       case 'CHARGE_CURRENT': return chargeCurrentText(CHARGE_CURRENTS[c.acCurrent - 1]);
       case 'TYRE_ALERT': return S(tyreAny() ? 'rule_on' : 'rule_off');
@@ -7989,6 +8251,8 @@
   const PC_MODES = ['warm', 'dog', 'watch', 'camp'];
   const PC_NAME = { warm: 'preclim_title', dog: 'preclim_dog', watch: 'preclim_surv', camp: 'preclim_camp' };
   const pcMode = (r) => r.camping ? 'camp' : r.surv ? 'watch' : r.dog ? 'dog' : 'warm';
+  /** Le mode que montre la fenêtre de lancement (« À une heure » = pré-climatisation). */
+  const pcPopMode = () => { const p = state.preclim; return p.mode !== 'now' ? 'warm' : p.surv ? 'watch' : p.dog ? 'dog' : p.camping ? 'camp' : 'warm'; };
   /** Place de la photo dans l'écran de la maquette (1280 × 480) : la gauche est pour les textes. */
   const PC_PHOTO = { x: 333, w: 947, h: 480 };
   /** Décalage de la photo d'origine : dégager le grand titre (surveillance) ou la tente (camping). */
@@ -8034,9 +8298,11 @@
       '<div class="pcs-top"><span class="pcs-logo"></span><span>' + esc(S(PC_NAME[o.m])) + '</span><span class="pcs-tele">' + esc(o.tele) + '</span></div>' +
       '<div class="pcs-main"><div class="pcs-title' + (o.red ? ' red' : '') + '" style="font-size:' + o.size + 'px">' + (o.cam ? MW.cam : '') + '<span>' + esc(o.title) + '</span></div><div class="pcs-msg">' + o.msg + '</div>' +
       (o.temp == null ? '' : '<div class="pcs-th"><b class="pcs-deg' + o.tempCls + '">' + esc(S('preclim_value_celsius', o.temp)) + '</b><span><i>' + esc(o.setpoint) + '</i>' + (o.outside ? '<i>' + esc(o.outside) + '</i>' : '') + '</span></div>') +
-      (o.bar == null ? '' : '<div class="pcs-bar"><i style="width:' + (o.bar * 100).toFixed(1) + '%"></i></div>') + '<div class="pcs-stat">' + o.status + '</div></div>' +
+      (o.bar == null ? '' : '<div class="pcs-bar"><i style="width:' + (o.bar * 100).toFixed(1) + '%"></i></div>') +
+      (o.event ? '<div class="pcs-ev ' + pcEvColor(o.event.type) + '" data-hl="preclim-event"><i class="pcs-evcar s-' + (o.event.side || 'all') + '"></i><span>' + esc(pcEvLabel(o.event, true)) + '</span></div>' : '') +
+      '<div class="pcs-stat">' + o.status + '</div>' + (o.event ? '<div class="pcs-evn">' + esc(P('keeper_event_count', o.evCount)) + '</div>' : '') + '</div>' +
       '<div class="pcs-low"><div class="pcs-ll"><div>' + (o.rec ? '<span class="pcs-rec" data-hl="preclim-rec"><i></i>' + esc(o.rec) + '</span>' : '') + '<span>' + esc(o.low) + '</span><span>' + esc(o.low2) + '</span></div><div>' + esc(o.hint) + '</div></div>' +
-      '<div class="pcs-bs' + (o.bs || '') + '"' + (o.bsAge != null ? ' style="animation-delay:-' + o.bsAge + 'ms"' : '') + '>' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame"></div>' : '') + '</div>';
+      '<div class="pcs-bs' + (o.bs || '') + '"' + (o.bsAge != null ? ' style="animation-delay:-' + o.bsAge + 'ms"' : '') + '>' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame' + (o.flash ? ' flash' : '') + '"></div>' : '') + '</div>';
   }
   // Les animations sont des fonctions du temps : la maquette redessine tout à chaque relevé, elles
   // reprennent donc où elles en étaient. 25 images par seconde, seulement tant qu'un écran en a une.
@@ -8116,11 +8382,30 @@
     requestAnimationFrame(loop);
   }
   /** Puissance tirée de la batterie pendant le Garde-voiture (#210) : lissée, arrondie à 10 W. */
-  function pcPowerW() {
-    const pc = state.pc; if (!pc) return '';
-    const r = pc.req, on = !r.surv && pc.plan.some(([a, b]) => pc.min >= a && pc.min < b);
-    const w = Math.round(((on ? 900 + Math.abs(r.temp - car().outside) * 90 + r.fan * 55 : 0) + (r.surv ? 210 : 170) + Math.sin(Date.now() / 7000) * 25) / 10) * 10;
-    return w.toLocaleString(appLang() === 'en' ? 'en-GB' : appLang()) + ' W';
+  function pcPowerNum() {
+    const pc = state.pc; if (!pc) return 0;
+    const r = pc.req, on = !r.surv && pc.plan.some(([a, b]) => pc.min >= a && pc.min < b), t = r.camping ? r.camp.temp : r.temp, f = r.camping ? r.camp.fan : r.fan;
+    return Math.round(((on ? 900 + Math.abs(t - car().outside) * 90 + f * 55 : 0) + (r.surv ? 210 : 170) + Math.sin(Date.now() / 7000) * 25) / 10) * 10;
+  }
+  const pcW = (w) => (Math.round(w / 10) * 10).toLocaleString(appLang() === 'en' ? 'en-GB' : appLang()) + ' W';
+  function pcPowerW() { return state.pc ? pcW(pcPowerNum()) : ''; }
+  /** Batterie pendant le programme, une décimale : le niveau du curseur moins ce que le programme a tiré (64 kWh). */
+  function pcSoc() { const pc = state.pc, c = car(); return pc && pc.soc0 != null ? Math.max(0, c.soc - pc.wh / 640) : c.soc; }
+  const pcNum = (v, d) => v.toLocaleString(appLang() === 'en' ? 'en-GB' : appLang(), { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pcKwh = (wh) => { const k = wh / 1000; return pcNum(k, k < 0.1 ? 2 : k < 100 ? 1 : 0) + ' kWh'; };
+  /** Événement de l'application caméra (DashcamEvents.label) : « Personne · côté gauche · ~2 m · 22:14 ». */
+  const PC_EV = { impact: 'keeper_event_impact', person: 'keeper_event_person', vehicle: 'keeper_event_vehicle', movement: 'keeper_event_movement' };
+  const pcEvLabel = (e, time) => [S(PC_EV[e.type]), e.level ? S('keeper_event_level_' + e.level) : S('keeper_event_side_' + e.side), e.dist ? S('keeper_event_distance', e.dist) : null, time ? pcClock(e.at) : null].filter(Boolean).join(' · ');
+  const pcEvColor = (t) => t === 'impact' ? 'red' : t === 'person' ? 'orange' : 'yellow';
+  /** L'application caméra signale un événement (dock du véhicule virtuel) : surveillance et camping seulement. */
+  function pcEvent(type) {
+    const pc = state.pc;
+    if (!pc || pc.phase !== 'live' || !(pc.req.surv || pc.req.camping)) return false;
+    const e = { type, at: Math.floor(pc.started + pc.min), side: type === 'impact' ? null : type === 'person' ? 'left' : 'rear', dist: type === 'person' ? 1 : type === 'vehicle' ? 5 : null, level: type === 'impact' ? 'high' : null, t: Date.now() };
+    pc.events.push(e);
+    // Alerte dissuasive (variante B) : choc, ou personne à 2 m au plus, en surveillance, 30 s au plus.
+    if (pc.req.surv && pc.req.deter && (type === 'impact' || (type === 'person' && e.dist <= 2))) pc.alert = { e, until: Date.now() + 30000 };
+    pc.wake = Date.now(); commit(); return true;
   }
   // ── Petits composants HTML ────────────────────────────────────────────────
   /**
@@ -8262,6 +8547,8 @@
     eco: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z" fill="currentColor"/></svg>',
     tent: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11,14l4,6h6l-9,-16l-9,16h6l4,-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     paw: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="9.5" r="2.5" fill="currentColor"/><circle cx="9" cy="5.5" r="2.5" fill="currentColor"/><circle cx="15" cy="5.5" r="2.5" fill="currentColor"/><circle cx="19.5" cy="9.5" r="2.5" fill="currentColor"/><path d="M17.34,14.86c-0.87,-1.02 -1.6,-1.89 -2.48,-2.91c-0.46,-0.54 -1.05,-1.08 -1.75,-1.32c-0.11,-0.04 -0.22,-0.07 -0.33,-0.09c-0.25,-0.04 -0.52,-0.04 -0.78,-0.04s-0.53,0 -0.79,0.05c-0.11,0.02 -0.22,0.05 -0.33,0.09c-0.7,0.24 -1.28,0.78 -1.75,1.32c-0.87,1.02 -1.6,1.89 -2.48,2.91c-1.31,1.31 -2.92,2.76 -2.62,4.79c0.29,1.02 1.02,2.03 2.33,2.32c0.73,0.15 3.06,-0.44 5.54,-0.44h0.18c2.48,0 4.81,0.58 5.54,0.44c1.31,-0.29 2.04,-1.31 2.33,-2.32c0.31,-2.04 -1.3,-3.49 -2.61,-4.8z" fill="currentColor"/></svg>',
+    tune: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zM21,13v-2H11v2h10zM15,9h2V7h4V5h-4V3h-2v6z" fill="currentColor"/></svg>',
+    gear: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg>',
     cam: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,10.5V7c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4z" fill="currentColor"/></svg>',
     music: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55c-2.21,0 -4,1.79 -4,4s1.79,4 4,4s4,-1.79 4,-4V7h4V3h-6z" fill="currentColor"/></svg>',
     download: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,4 V15 M7.5,10.5 L12,15 L16.5,10.5 M5,19.5 H19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -8467,6 +8754,8 @@
       '<div class="dock-f"><span data-l10n="dock-doors"></span><div class="dock-row"><button type="button" class="dock-btn" data-door="L"></button><button type="button" class="dock-btn" data-door="R"></button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-turn"></span><div class="dock-row"><button type="button" class="dock-btn" data-turn="LEFT">◀</button><button type="button" class="dock-btn" data-turn="HAZARD">⚠</button><button type="button" class="dock-btn" data-turn="RIGHT">▶</button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-tyres"></span><div class="dock-row"><button type="button" class="dock-btn" data-d="tyreLow"></button></div></div>' +
+      // Application caméra qui envoie ses événements (Rivela 360) : seulement pendant une surveillance ou un camping.
+      '<div class="dock-f"><span data-l10n="dock-cam-ev"></span><div class="dock-row"><button type="button" class="dock-btn" data-ev="impact"></button><button type="button" class="dock-btn" data-ev="person"></button><button type="button" class="dock-btn" data-ev="vehicle"></button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-media"></span><div class="dock-row dock-media"><b data-o="vol"></b></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-active"></span><div class="dock-row dock-media"><b data-o="active"></b></div></div>' +
       '<label class="dock-f"><span>MG4Dash</span><select data-d="mg4Dash">' +
@@ -8538,6 +8827,11 @@
     });
     q('[data-o=bt]').addEventListener('click', (e) => { const b = e.target.closest('[data-mac]'); if (b) toggleBt(b.getAttribute('data-mac')); });
     el.querySelectorAll('[data-turn]').forEach((b) => b.addEventListener('click', () => { const c = car(), v = b.getAttribute('data-turn'); c.turn = c.turn === v ? 'OFF' : v; commit(); }));
+    el.querySelectorAll('[data-ev]').forEach((b) => b.addEventListener('click', () => {
+      const t = b.getAttribute('data-ev');
+      setLog(pcEvent(t) ? '📹 ' + L('Rivela 360 signale : ', 'Rivela 360 reports: ') + b.textContent + (t !== 'vehicle' && state.pc && state.pc.alert ? L(' → alerte dissuasive', ' → deterrent alert') : '')
+        : '📹 ' + L('Lancez d’abord une surveillance ou un camping (Garde-voiture).', 'Start a surveillance or camping first (Car keeper).'));
+    }));
     q('[data-d=tyreLow]').addEventListener('click', () => {
       const t = car().tyres;
       t.RL = t.RL[2] ? [248, 15, 0] : [196, 17, 3];
@@ -8581,11 +8875,12 @@
         'dock-active': L('Profil en cours (dernier appliqué)', 'Current profile (last applied)'),
         'dock-soc': L('Batterie', 'Battery'), 'dock-lights': L('Feux', 'Lights'), 'dock-charge': L('Borne de recharge', 'Charger'),
         'dock-climate': L('Climatisation', 'Climate'), 'dock-climate-button': L('Touche climatisation', 'Climate button'),
-        'dock-turn': L('Clignotant', 'Turn signal'), 'dock-tyres': L('Pneus', 'Tyres'),
+        'dock-turn': L('Clignotant', 'Turn signal'), 'dock-tyres': L('Pneus', 'Tyres'), 'dock-cam-ev': L('Caméra 360 (Rivela)', '360 camera (Rivela)'),
         'dock-graph-history': L('Historique du graphique', 'Graph history'), 'dock-front-app': L('Application au premier plan', 'Foreground app')
       };
       el.querySelectorAll('[data-l10n]').forEach((n) => { n.textContent = L10N[n.getAttribute('data-l10n')] || ''; });
       el.querySelectorAll('[data-turn]').forEach((b) => b.classList.toggle('on', c.turn === b.getAttribute('data-turn')));
+      [['impact', L('Choc', 'Impact')], ['person', L('Personne à 1 m', 'Person at 1 m')], ['vehicle', L('Véhicule', 'Vehicle')]].forEach(([t, x]) => { q('[data-ev=' + t + ']').textContent = x; });
       q('[data-d=tyreLow]').textContent = c.tyres.RL[2] ? L('Regonfler', 'Inflate') : L('Pneu AR gauche bas', 'Low rear left tyre');
       q('.dock-sum').textContent = L('Véhicule virtuel', 'Virtual vehicle') + ' · ' + (state.fw === 'UNKNOWN' && state.forced ? 'UNKNOWN→' + state.forced : state.fw) + ' · ' + c.speed + ' km/h · ' + c.outside + ' °C';
       q('[data-d=fw]').value = state.fw;
@@ -9098,7 +9393,13 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       if (!b) return null;
       const st = clStyleOf(b), mi = clBlockMiles(b, d.mi), factor = mi ? MI_KM : 1, dist = mi ? 'mi' : 'km';
       // Compteurs de trajet : ceux de la période choisie pour la case (READY par défaut).
-      const dd = tripPeriodOk(b.info) ? tripOf(d, b.period) : d;
+      let dd = tripPeriodOk(b.info) ? tripOf(d, b.period) : d;
+      const zk = (state.settings.clusterShown || '') + ':' + (L.slots || []).indexOf(b), z = state.clZero && state.clZero[zk];
+      if (z && tripPeriodOk(b.info)) {
+        if (z.pending) Object.assign(z, { pending: false, km: dd.km || 0, kwh: dd.kwh || 0, regenWh: dd.regenWh || 0 });
+        const km = Math.max(0, (dd.km || 0) - z.km), kwh = Math.max(0, (dd.kwh || 0) - z.kwh), regenWh = Math.max(0, (dd.regenWh || 0) - z.regenWh);
+        dd = { ...dd, km, kwh, regenWh, avgWh: km < 0.2 ? null : (kwh * 1000 - regenWh) / km };
+      }
       // Pas de « -0 » : une énergie nette presque nulle s'affiche 0.
       const energy = (kwh, sign) => { if (kwh == null) return ['–', null]; if (Math.abs(kwh) < 0.005) kwh = 0;
         return b.unit === 'wh' ? [sign + Math.round(kwh * 1000), 'Wh'] : [sign + kwh.toLocaleString(clLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 'kWh']; };
@@ -9188,7 +9489,7 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
   function tyreCarSvg(x0, y0, cw, ch, wheelCol, pal = TYRE_PAL_POPUP) {
     let h = '';
     [['FL', -1, 0.24], ['FR', 1, 0.24], ['RL', -1, 0.73], ['RR', 1, 0.73]].forEach(([w, side, f]) => {
-      h += '<rect x="' + (side < 0 ? x0 - 6 : x0 + cw - 2).toFixed(1) + '" y="' + (y0 + ch * f - ch * 0.1).toFixed(1) + '" width="8" height="' + (ch * 0.2).toFixed(1) + '" rx="3" fill="' + wheelCol(w) + '"/>';
+      h += '<rect x="' + (side < 0 ? x0 - 6 : x0 + cw - 2).toFixed(1) + '" y="' + (y0 + ch * f - ch * 0.1).toFixed(1) + '" width="8" height="' + (ch * 0.2).toFixed(1) + '" rx="3" fill="' + wheelCol(w) + '" stroke="' + pal.line + '" stroke-width="' + pal.lw + '"/>';   // contour des roues (#279, 2026-12-02)
     });
     const r = cw * 0.45;
     return h + '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + ch.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + pal.body + '" stroke="' + pal.line + '" stroke-width="' + pal.lw + '"/>' +
@@ -9309,7 +9610,13 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
     return html + (d.gLine ? guides(true, false) + data + guides(false, true) : data + guides(true, true));
   }
 
-  /** Nom du module en pastille 1,2 s après « Module suivant ». */
+  /** Aide du clic central, 3 s en bas du module (« Appui : Vue · Maintien : Zéro »). */
+  function clHintSvg() {
+    const h = state.clHint; if (!h || performance.now() > h.until) return '';
+    const l = Math.min(250, h.text.length * 6.6 + 24);
+    return '<rect x="' + (130 - l / 2).toFixed(1) + '" y="230" width="' + l.toFixed(1) + '" height="24" rx="12" fill="#1B2638" fill-opacity=".92"/>' + clTxt(h.text, 130, 246, 11, CL.text, 500, 'middle');
+  }
+  /** Bandeau du module (clic central : vue, remise à zéro), par-dessus le dessin. */
   function clBannerSvg() {
     const b = state.clBanner; if (!b || performance.now() > b.until) return '';
     const l = Math.min(244, b.text.length * 7.4 + 28);
@@ -9358,7 +9665,7 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       '<div class="cl-screen"><svg class="cl-sq" viewBox="0 0 260 260" role="img"></svg></div>' +
       '<div class="cl-ctl">' +
         '<div class="dock-f"><span data-o="modl"></span><div class="dock-row"><button type="button" class="dock-btn" data-cltab="nav"></button><button type="button" class="dock-btn" data-cltab="media"></button></div></div>' +
-        '<div class="dock-f"><span data-o="joyl"></span><div class="dock-row"><button type="button" class="dock-btn" data-joy></button><button type="button" class="dock-btn" data-clstep="-1"></button><button type="button" class="dock-btn" data-clstep="1"></button></div></div>' +
+        '<div class="dock-f"><span data-o="joyl"></span><div class="dock-row"><button type="button" class="dock-btn" data-joy></button><button type="button" class="dock-btn" data-clstep="-1"></button><button type="button" class="dock-btn" data-clstep="1"></button><button type="button" class="dock-btn" data-clpress="s"></button><button type="button" class="dock-btn" data-clpress="l"></button></div></div>' +
         '<div class="dock-f"><span data-o="stylel"></span><div class="dock-row"><button type="button" class="dock-btn" data-clstyle="dynamic"></button><button type="button" class="dock-btn" data-clstyle="discreet"></button></div></div>' +
         '<div class="dock-f"><span data-o="unitl"></span><div class="dock-row"><button type="button" class="dock-btn" data-clunit="wh"></button><button type="button" class="dock-btn" data-clunit="kwh"></button></div></div>' +
         '<div class="dock-row"><button type="button" class="dock-btn" data-run="accel"></button><button type="button" class="dock-btn" data-run="brake"></button><button type="button" class="dock-btn" data-run="charge"></button></div>' +
@@ -9382,11 +9689,17 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
         svg.innerHTML = '<rect width="260" height="260" fill="' + CL.bg + '"/>' + clTxt(S('cluster_tab_note_none'), 130, 134, 11, CL.text2, null, 'middle');
         return;
       }
-      svg.innerHTML = clBannerSvg() + clusterSvg(Object.assign({ id: 'clw', mod, style: s.clusterStyle, unit: s.clusterUnit, avgUnit, graph: clDef(s.clusterShown),
+      if (s.clusterShown === CL_NATIVE && !car().charge && !state.pc) {
+        // Page d'origine : MG4Control ne dessine rien, l'affichage de la voiture reparaît dessous.
+        svg.innerHTML = '<rect width="260" height="260" fill="#0b1220"/><path d="M-10 200 L120 120 L270 150 M60 270 L120 120 L150 -10 M200 270 L170 150" stroke="#26324a" stroke-width="14" fill="none"/>' +
+          '<path d="M120 120 L170 150 L200 270" stroke="#3b82f6" stroke-width="6" fill="none"/><path d="M130 214 l10 -24 l10 24 l-10 -6z" fill="#fff"/>' + clBannerSvg();
+        return;
+      }
+      svg.innerHTML = clusterSvg(Object.assign({ id: 'clw', mod, style: s.clusterStyle, unit: s.clusterUnit, avgUnit, graph: clDef(s.clusterShown),
         st: target, part: shown.part, value: shown.value, kw: smoothed, kmh: speed,
         avgWh, regenWh: trip.regenKwh * 1000, charge: clChargeInfo('clw'),
         mi, full: clPowerFull(), preclim: pcClusterInfo() },
-        clLayoutArgs(clLayoutOf(s), { avgWh, regenWh: trip.regenKwh * 1000, km: trip.km, kwh: trip.kwh, kw: smoothed, kmh: speed, mi })));
+        clLayoutArgs(clLayoutOf(s), { avgWh, regenWh: trip.regenKwh * 1000, km: trip.km, kwh: trip.kwh, kw: smoothed, kmh: speed, mi }))) + clHintSvg() + clBannerSvg();
     }
 
     /** Nouveau relevé : la jauge et le chiffre partent de ce qui est à l'écran (ClusterGaugeView.montrer). */
@@ -9447,6 +9760,8 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       if (tb) { state.clTab = tb.getAttribute('data-cltab'); clMirror(); commit(); return; }
       if (e.target.closest('[data-joy]')) { state.joyCluster = !state.joyCluster; commit(); return; }
       // Haut et Bas : ceux du joystick droit, comme sur le volant du véhicule virtuel.
+      const prs = e.target.closest('[data-clpress]');
+      if (prs) { const m = clPress(prs.getAttribute('data-clpress') === 'l'); if (m) { hud(m); emit('cluster', { code: 301, name: m }); } commit(); draw(); return; }
       const stp = e.target.closest('[data-clstep]');
       if (stp) { const c = stp.getAttribute('data-clstep') === '1' ? 298 : 297, m = clJoystick(c); if (m) { hud(m); emit('cluster', { code: c, name: m }); } commit(); setTimeout(draw, 1300); return; }
       // Style et unité sont ceux du module affiché : les changer ici les change dans la bibliothèque.
@@ -9485,6 +9800,10 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       el.querySelectorAll('[data-clstep]').forEach((b) => {
         b.textContent = b.getAttribute('data-clstep') === '1' ? L('▼ Suivant', '▼ Next') : L('▲ Précédent', '▲ Previous');
         b.disabled = !state.joyCluster || !k.cluster || !s.cluster || !!ch || !!state.pc || clList(s, state.clTab || 'nav').length < 2;
+      });
+      el.querySelectorAll('[data-clpress]').forEach((b) => {
+        b.textContent = b.getAttribute('data-clpress') === 'l' ? L('● Clic long', '● Long press') : L('● Clic', '● Press');
+        b.disabled = !state.joyCluster || !k.cluster || !s.cluster || !!ch || !!state.pc;
       });
       el.querySelectorAll('[data-clstyle]').forEach((b) => {
         const v = b.getAttribute('data-clstyle');
