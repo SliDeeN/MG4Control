@@ -99,6 +99,13 @@ object ProfilePickerOverlay {
     /** Focus au joystick du popup affiché ; vit et meurt avec la vue. Thread principal seulement. */
     private var navigation: OverlayNavigation? = null
 
+    /** Les cartes affichées et leur profil : l'étoile du profil par défaut se repeint sur toutes (issue #313). */
+    private var cartesProfils: List<Pair<View, DrivingProfile>> = emptyList()
+    private var paletteCartes: Palette? = null
+    private var localiseCartes: Context? = null
+    /** Relance le délai de fermeture (posé à l'ouverture). */
+    private var relancerDelai: (() -> Unit)? = null
+
     // ── API publique ─────────────────────────────────────────────────────────
 
     /**
@@ -113,6 +120,25 @@ object ProfilePickerOverlay {
      */
     fun naviguer(commande: JoystickFocus.Commande) {
         handler.post { navigation?.recevoir(commande) }
+    }
+
+    /**
+     * Le profil devient celui par défaut (issue #313) : étoiles et badges repeints, un message le
+     * confirme. Au toucher de l'étoile SEULEMENT : aucun geste au joystick, pour qu'une erreur ne change
+     * pas le défaut en roulant (sa décision, 2026-12-10).
+     */
+    private fun definirParDefaut(context: Context, profil: DrivingProfile) {
+        val pm = ProfileManager(context)
+        if (pm.getDefaultId() != profil.id) {
+            pm.setDefault(profil.id)
+            AppLogger.i(TAG, "Profil par défaut depuis le sélecteur : '${profil.name}'")
+        }
+        val p = paletteCartes ?: return
+        cartesProfils.forEach { (carte, pr) -> peindreDefaut(carte, pr.id == profil.id, p) }
+        relancerDelai?.invoke()
+        val localized = localiseCartes ?: LocaleHelper.applyLocale(context)
+        android.widget.Toast.makeText(context.applicationContext,
+            localized.getString(R.string.profile_default_set, profil.name), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -250,9 +276,13 @@ object ProfilePickerOverlay {
         val ecart     = OverlayKit.dp(themedContext, ProfilePicker.ECART_DP)
         val gonfleur  = LayoutInflater.from(themedContext)
 
+        val defautId  = ProfileManager(context).getDefaultId()
         val cartes = profilesToShow.mapIndexed { rang, profile ->
             val carte = gonfleur.inflate(R.layout.item_overlay_profile_card, container, false)
             peindreCarte(carte, profile, actif = profile.id == actifId, p = p, localized = localizedContext)
+            peindreDefaut(carte, profile.id == defautId, p)
+            // L'étoile : ce profil devient celui par défaut, le sélecteur reste ouvert (issue #313).
+            carte.findViewById<View>(R.id.profile_card_star).setOnClickListener { definirParDefaut(context, profile) }
             carte.layoutParams = LinearLayout.LayoutParams(largeur, LinearLayout.LayoutParams.MATCH_PARENT)
                 .also { if (rang > 0) it.marginStart = ecart }
             carte.setOnClickListener {
@@ -265,6 +295,9 @@ object ProfilePickerOverlay {
             container.addView(carte)
             carte
         }
+        cartesProfils = cartes.zip(profilesToShow)
+        paletteCartes = p
+        localiseCartes = localizedContext
 
         // Ouverture sur le profil actif (2026-10-15) : le joystick part de sa carte, et la rangée
         // défile pour la montrer s'il est au-delà du cinquième. Sauf en conflit Bluetooth
@@ -407,6 +440,7 @@ object ProfilePickerOverlay {
             remaining = (delaiMs / 1_000L).toInt()
             handler.post(tick)
         }
+        relancerDelai = { resetTimers() }
 
         // ── Bloc luminosité (ancien SDK SWI133/68/165 ; A9 = phase 2) ─────
         // Posé par le bloc luminosité s'il est affiché : le joystick règle le curseur par crans.
@@ -583,6 +617,20 @@ object ProfilePickerOverlay {
         action.setTextColor(if (actif) p.texteSecondaire else p.accent)
     }
 
+    /** Étoile et badge « PAR DÉFAUT » d'une carte (issue #313). */
+    private fun peindreDefaut(carte: View, parDefaut: Boolean, p: Palette) {
+        val etoile = carte.findViewById<android.widget.ImageView>(R.id.profile_card_star)
+        etoile.isSelected = parDefaut
+        etoile.setImageResource(if (parDefaut) R.drawable.ic_sym_star else R.drawable.ic_sym_star_outline)
+        etoile.imageTintList = ColorStateList.valueOf(if (parDefaut) p.alerte else p.texteSecondaire)
+        val badge = carte.findViewById<TextView>(R.id.profile_card_default)
+        badge.visibility = if (parDefaut) View.VISIBLE else View.GONE
+        if (parDefaut) {
+            badge.setTextColor(p.alerte)
+            OverlayKit.fond(badge, p.alerteDoux, rayon = p.rayonSegment)
+        }
+    }
+
     /** Teinte d'une tuile d'action : ALERTE pour le Garde-voiture, DANGER pour l'extinction. */
     private enum class Ton { NEUTRE, ALERTE, DANGER }
 
@@ -638,6 +686,7 @@ object ProfilePickerOverlay {
 
         val v = overlayView ?: return
         overlayView = null
+        cartesProfils = emptyList(); paletteCartes = null; localiseCartes = null; relancerDelai = null
         try {
             val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             wm.removeView(v)
