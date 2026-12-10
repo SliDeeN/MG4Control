@@ -28,7 +28,22 @@ class RegenCycleTest {
         // Off et 1 Pédale ne font pas partie du cycle : ne rien faire passerait pour une panne
         // du raccourci, alors que la voiture est simplement dans un état qu'il ne parcourt pas.
         assertEquals(RegenLevel.LOW, RegenLevel.nextInCycle(RegenLevel.OFF))
-        assertEquals(RegenLevel.LOW, RegenLevel.nextInCycle(RegenLevel.ONE_PEDAL))
+    }
+
+    @Test
+    fun `issue 310 - depuis 1 Pedale hors cycle, le cran le plus fort du cycle`() {
+        // Passer de 1 Pédale au niveau 1 d'un appui (même accidentel) est un grand écart de freinage.
+        assertEquals(RegenLevel.HIGH, RegenLevel.nextInCycle(RegenLevel.ONE_PEDAL))
+        assertEquals(RegenLevel.MEDIUM, RegenLevel.nextInCycle(RegenLevel.ONE_PEDAL,
+            listOf(RegenLevel.LOW, RegenLevel.MEDIUM, RegenLevel.ADAPTIVE)))
+        assertEquals(RegenLevel.LOW, RegenLevel.nextInCycle(RegenLevel.ONE_PEDAL,
+            listOf(RegenLevel.ADAPTIVE, RegenLevel.LOW)))
+    }
+
+    @Test
+    fun `issue 310 - 1 Pedale dans le cycle garde l ordre choisi`() {
+        assertEquals(RegenLevel.LOW, RegenLevel.nextInCycle(RegenLevel.ONE_PEDAL,
+            listOf(RegenLevel.ONE_PEDAL, RegenLevel.LOW, RegenLevel.HIGH)))
     }
 
     @Test
