@@ -444,6 +444,26 @@ l'application dans votre navigateur.
 MG4Control fonctionne sur les **MG4 Electric** à écran SAIC MT2712. Votre firmware est affiché dans
 *Réglages* › *Infos* : c'est lui qui décide des fonctions disponibles.
 
+### Firmwares pris en charge
+
+Un seul APK s'adapte au firmware de la voiture : toute l'application fonctionne sur chacun des
+firmwares ci-dessous, tous testés en voiture. Le tableau suivant montre les fonctions disponibles
+selon le firmware.
+
+| Firmware | Statut | Remarques |
+| --- | --- | --- |
+| SWI133 | Compatible | |
+| SWI132 | Compatible | |
+| SWI68 | Compatible | |
+| SWI69 | Compatible | |
+| SWI131 | Compatible | |
+| SWI165 | Compatible | |
+| SWI173 | Compatible | Marché asiatique, traité comme SWI131. Écran conducteur seulement sur les voitures qui ont l'application SAIC nécessaire. |
+| DBI68 | Compatible | Firmware de distributeur, traité comme SWI68. |
+| DBI133 | Compatible | Firmware de distributeur, traité comme SWI133. |
+
+### Fonctions selon le firmware
+
 | Fonction | SWI133 | SWI132 | SWI68 | SWI69 | SWI131 | SWI165 |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | Mode de conduite, régénération, mode Personnalisé | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
