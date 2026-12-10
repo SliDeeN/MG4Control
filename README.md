@@ -440,6 +440,25 @@ your browser.
 MG4Control runs on **MG4 Electric** cars with the SAIC MT2712 head unit. Your firmware is shown in
 *Settings* › *Info*: it decides which features are available.
 
+### Firmware support
+
+One APK adapts itself to the car's firmware: the whole app runs on every firmware below, all of them
+tested on the car. The next table shows which features each firmware exposes.
+
+| Firmware | Status | Notes |
+| --- | --- | --- |
+| SWI133 | Supported | |
+| SWI132 | Supported | |
+| SWI68 | Supported | |
+| SWI69 | Supported | |
+| SWI131 | Supported | |
+| SWI165 | Supported | |
+| SWI173 | Supported | Asian market, handled as SWI131. Driver display only on cars with the required SAIC app. |
+| DBI68 | Supported | Distributor firmware, handled as SWI68. |
+| DBI133 | Supported | Distributor firmware, handled as SWI133. |
+
+### Features by firmware
+
 | Feature | SWI133 | SWI132 | SWI68 | SWI69 | SWI131 | SWI165 |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | Drive mode, regeneration, Custom mode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
