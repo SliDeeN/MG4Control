@@ -2497,4 +2497,11 @@
     <string name="keeper_summary_duration">Durée</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Décalage de l\'heure affichée</string>
+    <string name="settings_clock_offset_desc">L\'information « Heure » des boutons flottants et de l\'écran conducteur avance (ou retarde) de ce nombre de minutes. L\'horloge de la voiture, iSmart et les automatisations gardent l\'heure exacte.</string>
+    <string name="settings_clock_offset_off">Désactivée</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">Retarder d\'une minute</string>
+    <string name="settings_clock_offset_plus">Avancer d\'une minute</string>
 </resources>

@@ -2372,4 +2372,11 @@
     <string name="keeper_summary_duration">Doba</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Posun zobrazeného času</string>
+    <string name="settings_clock_offset_desc">Informace „Čas“ plovoucích tlačítek a přístrojového displeje jde o tolik minut napřed (nebo pozadu). Hodiny vozu, iSmart a automatizace si drží přesný čas.</string>
+    <string name="settings_clock_offset_off">Vypnuto</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">O minutu zpět</string>
+    <string name="settings_clock_offset_plus">O minutu dopředu</string>
 </resources>

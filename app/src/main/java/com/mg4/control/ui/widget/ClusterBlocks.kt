@@ -160,7 +160,9 @@ object ClusterBlocks {
                 val maintenant = System.currentTimeMillis()
                 // Horloge d'usine au réveil (~2019) : pas d'heure plutôt qu'une heure fausse.
                 fait((if (StatsTracker.clockPlausible(maintenant))
-                    android.text.format.DateFormat.getTimeFormat(ctx).format(Date(maintenant)) else BubbleInfo.UNKNOWN) to null)
+                    // Décalage de l'heure affichée (issue #311) : l'information seulement, jamais l'horloge.
+                    android.text.format.DateFormat.getTimeFormat(ctx).format(Date(
+                        com.mg4.control.util.ClockOffsetSetting.shown(ctx, maintenant))) else BubbleInfo.UNKNOWN) to null)
             }
             else -> {
                 val s = BubbleInfo.signal(b.info) ?: return fait(BubbleInfo.UNKNOWN to null)

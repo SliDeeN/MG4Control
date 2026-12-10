@@ -2459,4 +2459,11 @@
     <string name="keeper_summary_duration">Varighet</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Forskyvning av vist klokkeslett</string>
+    <string name="settings_clock_offset_desc">Informasjonen «Klokkeslett» på de flytende knappene og sjåførskjermen går så mange minutter foran (eller etter). Bilens klokke, iSmart og automatiseringene beholder nøyaktig tid.</string>
+    <string name="settings_clock_offset_off">Av</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">Ett minutt tilbake</string>
+    <string name="settings_clock_offset_plus">Ett minutt frem</string>
 </resources>

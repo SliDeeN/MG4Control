@@ -323,6 +323,25 @@ class SettingsFragment : Fragment() {
             }
         }
         peindrePression()
+        // Décalage de l'heure affichée (issue #311) : − / + par minute, appui maintenu qui répète ; 0 = désactivée.
+        val heureValeur = view.findViewById<TextView>(R.id.tv_clock_offset)
+        fun peindreHeure() {
+            val ctx = context ?: return
+            val m = com.mg4.control.util.ClockOffsetSetting.minutes(ctx)
+            heureValeur.text = com.mg4.control.model.ClockOffset.signed(m)
+                ?.let { getString(R.string.settings_clock_offset_value, it) } ?: getString(R.string.settings_clock_offset_off)
+            heureValeur.setTextColor(ctx.getColor(if (m == 0) R.color.dash_text_lo else R.color.text_primary))
+        }
+        fun pasHeure(d: Int) {
+            val ctx = context ?: return
+            val m = com.mg4.control.model.ClockOffset.clamp(com.mg4.control.util.ClockOffsetSetting.minutes(ctx) + d)
+            com.mg4.control.util.ClockOffsetSetting.set(ctx, m)
+            AppLogger.i("MG4_SETTINGS", "décalage de l'heure affichée → $m min")
+            peindreHeure()
+        }
+        AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_minus)) { pasHeure(-1) }
+        AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_plus)) { pasHeure(1) }
+        peindreHeure()
         tyreBtns.forEach { (u, btn) ->
             btn.setOnClickListener {
                 com.mg4.control.util.TyreUnitSetting.set(requireContext(), u)

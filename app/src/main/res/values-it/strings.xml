@@ -2470,4 +2470,11 @@
     <string name="keeper_summary_duration">Durata</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Sfasamento dell\'ora mostrata</string>
+    <string name="settings_clock_offset_desc">L\'informazione «Ora» dei pulsanti mobili e del display del conducente va avanti (o indietro) di questi minuti. L\'orologio dell\'auto, iSmart e le automazioni mantengono l\'ora esatta.</string>
+    <string name="settings_clock_offset_off">Disattivato</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">Un minuto indietro</string>
+    <string name="settings_clock_offset_plus">Un minuto avanti</string>
 </resources>

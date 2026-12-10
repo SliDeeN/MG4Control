@@ -2458,4 +2458,11 @@
     <string name="keeper_summary_duration">Dauer</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Versatz der angezeigten Uhrzeit</string>
+    <string name="settings_clock_offset_desc">Die Information „Uhrzeit“ der schwebenden Tasten und des Fahrerdisplays geht um so viele Minuten vor (oder nach). Die Uhr des Fahrzeugs, iSmart und die Automatisierungen behalten die genaue Zeit.</string>
+    <string name="settings_clock_offset_off">Aus</string>
+    <string name="settings_clock_offset_value">%1$s Min.</string>
+    <string name="settings_clock_offset_minus">Eine Minute zurück</string>
+    <string name="settings_clock_offset_plus">Eine Minute vor</string>
 </resources>

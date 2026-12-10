@@ -2458,4 +2458,11 @@
     <string name="keeper_summary_duration">Duration</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Displayed clock offset</string>
+    <string name="settings_clock_offset_desc">The “Time” information of the floating buttons and the driver display runs ahead (or behind) by this many minutes. The car\'s clock, iSmart and automations keep the exact time.</string>
+    <string name="settings_clock_offset_off">Off</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">One minute earlier</string>
+    <string name="settings_clock_offset_plus">One minute later</string>
 </resources>

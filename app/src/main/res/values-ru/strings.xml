@@ -2372,4 +2372,11 @@
     <string name="keeper_summary_duration">Длительность</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Сдвиг показываемого времени</string>
+    <string name="settings_clock_offset_desc">Информация «Время» плавающих кнопок и экрана водителя спешит (или отстаёт) на это число минут. Часы автомобиля, iSmart и автоматизации сохраняют точное время.</string>
+    <string name="settings_clock_offset_off">Выключено</string>
+    <string name="settings_clock_offset_value">%1$s мин</string>
+    <string name="settings_clock_offset_minus">На минуту назад</string>
+    <string name="settings_clock_offset_plus">На минуту вперёд</string>
 </resources>

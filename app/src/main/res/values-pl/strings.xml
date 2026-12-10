@@ -2484,4 +2484,11 @@
     <string name="keeper_summary_duration">Czas</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Przesunięcie wyświetlanej godziny</string>
+    <string name="settings_clock_offset_desc">Informacja „Godzina” przycisków pływających i ekranu kierowcy spieszy się (lub spóźnia) o tyle minut. Zegar auta, iSmart i automatyzacje zachowują dokładny czas.</string>
+    <string name="settings_clock_offset_off">Wyłączone</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">Minuta wcześniej</string>
+    <string name="settings_clock_offset_plus">Minuta później</string>
 </resources>

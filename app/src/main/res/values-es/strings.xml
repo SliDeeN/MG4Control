@@ -2470,4 +2470,11 @@
     <string name="keeper_summary_duration">Duración</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Desfase de la hora mostrada</string>
+    <string name="settings_clock_offset_desc">La información «Hora» de los botones flotantes y de la pantalla del conductor se adelanta (o se atrasa) estos minutos. El reloj del coche, iSmart y las automatizaciones mantienen la hora exacta.</string>
+    <string name="settings_clock_offset_off">Desactivado</string>
+    <string name="settings_clock_offset_value">%1$s min</string>
+    <string name="settings_clock_offset_minus">Un minuto menos</string>
+    <string name="settings_clock_offset_plus">Un minuto más</string>
 </resources>

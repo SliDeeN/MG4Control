@@ -2458,4 +2458,11 @@
     <string name="keeper_summary_duration">Süre</string>
     <string name="keeper_summary_soc">%1$s → %2$s %%</string>
     <string name="keeper_summary_soc_delta">%1$s %%</string>
+    <!-- Décalage de l'heure affichée (issue #311) -->
+    <string name="settings_clock_offset">Gösterilen saatin kaydırılması</string>
+    <string name="settings_clock_offset_desc">Yüzen düğmelerin ve sürücü ekranının «Saat» bilgisi bu kadar dakika ileri (veya geri) gösterilir. Aracın saati, iSmart ve otomasyonlar doğru saati korur.</string>
+    <string name="settings_clock_offset_off">Kapalı</string>
+    <string name="settings_clock_offset_value">%1$s dk</string>
+    <string name="settings_clock_offset_minus">Bir dakika geri</string>
+    <string name="settings_clock_offset_plus">Bir dakika ileri</string>
 </resources>

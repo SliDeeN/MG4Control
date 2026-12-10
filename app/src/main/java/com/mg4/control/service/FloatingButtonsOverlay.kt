@@ -770,7 +770,9 @@ object FloatingButtonsOverlay {
             val maintenant = System.currentTimeMillis()
             // Horloge d'usine au réveil (~2019) : pas d'heure plutôt qu'une heure fausse.
             if (!com.mg4.control.model.StatsTracker.clockPlausible(maintenant)) return BubbleInfo.UNKNOWN to null
-            return android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(maintenant)) to null
+            // Décalage de l'heure affichée (issue #311) : l'information seulement, jamais l'horloge.
+            return android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(
+                com.mg4.control.util.ClockOffsetSetting.shown(ctx, maintenant))) to null
         }
         val s = BubbleInfo.signal(cle) ?: return BubbleInfo.UNKNOWN to null
         val lu = if (s == RuleSignal.DRIVE_MINUTES && periode != com.mg4.control.model.TripPeriod.READY)
