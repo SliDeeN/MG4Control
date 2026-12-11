@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pastille du volume (issue #315, variante A) : en haut au centre, icône, barre et niveau. Fond et
+<!-- Pastille du volume (issue #315, variante A) : en haut au centre, icône, barre et niveau. Fermée, elle se réduit à
+     un rond de 56 dp autour de l'icône (14 + 28 + 14). Fond et
      couleurs posés par VolumeOverlay. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
@@ -7,7 +8,7 @@
     android:minHeight="56dp"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingStart="16dp"
+    android:paddingStart="14dp"
     android:paddingEnd="18dp">
 
     <ImageView
@@ -18,6 +19,7 @@
         android:src="@drawable/ic_sym_volume_up" />
 
     <FrameLayout
+        android:id="@+id/fl_volume_bar"
         android:layout_width="200dp"
         android:layout_height="8dp"
         android:layout_marginStart="14dp">

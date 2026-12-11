@@ -66,4 +66,33 @@ class VolumeDisplayUiTest {
         val z = VolumeOverlay.construire(a, 0, 31)
         assertEquals("0", z.findViewById<TextView>(R.id.tv_volume_level).text.toString())
     }
+
+    @Test
+    fun `la pastille s ouvre depuis un rond et se replie sur elle-même`() {
+        val a = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        val cadre = VolumeOverlay.construireFenetre(a, 18, 31)
+        val pastille = cadre.getChildAt(0)
+        val chiffre = pastille.findViewById<TextView>(R.id.tv_volume_level)
+        val rond = cadre.layoutParams.height
+        val pleine = cadre.layoutParams.width
+        org.junit.Assert.assertTrue("pleine $pleine > rond $rond", pleine > rond)
+        // Fermée : un rond avec l'icône, barre et chiffre invisibles.
+        assertEquals(rond, pastille.layoutParams.width)
+        assertEquals(0f, chiffre.alpha)
+        // À mi-course (instant fixé : l'horloge d'images de Robolectric saute à la fin) : ni rond, ni pleine.
+        VolumeOverlay.animationOuverture(cadre).currentPlayTime = 120 + VolumeDisplay.OPEN_MS / 4
+        val milieu = pastille.layoutParams.width
+        org.junit.Assert.assertTrue("mi-course $milieu entre $rond et $pleine", milieu in (rond + 1) until pleine)
+        assertEquals(0f, chiffre.alpha)
+        VolumeOverlay.ouvrir(cadre)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(VolumeDisplay.OPEN_MS + 400))
+        assertEquals(pleine, pastille.layoutParams.width)
+        assertEquals(1f, chiffre.alpha)
+        var fini = false
+        VolumeOverlay.fermer(cadre) { fini = true }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(VolumeDisplay.CLOSE_MS + 600))
+        assertEquals(rond, pastille.layoutParams.width)
+        assertEquals(0f, chiffre.alpha)
+        org.junit.Assert.assertTrue("fin de fermeture appelée", fini)
+    }
 }

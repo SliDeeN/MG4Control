@@ -30,6 +30,13 @@ object VolumeDisplay {
     /** La pastille reste [SHOW_MS] après le dernier cran. */
     const val SHOW_MS = 1_500L
 
+    /** Animation « île » de la pastille (choix « Moyen » de l'utilisateur) : étirement depuis le rond… */
+    const val OPEN_MS = 550L
+    /** … repli sur elle-même … */
+    const val CLOSE_MS = 450L
+    /** … et fondu de la barre et du chiffre. */
+    const val CONTENT_FADE_MS = 250L
+
     /** Le joystick commande les médias ([com.mg4.control.hardware.SwcFocus]). */
     private const val JOYSTICK_MEDIA = 0
 
