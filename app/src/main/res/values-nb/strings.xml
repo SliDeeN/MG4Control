@@ -2466,4 +2466,8 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Ett minutt tilbake</string>
     <string name="settings_clock_offset_plus">Ett minutt frem</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Turkostnad</string>
+    <string name="cluster_lbl_trip_cost">KOSTNAD</string>
+    <string name="cluster_cost_price_note">Pris: gjennomsnittet av ladingene dine de siste 30 dagene, som i Statistikk (AC-tariff uten lading i perioden). Netto: regenerering senker kostnaden.</string>
 </resources>

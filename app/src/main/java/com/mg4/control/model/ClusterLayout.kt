@@ -235,10 +235,25 @@ object ClusterInfo {
     const val TRIP_DISTANCE = "TRIP_DISTANCE"
     const val TRIP_ENERGY = "TRIP_ENERGY"
     const val TRIP_REGEN = "TRIP_REGEN"
+    /** Coût du trajet (2026-12-11) : énergie de la période × prix moyen des charges ([TripPrice]). */
+    const val TRIP_COST = "TRIP_COST"
     const val POWER = "POWER"
-    val CLUSTER = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, POWER)
+    val CLUSTER = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST, POWER)
     /** Les compteurs de trajet : ceux qui ont une période ([TripPeriod]), aussi proposés aux bulles. */
-    val TRIP_KEYS = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN)
+    val TRIP_KEYS = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
+
+    /** Prix d'un kWh pour le coût du trajet, et la devise des Statistiques. */
+    data class TripPrice(val perKwh: Float, val currency: String)
+
+    /**
+     * Énergie nette (récupération déduite) ou brute : l'énergie consommée est brute par défaut, le coût
+     * net par défaut, comme le coût de conduite des Statistiques.
+     */
+    fun isNet(b: ClusterBlock): Boolean = if (b.info == TRIP_COST) b.net != false else b.net == true
+
+    /** Le bloc avec ce choix, enregistré `null` quand c'est le défaut de son information. */
+    fun withNet(b: ClusterBlock, net: Boolean): ClusterBlock =
+        b.copy(net = if (b.info == TRIP_COST) (if (net) null else false) else (if (net) true else null))
 
     const val STYLE_VALUE = "value"
     const val STYLE_LABEL = "label"
@@ -327,7 +342,7 @@ object ClusterInfo {
      * Chiffre et unité d'une info du combiné ([CLUSTER]), `null` si [b] n'en est pas une.
      * Un tiret pour ce qui n'a pas encore de valeur : jamais un chiffre inventé.
      */
-    fun tripValue(b: ClusterBlock, t: Trip, general: DistanceUnit, locale: Locale): Pair<String, String?>? {
+    fun tripValue(b: ClusterBlock, t: Trip, general: DistanceUnit, locale: Locale, price: TripPrice? = null): Pair<String, String?>? {
         val d = distance(b, general)
         return when (b.info) {
             TRIP_AVERAGE -> {
@@ -338,6 +353,15 @@ object ClusterInfo {
             TRIP_DISTANCE -> t.distanceKm?.let { decimal(d.fromKm(it), locale) to d.short } ?: (BubbleInfo.UNKNOWN to null)
             TRIP_ENERGY -> energy(energyKwh(b, t), unit(b), locale, "")
             TRIP_REGEN -> energy(t.regenWh?.div(1000f), unit(b), locale, "+")
+            TRIP_COST -> {
+                val kwh = energyKwh(b, t)
+                if (kwh == null || price == null) BubbleInfo.UNKNOWN to null else {
+                    val v = kwh * price.perKwh
+                    val texte = if (abs(v) < 100f) String.format(locale, "%.2f", v) else MoneyFormat.amount(v, locale)
+                    // Pas de « -0,00 » : un zéro arrondi n'a pas de signe.
+                    (if (texte.startsWith("-") && texte.none { it in '1'..'9' }) texte.substring(1) else texte) to price.currency
+                }
+            }
             POWER -> t.powerKw?.let { kw ->
                 // Signée (2026-11-19, retour d'un utilisateur) : négative en récupération, comme la
                 // jauge. [ClusterGauge.formatKw] enlève le signe, utile au grand chiffre qui a son
@@ -359,7 +383,7 @@ object ClusterInfo {
      */
     fun energyKwh(b: ClusterBlock, t: Trip): Float? {
         val brute = t.consumedKwh ?: return null
-        return if (b.net == true) brute - (t.regenWh ?: 0f) / 1000f else brute
+        return if (isNet(b)) brute - (t.regenWh ?: 0f) / 1000f else brute
     }
 
     private fun energy(kwh: Float?, unit: String?, locale: Locale, signe: String): Pair<String, String?> {

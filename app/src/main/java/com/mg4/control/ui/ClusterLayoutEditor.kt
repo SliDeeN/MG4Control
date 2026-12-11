@@ -536,13 +536,15 @@ class ClusterLayoutEditor(
                 Option(nomUnite(k, ClusterInfo.distance(b, general)), u == k) { change(b.copy(unit = k)) }
             })
         }
-        if (b.info == ClusterInfo.TRIP_ENERGY) {
-            val nette = b.net == true
+        if (b.info == ClusterInfo.TRIP_ENERGY || b.info == ClusterInfo.TRIP_COST) {
+            val nette = ClusterInfo.isNet(b)
             rangee(R.string.cluster_layout_energy_calc, listOf(
-                Option(ctx.getString(R.string.cluster_layout_energy_gross), !nette) { change(b.copy(net = null)) },
-                Option(ctx.getString(R.string.cluster_layout_energy_net), nette) { change(b.copy(net = true)) },
+                Option(ctx.getString(R.string.cluster_layout_energy_gross), !nette) { change(ClusterInfo.withNet(b, false)) },
+                Option(ctx.getString(R.string.cluster_layout_energy_net), nette) { change(ClusterInfo.withNet(b, true)) },
             ))
             note(R.string.cluster_layout_energy_note)
+            // D'où vient le prix (2026-12-11) : celui des Statistiques sur 30 jours.
+            if (b.info == ClusterInfo.TRIP_COST) note(R.string.cluster_cost_price_note)
         }
         // Période des compteurs de trajet (2026-11-22) : le libellé ne change pas avec elle.
         if (com.mg4.control.model.TripPeriod.applies(b.info)) {

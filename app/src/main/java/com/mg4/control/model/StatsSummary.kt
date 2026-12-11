@@ -74,11 +74,23 @@ data class StatsSummary(
 
     companion object {
 
+        /** La courte période des Statistiques (« 30 derniers jours ») ; aussi celle du prix du coût du trajet. */
+        const val SHORT_PERIOD_DAYS = 30
+
+        /**
+         * Prix moyen réel d'un kWh sur [charges] : coût total ÷ kWh chargés, `null` sans énergie. Une session
+         * corrigée à la main tire la moyenne avec elle. Partagé par les Statistiques et le coût du trajet.
+         */
+        fun averagePrice(charges: List<ChargeSession>, settings: StatsSettings): Float? {
+            val kwh = charges.sumOf { (it.energyKwh ?: 0f).toDouble() }.toFloat()
+            val cout = charges.sumOf { (it.cost(settings) ?: 0f).toDouble() }.toFloat()
+            return if (kwh > 0f) cout / kwh else null
+        }
+
         fun of(trips: List<Trip>, charges: List<ChargeSession>, settings: StatsSettings): StatsSummary {
             val chargedKwh = charges.sumOf { (it.energyKwh ?: 0f).toDouble() }.toFloat()
             val chargeCost = charges.sumOf { (it.cost(settings) ?: 0f).toDouble() }.toFloat()
-            // Prix moyen réel : une session corrigée à la main tire donc la moyenne avec elle.
-            val prixMoyen = if (chargedKwh > 0f) chargeCost / chargedKwh else null
+            val prixMoyen = averagePrice(charges, settings)
             // Net, comme l'affichage d'origine : le compteur du véhicule est brut, régénération
             // comprise. Voir [Trip.energyKwh].
             // Seuls les trajets dont l'énergie est connue entrent dans l'énergie, les ratios et

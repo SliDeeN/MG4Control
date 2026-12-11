@@ -2379,4 +2379,8 @@
     <string name="settings_clock_offset_value">%1$s хв</string>
     <string name="settings_clock_offset_minus">На хвилину назад</string>
     <string name="settings_clock_offset_plus">На хвилину вперед</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Вартість поїздки</string>
+    <string name="cluster_lbl_trip_cost">ВАРТІСТЬ</string>
+    <string name="cluster_cost_price_note">Ціна: середнє за вашими зарядками за останні 30 днів, як у Статистиці (тариф AC, якщо зарядок за період не було). Нетто: рекуперація знижує вартість.</string>
 </resources>

@@ -76,6 +76,7 @@ object ClusterBlocks {
         ClusterInfo.TRIP_DISTANCE -> ctx.getString(R.string.cluster_info_trip_distance)
         ClusterInfo.TRIP_ENERGY -> ctx.getString(R.string.cluster_info_trip_energy)
         ClusterInfo.TRIP_REGEN -> ctx.getString(R.string.cluster_info_trip_regen)
+        ClusterInfo.TRIP_COST -> ctx.getString(R.string.cluster_info_trip_cost)
         ClusterInfo.POWER -> ctx.getString(R.string.cluster_info_power)
         BubbleInfo.TIME -> ctx.getString(R.string.floating_info_time)
         else -> BubbleInfo.signal(key)?.let { mots.signal(it) } ?: key.orEmpty()
@@ -95,6 +96,7 @@ object ClusterBlocks {
         ClusterInfo.TRIP_REGEN -> R.string.cluster_regen
         ClusterInfo.TRIP_DISTANCE -> R.string.cluster_lbl_trip_distance
         ClusterInfo.TRIP_ENERGY -> R.string.cluster_lbl_trip_energy
+        ClusterInfo.TRIP_COST -> R.string.cluster_lbl_trip_cost
         else -> when (BubbleInfo.signal(key)) {
             RuleSignal.OUTSIDE_TEMP -> R.string.cluster_lbl_outside_temp
             RuleSignal.HVAC_TEMP -> R.string.cluster_lbl_hvac_temp
@@ -143,7 +145,8 @@ object ClusterBlocks {
             ClusterGaugeView.Bloc(v.first, unite(ctx, v.second), lib, icone, pastille, style, taille,
                 if (v.first != BubbleInfo.UNKNOWN) b.color ?: couleur else couleur)
 
-        ClusterInfo.tripValue(b, lu.trajetDe(slot, b), general, locale)?.let { v ->
+        ClusterInfo.tripValue(b, lu.trajetDe(slot, b), general, locale,
+            if (b.info == ClusterInfo.TRIP_COST) com.mg4.control.stats.TripCostPrice.get(ctx) else null)?.let { v ->
             return fait(v, couleur = if (b.info == ClusterInfo.TRIP_REGEN && v.first != BubbleInfo.UNKNOWN) recup else null)
         }
         return when (b.info) {

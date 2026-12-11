@@ -2477,4 +2477,8 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Un minuto indietro</string>
     <string name="settings_clock_offset_plus">Un minuto avanti</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Costo del tragitto</string>
+    <string name="cluster_lbl_trip_cost">COSTO</string>
+    <string name="cluster_cost_price_note">Prezzo: la media delle ricariche degli ultimi 30 giorni, come nelle Statistiche (tariffa AC senza ricariche nel periodo). Netta: il recupero riduce il costo.</string>
 </resources>

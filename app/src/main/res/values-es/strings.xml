@@ -2477,4 +2477,8 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Un minuto menos</string>
     <string name="settings_clock_offset_plus">Un minuto más</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Coste del trayecto</string>
+    <string name="cluster_lbl_trip_cost">COSTE</string>
+    <string name="cluster_cost_price_note">Precio: la media de sus cargas de los últimos 30 días, como en Estadísticas (tarifa AC si no hay carga en ese periodo). Neta: la regeneración reduce el coste.</string>
 </resources>

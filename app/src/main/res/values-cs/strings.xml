@@ -2379,4 +2379,8 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">O minutu zpět</string>
     <string name="settings_clock_offset_plus">O minutu dopředu</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Náklady na jízdu</string>
+    <string name="cluster_lbl_trip_cost">NÁKLADY</string>
+    <string name="cluster_cost_price_note">Cena: průměr vašich nabíjení za posledních 30 dní, jako ve Statistikách (tarif AC bez nabíjení v tomto období). Čistá: rekuperace snižuje náklady.</string>
 </resources>

@@ -2465,4 +2465,8 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">One minute earlier</string>
     <string name="settings_clock_offset_plus">One minute later</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Trip cost</string>
+    <string name="cluster_lbl_trip_cost">COST</string>
+    <string name="cluster_cost_price_note">Price: the average of your charges over the last 30 days, as in Statistics (AC tariff with no charge in that period). Net: regeneration lowers the cost.</string>
 </resources>

@@ -112,6 +112,7 @@ class StatsStore(private val context: Context) {
     )
 
     fun saveSettings(s: StatsSettings) {
+        TripCostPrice.invalidate()
         prefs.edit {
             putBoolean(KEY_ENABLED, s.enabled)
             putString(KEY_RETENTION, s.retention.name)
@@ -324,6 +325,7 @@ class StatsStore(private val context: Context) {
     }
 
     private fun write(h: StatsHistory) {
+        TripCostPrice.invalidate()
         val ecrit = purged(h)
         runCatching {
             val temp = File(context.filesDir, "$FILE_NAME.tmp")

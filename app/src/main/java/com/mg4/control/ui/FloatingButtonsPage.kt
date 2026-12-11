@@ -625,12 +625,19 @@ class FloatingButtonsPage {
                 Triple(nomUnite(k, d), u == k) { modifier(b.copy(unit = k)) }
             })
         }
-        if (cle == com.mg4.control.model.ClusterInfo.TRIP_ENERGY) {
-            val nette = b.net == true
+        if (cle == com.mg4.control.model.ClusterInfo.TRIP_ENERGY || cle == com.mg4.control.model.ClusterInfo.TRIP_COST) {
+            val nette = com.mg4.control.model.ClusterInfo.isNet(bloc)
             rangeeTrajet(boite, R.string.cluster_layout_energy_calc, listOf(
-                Triple(ctx.getString(R.string.cluster_layout_energy_gross), !nette) { modifier(b.copy(net = null)) },
-                Triple(ctx.getString(R.string.cluster_layout_energy_net), nette) { modifier(b.copy(net = true)) },
+                Triple(ctx.getString(R.string.cluster_layout_energy_gross), !nette) { modifier(b.copy(net = com.mg4.control.model.ClusterInfo.withNet(bloc, false).net)) },
+                Triple(ctx.getString(R.string.cluster_layout_energy_net), nette) { modifier(b.copy(net = com.mg4.control.model.ClusterInfo.withNet(bloc, true).net)) },
             ))
+            // D'où vient le prix du coût (2026-12-11).
+            if (cle == com.mg4.control.model.ClusterInfo.TRIP_COST) boite.addView(TextView(ctx).apply {
+                text = ctx.getString(R.string.cluster_cost_price_note)
+                setTextColor(ctx.getColor(R.color.text_secondary))
+                textSize = 15f
+                setPadding(0, (6 * ctx.resources.displayMetrics.density).toInt(), 0, 0)
+            })
         }
         val p = com.mg4.control.model.TripPeriod.of(b.period)
         rangeeTrajet(boite, R.string.trip_period, com.mg4.control.model.TripPeriod.entries.map { q ->

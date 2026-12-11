@@ -2504,4 +2504,8 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Retarder d\'une minute</string>
     <string name="settings_clock_offset_plus">Avancer d\'une minute</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Coût du trajet</string>
+    <string name="cluster_lbl_trip_cost">COÛT</string>
+    <string name="cluster_cost_price_note">Prix : la moyenne de vos charges des 30 derniers jours, comme dans les Statistiques (tarif AC sans charge sur la période). Nette : la récupération réduit le coût.</string>
 </resources>

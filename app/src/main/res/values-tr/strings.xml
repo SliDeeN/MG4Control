@@ -2465,4 +2465,8 @@
     <string name="settings_clock_offset_value">%1$s dk</string>
     <string name="settings_clock_offset_minus">Bir dakika geri</string>
     <string name="settings_clock_offset_plus">Bir dakika ileri</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Yolculuk maliyeti</string>
+    <string name="cluster_lbl_trip_cost">MALİYET</string>
+    <string name="cluster_cost_price_note">Fiyat: İstatistiklerdeki gibi son 30 gündeki şarjlarınızın ortalaması (bu dönemde şarj yoksa AC tarifesi). Net: rejenerasyon maliyeti düşürür.</string>
 </resources>

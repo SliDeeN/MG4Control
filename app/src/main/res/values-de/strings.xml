@@ -2465,4 +2465,8 @@
     <string name="settings_clock_offset_value">%1$s Min.</string>
     <string name="settings_clock_offset_minus">Eine Minute zurück</string>
     <string name="settings_clock_offset_plus">Eine Minute vor</string>
+    <!-- Coût du trajet (2026-12-11) -->
+    <string name="cluster_info_trip_cost">Fahrtkosten</string>
+    <string name="cluster_lbl_trip_cost">KOSTEN</string>
+    <string name="cluster_cost_price_note">Preis: der Durchschnitt Ihrer Ladungen der letzten 30 Tage, wie in der Statistik (AC-Tarif ohne Ladung in diesem Zeitraum). Netto: die Rekuperation senkt die Kosten.</string>
 </resources>

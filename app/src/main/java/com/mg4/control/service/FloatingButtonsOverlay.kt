@@ -761,7 +761,8 @@ object FloatingButtonsOverlay {
         if (cle in com.mg4.control.model.ClusterInfo.TRIP_KEYS) {
             val bloc = com.mg4.control.model.ClusterBlock(cle, unit = b.unit, net = b.net)
             val v = com.mg4.control.model.ClusterInfo.tripValue(bloc, TripMeter.trip(periode, null),
-                com.mg4.control.util.DistanceSetting.unit(ctx), ctx.resources.configuration.locales[0])
+                com.mg4.control.util.DistanceSetting.unit(ctx), ctx.resources.configuration.locales[0],
+                com.mg4.control.stats.TripCostPrice.get(ctx))
                 ?: return BubbleInfo.UNKNOWN to null
             val unite = com.mg4.control.ui.widget.ClusterBlocks.unite(ctx, v.second)
             return (if (unite.isNullOrEmpty() || v.first == BubbleInfo.UNKNOWN) v.first else "${v.first} $unite") to null
