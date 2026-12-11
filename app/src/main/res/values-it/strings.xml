@@ -2484,5 +2484,6 @@
     <string name="settings_volume_display">Visualizzazione del volume</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Nessuna</string>
+    <string name="settings_volume_display_duration">Durata di visualizzazione</string>
     <string name="settings_volume_display_desc">Quando una scorciatoia di MG4Control regola il volume, la barra del volume dell\'auto non compare. MG4Control può mostrare al suo posto una piccola pillola in alto sullo schermo, o niente. I comandi del volume originali mantengono la barra dell\'auto.</string>
 </resources>

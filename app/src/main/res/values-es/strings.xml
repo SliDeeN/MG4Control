@@ -2484,5 +2484,6 @@
     <string name="settings_volume_display">Visualización del volumen</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Ninguna</string>
+    <string name="settings_volume_display_duration">Tiempo de visualización</string>
     <string name="settings_volume_display_desc">Cuando un atajo de MG4Control ajusta el volumen, la barra de volumen del coche no aparece. MG4Control puede mostrar en su lugar una pequeña píldora en la parte superior de la pantalla, o nada. Los mandos de volumen originales conservan la barra del coche.</string>
 </resources>

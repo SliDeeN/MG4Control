@@ -2498,5 +2498,6 @@
     <string name="settings_volume_display">Wyświetlanie głośności</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Brak</string>
+    <string name="settings_volume_display_duration">Czas wyświetlania</string>
     <string name="settings_volume_display_desc">Gdy skrót MG4Control ustawia głośność, pasek głośności samochodu się nie pojawia. MG4Control może zamiast tego pokazać małą pigułkę u góry ekranu albo nic. Oryginalne przyciski głośności zachowują pasek samochodu.</string>
 </resources>

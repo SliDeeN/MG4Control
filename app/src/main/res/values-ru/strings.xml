@@ -2386,5 +2386,6 @@
     <string name="settings_volume_display">Отображение громкости</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Нет</string>
+    <string name="settings_volume_display_duration">Время показа</string>
     <string name="settings_volume_display_desc">Когда громкость меняет ярлык MG4Control, штатная шкала громкости не появляется. MG4Control может показать вместо неё маленькую плашку вверху экрана или ничего. Штатные кнопки громкости сохраняют шкалу автомобиля.</string>
 </resources>

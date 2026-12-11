@@ -2472,5 +2472,6 @@
     <string name="settings_volume_display">Lautstärkeanzeige</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Keine</string>
+    <string name="settings_volume_display_duration">Anzeigedauer</string>
     <string name="settings_volume_display_desc">Wenn eine MG4Control-Verknüpfung die Lautstärke einstellt, erscheint die Lautstärkeleiste des Fahrzeugs nicht. MG4Control kann stattdessen eine kleine Pille oben am Bildschirm zeigen oder nichts. Die originalen Lautstärketasten behalten die Leiste des Fahrzeugs.</string>
 </resources>

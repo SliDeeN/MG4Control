@@ -2473,5 +2473,6 @@
     <string name="settings_volume_display">Volumvisning</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Ingen</string>
+    <string name="settings_volume_display_duration">Visningstid</string>
     <string name="settings_volume_display_desc">Når en MG4Control-snarvei stiller volumet, vises ikke bilens volumlinje. MG4Control kan i stedet vise en liten pille øverst på skjermen, eller ingenting. De originale volumkontrollene beholder bilens linje.</string>
 </resources>

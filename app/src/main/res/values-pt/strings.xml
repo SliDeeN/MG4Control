@@ -2484,5 +2484,6 @@
     <string name="settings_volume_display">Apresentação do volume</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Nenhuma</string>
+    <string name="settings_volume_display_duration">Tempo de exibição</string>
     <string name="settings_volume_display_desc">Quando um atalho do MG4Control regula o volume, a barra de volume do carro não aparece. O MG4Control pode mostrar em vez disso uma pequena pastilha no topo do ecrã, ou nada. Os comandos de volume originais mantêm a barra do carro.</string>
 </resources>

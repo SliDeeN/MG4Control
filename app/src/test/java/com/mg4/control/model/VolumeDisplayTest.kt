@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 /** Issue #315 : ce qui s'affiche quand un raccourci de MG4Control règle le volume. */
 class VolumeDisplayTest {
@@ -23,5 +24,23 @@ class VolumeDisplayTest {
         assertTrue("sourdine aussi", VolumeDisplay.pillAfterShortcut(VolumeDisplay.Mode.MG4CONTROL, 0, 32))
         assertFalse("Rien", VolumeDisplay.pillAfterShortcut(VolumeDisplay.Mode.NONE, 8, 32))
         assertFalse("voie Android : la fenêtre système s'affiche déjà", VolumeDisplay.pillAfterShortcut(VolumeDisplay.Mode.MG4CONTROL, -1, -1))
+    }
+
+    @Test
+    fun `durée d'affichage de 3 s par défaut, de 1 à 10 s par demi-seconde`() {
+        assertEquals(3_000L, VolumeDisplay.showMs(null))
+        assertEquals(1_500L, VolumeDisplay.showMs(1_500L))
+        assertEquals("bornée en bas", 1_000L, VolumeDisplay.showMs(200L))
+        assertEquals("bornée en haut", 10_000L, VolumeDisplay.showMs(60_000L))
+        assertEquals("arrondie à la demi-seconde", 2_500L, VolumeDisplay.showMs(2_600L))
+        assertEquals(4_500L, VolumeDisplay.fromSlider(4.5f))
+        assertEquals("flottant du curseur imprécis", 1_500L, VolumeDisplay.fromSlider(1.4999999f))
+    }
+
+    @Test
+    fun `durée affichée avec la virgule de la langue`() {
+        assertEquals("1,5 s", VolumeDisplay.label(1_500L, Locale.FRENCH))
+        assertEquals("1.5 s", VolumeDisplay.label(1_500L, Locale.ENGLISH))
+        assertEquals("3 s", VolumeDisplay.label(3_000L, Locale.FRENCH))
     }
 }

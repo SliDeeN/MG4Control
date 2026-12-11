@@ -47,11 +47,22 @@ class VolumeDisplayUiTest {
         val v = f.requireView()
         assertEquals(VolumeDisplay.Mode.NONE, VolumeDisplaySetting.mode(c.get()))
         assertEquals("plus de choix « D'origine »", 0, v.resources.getIdentifier("btn_volume_display_original", "id", v.context.packageName))
+        val ligne = v.findViewById<View>(R.id.row_volume_display_duration)
+        assertEquals("Aucun : pas de curseur", View.GONE, ligne.visibility)
         v.findViewById<View>(R.id.btn_volume_display_mg4).performClick()
         assertEquals(VolumeDisplay.Mode.MG4CONTROL, VolumeDisplaySetting.mode(c.get()))
+        assertEquals("MG4Control : le curseur apparaît", View.VISIBLE, ligne.visibility)
+        val curseur = v.findViewById<com.google.android.material.slider.Slider>(R.id.slider_volume_display_duration)
+        val valeur = v.findViewById<TextView>(R.id.tv_volume_display_duration)
+        assertEquals(3f, curseur.value)
+        assertEquals("3 s", valeur.text.toString())
+        curseur.value = 4.5f
+        assertEquals(4_500L, VolumeDisplaySetting.showMs(c.get()))
+        assertEquals(VolumeDisplay.label(4_500L, java.util.Locale.getDefault()), valeur.text.toString())
+        capturer(v.findViewById(R.id.card_volume_display), 1400, "issue315_settings.png")
         v.findViewById<View>(R.id.btn_volume_display_none).performClick()
         assertEquals(VolumeDisplay.Mode.NONE, VolumeDisplaySetting.mode(c.get()))
-        capturer(v.findViewById(R.id.card_volume_display), 1400, "issue315_settings.png")
+        assertEquals(View.GONE, ligne.visibility)
     }
 
     @Test

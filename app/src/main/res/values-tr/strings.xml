@@ -2472,5 +2472,6 @@
     <string name="settings_volume_display">Ses seviyesi gösterimi</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Yok</string>
+    <string name="settings_volume_display_duration">Görüntüleme süresi</string>
     <string name="settings_volume_display_desc">Bir MG4Control kısayolu ses seviyesini ayarladığında aracın ses çubuğu görünmez. MG4Control bunun yerine ekranın üstünde küçük bir hap gösterebilir ya da hiçbir şey göstermeyebilir. Orijinal ses kontrolleri aracın çubuğunu korur.</string>
 </resources>

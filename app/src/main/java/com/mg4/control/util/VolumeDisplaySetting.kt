@@ -15,4 +15,16 @@ object VolumeDisplaySetting {
     fun set(ctx: Context, mode: VolumeDisplay.Mode) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, mode.key).apply()
     }
+
+    /** Durée d'affichage de la pastille, en ms. */
+    const val KEY_MS = "volume_display_ms"
+
+    fun showMs(ctx: Context?): Long {
+        val p = ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return VolumeDisplay.showMs(if (p != null && p.contains(KEY_MS)) p.getLong(KEY_MS, VolumeDisplay.DEFAULT_SHOW_MS) else null)
+    }
+
+    fun setShowMs(ctx: Context, ms: Long) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_MS, VolumeDisplay.showMs(ms)).apply()
+    }
 }

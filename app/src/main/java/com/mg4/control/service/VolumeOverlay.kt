@@ -28,7 +28,7 @@ import com.mg4.control.model.VolumeDisplay
 /**
  * Pastille du volume (issue #315, variante A) : en haut au centre de l'écran, sous la barre noire, quand un
  * raccourci de MG4Control règle le volume (la barre de la voiture ne s'affiche alors pas). Elle ne prend aucun toucher ; elle s'ouvre en s'étirant depuis un rond autour de
- * l'icône et se replie sur elle-même [VolumeDisplay.SHOW_MS] après le dernier cran. Appelable de n'importe quel fil.
+ * l'icône et se replie sur elle-même après la durée réglée (curseur des Réglages, 3 s par défaut) depuis le dernier cran. Appelable de n'importe quel fil.
  */
 object VolumeOverlay {
 
@@ -74,7 +74,7 @@ object VolumeOverlay {
             ouvrir(v)
         }
         main.removeCallbacks(masquer)
-        main.postDelayed(masquer, VolumeDisplay.SHOW_MS)
+        main.postDelayed(masquer, com.mg4.control.util.VolumeDisplaySetting.showMs(app))
     }
 
     private fun retirer() {

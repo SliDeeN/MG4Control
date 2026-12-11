@@ -2386,5 +2386,6 @@
     <string name="settings_volume_display">Zobrazení hlasitosti</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Žádné</string>
+    <string name="settings_volume_display_duration">Doba zobrazení</string>
     <string name="settings_volume_display_desc">Když hlasitost nastaví zkratka MG4Control, lišta hlasitosti vozu se nezobrazí. MG4Control může místo ní ukázat malou pilulku nahoře na obrazovce, nebo nic. Původní ovládání hlasitosti si lištu vozu ponechává.</string>
 </resources>

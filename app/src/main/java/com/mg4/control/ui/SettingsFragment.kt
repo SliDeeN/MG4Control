@@ -347,9 +347,36 @@ class SettingsFragment : Fragment() {
             com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL to view.findViewById<MaterialButton>(R.id.btn_volume_display_mg4),
             com.mg4.control.model.VolumeDisplay.Mode.NONE to view.findViewById(R.id.btn_volume_display_none),
         )
+        // Durée d'affichage de la pastille (1 à 10 s, 3 s par défaut), visible seulement avec MG4Control.
+        val ligneDureeVol = view.findViewById<View>(R.id.row_volume_display_duration)
+        val tvDureeVol = view.findViewById<TextView>(R.id.tv_volume_display_duration)
+        fun libelleDureeVol(ms: Long) =
+            com.mg4.control.model.VolumeDisplay.label(ms, resources.configuration.locales[0])
+        view.findViewById<Slider>(R.id.slider_volume_display_duration).apply {
+            valueFrom = com.mg4.control.model.VolumeDisplay.MIN_SHOW_MS / 1000f
+            valueTo = com.mg4.control.model.VolumeDisplay.MAX_SHOW_MS / 1000f
+            stepSize = com.mg4.control.model.VolumeDisplay.STEP_SHOW_MS / 1000f
+            // Dans la plage et sur un cran par construction : sinon le curseur lève une exception.
+            val ms = com.mg4.control.util.VolumeDisplaySetting.showMs(requireContext())
+            value = ms / 1000f
+            tvDureeVol.text = libelleDureeVol(ms)
+            addOnChangeListener { _, v, _ ->
+                val nouveau = com.mg4.control.model.VolumeDisplay.fromSlider(v)
+                tvDureeVol.text = libelleDureeVol(nouveau)
+                com.mg4.control.util.VolumeDisplaySetting.setShowMs(requireContext(), nouveau)
+            }
+            addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(slider: Slider) {}
+                override fun onStopTrackingTouch(slider: Slider) {
+                    AppLogger.i("MG4_SETTINGS", "durée de la pastille de volume → ${com.mg4.control.model.VolumeDisplay.fromSlider(slider.value)} ms")
+                }
+            })
+        }
         fun peindreVolume() {
             val ctx = context ?: return
             val choix = com.mg4.control.util.VolumeDisplaySetting.mode(ctx)
+            ligneDureeVol.visibility =
+                if (choix == com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL) View.VISIBLE else View.GONE
             volBtns.forEach { (m, btn) ->
                 val active = m == choix
                 btn.backgroundTintList = ColorStateList.valueOf(if (active) accentDim else inactiveColor)

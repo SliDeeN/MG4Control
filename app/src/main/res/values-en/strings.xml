@@ -2472,5 +2472,6 @@
     <string name="settings_volume_display">Volume display</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">None</string>
+    <string name="settings_volume_display_duration">Display time</string>
     <string name="settings_volume_display_desc">When an MG4Control shortcut sets the volume, the car\'s volume bar does not show. MG4Control can show a small pill at the top of the screen instead, or nothing. The original volume controls keep the car\'s bar.</string>
 </resources>
