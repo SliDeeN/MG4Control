@@ -27,6 +27,14 @@ class VolumeDisplayTest {
     }
 
     @Test
+    fun `une automatisation qui règle le volume montre la pastille, si l'écriture a réussi`() {
+        assertTrue(VolumeDisplay.pillAfterRuleWrite(VolumeDisplay.Mode.MG4CONTROL, true, 12, 32))
+        assertFalse("écriture refusée : rien n'a changé", VolumeDisplay.pillAfterRuleWrite(VolumeDisplay.Mode.MG4CONTROL, false, 12, 32))
+        assertFalse("Aucun", VolumeDisplay.pillAfterRuleWrite(VolumeDisplay.Mode.NONE, true, 12, 32))
+        assertFalse("niveau illisible", VolumeDisplay.pillAfterRuleWrite(VolumeDisplay.Mode.MG4CONTROL, true, -1, 32))
+    }
+
+    @Test
     fun `durée d'affichage de 3 s par défaut, de 1 à 10 s par demi-seconde`() {
         assertEquals(3_000L, VolumeDisplay.showMs(null))
         assertEquals(1_500L, VolumeDisplay.showMs(1_500L))

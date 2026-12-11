@@ -60,4 +60,11 @@ object VolumeDisplay {
      */
     fun pillAfterShortcut(mode: Mode, level: Int, max: Int): Boolean =
         mode == Mode.MG4CONTROL && level >= 0 && max > 0
+
+    /**
+     * Une automatisation vient de régler le volume (« Régler le volume à X » / « Volume + n crans ») : même
+     * règle que pour un raccourci, mais seulement si l'écriture a réussi — sinon rien n'a changé.
+     */
+    fun pillAfterRuleWrite(mode: Mode, written: Boolean, level: Int, max: Int): Boolean =
+        written && pillAfterShortcut(mode, level, max)
 }

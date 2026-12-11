@@ -425,10 +425,12 @@ object RuleWrites {
         val n = value.trim().toIntOrNull()
         return when (key) {
             RuleKeys.BRIGHTNESS -> n != null && MG4Hardware.setScreenBrightnessPercent(n.coerceIn(0, 100))
-            RuleKeys.VOLUME -> n != null && MG4Hardware.setMediaVolume(n.coerceIn(0, MG4Hardware.getMediaVolumeMax().coerceAtLeast(0)))
+            RuleKeys.VOLUME -> pastilleVolume(ctx,
+                n != null && MG4Hardware.setMediaVolume(n.coerceIn(0, MG4Hardware.getMediaVolumeMax().coerceAtLeast(0))))
             RuleKeys.VOLUME_STEP -> {
                 val actuel = MG4Hardware.getMediaVolume()
-                n != null && actuel >= 0 && MG4Hardware.setMediaVolume((actuel + n).coerceIn(0, MG4Hardware.getMediaVolumeMax().coerceAtLeast(0)))
+                pastilleVolume(ctx,
+                    n != null && actuel >= 0 && MG4Hardware.setMediaVolume((actuel + n).coerceIn(0, MG4Hardware.getMediaVolumeMax().coerceAtLeast(0))))
             }
             RuleKeys.ONE_PEDAL -> MG4Hardware.setOnePedal(on)
             RuleKeys.ENERGY_SAVING -> MG4Hardware.setEnergySavingMode(on)
@@ -452,5 +454,20 @@ object RuleWrites {
             RuleKeys.HOTSPOT -> AndroidControls.setHotspot(ctx, on)
             else -> false
         }
+    }
+
+    /**
+     * Affichage du volume (issue #315) : la pastille suit aussi « Régler le volume à X » et « Volume + n crans »,
+     * selon le même réglage et la même durée qu'un raccourci. Rend [ecrit] tel quel.
+     */
+    private fun pastilleVolume(ctx: Context, ecrit: Boolean): Boolean {
+        val mode = com.mg4.control.util.VolumeDisplaySetting.mode(ctx)
+        if (ecrit && mode == com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL) {
+            val niveau = MG4Hardware.getMediaVolume()
+            val max = MG4Hardware.getMediaVolumeMax()
+            if (com.mg4.control.model.VolumeDisplay.pillAfterRuleWrite(mode, ecrit, niveau, max))
+                com.mg4.control.service.VolumeOverlay.show(ctx, niveau, max)
+        }
+        return ecrit
     }
 }
