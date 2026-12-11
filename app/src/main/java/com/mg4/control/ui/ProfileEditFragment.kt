@@ -347,6 +347,7 @@ class ProfileEditFragment : Fragment() {
             view.findViewById<MaterialButton>(R.id.btn_hvac_air_windshield_rear)  to AirFlow.REAR_DEFROST
         )
         val btnAirNone = view.findViewById<MaterialButton>(R.id.btn_hvac_air_none)
+        val tvAirAuto = view.findViewById<TextView>(R.id.tv_hvac_air_auto_hint)
         // Ligne « ECO » (2026-10-23) : Activé / Désactivé / Inchangé, comme la recirculation.
         val ecoBtns = listOf(
             view.findViewById<MaterialButton>(R.id.btn_hvac_eco_on),
@@ -376,6 +377,12 @@ class ProfileEditFragment : Fragment() {
             setBtnsEnabled(listOf(btnPower), actif)
             setBtnsEnabled(listOf(btnAc, btnAuto) + loopBtns + ecoBtns +
                 airBtns.map { it.first } + btnAirNone, allume)
+            // En Auto, la voiture règle le sens de l'air : le choisir ferait quitter Auto (issue #314).
+            // Le dégivrage arrière et « Inchangé » restent réglables.
+            setBtnsEnabled(airBtns.filter { it.second != AirFlow.REAR_DEFROST }.map { it.first }, allume && !hvacAutoSel)
+            tvAirAuto.visibility = if (allume && hvacAutoSel) View.VISIBLE else View.GONE
+            // En Auto, la valeur dit « Auto » plutôt que le niveau, qui ne sera pas écrit.
+            tvFan.text = if (hvacAutoSel) getString(R.string.clim_auto) else hvacFanSel.toString()
             listOf(sldTemp, sldFan).forEach { it.isEnabled = allume }
             setBtnsEnabled(autoVolBtns, allume && hvacAutoSel)
             sldFan.isEnabled = allume && !hvacAutoSel

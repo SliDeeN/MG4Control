@@ -282,10 +282,7 @@
     <string name="garage_rescue_keep">Mantieni</string>
     <string name="settings_auto_scope_title">Clima · cosa regola AUTO</string>
     <string name="settings_auto_scope_desc">In AUTO l’auto regola da sola ventilazione, direzione dell’aria e ricircolo. Deseleziona ciò che vuoi decidere tu.</string>
-    <string name="settings_auto_scope_air">Direzione dell’aria</string>
     <string name="settings_auto_scope_loop">Ricircolo</string>
-    <string name="settings_auto_scope_air_car">Scelta dall’auto</string>
-    <string name="settings_auto_scope_air_kept">Viene mantenuta la tua</string>
     <string name="settings_auto_scope_loop_car">Scelto dall’auto</string>
     <string name="settings_auto_scope_loop_kept">Viene mantenuto il tuo</string>
     <string name="settings_auto_scope_note">Tutto selezionato = comportamento dell’auto. Deselezionato: MG4Control rimette la tua impostazione subito dopo l’attivazione di AUTO (pop-up HVAC, pagina Clima, profili e automazione A/C).</string>
@@ -2481,4 +2478,6 @@
     <string name="cluster_info_trip_cost">Costo del tragitto</string>
     <string name="cluster_lbl_trip_cost">COSTO</string>
     <string name="cluster_cost_price_note">Prezzo: la media delle ricariche degli ultimi 30 giorni, come nelle Statistiche (tariffa AC senza ricariche nel periodo). Netta: il recupero riduce il costo.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">In Auto, l\'auto regola da sola la ventilazione e la direzione dell\'aria: sceglierle farebbe uscire da Auto.</string>
 </resources>

@@ -282,10 +282,7 @@
     <string name="garage_rescue_keep">Zostaw</string>
     <string name="settings_auto_scope_title">Klimatyzacja · co ustawia AUTO</string>
     <string name="settings_auto_scope_desc">W trybie AUTO samochód sam ustawia nawiew, kierunek powietrza i obieg. Odznacz to, co chcesz zachować pod własną kontrolą.</string>
-    <string name="settings_auto_scope_air">Kierunek powietrza</string>
     <string name="settings_auto_scope_loop">Obieg powietrza</string>
-    <string name="settings_auto_scope_air_car">Wybiera samochód</string>
-    <string name="settings_auto_scope_air_kept">Twój zostaje</string>
     <string name="settings_auto_scope_loop_car">Wybiera samochód</string>
     <string name="settings_auto_scope_loop_kept">Twój zostaje</string>
     <string name="settings_auto_scope_note">Wszystko zaznaczone = zachowanie samochodu. Odznaczone: MG4Control przywraca Twoje ustawienie zaraz po włączeniu AUTO (okno HVAC, strona Klimatyzacja, profile i automatyzacja A/C).</string>
@@ -2495,4 +2492,6 @@
     <string name="cluster_info_trip_cost">Koszt trasy</string>
     <string name="cluster_lbl_trip_cost">KOSZT</string>
     <string name="cluster_cost_price_note">Cena: średnia z ładowań z ostatnich 30 dni, jak w Statystykach (taryfa AC bez ładowania w tym okresie). Netto: rekuperacja obniża koszt.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">W trybie Auto samochód sam ustawia nawiew i kierunek powietrza: ich wybór wyłączyłby Auto.</string>
 </resources>

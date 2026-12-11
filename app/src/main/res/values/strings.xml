@@ -284,10 +284,7 @@
     <string name="garage_rescue_keep">Garder</string>
     <string name="settings_auto_scope_title">Climatisation · ce que règle AUTO</string>
     <string name="settings_auto_scope_desc">En AUTO, la voiture règle elle-même la ventilation, le sens de l’air et la recirculation. Décochez ce que vous voulez garder à votre main.</string>
-    <string name="settings_auto_scope_air">Sens de l’air</string>
     <string name="settings_auto_scope_loop">Recirculation</string>
-    <string name="settings_auto_scope_air_car">Choisi par la voiture</string>
-    <string name="settings_auto_scope_air_kept">Le vôtre est gardé</string>
     <string name="settings_auto_scope_loop_car">Choisie par la voiture</string>
     <string name="settings_auto_scope_loop_kept">La vôtre est gardée</string>
     <string name="settings_auto_scope_note">Tout coché = comportement de la voiture. Décoché : MG4Control remet votre réglage juste après le passage en AUTO (pop-up HVAC, page Clim, profils et automatisation A/C).</string>
@@ -2508,4 +2505,6 @@
     <string name="cluster_info_trip_cost">Coût du trajet</string>
     <string name="cluster_lbl_trip_cost">COÛT</string>
     <string name="cluster_cost_price_note">Prix : la moyenne de vos charges des 30 derniers jours, comme dans les Statistiques (tarif AC sans charge sur la période). Nette : la récupération réduit le coût.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">En Auto, la voiture règle elle-même la ventilation et le sens de l\'air : les choisir ferait quitter Auto.</string>
 </resources>

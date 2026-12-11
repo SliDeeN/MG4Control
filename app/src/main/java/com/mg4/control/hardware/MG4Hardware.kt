@@ -7113,8 +7113,8 @@ object MG4Hardware {
             // Débit en AUTO (issue #178) avant le passage en AUTO : la voiture démarre l'AUTO
             // directement au bon débit. Ignoré hors AUTO, comme l'éditeur qui grise la ligne.
             if (autoVolume != null) ok = setClimateAutoVolume(autoVolume) && ok
-            ok = setClimateAuto(true, ecraseAir = airFlow?.let { AirFlow.directionForMask(it) } != null,
-                ecraseRecirc = loopMode != null) && ok
+            // Le sens de l'air reste à la voiture en AUTO (issue #314) : en choisir un fait quitter AUTO.
+            ok = setClimateAuto(true, ecraseAir = false, ecraseRecirc = loopMode != null) && ok
         } else {
             ok = setClimateFan(fanLevel.coerceIn(state.fanMin, state.fanMax)) && ok
         }
@@ -7161,8 +7161,8 @@ object MG4Hardware {
         // mode auto, et activer le mode auto reprend la main sur la vitesse. Appliquer les deux
         // donnerait un état final décidé par le seul ordre des appels, pas par l'utilisateur.
         if (autoMode) {
-            ok = setClimateAuto(true, ecraseAir = airFlow?.let { AirFlow.directionForMask(it) } != null,
-                ecraseRecirc = loopMode != null) && ok
+            // Le sens de l'air reste à la voiture en AUTO (issue #314).
+            ok = setClimateAuto(true, ecraseAir = false, ecraseRecirc = loopMode != null) && ok
         } else {
             ok = setClimateFan(fanLevel.coerceIn(state.fanMin, state.fanMax)) && ok
         }
@@ -7190,10 +7190,17 @@ object MG4Hardware {
      * (la voiture affichait encore l'ancien état) puis remplacée par Auto, et le sens de l'air
      * aussi. D'où, en AUTO, une pause avant d'écrire, et une relecture après qui corrige une fois.
      * `null` = n'y pas toucher. ⚠️ Bloquant (jusqu'à ~4 s en AUTO) → hors du fil principal.
+     *
+     * En AUTO, le sens de l'air n'est JAMAIS écrit (issue #314, constaté sur SWI131 et SWI133) : en choisir
+     * un fait quitter AUTO, comme sur l'écran d'origine. Le dégivrage arrière et la recirculation, eux,
+     * le gardent. La relecture vérifie AUTO aussi : la voiture l'a-t-elle quitté, le journal le dit.
      */
     private fun airEtRecirculation(state: ClimateState, autoMode: Boolean, airFlow: Int?, loopMode: Int?, origine: String): Boolean {
         if (airFlow == null && loopMode == null) return true
-        val direction = airFlow?.let { AirFlow.directionForMask(it) }
+        val direction = airFlow?.takeIf { !autoMode }?.let { AirFlow.directionForMask(it) }
+        if (autoMode && airFlow != null && AirFlow.directionForMask(airFlow) != null) {
+            AppLogger.i(CLIM_TAG, "$origine : en AUTO, sens de l'air laissé à la voiture (choisi : ${AirFlow.directionForMask(airFlow)})")
+        }
         val mode = loopMode?.let {
             when (it) {
                 0    -> LoopMode.INNER
@@ -7214,9 +7221,15 @@ object MG4Hardware {
         val lu = getClimateState()
         val airChange = direction != null && lu?.airFlow != null && lu.airFlow != direction
         val recircChange = mode != null && lu?.loopMode != null && lu.loopMode != mode
+        // AUTO quitté malgré tout (issue #314) : dit, et le résultat n'est pas un succès.
+        if (lu?.autoOn == false) {
+            AppLogger.w(CLIM_TAG, "$origine : la voiture a QUITTÉ AUTO après le réglage de la recirculation " +
+                "ou du dégivrage arrière (air=${lu.airFlow} recyclage=${lu.loopMode})")
+            ok = false
+        }
         if (!airChange && !recircChange) {
             AppLogger.i(CLIM_TAG, "$origine : après AUTO, sens de l'air et recirculation tenus " +
-                "(air=${lu?.airFlow} recyclage=${lu?.loopMode})")
+                "(auto=${lu?.autoOn} air=${lu?.airFlow} recyclage=${lu?.loopMode})")
             return ok
         }
         AppLogger.i(CLIM_TAG, "$origine : après AUTO la voiture a changé " +

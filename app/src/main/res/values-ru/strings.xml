@@ -238,10 +238,7 @@
     <string name="garage_rescue_keep">Оставить</string>
     <string name="settings_auto_scope_title">Климат · что регулирует AUTO</string>
     <string name="settings_auto_scope_desc">В режиме AUTO автомобиль сам выбирает обдув, направление воздуха и рециркуляцию. Снимите отметку с того, что хотите оставить под своим контролем.</string>
-    <string name="settings_auto_scope_air">Направление воздуха</string>
     <string name="settings_auto_scope_loop">Рециркуляция</string>
-    <string name="settings_auto_scope_air_car">Выбирает автомобиль</string>
-    <string name="settings_auto_scope_air_kept">Сохраняется ваше</string>
     <string name="settings_auto_scope_loop_car">Выбирает автомобиль</string>
     <string name="settings_auto_scope_loop_kept">Сохраняется ваше</string>
     <string name="settings_auto_scope_note">Всё отмечено = поведение автомобиля. Без отметки: MG4Control возвращает вашу настройку сразу после включения AUTO (окно климата, страница «Климат», профили и автоматизация A/C).</string>
@@ -2383,4 +2380,6 @@
     <string name="cluster_info_trip_cost">Стоимость поездки</string>
     <string name="cluster_lbl_trip_cost">СТОИМОСТЬ</string>
     <string name="cluster_cost_price_note">Цена: среднее по вашим зарядкам за последние 30 дней, как в Статистике (тариф AC, если зарядок за период не было). Нетто: рекуперация снижает стоимость.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">В режиме Auto автомобиль сам задаёт вентиляцию и направление воздуха: их выбор отключил бы Auto.</string>
 </resources>

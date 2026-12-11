@@ -980,8 +980,6 @@ class SettingsFragment : Fragment() {
                 }
             }
         }
-        portee(R.id.switch_auto_scope_air, R.id.tv_auto_scope_air, ClimateAutoScope::carSetsAir, ClimateAutoScope::setCarSetsAir,
-            R.string.settings_auto_scope_air_car, R.string.settings_auto_scope_air_kept, "sens de l'air")
         portee(R.id.switch_auto_scope_loop, R.id.tv_auto_scope_loop, ClimateAutoScope::carSetsLoop, ClimateAutoScope::setCarSetsLoop,
             R.string.settings_auto_scope_loop_car, R.string.settings_auto_scope_loop_kept, "recirculation")
 

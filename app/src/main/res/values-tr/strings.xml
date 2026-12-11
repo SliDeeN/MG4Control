@@ -282,10 +282,7 @@
     <string name="garage_rescue_keep">Koru</string>
     <string name="settings_auto_scope_title">Klima · AUTO neyi ayarlar</string>
     <string name="settings_auto_scope_desc">AUTO modunda araç fanı, hava yönünü ve sirkülasyonu kendisi ayarlar. Kendiniz belirlemek istediklerinizin işaretini kaldırın.</string>
-    <string name="settings_auto_scope_air">Hava yönü</string>
     <string name="settings_auto_scope_loop">Sirkülasyon</string>
-    <string name="settings_auto_scope_air_car">Araç seçer</string>
-    <string name="settings_auto_scope_air_kept">Sizinki korunur</string>
     <string name="settings_auto_scope_loop_car">Araç seçer</string>
     <string name="settings_auto_scope_loop_kept">Sizinki korunur</string>
     <string name="settings_auto_scope_note">Hepsi işaretli = aracın davranışı. İşaretsiz: MG4Control, AUTO açıldıktan hemen sonra ayarınızı geri koyar (HVAC açılır penceresi, Klima sayfası, profiller ve A/C otomasyonu).</string>
@@ -2469,4 +2466,6 @@
     <string name="cluster_info_trip_cost">Yolculuk maliyeti</string>
     <string name="cluster_lbl_trip_cost">MALİYET</string>
     <string name="cluster_cost_price_note">Fiyat: İstatistiklerdeki gibi son 30 gündeki şarjlarınızın ortalaması (bu dönemde şarj yoksa AC tarifesi). Net: rejenerasyon maliyeti düşürür.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">Auto modunda araç fanı ve hava yönünü kendisi ayarlar: bunları seçmek Auto modundan çıkarır.</string>
 </resources>

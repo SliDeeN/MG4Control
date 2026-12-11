@@ -282,10 +282,7 @@
     <string name="garage_rescue_keep">Keep</string>
     <string name="settings_auto_scope_title">Climate · what AUTO controls</string>
     <string name="settings_auto_scope_desc">In AUTO, the car sets the fan, the air direction and the recirculation itself. Untick what you want to keep under your control.</string>
-    <string name="settings_auto_scope_air">Air direction</string>
     <string name="settings_auto_scope_loop">Recirculation</string>
-    <string name="settings_auto_scope_air_car">Chosen by the car</string>
-    <string name="settings_auto_scope_air_kept">Yours is kept</string>
     <string name="settings_auto_scope_loop_car">Chosen by the car</string>
     <string name="settings_auto_scope_loop_kept">Yours is kept</string>
     <string name="settings_auto_scope_note">All ticked = the car’s behaviour. Unticked: MG4Control puts your setting back right after AUTO turns on (HVAC pop-up, Climate page, profiles and A/C automation).</string>
@@ -2469,4 +2466,6 @@
     <string name="cluster_info_trip_cost">Trip cost</string>
     <string name="cluster_lbl_trip_cost">COST</string>
     <string name="cluster_cost_price_note">Price: the average of your charges over the last 30 days, as in Statistics (AC tariff with no charge in that period). Net: regeneration lowers the cost.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">In Auto, the car sets the fan and the air direction itself: choosing them would leave Auto.</string>
 </resources>

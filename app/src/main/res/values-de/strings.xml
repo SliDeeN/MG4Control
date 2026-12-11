@@ -282,10 +282,7 @@
     <string name="garage_rescue_keep">Beibehalten</string>
     <string name="settings_auto_scope_title">Klima · was AUTO regelt</string>
     <string name="settings_auto_scope_desc">In AUTO regelt das Auto Gebläse, Luftrichtung und Umluft selbst. Deaktivieren Sie, was Sie selbst bestimmen möchten.</string>
-    <string name="settings_auto_scope_air">Luftrichtung</string>
     <string name="settings_auto_scope_loop">Umluft</string>
-    <string name="settings_auto_scope_air_car">Vom Auto gewählt</string>
-    <string name="settings_auto_scope_air_kept">Ihre wird beibehalten</string>
     <string name="settings_auto_scope_loop_car">Vom Auto gewählt</string>
     <string name="settings_auto_scope_loop_kept">Ihre wird beibehalten</string>
     <string name="settings_auto_scope_note">Alles aktiviert = Verhalten des Autos. Deaktiviert: MG4Control stellt Ihre Einstellung direkt nach dem Einschalten von AUTO wieder her (HVAC-Pop-up, Klimaseite, Profile und A/C-Automatisierung).</string>
@@ -2469,4 +2466,6 @@
     <string name="cluster_info_trip_cost">Fahrtkosten</string>
     <string name="cluster_lbl_trip_cost">KOSTEN</string>
     <string name="cluster_cost_price_note">Preis: der Durchschnitt Ihrer Ladungen der letzten 30 Tage, wie in der Statistik (AC-Tarif ohne Ladung in diesem Zeitraum). Netto: die Rekuperation senkt die Kosten.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">In Auto regelt das Fahrzeug Gebläse und Luftrichtung selbst: sie zu wählen würde Auto beenden.</string>
 </resources>

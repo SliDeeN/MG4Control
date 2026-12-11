@@ -238,10 +238,7 @@
     <string name="garage_rescue_keep">Ponechat</string>
     <string name="settings_auto_scope_title">Klimatizace · co řídí AUTO</string>
     <string name="settings_auto_scope_desc">V režimu AUTO vůz sám nastavuje ventilátor, směr proudění vzduchu a recirkulaci. Zrušte zaškrtnutí u toho, co chcete ovládat sami.</string>
-    <string name="settings_auto_scope_air">Směr proudění vzduchu</string>
     <string name="settings_auto_scope_loop">Recirkulace</string>
-    <string name="settings_auto_scope_air_car">Volí vůz</string>
-    <string name="settings_auto_scope_air_kept">Vaše nastavení zůstane</string>
     <string name="settings_auto_scope_loop_car">Volí vůz</string>
     <string name="settings_auto_scope_loop_kept">Vaše nastavení zůstane</string>
     <string name="settings_auto_scope_note">Vše zaškrtnuto = standardní chování vozu. U nezaškrtnutých voleb MG4Control obnoví vaše nastavení ihned po zapnutí AUTO (okno klimatizace, stránka Klimatizace, profily a automatizace A/C).</string>
@@ -2383,4 +2380,6 @@
     <string name="cluster_info_trip_cost">Náklady na jízdu</string>
     <string name="cluster_lbl_trip_cost">NÁKLADY</string>
     <string name="cluster_cost_price_note">Cena: průměr vašich nabíjení za posledních 30 dní, jako ve Statistikách (tarif AC bez nabíjení v tomto období). Čistá: rekuperace snižuje náklady.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">V režimu Auto vůz sám nastavuje ventilaci a směr vzduchu: jejich volba by režim Auto ukončila.</string>
 </resources>

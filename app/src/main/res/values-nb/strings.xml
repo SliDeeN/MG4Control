@@ -284,10 +284,7 @@
     <string name="garage_rescue_keep">Behold</string>
     <string name="settings_auto_scope_title">Klima · hva AUTO kontrollerer</string>
     <string name="settings_auto_scope_desc">I AUTO stiller bilen inn viften, luftretningen og resirkulasjonen selv. Fjern merket for det du vil ha under din kontroll.</string>
-    <string name="settings_auto_scope_air">Luftretning</string>
     <string name="settings_auto_scope_loop">Resirkulering</string>
-    <string name="settings_auto_scope_air_car">Valgt av bilen</string>
-    <string name="settings_auto_scope_air_kept">Din blir beholdt</string>
     <string name="settings_auto_scope_loop_car">Valgt av bilen</string>
     <string name="settings_auto_scope_loop_kept">Din blir beholdt</string>
     <string name="settings_auto_scope_note">Alle avkrysset = bilens oppførsel. Ikke merket av: MG4Control setter innstillingen tilbake rett etter at AUTO slås på (HVAC-pop-up, klimaside, profiler og A/C-automatisering).</string>
@@ -2470,4 +2467,6 @@
     <string name="cluster_info_trip_cost">Turkostnad</string>
     <string name="cluster_lbl_trip_cost">KOSTNAD</string>
     <string name="cluster_cost_price_note">Pris: gjennomsnittet av ladingene dine de siste 30 dagene, som i Statistikk (AC-tariff uten lading i perioden). Netto: regenerering senker kostnaden.</string>
+    <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
+    <string name="clim_auto_air_hint">I Auto styrer bilen selv viften og luftretningen: å velge dem ville avslutte Auto.</string>
 </resources>
