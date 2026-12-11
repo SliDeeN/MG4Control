@@ -2468,4 +2468,10 @@
     <string name="cluster_cost_price_note">Fiyat: İstatistiklerdeki gibi son 30 gündeki şarjlarınızın ortalaması (bu dönemde şarj yoksa AC tarifesi). Net: rejenerasyon maliyeti düşürür.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">Auto modunda araç fanı ve hava yönünü kendisi ayarlar: bunları seçmek Auto modundan çıkarır.</string>
+    <!-- Affichage du volume au joystick (issue #315) -->
+    <string name="settings_volume_display">Ses seviyesi gösterimi</string>
+    <string name="settings_volume_display_original">Orijinal</string>
+    <string name="settings_volume_display_mg4">MG4Control</string>
+    <string name="settings_volume_display_none">Yok</string>
+    <string name="settings_volume_display_desc">Direksiyon joystick\'iyle MG4Control ses seviyesini kendisi ayarlar: büyük orijinal pencerenin yerini ekranın üstünde küçük bir hap ya da hiçbir şey alır. Erişilebilirlik hizmeti gerekir. Bir arama veya navigasyon anonsu sırasında kontrol araçta kalır.</string>
 </resources>

@@ -149,6 +149,55 @@ class KeyCaptureService : AccessibilityService() {
         }
     }
 
+    // ── Volume au joystick (issue #315) ─────────────────────────────────────────
+    /** Haut / Bas pris au DOWN pour le volume : répétitions et UP restent ici. */
+    private val volumePris = mutableSetOf<Int>()
+    @Volatile private var dernierPasVolume = 0L
+    private val executeurVolume = Executors.newSingleThreadExecutor()
+
+    /** Quelqu'un parle : appel, annonce de navigation ou assistant — la voiture règle alors son volume. */
+    private fun voixActive(): Boolean {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return false
+        if (am.mode != android.media.AudioManager.MODE_NORMAL) return true
+        val parle = setOf(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE,
+            android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION, android.media.AudioAttributes.USAGE_ASSISTANT,
+            android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+        return runCatching { am.activePlaybackConfigurations.any { it.audioAttributes.usage in parle } }.getOrDefault(false)
+    }
+
+    /** Premier appui sur Haut ou Bas : MG4Control prend-il le volume (issue #315) ? */
+    private fun prendLeVolume(code: Int): Boolean {
+        val mode = com.mg4.control.util.VolumeDisplaySetting.mode(this)
+        if (mode == com.mg4.control.model.VolumeDisplay.Mode.ORIGINAL || com.mg4.control.model.VolumeDisplay.step(code) == null) return false
+        val raccourci = AdvancedShortcuts.isEnabled(this) && AdvancedShortcuts.isClaimedNow(this, code)
+        val joystick = if (raccourci) null else runCatching { com.mg4.control.hardware.SwcFocus.lire().mode }.getOrNull()
+        val voix = !raccourci && voixActive()
+        val prend = com.mg4.control.model.VolumeDisplay.takes(mode, code, joystick, raccourci, voix) &&
+            com.mg4.control.hardware.MG4Hardware.getMediaVolumeMax() > 0
+        if (!prend) AppLogger.i(TAG, "touche $code — volume laissé à la voiture (joystick=$joystick raccourci=$raccourci voix=$voix)")
+        return prend
+    }
+
+    /** Un cran de volume, écrit par MG4Control ; la pastille si elle est choisie. Hors du fil principal. */
+    private fun pasDeVolume(code: Int, premier: Boolean) {
+        val maintenant = SystemClock.uptimeMillis()
+        if (!premier && maintenant - dernierPasVolume < com.mg4.control.model.VolumeDisplay.REPEAT_MS) return
+        dernierPasVolume = maintenant
+        val delta = com.mg4.control.model.VolumeDisplay.step(code) ?: return
+        val app = applicationContext
+        executeurVolume.execute {
+            val hw = com.mg4.control.hardware.MG4Hardware
+            val actuel = hw.getMediaVolume()
+            val max = hw.getMediaVolumeMax()
+            if (actuel < 0 || max <= 0) return@execute
+            val cible = com.mg4.control.model.VolumeDisplay.next(actuel, max, delta)
+            if (cible != actuel) hw.setMediaVolume(cible)
+            AppLogger.i(TAG, "touche $code — volume $actuel → $cible (max $max), affichage ${com.mg4.control.util.VolumeDisplaySetting.mode(app).key}")
+            if (com.mg4.control.util.VolumeDisplaySetting.mode(app) == com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL)
+                com.mg4.control.service.VolumeOverlay.show(app, cible, max)
+        }
+    }
+
     override fun onKeyEvent(event: KeyEvent?): Boolean {
         // Tout est encapsulé : une exception qui remonterait d'ici déciderait à notre place du
         // sort de la touche. On ne laisse jamais une erreur avaler une commande du volant.
@@ -205,6 +254,13 @@ class KeyCaptureService : AccessibilityService() {
                         a.naviguer()
                     }
                 }
+                return true
+            }
+
+            // Appui de volume pris au DOWN (issue #315) : chaque répétition fait un cran, le UP le termine.
+            if (code in volumePris) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) pasDeVolume(code, premier = false)
+                if (event.action == KeyEvent.ACTION_UP) volumePris.remove(code)
                 return true
             }
 
@@ -298,6 +354,13 @@ class KeyCaptureService : AccessibilityService() {
                     handler.postDelayed(minuterie, AdvancedShortcuts.LONG_PRESS_MS)
                     return true
                 }
+            }
+
+            // Volume au joystick (issue #315) : Haut / Bas pris avant la voiture, qui n'affiche alors pas sa fenêtre.
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && prendLeVolume(code)) {
+                volumePris.add(code)
+                pasDeVolume(code, premier = true)
+                return true
             }
 
             // Tout ce qui n'est pas le PREMIER down d'un appui traverse : répétitions et UP d'un

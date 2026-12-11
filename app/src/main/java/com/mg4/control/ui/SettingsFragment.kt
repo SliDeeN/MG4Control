@@ -342,6 +342,30 @@ class SettingsFragment : Fragment() {
         AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_minus)) { pasHeure(-1) }
         AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_plus)) { pasHeure(1) }
         peindreHeure()
+        // Affichage du volume au joystick (issue #315) : d'origine, pastille de MG4Control, ou rien.
+        val volBtns = listOf(
+            com.mg4.control.model.VolumeDisplay.Mode.ORIGINAL to view.findViewById<MaterialButton>(R.id.btn_volume_display_original),
+            com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL to view.findViewById(R.id.btn_volume_display_mg4),
+            com.mg4.control.model.VolumeDisplay.Mode.NONE to view.findViewById(R.id.btn_volume_display_none),
+        )
+        fun peindreVolume() {
+            val ctx = context ?: return
+            val choix = com.mg4.control.util.VolumeDisplaySetting.mode(ctx)
+            volBtns.forEach { (m, btn) ->
+                val active = m == choix
+                btn.backgroundTintList = ColorStateList.valueOf(if (active) accentDim else inactiveColor)
+                btn.setTextColor(if (active) textActive else textInactive)
+                btn.strokeColor = ColorStateList.valueOf(if (active) accentColor else ctx.getColor(R.color.dash_border))
+            }
+        }
+        peindreVolume()
+        volBtns.forEach { (m, btn) ->
+            btn.setOnClickListener {
+                com.mg4.control.util.VolumeDisplaySetting.set(requireContext(), m)
+                AppLogger.i("MG4_SETTINGS", "affichage du volume → ${m.key}")
+                peindreVolume()
+            }
+        }
         tyreBtns.forEach { (u, btn) ->
             btn.setOnClickListener {
                 com.mg4.control.util.TyreUnitSetting.set(requireContext(), u)

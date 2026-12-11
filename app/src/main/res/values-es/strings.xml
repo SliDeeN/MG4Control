@@ -2480,4 +2480,10 @@
     <string name="cluster_cost_price_note">Precio: la media de sus cargas de los últimos 30 días, como en Estadísticas (tarifa AC si no hay carga en ese periodo). Neta: la regeneración reduce el coste.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">En Auto, el coche regula él mismo la ventilación y la dirección del aire: elegirlas haría salir de Auto.</string>
+    <!-- Affichage du volume au joystick (issue #315) -->
+    <string name="settings_volume_display">Visualización del volumen</string>
+    <string name="settings_volume_display_original">Original</string>
+    <string name="settings_volume_display_mg4">MG4Control</string>
+    <string name="settings_volume_display_none">Ninguna</string>
+    <string name="settings_volume_display_desc">Con el joystick del volante, MG4Control ajusta el volumen él mismo: la gran ventana original se sustituye por una pequeña píldora en la parte superior de la pantalla, o por nada. Hace falta el servicio de accesibilidad. Durante una llamada o un aviso de navegación, el coche mantiene el control.</string>
 </resources>

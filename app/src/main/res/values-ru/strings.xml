@@ -2382,4 +2382,10 @@
     <string name="cluster_cost_price_note">Цена: среднее по вашим зарядкам за последние 30 дней, как в Статистике (тариф AC, если зарядок за период не было). Нетто: рекуперация снижает стоимость.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">В режиме Auto автомобиль сам задаёт вентиляцию и направление воздуха: их выбор отключил бы Auto.</string>
+    <!-- Affichage du volume au joystick (issue #315) -->
+    <string name="settings_volume_display">Отображение громкости</string>
+    <string name="settings_volume_display_original">Штатное</string>
+    <string name="settings_volume_display_mg4">MG4Control</string>
+    <string name="settings_volume_display_none">Нет</string>
+    <string name="settings_volume_display_desc">Джойстиком на руле MG4Control сам задаёт громкость: большое штатное окно заменяется маленькой плашкой вверху экрана или ничем. Нужна служба специальных возможностей. Во время звонка или подсказки навигации управление остаётся за автомобилем.</string>
 </resources>

@@ -2480,4 +2480,10 @@
     <string name="cluster_cost_price_note">Prezzo: la media delle ricariche degli ultimi 30 giorni, come nelle Statistiche (tariffa AC senza ricariche nel periodo). Netta: il recupero riduce il costo.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">In Auto, l\'auto regola da sola la ventilazione e la direzione dell\'aria: sceglierle farebbe uscire da Auto.</string>
+    <!-- Affichage du volume au joystick (issue #315) -->
+    <string name="settings_volume_display">Visualizzazione del volume</string>
+    <string name="settings_volume_display_original">Originale</string>
+    <string name="settings_volume_display_mg4">MG4Control</string>
+    <string name="settings_volume_display_none">Nessuna</string>
+    <string name="settings_volume_display_desc">Con il joystick del volante, MG4Control regola il volume da solo: la grande finestra originale è sostituita da una piccola pillola in alto sullo schermo, o da niente. Serve il servizio di accessibilità. Durante una chiamata o un annuncio di navigazione, l\'auto mantiene il controllo.</string>
 </resources>
