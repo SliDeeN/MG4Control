@@ -2468,10 +2468,9 @@
     <string name="cluster_cost_price_note">Preis: der Durchschnitt Ihrer Ladungen der letzten 30 Tage, wie in der Statistik (AC-Tarif ohne Ladung in diesem Zeitraum). Netto: die Rekuperation senkt die Kosten.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">In Auto regelt das Fahrzeug Gebläse und Luftrichtung selbst: sie zu wählen würde Auto beenden.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Lautstärkeanzeige</string>
-    <string name="settings_volume_display_original">Original</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Keine</string>
-    <string name="settings_volume_display_desc">Mit dem Lenkrad-Joystick stellt MG4Control die Lautstärke selbst ein: Das große Originalfenster wird durch eine kleine Pille oben am Bildschirm ersetzt oder durch nichts. Der Bedienungshilfendienst ist nötig. Während eines Anrufs oder einer Navigationsansage behält das Fahrzeug die Kontrolle.</string>
+    <string name="settings_volume_display_desc">Wenn eine MG4Control-Verknüpfung die Lautstärke einstellt, erscheint die Lautstärkeleiste des Fahrzeugs nicht. MG4Control kann stattdessen eine kleine Pille oben am Bildschirm zeigen oder nichts. Die originalen Lautstärketasten behalten die Leiste des Fahrzeugs.</string>
 </resources>

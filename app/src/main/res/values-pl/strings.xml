@@ -2494,10 +2494,9 @@
     <string name="cluster_cost_price_note">Cena: średnia z ładowań z ostatnich 30 dni, jak w Statystykach (taryfa AC bez ładowania w tym okresie). Netto: rekuperacja obniża koszt.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">W trybie Auto samochód sam ustawia nawiew i kierunek powietrza: ich wybór wyłączyłby Auto.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Wyświetlanie głośności</string>
-    <string name="settings_volume_display_original">Oryginalne</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Brak</string>
-    <string name="settings_volume_display_desc">Joystickiem na kierownicy MG4Control sam ustawia głośność: duże oryginalne okno zastępuje mała pigułka u góry ekranu albo nic. Potrzebna jest usługa ułatwień dostępu. Podczas rozmowy lub komunikatu nawigacji kontrolę zachowuje samochód.</string>
+    <string name="settings_volume_display_desc">Gdy skrót MG4Control ustawia głośność, pasek głośności samochodu się nie pojawia. MG4Control może zamiast tego pokazać małą pigułkę u góry ekranu albo nic. Oryginalne przyciski głośności zachowują pasek samochodu.</string>
 </resources>

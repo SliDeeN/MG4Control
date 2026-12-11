@@ -2382,10 +2382,9 @@
     <string name="cluster_cost_price_note">Ціна: середнє за вашими зарядками за останні 30 днів, як у Статистиці (тариф AC, якщо зарядок за період не було). Нетто: рекуперація знижує вартість.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">У режимі Auto автомобіль сам задає вентиляцію та напрямок повітря: їх вибір вимкнув би Auto.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Відображення гучності</string>
-    <string name="settings_volume_display_original">Штатне</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Немає</string>
-    <string name="settings_volume_display_desc">Джойстиком на кермі MG4Control сам задає гучність: велике штатне вікно замінюється маленькою плашкою вгорі екрана або нічим. Потрібна служба спеціальних можливостей. Під час дзвінка або підказки навігації керування залишається за автомобілем.</string>
+    <string name="settings_volume_display_desc">Коли гучність змінює ярлик MG4Control, штатна шкала гучності не з\'являється. MG4Control може показати замість неї маленьку плашку вгорі екрана або нічого. Штатні кнопки гучності зберігають шкалу автомобіля.</string>
 </resources>

@@ -26,8 +26,8 @@ import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.VolumeDisplay
 
 /**
- * Pastille du volume (issue #315, variante A) : en haut au centre de l'écran, sous la barre noire, à la place de
- * la grande fenêtre d'origine. Elle ne prend aucun toucher ; elle s'ouvre en s'étirant depuis un rond autour de
+ * Pastille du volume (issue #315, variante A) : en haut au centre de l'écran, sous la barre noire, quand un
+ * raccourci de MG4Control règle le volume (la barre de la voiture ne s'affiche alors pas). Elle ne prend aucun toucher ; elle s'ouvre en s'étirant depuis un rond autour de
  * l'icône et se replie sur elle-même [VolumeDisplay.SHOW_MS] après le dernier cran. Appelable de n'importe quel fil.
  */
 object VolumeOverlay {

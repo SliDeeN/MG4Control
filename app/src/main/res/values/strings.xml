@@ -2507,10 +2507,9 @@
     <string name="cluster_cost_price_note">Prix : la moyenne de vos charges des 30 derniers jours, comme dans les Statistiques (tarif AC sans charge sur la période). Nette : la récupération réduit le coût.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">En Auto, la voiture règle elle-même la ventilation et le sens de l\'air : les choisir ferait quitter Auto.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Affichage du volume</string>
-    <string name="settings_volume_display_original">D\'origine</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Aucun</string>
-    <string name="settings_volume_display_desc">Au joystick du volant, MG4Control règle le volume lui-même : la grande fenêtre d\'origine est remplacée par une petite pastille en haut de l\'écran, ou par rien. Il faut le service d\'accessibilité. Pendant un appel ou une annonce de navigation, la voiture garde la main.</string>
+    <string name="settings_volume_display_desc">Quand un raccourci de MG4Control règle le volume, la barre de volume de la voiture ne s\'affiche pas. MG4Control peut montrer à la place une petite pastille en haut de l\'écran, ou rien. Les commandes de volume d\'origine gardent la barre de la voiture.</string>
 </resources>

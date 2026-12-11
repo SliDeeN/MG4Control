@@ -2468,10 +2468,9 @@
     <string name="cluster_cost_price_note">Price: the average of your charges over the last 30 days, as in Statistics (AC tariff with no charge in that period). Net: regeneration lowers the cost.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">In Auto, the car sets the fan and the air direction itself: choosing them would leave Auto.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Volume display</string>
-    <string name="settings_volume_display_original">Original</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">None</string>
-    <string name="settings_volume_display_desc">With the steering wheel joystick, MG4Control sets the volume itself: the large original window is replaced by a small pill at the top of the screen, or by nothing. The accessibility service is needed. During a call or a navigation announcement, the car keeps control.</string>
+    <string name="settings_volume_display_desc">When an MG4Control shortcut sets the volume, the car\'s volume bar does not show. MG4Control can show a small pill at the top of the screen instead, or nothing. The original volume controls keep the car\'s bar.</string>
 </resources>

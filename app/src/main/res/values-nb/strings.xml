@@ -2469,10 +2469,9 @@
     <string name="cluster_cost_price_note">Pris: gjennomsnittet av ladingene dine de siste 30 dagene, som i Statistikk (AC-tariff uten lading i perioden). Netto: regenerering senker kostnaden.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">I Auto styrer bilen selv viften og luftretningen: å velge dem ville avslutte Auto.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Volumvisning</string>
-    <string name="settings_volume_display_original">Original</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Ingen</string>
-    <string name="settings_volume_display_desc">Med rattets joystick stiller MG4Control volumet selv: det store originale vinduet erstattes av en liten pille øverst på skjermen, eller av ingenting. Tilgjengelighetstjenesten trengs. Under en samtale eller en navigasjonsmelding beholder bilen kontrollen.</string>
+    <string name="settings_volume_display_desc">Når en MG4Control-snarvei stiller volumet, vises ikke bilens volumlinje. MG4Control kan i stedet vise en liten pille øverst på skjermen, eller ingenting. De originale volumkontrollene beholder bilens linje.</string>
 </resources>

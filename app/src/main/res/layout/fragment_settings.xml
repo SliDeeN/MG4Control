@@ -1441,7 +1441,7 @@
             </LinearLayout>
 
             <!-- ── Section AFFICHAGE DU VOLUME (issue #315, 2026-12-11) ──────────
-                 Volume au joystick : la fenêtre d'origine, la pastille de MG4Control, ou rien. -->
+                 Volume réglé par un raccourci de MG4Control : la pastille, ou rien. -->
             <LinearLayout
                 android:id="@+id/card_volume_display"
                 android:layout_width="match_parent"
@@ -1482,27 +1482,10 @@
                         android:baselineAligned="false">
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_volume_display_original"
-                        android:layout_width="0dp"
-                        android:layout_height="64dp"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/settings_volume_display_original"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="19sp"
-                        android:maxLines="1"
-                        app:backgroundTint="@color/dash_btn"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="@color/dash_border"
-                        app:cornerRadius="14dp" />
-
-                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_volume_display_mg4"
                         android:layout_width="0dp"
                         android:layout_height="64dp"
                         android:layout_weight="1"
-                        android:layout_marginStart="4dp"
                         android:layout_marginEnd="4dp"
                         android:text="@string/settings_volume_display_mg4"
                         android:textAllCaps="false"

@@ -2480,10 +2480,9 @@
     <string name="cluster_cost_price_note">Preço: a média dos seus carregamentos dos últimos 30 dias, como nas Estatísticas (tarifa AC sem carregamento no período). Líquida: a regeneração reduz o custo.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">Em Auto, o carro regula sozinho a ventilação e a direção do ar: escolhê-las faria sair de Auto.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Apresentação do volume</string>
-    <string name="settings_volume_display_original">Original</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Nenhuma</string>
-    <string name="settings_volume_display_desc">Com o joystick do volante, o MG4Control regula o volume sozinho: a grande janela original é substituída por uma pequena pastilha no topo do ecrã, ou por nada. É necessário o serviço de acessibilidade. Durante uma chamada ou um aviso de navegação, o carro mantém o controlo.</string>
+    <string name="settings_volume_display_desc">Quando um atalho do MG4Control regula o volume, a barra de volume do carro não aparece. O MG4Control pode mostrar em vez disso uma pequena pastilha no topo do ecrã, ou nada. Os comandos de volume originais mantêm a barra do carro.</string>
 </resources>

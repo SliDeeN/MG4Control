@@ -1,31 +1,23 @@
 package com.mg4.control.model
 
 /**
- * Volume au joystick sans la fenêtre d'origine (issue #315, 2026-12-11, variante A) : MG4Control prend Haut et
- * Bas du joystick droit quand il commande les médias, écrit le volume média lui-même (la fenêtre d'origine reste
- * alors cachée, vu par l'utilisateur) et montre sa petite pastille — ou rien. Pendant un appel, une annonce de
- * navigation ou l'assistant, la voiture règle le volume de ce qui parle : les touches lui reviennent. Kotlin pur.
+ * Affichage du volume (issue #315, 2026-12-11). Les commandes de volume d'origine montrent toujours la barre de la
+ * voiture ; quand c'est un raccourci de MG4Control qui règle le volume (voie SAIC), cette barre ne s'affiche pas
+ * (vu par l'utilisateur sur SWI133). MG4Control peut montrer sa petite pastille — ou rien (défaut, choix de l'utilisateur). Kotlin pur.
  */
 object VolumeDisplay {
 
     enum class Mode(val key: String) {
-        /** La fenêtre de la voiture, comme avant (défaut). */
-        ORIGINAL("original"),
         /** La pastille de MG4Control. */
         MG4CONTROL("mg4control"),
-        /** Aucun affichage. */
+        /** Aucun affichage (défaut). */
         NONE("none");
 
         companion object {
-            fun of(key: String?): Mode = entries.firstOrNull { it.key == key } ?: ORIGINAL
+            /** Toute autre valeur (dont l'ancien « original » des versions de test) : rien. */
+            fun of(key: String?): Mode = entries.firstOrNull { it.key == key } ?: NONE
         }
     }
-
-    const val UP = 297
-    const val DOWN = 298
-
-    /** Joystick maintenu : un cran toutes les [REPEAT_MS] au plus. */
-    const val REPEAT_MS = 180L
 
     /** La pastille reste [SHOW_MS] après le dernier cran. */
     const val SHOW_MS = 1_500L
@@ -37,21 +29,10 @@ object VolumeDisplay {
     /** … et fondu de la barre et du chiffre. */
     const val CONTENT_FADE_MS = 250L
 
-    /** Le joystick commande les médias ([com.mg4.control.hardware.SwcFocus]). */
-    private const val JOYSTICK_MEDIA = 0
-
-    fun step(code: Int): Int? = when (code) {
-        UP -> 1
-        DOWN -> -1
-        else -> null
-    }
-
     /**
-     * MG4Control prend-il cette touche ? Un réglage autre que « D'origine », Haut ou Bas, le joystick sur les médias
-     * (focus illisible : non), pas de raccourci avancé sur la touche, et personne qui parle (appel, annonce, assistant).
+     * Un raccourci Volume + / − vient d'agir : la pastille s'affiche en mode MG4Control quand le niveau se lit
+     * (voie SAIC). Sur la voie Android, la fenêtre du système s'affiche déjà.
      */
-    fun takes(mode: Mode, code: Int, joystickMode: Int?, shortcutClaims: Boolean, voiceActive: Boolean): Boolean =
-        mode != Mode.ORIGINAL && step(code) != null && joystickMode == JOYSTICK_MEDIA && !shortcutClaims && !voiceActive
-
-    fun next(level: Int, max: Int, delta: Int): Int = (level + delta).coerceIn(0, max)
+    fun pillAfterShortcut(mode: Mode, level: Int, max: Int): Boolean =
+        mode == Mode.MG4CONTROL && level >= 0 && max > 0
 }

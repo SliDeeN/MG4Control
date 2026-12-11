@@ -2382,10 +2382,9 @@
     <string name="cluster_cost_price_note">Cena: průměr vašich nabíjení za posledních 30 dní, jako ve Statistikách (tarif AC bez nabíjení v tomto období). Čistá: rekuperace snižuje náklady.</string>
     <!-- Issue #314 : en Auto, ventilation et sens de l'air laissés à la voiture -->
     <string name="clim_auto_air_hint">V režimu Auto vůz sám nastavuje ventilaci a směr vzduchu: jejich volba by režim Auto ukončila.</string>
-    <!-- Affichage du volume au joystick (issue #315) -->
+    <!-- Affichage du volume des raccourcis (issue #315) -->
     <string name="settings_volume_display">Zobrazení hlasitosti</string>
-    <string name="settings_volume_display_original">Původní</string>
     <string name="settings_volume_display_mg4">MG4Control</string>
     <string name="settings_volume_display_none">Žádné</string>
-    <string name="settings_volume_display_desc">Joystickem na volantu nastavuje MG4Control hlasitost sám: velké původní okno nahradí malá pilulka nahoře na obrazovce, nebo nic. Je potřeba služba usnadnění přístupu. Během hovoru nebo hlášení navigace má kontrolu vůz.</string>
+    <string name="settings_volume_display_desc">Když hlasitost nastaví zkratka MG4Control, lišta hlasitosti vozu se nezobrazí. MG4Control může místo ní ukázat malou pilulku nahoře na obrazovce, nebo nic. Původní ovládání hlasitosti si lištu vozu ponechává.</string>
 </resources>

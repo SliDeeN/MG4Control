@@ -37,7 +37,7 @@ class VolumeDisplayUiTest {
     }
 
     @Test
-    fun `trois choix, D origine par défaut, le choix est enregistré`() {
+    fun `deux choix, rien par défaut, le choix est enregistré`() {
         val c = Robolectric.buildActivity(FragmentActivity::class.java)
         c.get().setTheme(R.style.Theme_MG4Control)
         c.setup()
@@ -45,12 +45,12 @@ class VolumeDisplayUiTest {
         c.get().supportFragmentManager.beginTransaction().add(android.R.id.content, f).commitNow()
         shadowOf(Looper.getMainLooper()).idle()
         val v = f.requireView()
-        assertEquals(VolumeDisplay.Mode.ORIGINAL, VolumeDisplaySetting.mode(c.get()))
+        assertEquals(VolumeDisplay.Mode.NONE, VolumeDisplaySetting.mode(c.get()))
+        assertEquals("plus de choix « D'origine »", 0, v.resources.getIdentifier("btn_volume_display_original", "id", v.context.packageName))
         v.findViewById<View>(R.id.btn_volume_display_mg4).performClick()
         assertEquals(VolumeDisplay.Mode.MG4CONTROL, VolumeDisplaySetting.mode(c.get()))
         v.findViewById<View>(R.id.btn_volume_display_none).performClick()
         assertEquals(VolumeDisplay.Mode.NONE, VolumeDisplaySetting.mode(c.get()))
-        v.findViewById<View>(R.id.btn_volume_display_mg4).performClick()
         capturer(v.findViewById(R.id.card_volume_display), 1400, "issue315_settings.png")
     }
 

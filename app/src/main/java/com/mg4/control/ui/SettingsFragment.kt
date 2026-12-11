@@ -342,10 +342,9 @@ class SettingsFragment : Fragment() {
         AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_minus)) { pasHeure(-1) }
         AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_plus)) { pasHeure(1) }
         peindreHeure()
-        // Affichage du volume au joystick (issue #315) : d'origine, pastille de MG4Control, ou rien.
+        // Affichage du volume (issue #315) : quand un raccourci de MG4Control le règle, la pastille ou rien.
         val volBtns = listOf(
-            com.mg4.control.model.VolumeDisplay.Mode.ORIGINAL to view.findViewById<MaterialButton>(R.id.btn_volume_display_original),
-            com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL to view.findViewById(R.id.btn_volume_display_mg4),
+            com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL to view.findViewById<MaterialButton>(R.id.btn_volume_display_mg4),
             com.mg4.control.model.VolumeDisplay.Mode.NONE to view.findViewById(R.id.btn_volume_display_none),
         )
         fun peindreVolume() {
