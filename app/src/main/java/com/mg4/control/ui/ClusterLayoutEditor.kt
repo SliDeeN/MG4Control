@@ -79,11 +79,11 @@ class ClusterLayoutEditor(
     /** Le module en cours de réglage. */
     private var def: ClusterModuleDef = depart.copy(layout = ClusterModuleDefs.layout(depart))
     private var disposition: ClusterLayout
-        get() = def.layout ?: ClusterModuleDefs.layout(def)
+        get() = ClusterModuleDefs.layout(def)
         set(v) { def = def.copy(layout = v) }
     private val style: String? get() = def.style
     private val module: ClusterModule get() = ClusterModuleDefs.module(def)
-    /** Élément réglé à droite : une case (0 à 3) ou [ClusterGaugeView.JAUGE]. */
+    /** Élément réglé à droite : une case (0 à 9) ou [ClusterGaugeView.JAUGE], le module lui-même. */
     private var selection: Int = ClusterGaugeView.JAUGE
 
     private fun dp(v: Float) = OverlayKit.dp(ctx, v)
@@ -94,6 +94,11 @@ class ClusterLayoutEditor(
         brancherToucher()
         racine.findViewById<View>(R.id.btn_cluster_layout_reset).setOnClickListener {
             disposition = ClusterModuleDefs.defaultLayout(module, def.style, def.unit)
+            selection = ClusterGaugeView.JAUGE
+            maj()
+        }
+        // Sans jauge à toucher, les réglages du module (nom, centre, joystick) ont leur bouton (2026-12-12).
+        racine.findViewById<View>(R.id.btn_cluster_module_settings).setOnClickListener {
             selection = ClusterGaugeView.JAUGE
             maj()
         }
@@ -141,6 +146,10 @@ class ClusterLayoutEditor(
         apercu.disposition = disposition
         apercu.reglages = ClusterModuleDefs.asConfig(def, commun)
         apercu.jauge.edition = (apercu.jauge.edition ?: ClusterGaugeView.Edition()).copy(selection = selection)
+        racine.findViewById<MaterialButton>(R.id.btn_cluster_module_settings).apply {
+            visibility = if (module == ClusterModule.INFOS) View.VISIBLE else View.GONE
+            ProfileChips.peindre(this, selection == ClusterGaugeView.JAUGE)
+        }
         panneau()
     }
 
@@ -263,19 +272,21 @@ class ClusterLayoutEditor(
                 }
             })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        rangee(R.string.cluster_module_center, listOf(ClusterModule.CONSUMPTION, ClusterModule.POWER, ClusterModule.TYRES, ClusterModule.GRAPH).map { m ->
-            Option(nomType(m), module == m) {
+        rangee(R.string.cluster_module_center, listOf(ClusterModule.CONSUMPTION, ClusterModule.POWER, ClusterModule.TYRES, ClusterModule.GRAPH, ClusterModule.INFOS).map { m ->
+            Option(if (m == ClusterModule.INFOS) ctx.getString(R.string.cluster_center_none) else nomType(m), module == m) {
                 if (module != m) {
-                    // Vers les pneus : la disposition reste (cases comprises). D'une disposition sans
-                    // case vers une jauge : celle par défaut de la jauge.
-                    val vide = disposition.slots.orEmpty().all { it == null }
-                    def = def.copy(type = m.key, layout = if (m == ClusterModule.TYRES || !vide) disposition
-                        else ClusterModuleDefs.defaultLayout(m, def.style, def.unit))
+                    def = ClusterModuleDefs.withType(def, m)
                     selection = ClusterGaugeView.JAUGE
                     maj()
                 }
             }
         })
+        // Sans jauge (2026-12-12) : ni style, ni unité — chaque case a la sienne —, ni place ni épaisseur.
+        if (module == ClusterModule.INFOS) {
+            note(R.string.cluster_center_none_note)
+            panneauClic()
+            return
+        }
         // Style : celui d'une jauge (ni pneus ni graphique) ; unité de consommation : pas pour les pneus.
         if (module != ClusterModule.TYRES && module != ClusterModule.GRAPH) {
             rangee(R.string.settings_cluster_row_style, listOf(
@@ -319,7 +330,7 @@ class ClusterLayoutEditor(
         val possibles = cibles.eligible(def, p.kind)
         val choisis = cibles.resolve(p, def)
         val cases = ClusterLayouts.slots(disposition)
-        val tous = listOf(cibles.GAUGE) + cases.indices.filter { cases[it] != null }.map { it.toString() }
+        val tous = (if (module == ClusterModule.INFOS) emptyList() else listOf(cibles.GAUGE)) + cases.indices.filter { cases[it] != null }.map { it.toString() }
         val rangee = FlowRow(ctx)
         for (c in tous) {
             val i = cibles.index(c)
@@ -429,6 +440,7 @@ class ClusterLayoutEditor(
     }
 
     private fun panneauJauge() {
+        if (module == ClusterModule.INFOS) return
         if (module == ClusterModule.GRAPH) { panneauGraphe(); return }
         titre(ctx.getString(R.string.cluster_layout_gauge))
         // Module « Pneus » (2026-11-20) : sa place seulement ; les réglages de jauge (style, épaisseur,
@@ -496,7 +508,7 @@ class ClusterLayoutEditor(
             choisirInfo(slot, b)
         }
         if (b == null) {
-            note(R.string.cluster_layout_empty_note)
+            note(if (module == ClusterModule.INFOS) R.string.cluster_layout_empty_note_infos else R.string.cluster_layout_empty_note)
             return
         }
         fun change(nouveau: ClusterBlock) { disposition = ClusterLayouts.withSlot(disposition, slot, nouveau); maj() }

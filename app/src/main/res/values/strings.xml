@@ -1247,6 +1247,11 @@
     <string name="cluster_module_section">Module</string>
     <string name="cluster_module_name">Nom</string>
     <string name="cluster_module_center">Centre de l’écran</string>
+    <string name="cluster_center_none">Aucun</string>
+    <string name="cluster_type_infos">Informations</string>
+    <string name="cluster_module_settings">Réglages du module</string>
+    <string name="cluster_center_none_note">Pas de jauge : jusqu’à 6 informations prennent sa place. Une rangée sans information disparaît et les autres s’agrandissent.</string>
+    <string name="cluster_layout_empty_note_infos">Case libre : sur le combiné, une rangée sans information disparaît et les autres s’agrandissent.</string>
     <string name="cluster_module_unit">Unité de consommation</string>
     <string name="cluster_module_duplicate">Dupliquer</string>
     <string name="cluster_module_delete">Supprimer</string>

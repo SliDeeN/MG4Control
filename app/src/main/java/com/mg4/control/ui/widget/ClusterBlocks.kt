@@ -61,6 +61,7 @@ object ClusterBlocks {
         com.mg4.control.model.ClusterModule.POWER -> R.string.settings_cluster_power
         com.mg4.control.model.ClusterModule.TYRES -> R.string.settings_cluster_tyres
         com.mg4.control.model.ClusterModule.GRAPH -> R.string.settings_cluster_graph
+        com.mg4.control.model.ClusterModule.INFOS -> R.string.cluster_type_infos
     })
 
     /** Signaux à lire pour [l] : ceux des cases, sauf ce que le module relève déjà (profil, mode, vitesse). */

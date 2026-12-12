@@ -154,6 +154,22 @@
             app:strokeColor="@color/dash_border"
             app:cornerRadius="14dp" />
 
+        <!-- Sans jauge à toucher (centre « Aucun », 2026-12-12) : le nom, le centre et le joystick.
+             Ici et pas sous l'aperçu : la fenêtre n'a plus de hauteur à donner. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_cluster_module_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="56dp"
+            android:layout_marginStart="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="@string/cluster_module_settings"
+            android:textAllCaps="false"
+            android:textSize="18sp"
+            android:visibility="gone"
+            app:strokeWidth="1dp"
+            app:cornerRadius="14dp" />
+
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"

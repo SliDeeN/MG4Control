@@ -67,7 +67,7 @@ class ClusterLayoutDrawTest {
     @Test
     fun `every gauge position, gauge and style is drawn`() {
         for (pos in listOf(ClusterLayouts.GAUGE_TOP, ClusterLayouts.GAUGE_MIDDLE, ClusterLayouts.GAUGE_BOTTOM))
-            for (module in ClusterModule.entries) for (style in ClusterGaugeStyle.entries) {
+            for (module in ClusterModule.entries - ClusterModule.INFOS) for (style in ClusterGaugeStyle.entries) {
                 dessiner("${pos}_${module.key}_${style.key}", contenu(module, style, disposition.copy(gauge = pos)))
             }
     }

@@ -1228,6 +1228,11 @@
     <string name="cluster_module_section">Modul</string>
     <string name="cluster_module_name">Name</string>
     <string name="cluster_module_center">Bildschirmmitte</string>
+    <string name="cluster_center_none">Keine</string>
+    <string name="cluster_type_infos">Informationen</string>
+    <string name="cluster_module_settings">Moduleinstellungen</string>
+    <string name="cluster_center_none_note">Keine Anzeige: Bis zu 6 Informationen nehmen ihren Platz ein. Eine Zeile ohne Information verschwindet, und die anderen werden größer.</string>
+    <string name="cluster_layout_empty_note_infos">Freies Feld: Auf dem Fahrerdisplay verschwindet eine Zeile ohne Information, und die anderen werden größer.</string>
     <string name="cluster_module_unit">Verbrauchseinheit</string>
     <string name="cluster_module_duplicate">Duplizieren</string>
     <string name="cluster_module_delete">Löschen</string>

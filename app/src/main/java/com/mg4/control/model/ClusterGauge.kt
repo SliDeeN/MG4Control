@@ -33,7 +33,12 @@ enum class ClusterModule(val key: String) {
     /** Schéma des pneus à la place de la jauge (variante A, 2026-11-20) : pressions et alerte. */
     TYRES("tyres"),
     /** Historique des derniers km (issue #217, 2026-11-20) : une information au choix, en barres ou en courbe. */
-    GRAPH("graph");
+    GRAPH("graph"),
+    /**
+     * Ni jauge ni schéma (2026-12-12, maquette validée) : jusqu'à six informations de plus à leur place.
+     * « Aucun » à l'écran ; pas « none » ici, qui veut déjà dire « pas de module sur cet onglet ».
+     */
+    INFOS("infos");
 
     companion object {
         fun fromKey(key: String?): ClusterModule = entries.firstOrNull { it.key == key } ?: CONSUMPTION

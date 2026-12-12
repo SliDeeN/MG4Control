@@ -1131,6 +1131,11 @@
     <string name="cluster_module_section">Modul</string>
     <string name="cluster_module_name">Název</string>
     <string name="cluster_module_center">Střed obrazovky</string>
+    <string name="cluster_center_none">Žádný</string>
+    <string name="cluster_type_infos">Údaje</string>
+    <string name="cluster_module_settings">Nastavení modulu</string>
+    <string name="cluster_center_none_note">Bez ukazatele: jeho místo zabere až 6 údajů. Řádek bez údajů se skryje a ostatní se zvětší.</string>
+    <string name="cluster_layout_empty_note_infos">Prázdné pole: na přístrojovém displeji se řádek bez údajů skryje a ostatní se zvětší.</string>
     <string name="cluster_module_unit">Jednotka spotřeby</string>
     <string name="cluster_module_duplicate">Duplikovat</string>
     <string name="cluster_module_delete">Smazat</string>

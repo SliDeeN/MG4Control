@@ -1229,6 +1229,11 @@
     <string name="cluster_module_section">Modul</string>
     <string name="cluster_module_name">Navn</string>
     <string name="cluster_module_center">Midten av skjermen</string>
+    <string name="cluster_center_none">Ingen</string>
+    <string name="cluster_type_infos">Informasjon</string>
+    <string name="cluster_module_settings">Modulinnstillinger</string>
+    <string name="cluster_center_none_note">Ingen måler: opptil 6 opplysninger tar plassen. En rad uten informasjon forsvinner, og de andre blir større.</string>
+    <string name="cluster_layout_empty_note_infos">Ledig felt: på førerskjermen forsvinner en rad uten informasjon, og de andre blir større.</string>
     <string name="cluster_module_unit">Forbruksenhet</string>
     <string name="cluster_module_duplicate">Dupliser</string>
     <string name="cluster_module_delete">Slett</string>

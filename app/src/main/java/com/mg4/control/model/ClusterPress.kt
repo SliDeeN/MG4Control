@@ -20,7 +20,7 @@ data class ClusterPress(
     val kind: ClusterPressKind,
     /**
      * Informations remises à zéro ([ClusterPressTargets.GAUGE] pour l'information principale, ou le rang d'une
-     * case, « 0 » à « 3 ») ; `null` = toutes celles possibles ([ClusterPressTargets.resolve]).
+     * case, « 0 » à « 9 ») ; `null` = toutes celles possibles ([ClusterPressTargets.resolve]).
      */
     val targets: List<String>? = null,
 ) {
@@ -56,7 +56,7 @@ data class ClusterPress(
 
 /**
  * Les blocs d'un module que « Vue suivante » et « Remise à zéro » peuvent viser (refonte du 2026-12-04,
- * maquette validée) : la jauge ([GAUGE]) et les cases d'information, par leur rang (« 0 » à « 3 »).
+ * maquette validée) : la jauge ([GAUGE]) et les cases d'information, par leur rang (« 0 » à « 9 »).
  */
 object ClusterPressTargets {
     const val GAUGE = "g"
@@ -67,7 +67,7 @@ object ClusterPressTargets {
     fun valid(key: String) = key == GAUGE || index(key) != null
 
     /** Rang de la case visée, `null` pour l'information principale. */
-    fun index(key: String): Int? = key.toIntOrNull()?.takeIf { it in 0 until ClusterLayouts.SLOTS }
+    fun index(key: String): Int? = key.toIntOrNull()?.takeIf { it in 0 until ClusterLayouts.ALL_SLOTS }
 
     /**
      * Informations que la remise à zéro peut viser sur [d], dans l'ordre de l'écran : l'information principale

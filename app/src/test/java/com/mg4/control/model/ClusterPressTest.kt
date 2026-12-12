@@ -66,7 +66,7 @@ class ClusterPressTest {
         assertEquals("reset/2,3", p.encode())
         assertEquals(p, ClusterPress.decode(p.encode(), ClusterPress.DEFAULT_LONG))
         assertEquals(emptyList<String>(), ClusterPress.decode("reset/", ClusterPress.DEFAULT_LONG).targets)
-        assertEquals(listOf("g"), ClusterPress.decode("reset/9,x,g", ClusterPress.DEFAULT_LONG).targets)
+        assertEquals(listOf("g"), ClusterPress.decode("reset/12,x,g", ClusterPress.DEFAULT_LONG).targets)
         assertNull("sans liste : toutes", ClusterPress.decode("reset", ClusterPress.DEFAULT_LONG).targets)
         // Vue suivante : plus de choix ; une liste enregistrée par la beta précédente est ignorée.
         assertEquals(ClusterPress(ClusterPressKind.VIEW), ClusterPress.decode("view/g,0", ClusterPress.DEFAULT_SHORT))

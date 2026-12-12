@@ -1228,6 +1228,11 @@
     <string name="cluster_module_section">Moduł</string>
     <string name="cluster_module_name">Nazwa</string>
     <string name="cluster_module_center">Środek ekranu</string>
+    <string name="cluster_center_none">Brak</string>
+    <string name="cluster_type_infos">Informacje</string>
+    <string name="cluster_module_settings">Ustawienia modułu</string>
+    <string name="cluster_center_none_note">Bez wskaźnika: jego miejsce zajmuje do 6 informacji. Wiersz bez informacji znika, a pozostałe się powiększają.</string>
+    <string name="cluster_layout_empty_note_infos">Wolne pole: na ekranie kierowcy wiersz bez informacji znika, a pozostałe się powiększają.</string>
     <string name="cluster_module_unit">Jednostka zużycia</string>
     <string name="cluster_module_duplicate">Duplikuj</string>
     <string name="cluster_module_delete">Usuń</string>

@@ -1228,6 +1228,11 @@
     <string name="cluster_module_section">Módulo</string>
     <string name="cluster_module_name">Nome</string>
     <string name="cluster_module_center">Centro do ecrã</string>
+    <string name="cluster_center_none">Nenhum</string>
+    <string name="cluster_type_infos">Informações</string>
+    <string name="cluster_module_settings">Definições do módulo</string>
+    <string name="cluster_center_none_note">Sem indicador: até 6 informações ocupam o seu lugar. Uma fila sem informação desaparece e as outras aumentam.</string>
+    <string name="cluster_layout_empty_note_infos">Casa livre: no ecrã do condutor, uma fila sem informação desaparece e as outras aumentam.</string>
     <string name="cluster_module_unit">Unidade de consumo</string>
     <string name="cluster_module_duplicate">Duplicar</string>
     <string name="cluster_module_delete">Eliminar</string>

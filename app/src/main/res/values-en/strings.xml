@@ -1228,6 +1228,11 @@
     <string name="cluster_module_section">Module</string>
     <string name="cluster_module_name">Name</string>
     <string name="cluster_module_center">Centre of the screen</string>
+    <string name="cluster_center_none">None</string>
+    <string name="cluster_type_infos">Information</string>
+    <string name="cluster_module_settings">Module settings</string>
+    <string name="cluster_center_none_note">No gauge: up to 6 pieces of information take its place. A row with no information disappears and the others grow.</string>
+    <string name="cluster_layout_empty_note_infos">Empty slot: on the driver screen, a row with no information disappears and the others grow.</string>
     <string name="cluster_module_unit">Consumption unit</string>
     <string name="cluster_module_duplicate">Duplicate</string>
     <string name="cluster_module_delete">Delete</string>

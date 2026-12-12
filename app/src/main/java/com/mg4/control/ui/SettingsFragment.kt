@@ -576,6 +576,7 @@ class SettingsFragment : Fragment() {
             ClusterModule.POWER -> R.string.settings_cluster_power
             ClusterModule.TYRES -> R.string.settings_cluster_tyres
             ClusterModule.GRAPH -> R.string.settings_cluster_graph
+            ClusterModule.INFOS -> R.string.cluster_type_infos
         })
         fun nomOnglet(t: ClusterTab) = getString(if (t == ClusterTab.MEDIA) R.string.settings_cluster_row_media else R.string.settings_cluster_row_nav)
         /** Où un module est utilisé : « Paul · Navigation 1 »… pour tous les profils (ou les réglages communs). */
@@ -769,11 +770,11 @@ class SettingsFragment : Fragment() {
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                     maxWidth = dp(320); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
-                val cases = ClusterModuleDefs.layout(m).slots.orEmpty().count { it != null }
+                val cases = com.mg4.control.model.ClusterLayouts.slots(ClusterModuleDefs.layout(m)).count { it != null }
                 carte.addView(TextView(ctx).apply {
                     text = listOfNotNull(nomType(type),
                         getString(if (ClusterGaugeStyle.fromKey(m.style) == ClusterGaugeStyle.DISCREET) R.string.settings_cluster_style_discreet
-                            else R.string.settings_cluster_style_dynamic).takeIf { type != ClusterModule.TYRES },
+                            else R.string.settings_cluster_style_dynamic).takeIf { type != ClusterModule.TYRES && type != ClusterModule.INFOS },
                         getString(R.string.cluster_library_slots, cases)).joinToString(" · ")
                     setTextColor(requireContext().getColor(R.color.text_secondary))
                     textSize = 16f

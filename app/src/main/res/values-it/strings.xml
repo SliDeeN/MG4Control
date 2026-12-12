@@ -1228,6 +1228,11 @@
     <string name="cluster_module_section">Modulo</string>
     <string name="cluster_module_name">Nome</string>
     <string name="cluster_module_center">Centro dello schermo</string>
+    <string name="cluster_center_none">Nessuno</string>
+    <string name="cluster_type_infos">Informazioni</string>
+    <string name="cluster_module_settings">Impostazioni del modulo</string>
+    <string name="cluster_center_none_note">Nessun indicatore: fino a 6 informazioni prendono il suo posto. Una riga senza informazioni scompare e le altre si ingrandiscono.</string>
+    <string name="cluster_layout_empty_note_infos">Casella libera: sullo schermo del conducente, una riga senza informazioni scompare e le altre si ingrandiscono.</string>
     <string name="cluster_module_unit">Unità di consumo</string>
     <string name="cluster_module_duplicate">Duplica</string>
     <string name="cluster_module_delete">Elimina</string>

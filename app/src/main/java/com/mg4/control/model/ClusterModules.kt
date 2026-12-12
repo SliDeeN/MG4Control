@@ -59,11 +59,41 @@ object ClusterModuleDefs {
     fun module(d: ClusterModuleDef): ClusterModule = ClusterModule.fromKey(d.type)
 
     /** Disposition d'un module : la sienne, sinon celle d'avant ; les pneus, sans case (tout le carré). */
-    fun layout(d: ClusterModuleDef): ClusterLayout = d.layout ?: defaultLayout(module(d), d.style, d.unit)
+    fun layout(d: ClusterModuleDef): ClusterLayout = forType(d.layout ?: defaultLayout(module(d), d.style, d.unit), module(d))
 
-    fun defaultLayout(type: ClusterModule, style: String? = null, unit: String? = null): ClusterLayout =
-        if (type == ClusterModule.TYRES) ClusterLayout(gauge = ClusterLayouts.GAUGE_MIDDLE, slots = List(ClusterLayouts.SLOTS) { null })
-        else ClusterLayouts.defaults(ClusterConfig(style = style, unit = unit))
+    /** [l] avec ou sans jauge, selon le type du module : lui seul décide, quoi qu'il y ait d'enregistré. */
+    private fun forType(l: ClusterLayout, type: ClusterModule): ClusterLayout {
+        val sans = if (type == ClusterModule.INFOS) true else null
+        return if (l.noGauge == sans) l else l.copy(noGauge = sans)
+    }
+
+    fun defaultLayout(type: ClusterModule, style: String? = null, unit: String? = null): ClusterLayout {
+        val autour = ClusterLayouts.defaults(ClusterConfig(style = style, unit = unit))
+        return when (type) {
+            ClusterModule.TYRES -> ClusterLayout(gauge = ClusterLayouts.GAUGE_MIDDLE, slots = List(ClusterLayouts.SLOTS) { null })
+            ClusterModule.INFOS -> autour.copy(slots = autour.slots.orEmpty() + ClusterLayouts.defaultCenter(), noGauge = true)
+            else -> autour
+        }
+    }
+
+    /**
+     * [d] avec un autre centre. Ses cases restent, celles du centre comprises : on les retrouve en revenant sans
+     * jauge (2026-12-12, sa demande). Sans jauge et rien au centre : quatre informations d'office. Vers une jauge
+     * et rien autour : les cases par défaut de la jauge ; vers les pneus, rien n'est ajouté.
+     */
+    fun withType(d: ClusterModuleDef, type: ClusterModule): ClusterModuleDef {
+        val l = layout(d)
+        val cases = ClusterLayouts.allSlots(l)
+        val autour = cases.take(ClusterLayouts.SLOTS)
+        val centre = cases.drop(ClusterLayouts.SLOTS)
+        val nouvelle = when {
+            type == ClusterModule.INFOS ->
+                if (centre.any { it != null }) l else l.copy(slots = autour + ClusterLayouts.defaultCenter())
+            type == ClusterModule.TYRES || autour.any { it != null } -> l
+            else -> defaultLayout(type, d.style, d.unit).let { it.copy(slots = ClusterLayouts.stored(it.slots.orEmpty() + centre)) }
+        }
+        return d.copy(type = type.key, layout = forType(nouvelle, type))
+    }
 
     /**
      * Réglages équivalents pour dessiner un module avec le code d'avant (aperçu, combiné) : style,

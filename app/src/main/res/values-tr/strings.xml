@@ -1228,6 +1228,11 @@
     <string name="cluster_module_section">Modül</string>
     <string name="cluster_module_name">Ad</string>
     <string name="cluster_module_center">Ekranın ortası</string>
+    <string name="cluster_center_none">Yok</string>
+    <string name="cluster_type_infos">Bilgiler</string>
+    <string name="cluster_module_settings">Modül ayarları</string>
+    <string name="cluster_center_none_note">Gösterge yok: yerine en fazla 6 bilgi gelir. Bilgisi olmayan satır kaybolur ve diğerleri büyür.</string>
+    <string name="cluster_layout_empty_note_infos">Boş kutu: sürücü ekranında bilgisi olmayan satır kaybolur ve diğerleri büyür.</string>
     <string name="cluster_module_unit">Tüketim birimi</string>
     <string name="cluster_module_duplicate">Çoğalt</string>
     <string name="cluster_module_delete">Sil</string>

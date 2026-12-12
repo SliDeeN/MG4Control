@@ -1131,6 +1131,11 @@
     <string name="cluster_module_section">Модуль</string>
     <string name="cluster_module_name">Название</string>
     <string name="cluster_module_center">Центр экрана</string>
+    <string name="cluster_center_none">Нет</string>
+    <string name="cluster_type_infos">Информация</string>
+    <string name="cluster_module_settings">Настройки модуля</string>
+    <string name="cluster_center_none_note">Без шкалы: её место занимают до 6 показателей. Строка без информации исчезает, а остальные увеличиваются.</string>
+    <string name="cluster_layout_empty_note_infos">Пустой слот: на экране водителя строка без информации исчезает, а остальные увеличиваются.</string>
     <string name="cluster_module_unit">Единица расхода</string>
     <string name="cluster_module_duplicate">Дублировать</string>
     <string name="cluster_module_delete">Удалить</string>
