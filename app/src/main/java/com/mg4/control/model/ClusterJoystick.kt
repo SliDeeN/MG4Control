@@ -33,11 +33,33 @@ class ClusterJoystick {
     companion object {
         const val UP = 297
         const val DOWN = 298
+        const val LEFT = 299
+        const val RIGHT = 300
         /** Deux relâchements plus proches que ça sont la même pression livrée deux fois. */
         const val DOUBLON_MS = 100L
 
         /** Valeurs du mode du joystick : 0 médias, 1 écran conducteur, 2 clim. */
         const val MODE_CLUSTER = 1
+        const val MODE_CLIMATE = 2
+
+        fun isDirection(keyCode: Int): Boolean = keyCode == UP || keyCode == DOWN || keyCode == LEFT || keyCode == RIGHT
+
+        /** Les cinq touches du joystick droit : les quatre directions et le clic central. */
+        fun isJoystick(keyCode: Int): Boolean = isDirection(keyCode) || ClusterCenterPress.handles(keyCode)
+
+        /**
+         * La voiture se sert-elle de cette touche là où le joystick est basculé ? Alors la capture avancée
+         * la lui laisse et le raccourci ne part pas (2026-12-13 : un raccourci de volume réglé sur Haut et
+         * Bas partait pendant la navigation sur l'écran conducteur). Écran conducteur : les directions,
+         * quels que soient l'onglet et les modules ; le clic central, dont la voiture n'y fait rien, suit
+         * [ClusterCenterRoute]. Clim : les cinq touches (SystemUI les traduit toutes en commandes de clim).
+         * Médias, ou mode illisible : le raccourci garde la touche.
+         */
+        fun leftToCar(keyCode: Int, mode: Int?): Boolean = when (mode) {
+            MODE_CLUSTER -> isDirection(keyCode)
+            MODE_CLIMATE -> isJoystick(keyCode)
+            else         -> false
+        }
 
         /**
          * Change-t-on de module ? Joystick sur l'écran conducteur, onglet Navigation ou Musique avec au

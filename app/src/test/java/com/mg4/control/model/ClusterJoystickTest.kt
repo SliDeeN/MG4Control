@@ -70,6 +70,23 @@ class ClusterJoystickTest {
     }
 
     @Test
+    fun `on the cluster or the climate, the joystick is left to the car whatever the shortcuts`() {
+        for (k in 297..300) {
+            assertTrue("$k, écran conducteur", ClusterJoystick.leftToCar(k, 1))
+            assertTrue("$k, clim", ClusterJoystick.leftToCar(k, 2))
+        }
+        // Clic central : la voiture s'en sert pour la clim ; sur l'écran conducteur, ClusterCenterRoute en décide.
+        assertTrue(ClusterJoystick.leftToCar(301, 2))
+        assertFalse(ClusterJoystick.leftToCar(301, 1))
+        for (k in 297..301) {
+            assertFalse("$k, médias", ClusterJoystick.leftToCar(k, 0))
+            assertFalse("$k, illisible : le raccourci reste", ClusterJoystick.leftToCar(k, null))
+        }
+        // Les étoiles et les autres touches gardent leur raccourci dans tous les modes.
+        for (k in listOf(17, 18, 286, 3, 0, -1)) for (m in 0..2) assertFalse("$k, mode $m", ClusterJoystick.leftToCar(k, m))
+    }
+
+    @Test
     fun `a path that answers 0 does not hide the one that knows`() {
         assertEquals(1, SwcFocus.mode(listOf(1, 0, 0)))
         assertEquals(1, SwcFocus.mode(listOf(null, 0, 1)))
