@@ -35,7 +35,7 @@
 - 🤖 **Automations**: “when this happens, and if that is true, then do this”.
 - 🐶 **A Car keeper**: pre-conditioning, dog mode, surveillance and camping.
 - 🔋 **Clear figures**: charging, tyres, trips and consumption.
-- 🌍 **10 languages**, light or dark theme, no account.
+- 🌍 **12 languages**, light or dark theme, no account.
 
 > [!WARNING]
 > MG4Control is an independent community project, neither affiliated with nor endorsed by MG Motor or
@@ -107,7 +107,7 @@ for AUTO. It needs the accessibility service.
 - **Heated seats and steering wheel**, where the car can control them (SWI133, SWI68, SWI165).
 - **Air direction**: face, feet, windscreen and rear screen, which can be combined.
 - **AUTO airflow** low, medium or high, and the climate **ECO mode**.
-- **What AUTO controls**: keep your own air direction or recirculation when AUTO is on.
+- **What AUTO controls**: keep your own recirculation when AUTO is on.
 - **Keep the A/C off**: the car turns it back on whenever the temperature changes; this option turns
   it off again right away.
 - **A/C by outside temperature**: two rules, one for hot weather and one for cold.
@@ -162,6 +162,7 @@ place.
 - **Floating buttons and driver display of their own** for each profile.
 - **Which one wins?** Your manual choice first, then temperature, then the phone, then the default
   profile.
+- **The star in the picker**: one tap makes a profile the default one, without applying it.
 - **Duplicate, rename, delete** in the ⋮ menu; a long press moves a card.
 - **Saved in the car**: if you uninstall the app, it offers to restore them when you reinstall it.
 
@@ -190,6 +191,16 @@ Up to six bubbles per profile, on top of every app. A bubble runs an action, or 
 information: temperature, range, consumption, a tyre's pressure…
 
 ![The floating buttons page](docs/assets/readme/en/boutons-flottants.png)
+
+### A more discreet volume
+
+Put *Volume +* and *Volume −* on the right joystick's Up and Down: a small pill takes the place of the
+car's large volume bar. During a navigation prompt, the voice is adjusted, not the music.
+
+![The volume pill at the top of the screen](docs/assets/readme/en/volume.gif)
+
+Choose *MG4Control* under *Settings* › *Interface* › *Volume display*. The right joystick needs the
+accessibility service; the original volume controls keep the car's bar.
 
 > 📍 **To get started**: *Shortcuts* › *Hardware buttons*, then set **Enable** to *Yes*. Double presses
 > and the car's other buttons need the accessibility service: the banner on the page takes you there.
@@ -253,6 +264,7 @@ save it.
   *None* groups.
 - **Actions**: car settings, climate, windows, volume, sounds, apps, navigation, charging, Yes / No
   question, wait, If / Else, repeat…
+- **A question on screen**: one action if you answer Yes, another for No, another with no answer.
 - **Share** an automation, export, import, copy and paste.
 - **History** of the latest runs, with the result of each action.
 - **Live ABRP**: battery, speed and charging sent to A Better Route Planner, if you ask for it (Online
@@ -276,6 +288,14 @@ save it.
 | **Power** | The kW used or recovered, with a scale that adapts to your car |
 | **Graph** | The last 20, 50 or 100 km: consumption, regeneration, speed, altitude, battery… |
 | **Tyres** | Each tyre's pressure and temperature, with the car's alerts |
+| **No gauge** | Up to ten pieces of information of your choice |
+
+### Up to ten pieces of information
+
+Prefer figures to a gauge? Take it out and fill the screen with what matters to you: range, power,
+temperature, trip cost… The fewer you choose, the larger they get.
+
+![Four modules without a gauge, from ten pieces of information to two](docs/assets/readme/en/ecran-conducteur-infos.png)
 
 ### Change modules with the joystick
 
@@ -305,7 +325,10 @@ Tap an area of the preview to set it up, press and hold to move it.
 - **Dynamic or Discreet style**: a gauge and a counting number, or a thin bar with no scrolling
   number.
 - **Colours, icons, sizes and units of your choice**, kilometres or miles, kW or horsepower.
-- **Trip counters** since departure, since switch-on or since the last charge.
+- **Trip counters** since departure, since switch-on or since the last charge, **trip cost** included,
+  from the average price of your charges.
+- **The joystick's centre click**: reset the counters, or change the graph's distance.
+- **The original page** can stay among your modules.
 - **While charging**, a module shows the time left, the power and the energy received.
 - **While Car keeper runs**, it shows the countdown, the time left and the set temperature.
 - **Without touching the joystick**: “Next module” and “Previous module” also exist for floating
@@ -345,12 +368,18 @@ Tap an area of the preview to set it up, press and hold to move it.
 <br>
 
 - **Scheduling**: up to five climate cycles, with a pause in between.
+- **Settings for each mode**: locking delay, screen, climate, video… under *Advanced*.
 - **Minimum battery**: the program stops before draining it too far.
 - **Easy return**: unlocking the car stops everything and restores your climate settings.
 - **Your own images**, one per mode, from a USB drive, Downloads or Android.
 - **Cameras**: [MG4-360-Camera-App](https://github.com/jamakr4/MG4-360-Camera-App) or
   [MG4_Dashcam](https://github.com/Tommasov/MG4_Dashcam) are started and stopped for you.
+- **Deterrent alert**, in Surveillance: on an impact, or when someone comes within 2 m, the screen turns
+  red. It needs a camera app that reports events, such as Rivela 360.
+- **Consumption** shown while it runs, and a summary at the end.
 - **On the driver display**: the countdown, the time left and the set temperature.
+
+![The deterrent alert](docs/assets/readme/en/garde-alerte.jpg)
 
 </details>
 
@@ -427,7 +456,7 @@ be added.
 | 🔧 **Garage mode** | Everything put to sleep with one switch, to leave the car at the workshop |
 | ⏻ **Power off** | The car off, the screen on |
 | 🎨 **To your taste** | Light or dark theme, text size, menu on the left or right, km or miles |
-| 🌍 **10 languages** | French, English, German, Spanish, Italian, Portuguese, Turkish, Polish, Norwegian, Czech |
+| 🌍 **12 languages** | French, English, German, Spanish, Italian, Portuguese, Turkish, Polish, Norwegian, Czech, Russian, Ukrainian |
 | 🔌 **External API** | For KeyMapper, Tasker and others ([documentation](TECHNICAL.md#external-api-keymapper-tasker)) |
 
 Want to try it first? The [online demo](https://slideen.github.io/MG4Control/en/) reproduces the app in

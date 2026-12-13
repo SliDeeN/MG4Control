@@ -35,7 +35,7 @@
 - 🤖 **Des automatisations** : « quand ceci arrive, et si cela est vrai, alors fais ça ».
 - 🐶 **Un Garde-voiture** : pré-climatisation, mode chien, surveillance et camping.
 - 🔋 **Des chiffres clairs** : recharge, pneus, trajets et consommation.
-- 🌍 **10 langues**, thème clair ou sombre, sans compte.
+- 🌍 **12 langues**, thème clair ou sombre, sans compte.
 
 > [!WARNING]
 > MG4Control est un projet communautaire indépendant, ni affilié ni approuvé par MG Motor ou SAIC
@@ -107,7 +107,7 @@ ventilation, le centre pour AUTO. Il demande le service d'accessibilité.
 - **Sièges et volant chauffants**, là où la voiture les commande (SWI133, SWI68, SWI165).
 - **Sens de l'air** : visage, pieds, pare-brise et lunette arrière, qui se combinent.
 - **Débit en AUTO** faible, moyen ou fort, et **mode ECO** de la clim.
-- **Ce que règle AUTO** : gardez votre sens de l'air ou votre recirculation quand AUTO est allumé.
+- **Ce que règle AUTO** : gardez votre recirculation quand AUTO est allumé.
 - **Garder l'A/C coupé** : la voiture le rallume à chaque changement de température ; cette option le
   recoupe aussitôt.
 - **A/C selon la température extérieure** : deux règles, une pour le chaud et une pour le froid.
@@ -162,6 +162,7 @@ extinction sont au même endroit.
 - **Boutons flottants et écran conducteur propres à chaque profil.**
 - **Qui gagne ?** Votre choix à la main d'abord, puis la température, puis le téléphone, puis le
   profil par défaut.
+- **L'étoile du sélecteur** : un toucher fait d'un profil celui par défaut, sans l'appliquer.
 - **Dupliquer, renommer, supprimer** dans le menu ⋮ ; un appui long déplace une carte.
 - **Sauvegardés dans la voiture** : si vous désinstallez l'application, elle vous propose de les
   restaurer à la réinstallation.
@@ -191,6 +192,17 @@ Jusqu'à six bulles par profil, posées par-dessus toutes les applications. Une 
 ou affiche une information : température, autonomie, consommation, pression d'un pneu…
 
 ![La page des boutons flottants](docs/assets/readme/boutons-flottants.png)
+
+### Un volume plus discret
+
+Mettez *Volume +* et *Volume −* sur Haut et Bas du joystick droit : une petite pastille remplace la
+grande barre de volume de la voiture. Pendant une annonce GPS, c'est la voix qui est réglée, pas la
+musique.
+
+![La pastille du volume, en haut de l'écran (interface en anglais)](docs/assets/readme/en/volume.gif)
+
+Choisissez *MG4Control* dans *Réglages* › *Interface* › *Affichage du volume*. Le joystick droit demande
+le service d'accessibilité ; les commandes de volume d'origine gardent la barre de la voiture.
 
 > 📍 **Pour commencer** : *Raccourcis* › *Boutons physiques*, puis **Activer** sur *Oui*. Le double
 > appui et les autres boutons de la voiture demandent le service d'accessibilité : le bandeau de la
@@ -256,6 +268,7 @@ l'enregistrer.
   groupes *Toutes*, *Au moins une* ou *Aucune*.
 - **Actions** : réglages de la voiture, clim, vitres, volume, sons, applications, navigation, charge,
   question Oui / Non, attendre, Si / Sinon, répéter…
+- **Une question à l'écran** : une action si vous répondez Oui, une autre pour Non, une autre sans réponse.
 - **Partager** une automatisation, exporter, importer, copier et coller.
 - **Historique** des dernières exécutions, avec le résultat de chaque action.
 - **ABRP en direct** : la batterie, la vitesse et la charge envoyées à A Better Route Planner, si
@@ -279,6 +292,14 @@ l'enregistrer.
 | **Puissance** | Les kW utilisés ou récupérés, avec une échelle qui s'adapte à votre voiture |
 | **Graphique** | Les 20, 50 ou 100 derniers km : consommation, récupération, vitesse, altitude, batterie… |
 | **Pneus** | La pression et la température de chaque pneu, avec les alertes de la voiture |
+| **Sans jauge** | Jusqu'à dix informations de votre choix |
+
+### Jusqu'à dix informations
+
+Vous préférez des chiffres à une jauge ? Retirez-la et remplissez l'écran avec ce qui compte pour vous :
+autonomie, puissance, température, coût du trajet… Moins vous en mettez, plus elles sont grandes.
+
+![Quatre modules sans jauge, de dix informations à deux](docs/assets/readme/ecran-conducteur-infos.png)
 
 ### Changez de module au joystick
 
@@ -309,7 +330,10 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 - **Style Dynamique ou Discret** : une jauge et un chiffre qui comptent, ou une barre fine sans
   chiffre qui défile.
 - **Couleurs, icônes, tailles et unités au choix**, kilomètres ou miles, kW ou chevaux.
-- **Compteurs de trajet** depuis le départ, depuis l'allumage ou depuis la dernière charge.
+- **Compteurs de trajet** depuis le départ, depuis l'allumage ou depuis la dernière charge, avec le
+  **coût du trajet**, calculé sur le prix moyen de vos charges.
+- **Le clic central du joystick** : remettre les compteurs à zéro, ou changer la distance du graphique.
+- **La page d'origine** peut rester parmi vos modules.
 - **Pendant une charge**, un module affiche le temps restant, la puissance et l'énergie reçue.
 - **Pendant un Garde-voiture**, il montre le décompte, le temps restant et la consigne.
 - **Sans toucher au joystick** : « Module suivant » et « Module précédent » existent aussi pour les
@@ -349,12 +373,18 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 <br>
 
 - **Programmation** : jusqu'à cinq cycles de clim, avec une pause entre deux.
+- **Des réglages par mode** : délai de verrouillage, écran, clim, vidéo… sous *Avancés*.
 - **Batterie minimum** : le programme s'arrête avant de trop la vider.
 - **Retour simple** : déverrouiller la voiture arrête tout et remet vos réglages de clim.
 - **Vos propres images**, une par mode, depuis une clé USB, les Téléchargements ou Android.
 - **Caméras** : [MG4-360-Camera-App](https://github.com/jamakr4/MG4-360-Camera-App) ou
   [MG4_Dashcam](https://github.com/Tommasov/MG4_Dashcam) sont lancées et arrêtées pour vous.
+- **Alerte dissuasive**, en Surveillance : sur un choc, ou quand quelqu'un vient à moins de 2 m, l'écran
+  passe au rouge. Il faut une application caméra qui signale ses événements, comme Rivela 360.
+- **La consommation** affichée en cours de route, et un bilan à la fin.
 - **Sur l'écran conducteur** : le décompte, le temps restant et la consigne.
+
+![L'alerte dissuasive](docs/assets/readme/garde-alerte.jpg)
 
 </details>
 
@@ -431,7 +461,7 @@ s'ajoutent la vitesse et le dénivelé.
 | 🔧 **Mode Garage** | Tout en veille d'un seul interrupteur, pour laisser la voiture à l'atelier |
 | ⏻ **Extinction** | La voiture coupée, l'écran allumé |
 | 🎨 **À votre goût** | Thème clair ou sombre, taille du texte, menu à gauche ou à droite, km ou miles |
-| 🌍 **10 langues** | Français, anglais, allemand, espagnol, italien, portugais, turc, polonais, norvégien, tchèque |
+| 🌍 **12 langues** | Français, anglais, allemand, espagnol, italien, portugais, turc, polonais, norvégien, tchèque, russe, ukrainien |
 | 🔌 **API externe** | Pour KeyMapper, Tasker et les autres ([documentation](TECHNICAL.md#api-externe-keymapper-tasker)) |
 
 Envie d'essayer avant ? La [démonstration en ligne](https://slideen.github.io/MG4Control/) reproduit
