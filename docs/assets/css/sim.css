@@ -795,6 +795,14 @@
 .a-dialog .actions .spacer { flex: 1; }
 
 /* Toast Android */
+/* Pastille du volume (overlay_volume_pill.xml, #315) : la coque s'étire depuis un rond, le contenu garde sa largeur */
+.a-volp { position: absolute; top: 10px; left: 50%; width: 322px; height: 56px; margin-left: -161px; z-index: 45; display: flex; justify-content: center; pointer-events: none; }
+.a-volp-c { flex: none; width: 322px; height: 56px; overflow: hidden; box-sizing: border-box; border-radius: 28px; background: var(--dash-card); border: 1px solid var(--dash-border); }
+.a-volp-in { width: 320px; height: 54px; padding: 0 17px 0 13px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; color: var(--text-primary); }
+.a-volp-in svg { flex: none; width: 28px; height: 28px; color: var(--dash-accent); }
+.a-volp-b { flex: none; width: 200px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--dash-border); }
+.a-volp-b i { display: block; height: 100%; border-radius: 4px; background: var(--dash-accent); }
+.a-volp-in b { flex: 1; text-align: right; font-size: 22px; font-weight: 700; }
 .a-toast {
   position: absolute;
   left: 50%;
@@ -1053,6 +1061,11 @@
 .pkp-card small { margin-top: 4px; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
 .pkp-card em { font-style: normal; font-size: calc(12px * var(--ts, 1)); font-weight: 700; color: var(--dash-accent); }
 .pkp-card.on em { color: var(--text-secondary); }
+/* Étoile et badge du profil par défaut (#313) */
+.pkp-star { flex: none; box-sizing: border-box; width: 34px; height: 34px; margin: -6px -4px -6px 6px; padding: 5px; border-radius: 17px; color: var(--text-secondary); cursor: pointer; }
+.pkp-star svg { display: block; width: 24px; height: 24px; }
+.pkp-star.on { color: var(--dash-warn); }
+.pkp-def { align-self: flex-start; margin-top: 4px; height: 20px; padding: 0 8px; border-radius: 10px; display: inline-flex; align-items: center; background: var(--dash-warn-dim); color: var(--dash-warn); font-size: calc(10px * var(--ts, 1)); font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
 .pkp-empty { align-self: center; color: var(--text-secondary); }
 .pkp-strip { display: flex; height: 124px; margin-top: 12px; }
 .pkp-bri { flex: 1; margin-right: 12px; }
@@ -1437,6 +1450,9 @@
 .cll-acts .mw-b { flex: none; min-width: 120px; }
 .cll-acts .mw-b:first-child { margin-right: auto; }
 .cll-hit { cursor: pointer; }
+.cll-acts .cll-modset.on { background: var(--dash-accent-dim); border-color: var(--dash-accent); color: var(--dash-accent); }
+.set-clock b { flex: 0 0 210px; text-align: center; font-size: calc(24px * var(--ts, 1)); font-weight: 700; white-space: nowrap; }
+.set-clock b.off { color: var(--dash-text-lo); }
 .cls-layout { width: 100%; margin-top: 10px; }
 .cls-sq { display: block; width: 280px; height: 280px; border-radius: 14px; background: #0C0C0C; font-family: Roboto, "Segoe UI", system-ui, sans-serif; }
 .cls-none {
@@ -1906,6 +1922,7 @@
 /* Lignes Avancés : l'intitulé prend la place, les segments gardent la leur (comme l'application, 300 dp). */
 .pcp-body.adv .pcp-row > span { flex: 1 1 auto; min-width: 0; }
 .pcp-body.adv .pcp-row .ov-seg { flex: 0 0 250px; }
+.pcp-row.dis { opacity: .35; }
 .pcp-airs { flex: 1; display: flex; justify-content: flex-end; gap: 6px; }
 .pcp-air { width: 62px; height: 38px; padding: 0; border-radius: 12px; background: var(--dash-btn); border: 1px solid var(--dash-border); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; }
 .pcp-air svg { width: 26px; height: 26px; }

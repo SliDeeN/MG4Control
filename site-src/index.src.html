@@ -131,7 +131,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span>
-        <b><span data-l="fr">11 nouveautés dans cette version</span><span data-l="en">11 new things in this release</span></b>
+        <b><span data-l="fr">17 nouveautés dans cette version</span><span data-l="en">17 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
@@ -139,12 +139,18 @@
         <a href="#f-keeper-events" data-feature="f-keeper-events"><span data-l="fr">📹 Les événements de la caméra à l'écran</span><span data-l="en">📹 Camera events on screen</span></a>
         <a href="#f-deterrent" data-feature="f-deterrent"><span data-l="fr">🚨 Alerte dissuasive en surveillance</span><span data-l="en">🚨 Deterrent alert in surveillance</span></a>
         <a href="#f-keeper-energy" data-feature="f-keeper-energy"><span data-l="fr">🔋 Consommation et bilan du Garde-voiture</span><span data-l="en">🔋 Car keeper consumption and summary</span></a>
+        <a href="#f-cluster-infos" data-feature="f-cluster-infos"><span data-l="fr">🔢 Jusqu'à 10 informations dans un module</span><span data-l="en">🔢 Up to 10 pieces of information in one module</span></a>
+        <a href="#f-tripcost" data-feature="f-tripcost"><span data-l="fr">💶 Le coût du trajet</span><span data-l="en">💶 The trip cost</span></a>
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="fr">🕹️ Clic central du joystick sur les modules</span><span data-l="en">🕹️ Joystick centre press on modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="fr">🗺️ La page d'origine parmi vos modules</span><span data-l="en">🗺️ The car's own page among your modules</span></a>
         <a href="#f-battery-power" data-feature="f-battery-power"><span data-l="fr">⚡ La puissance de la batterie dans les automatisations</span><span data-l="en">⚡ Battery power in automations</span></a>
         <a href="#f-confirm-block" data-feature="f-confirm-block"><span data-l="fr">❓ Une question à trois branches</span><span data-l="en">❓ A question with three branches</span></a>
         <a href="#f-webhook-ask" data-feature="f-webhook-ask"><span data-l="fr">🌐 Webhook : une valeur demandée à l'envoi</span><span data-l="en">🌐 Webhook: a value asked when sent</span></a>
         <a href="#f-garage-rescue" data-feature="f-garage-rescue"><span data-l="fr">🛟 Sortir du mode Garage par le secours</span><span data-l="en">🛟 Leave Garage mode with the emergency shortcut</span></a>
+        <a href="#f-volumesound" data-feature="f-volumesound"><span data-l="fr">🗣️ Volume + et − règlent le son en cours</span><span data-l="en">🗣️ Volume + and − set the sound being played</span></a>
+        <a href="#f-volumepill" data-feature="f-volumepill"><span data-l="fr">🔊 Une pastille pour le volume</span><span data-l="en">🔊 A pill for the volume</span></a>
+        <a href="#f-pickerstar" data-feature="f-pickerstar"><span data-l="fr">⭐ L'étoile du profil par défaut</span><span data-l="en">⭐ The default profile star</span></a>
+        <a href="#f-clockoffset" data-feature="f-clockoffset"><span data-l="fr">🕒 Une heure affichée en avance</span><span data-l="en">🕒 A displayed time that runs ahead</span></a>
         <a href="#f-autolang" data-feature="f-autolang"><span data-l="fr">🌍 Russe et ukrainien : 12 langues</span><span data-l="en">🌍 Russian and Ukrainian: 12 languages</span></a>
       </div>
     </div>
@@ -377,8 +383,8 @@
       <p data-l="fr">Marche, A/C, AUTO et recirculation, synchronisés avec l'écran d'origine.</p>
       <p data-l="en">Power, A/C, AUTO and recirculation, kept in sync with the stock screen.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Tant que l'écran est affiché, l'app suit toutes les 2 s les changements faits sur l'écran d'origine. Un état illisible grise le bouton plutôt que de mentir. En AUTO, la voiture règle elle-même la ventilation et le sens de l'air : le niveau affiche « AUTO », et régler la ventilation à la main en fait sortir.</p>
-        <p data-l="en">While the screen is shown, the app follows changes made on the stock screen every 2 s. An unreadable state greys the button out rather than lying. In AUTO, the car sets the fan speed and the air direction by itself: the level shows “AUTO”, and setting the fan speed by hand leaves that mode.</p>
+        <p data-l="fr">Tant que l'écran est affiché, l'app suit toutes les 2 s les changements faits sur l'écran d'origine. Un état illisible grise le bouton plutôt que de mentir. En AUTO, la voiture règle elle-même la ventilation et le sens de l'air : le niveau affiche « AUTO », et régler la ventilation ou le sens de l'air à la main en fait sortir.</p>
+        <p data-l="en">While the screen is shown, the app follows changes made on the stock screen every 2 s. An unreadable state greys the button out rather than lying. In AUTO, the car sets the fan speed and the air direction by itself: the level shows “AUTO”, and setting the fan speed or the air direction by hand leaves that mode.</p>
       </details>
     </div>
     <div class="pt" id="f-airflow" data-hl-key="airflow" data-go="dashboard:2">
@@ -419,11 +425,11 @@
     </div>
     <div class="pt" id="f-autoscope" data-hl-key="s-autoscope" data-demo="autoScope">
       <h3><span data-l="fr">Ce que règle AUTO</span><span data-l="en">What AUTO controls</span></h3>
-      <p data-l="fr">Décidez si AUTO choisit aussi le sens de l'air et la recirculation, ou s'il vous les laisse.</p>
-      <p data-l="en">Decide whether AUTO also picks the air direction and recirculation, or leaves them to you.</p>
+      <p data-l="fr">Décidez si AUTO choisit aussi la recirculation, ou s'il vous la laisse.</p>
+      <p data-l="en">Decide whether AUTO also picks the recirculation, or leaves it to you.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Dans Réglages › Avancé. En AUTO, la voiture règle la ventilation (toujours), le sens de l'air et la recirculation : décochez ce que vous voulez garder, MG4Control le remet juste après l'entrée en AUTO. Et quand vous quittez AUTO depuis MG4Control, le sens de l'air et la recirculation d'avant reviennent, sauf si vous les avez changés entre-temps.</p>
-        <p data-l="en">In Settings › Advanced. In AUTO, the car sets the fan (always), the air direction and recirculation: untick what you want to keep, and MG4Control puts it back right after AUTO starts. And when you leave AUTO from MG4Control, the previous air direction and recirculation come back, unless you changed them in the meantime.</p>
+        <p data-l="fr">Dans Réglages › Avancé. En AUTO, la voiture règle toujours la ventilation et le sens de l'air : les choisir la ferait sortir d'AUTO (#314). Pour garder votre recirculation, répondez Non : MG4Control la remet juste après l'entrée en AUTO. Et quand vous quittez AUTO depuis MG4Control, le sens de l'air et la recirculation d'avant reviennent, sauf si vous les avez changés entre-temps.</p>
+        <p data-l="en">In Settings › Advanced. In AUTO, the car always sets the fan and the air direction: choosing them would take it out of AUTO (#314). To keep your recirculation, answer No: MG4Control puts it back right after AUTO starts. And when you leave AUTO from MG4Control, the previous air direction and recirculation come back, unless you changed them in the meantime.</p>
       </details>
     </div>
     <div class="pt" id="f-keepac" data-hl-key="s-keepac" data-demo="keepAc">
@@ -542,8 +548,8 @@
       <p data-l="fr">Bloc facultatif : marche, A/C, consigne, ventilation, recyclage et sens de l'air.</p>
       <p data-l="en">Optional block: power, A/C, setpoint, fan, recirculation and air direction.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Dans l'onglet Confort, décoché par défaut (les anciens profils n'y touchent pas). Consigne de 15 à 33 °C, ventilation de 1 à 11, et « Inchangé » pour ne pas toucher un réglage. Clim éteinte : rien d'autre n'est écrit. En AUTO, la vitesse n'est pas appliquée. Au démarrage, si le dernier profil appliqué porte ce bloc, c'est sa climatisation qui compte : l'automatisation A/C par température ne s'applique pas.</p>
-        <p data-l="en">In the Comfort tab, unchecked by default (older profiles leave climate alone). Setpoint from 15 to 33 °C, fan from 1 to 11, and “Unchanged” to leave a setting alone. Climate off: nothing else is written. In AUTO, the fan speed isn't applied. At start-up, if the last applied profile carries this block, its climate settings win: the temperature A/C automation doesn't apply.</p>
+        <p data-l="fr">Dans l'onglet Confort, décoché par défaut (les anciens profils n'y touchent pas). Consigne de 15 à 33 °C, ventilation de 1 à 11, et « Inchangé » pour ne pas toucher un réglage. Clim éteinte : rien d'autre n'est écrit. En AUTO, la ventilation et le sens de l'air restent à la voiture : Visage, Pieds et Pare-brise AV sont grisés, seul le dégivrage arrière reste réglable. Au démarrage, si le dernier profil appliqué porte ce bloc, c'est sa climatisation qui compte : l'automatisation A/C par température ne s'applique pas.</p>
+        <p data-l="en">In the Comfort tab, unchecked by default (older profiles leave climate alone). Setpoint from 15 to 33 °C, fan from 1 to 11, and “Unchanged” to leave a setting alone. Climate off: nothing else is written. In AUTO, the fan and the air direction are left to the car: Face, Feet and Front windscreen are greyed out, only the rear defroster can still be set. At start-up, if the last applied profile carries this block, its climate settings win: the temperature A/C automation doesn't apply.</p>
       </details>
     </div>
     <div class="pt" data-hl-key="p-custom" data-demo="editCustom">
@@ -634,6 +640,15 @@
         <p data-l="en">Without a choice before the countdown ends, the first one is applied.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-pickerstar" data-hl-key="pk-star" data-demo="pickerStar">
+      <h3><span data-l="fr">L'étoile du profil par défaut</span><span data-l="en">The default profile star</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Une étoile sur chaque carte du sélecteur : la toucher fait de ce profil le profil par défaut, sans l'appliquer (#313).</p>
+      <p data-l="en">A star on each picker card: tap it to make that profile the default one, without applying it (#313).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">Elle est pleine sur le profil par défaut, qui porte aussi le badge « Par défaut » ; la fenêtre reste ouverte et le décompte repart. Au toucher seulement : le joystick ne change jamais le profil par défaut, pour éviter une erreur en roulant.</p>
+        <p data-l="en">It is filled on the default profile, which also shows the “Default” badge; the window stays open and the countdown restarts. Touch only: the joystick never changes the default profile, to avoid a mistake while driving.</p>
+      </details>
+    </div>
     <div class="pt" id="f-joystick" data-hl-key="picker" data-demo="picker">
       <h3><span data-l="fr">Navigation au joystick</span><span data-l="en">Joystick navigation</span></h3>
       <p data-l="fr">Le joystick droit du volant se déplace dans la fenêtre, le centre valide.</p>
@@ -704,13 +719,22 @@
         <p data-l="en"><b>One Pedal</b>: on the second press, “As before” (the car restores its previous level) or a fixed level. <b>ADAS alternation</b>: the two modes the button toggles between (ACC ↔ Off by default).</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-volumesound" data-hl-key="s-volume" data-demo="volumeSound">
+      <h3><span data-l="fr">Volume + et − règlent le son en cours</span><span data-l="en">Volume + and − set the sound being played</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Pendant une annonce du GPS, les raccourcis Volume + et Volume − règlent la voix, et plus la musique.</p>
+      <p data-l="en">During a GPS prompt, the Volume + and Volume − shortcuts set the voice, no longer the music.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">MG4Control demande à la voiture quel son est en cours, comme sa propre touche de volume : navigation, assistant vocal, appel ou sonnerie ; sinon, le média, comme avant. Dans la maquette, « Annonce GPS » du véhicule virtuel simule une annonce. Les automatisations « Régler le volume » règlent toujours le média.</p>
+        <p data-l="en">MG4Control asks the car which sound is playing, as its own volume key does: navigation, voice assistant, call or ringtone; otherwise the media, as before. In the mockup, “GPS prompt” in the virtual vehicle simulates a prompt. The “Set volume” automations always set the media.</p>
+      </details>
+    </div>
     <div class="pt" id="f-regen" data-hl-key="sc-regen" data-demo="regenCycle">
       <h3><span data-l="fr">Cycle de régénération</span><span data-l="en">Regeneration cycle</span></h3>
       <p data-l="fr">Composez l'ordre des niveaux parcourus par un bouton, 1 Pédale comprise.</p>
       <p data-l="en">Compose the order of levels a button steps through, One Pedal included.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Touchez les modes dans l'ordre voulu, re-touchez pour retirer, puis <b>Sauvegarder</b> (au moins deux modes). Réglage global, pour tous les boutons. Sans réglage : Faible → Moyen → Fort → Adaptatif, comme avant.</p>
-        <p data-l="en">Tap the modes in the wanted order, tap again to remove, then <b>Save</b> (at least two modes). A global setting, for every button. Without it: Low → Medium → High → Adaptive, as before.</p>
+        <p data-l="fr">Touchez les modes dans l'ordre voulu, re-touchez pour retirer, puis <b>Sauvegarder</b> (au moins deux modes). Réglage global, pour tous les boutons. Sans réglage : Faible → Moyen → Fort → Adaptatif, comme avant. Depuis 1 Pédale, si elle ne fait pas partie du cycle, le premier appui passe au cran le plus fort du cycle, pas au plus faible (#310).</p>
+        <p data-l="en">Tap the modes in the wanted order, tap again to remove, then <b>Save</b> (at least two modes). A global setting, for every button. Without it: Low → Medium → High → Adaptive, as before. From One Pedal, when it isn't part of the cycle, the first press goes to the strongest level of the cycle, not the weakest (#310).</p>
       </details>
     </div>
     <div class="pt" id="f-sc-new" data-hl-key="sc-btn1" data-go="shortcuts:classic">
@@ -1222,8 +1246,8 @@
       <p data-l="fr">Les règles de climatisation selon la température choisissent aussi le sens de l'air.</p>
       <p data-l="en">The climate-by-temperature rules also pick the air direction.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Une ligne Air s'ajoute à chaque règle : un sens de l'air, ou Inchangé. Il est appliqué en dernier, après la ventilation ; avec la ventilation automatique, le sens de l'air et la recirculation choisis sont remis juste après l'entrée en AUTO, puis vérifiés.</p>
-        <p data-l="en">An Air row joins each rule: an air direction, or Unchanged. It is applied last, after the fan; with the automatic fan, the chosen air direction and recirculation are set again right after AUTO starts, then checked.</p>
+        <p data-l="fr">Une ligne Air s'ajoute à chaque règle : un sens de l'air, ou Inchangé. Il est appliqué en dernier, après la ventilation. Avec la ventilation automatique, la voiture choisit elle-même le sens de l'air : ces boutons sont grisés, sauf le dégivrage arrière, et la recirculation choisie est remise juste après l'entrée en AUTO (#314).</p>
+        <p data-l="en">An Air row joins each rule: an air direction, or Unchanged. It is applied last, after the fan. With the automatic fan, the car picks the air direction itself: these buttons are greyed out, except the rear defroster, and the chosen recirculation is set again right after AUTO starts (#314).</p>
       </details>
     </div>
   </div>
@@ -1587,13 +1611,14 @@
   <div class="grp-head">
     <div class="sec-kicker"><span data-l="fr">Réglages · Interface</span><span data-l="en">Settings · Interface</span></div>
     <h2><span data-l="fr">Écran conducteur</span><span data-l="en">Driver display</span></h2>
-    <p data-l="fr">Des modules MG4Control au centre du combiné, derrière le volant : consommation en direct, puissance, pneus ou graphique des derniers kilomètres, plusieurs par onglet, et la charge en cours. Sur SWI133, SWI68 et SWI165, désactivé par défaut.</p>
-    <p data-l="en">MG4Control modules in the centre of the instrument cluster, behind the wheel: live consumption, power, tyres or a graph of the last kilometres, several per tab, and the charge in progress. On SWI133, SWI68 and SWI165, off by default.</p>
+    <p data-l="fr">Des modules MG4Control au centre du combiné, derrière le volant : consommation en direct, puissance, pneus, graphique des derniers kilomètres ou jusqu'à 10 informations, plusieurs par onglet, et la charge en cours. Sur SWI133, SWI68 et SWI165, désactivé par défaut.</p>
+    <p data-l="en">MG4Control modules in the centre of the instrument cluster, behind the wheel: live consumption, power, tyres, a graph of the last kilometres or up to 10 pieces of information, several per tab, and the charge in progress. On SWI133, SWI68 and SWI165, off by default.</p>
     <div class="demo-bar">
       <span class="lbl"><span data-l="fr">Essayer :</span><span data-l="en">Try:</span></span>
       <button type="button" data-demo-btn="cluster" data-hl="s-cluster"><span data-l="fr">Activer le module</span><span data-l="en">Turn the module on</span></button>
       <button type="button" data-demo-btn="clusterDiscreet" data-hl="s-cluster-style"><span data-l="fr">Style discret</span><span data-l="en">Discreet style</span></button>
       <button type="button" data-demo-btn="clusterGraph" data-hl="s-cluster-library"><span data-l="fr">Module Graphique</span><span data-l="en">Graph module</span></button>
+      <button type="button" data-demo-btn="clusterInfos" data-hl="cl-layout"><span data-l="fr">Sans jauge</span><span data-l="en">No gauge</span></button>
       <button type="button" data-demo-btn="clusterNext" data-hl="s-cluster-tabs"><span data-l="fr">Au joystick</span><span data-l="en">With the joystick</span></button>
     </div>
   </div>
@@ -1639,8 +1664,17 @@
       <p data-l="fr">Comme les pages d'origine : une fois le joystick droit basculé sur l'écran conducteur, Bas passe au module suivant et Haut au précédent, en boucle, sans rien afficher par-dessus (#268).</p>
       <p data-l="en">Like the car's own pages: once the right joystick is switched to the driver display, Down goes to the next module and Up to the previous one, in a loop, with nothing shown on top (#268).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Le n° 1 de chaque onglet s'affiche au démarrage. Le module choisi est retenu par profil : un autre profil repart de son propre module, et en revenant au profil d'avant, on retrouve le dernier module ouvert. Il faut deux modules sur l'onglet Navigation ou Musique ; avec un seul, la carte propose d'en ajouter un deuxième. Le service d'accessibilité n'est pas nécessaire, et dans ce mode le joystick ne touche ni au volume ni à la piste. Un raccourci avancé posé sur l'appui simple de cette direction garde la main. Les actions « Module suivant » et « Module précédent » restent proposées aux boutons flottants et aux automatisations, où que soit le joystick. Dans l'aperçu sous les cartes, choisissez l'onglet, mettez le joystick sur l'écran conducteur, puis Haut ou Bas. Vu sur SWI133 ; à confirmer sur SWI68 et SWI165.</p>
-        <p data-l="en">Number 1 of each tab shows at start-up. The chosen module is kept per profile: another profile starts from its own module, and going back to the previous profile brings back the last module opened. The Navigation or Music tab needs two modules; with a single one, the card suggests adding a second. The accessibility service isn't needed, and in this mode the joystick changes neither the volume nor the track. An advanced shortcut set on a single press of that direction keeps priority. The “Next module” and “Previous module” actions are still offered to floating buttons and automations, wherever the joystick is. In the preview below the cards, pick the tab, put the joystick on the driver display, then Up or Down. Seen on SWI133; to be confirmed on SWI68 and SWI165.</p>
+        <p data-l="fr">Le n° 1 de chaque onglet s'affiche au démarrage. Le module choisi est retenu par profil : un autre profil repart de son propre module, et en revenant au profil d'avant, on retrouve le dernier module ouvert. Il faut deux modules sur l'onglet Navigation ou Musique ; avec un seul, la carte propose d'en ajouter un deuxième. Le service d'accessibilité n'est pas nécessaire, et dans ce mode le joystick ne touche ni au volume ni à la piste. Vos raccourcis posés sur le joystick droit ne se déclenchent plus tant qu'il commande l'écran conducteur ou la clim : ils reviennent dès qu'il commande de nouveau les médias. Le clic central lance l'action du module, ou votre raccourci si le module n'en a pas. Les actions « Module suivant » et « Module précédent » restent proposées aux boutons flottants et aux automatisations, où que soit le joystick. Dans l'aperçu sous les cartes, choisissez l'onglet, mettez le joystick sur l'écran conducteur, puis Haut ou Bas. Vu sur SWI133 ; à confirmer sur SWI68 et SWI165.</p>
+        <p data-l="en">Number 1 of each tab shows at start-up. The chosen module is kept per profile: another profile starts from its own module, and going back to the previous profile brings back the last module opened. The Navigation or Music tab needs two modules; with a single one, the card suggests adding a second. The accessibility service isn't needed, and in this mode the joystick changes neither the volume nor the track. Your shortcuts set on the right joystick no longer run while it controls the driver display or the climate: they come back as soon as it controls the media again. The centre press runs the module's action, or your shortcut if the module has none. The “Next module” and “Previous module” actions are still offered to floating buttons and automations, wherever the joystick is. In the preview below the cards, pick the tab, put the joystick on the driver display, then Up or Down. Seen on SWI133; to be confirmed on SWI68 and SWI165.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-cluster-infos" data-hl-key="cl-layout" data-demo="clusterInfos">
+      <h3><span data-l="fr">Jusqu'à 10 informations dans un module</span><span data-l="en">Up to 10 pieces of information in one module</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">« Centre de l'écran » propose maintenant « Aucun » : la jauge laisse la place à 6 informations de plus, en plus des 4 autour.</p>
+      <p data-l="en">“Centre of the screen” now offers “None”: the gauge makes room for 6 more pieces of information, on top of the 4 around it.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">Dans l'éditeur d'un module, à côté de Consommation, Puissance, Pneus et Graphique. Autonomie, puissance, température extérieure et distance du trajet sont placées d'office ; chaque case se règle et se déplace comme les autres (affichage, taille, couleur, unité, toute la largeur). Une rangée sans information disparaît sur le combiné et les autres s'agrandissent : avec peu d'informations, les chiffres deviennent très grands. Le bouton « Réglages du module » ramène au nom, au centre et au joystick. Les cases du centre sont gardées si vous revenez à une jauge.</p>
+        <p data-l="en">In a module's editor, next to Consumption, Power, Tyres and Graph. Range, power, outside temperature and trip distance are filled in at first; each slot is set and moved like the others (display, size, colour, unit, full width). A row with no information disappears on the cluster and the others grow: with few pieces of information, the figures become very large. The “Module settings” button goes back to the name, the centre and the joystick. The centre slots are kept if you go back to a gauge.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-cluster-press" data-hl-key="cl-press" data-demo="clusterPress">
@@ -1681,11 +1715,20 @@
     </div>
     <div class="pt" id="f-tripperiod" data-hl-key="cl-layout" data-demo="tripPeriod">
       <h3><span data-l="fr">Compteurs depuis READY, le démarrage ou la dernière charge</span><span data-l="en">Counters since READY, start-up or the last charge</span></h3>
-      <p data-l="fr">Moyenne, distance, énergie consommée, énergie récupérée et temps depuis READY peuvent compter depuis READY, depuis l'allumage de l'écran central ou depuis la dernière charge, case par case et bulle par bulle.</p>
-      <p data-l="en">Average, distance, energy used, energy recovered and time since READY can count since READY, since the central screen came on or since the last charge, slot by slot and bubble by bubble.</p>
+      <p data-l="fr">Moyenne, distance, énergie consommée, énergie récupérée, coût et temps depuis READY peuvent compter depuis READY, depuis l'allumage de l'écran central ou depuis la dernière charge, case par case et bulle par bulle.</p>
+      <p data-l="en">Average, distance, energy used, energy recovered, cost and time since READY can count since READY, since the central screen came on or since the last charge, slot by slot and bubble by bubble.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Ligne « Période » dans le réglage d'une case de l'écran conducteur ou d'une bulle d'information. Depuis READY : remis à zéro à chaque passage en READY, comme avant. Depuis le démarrage : plusieurs passages en READY s'additionnent jusqu'à ce que l'écran central s'éteigne. Depuis la dernière charge : remis à zéro quand une charge est vue, ou quand la batterie a pris au moins 2 points entre deux passages en READY. Le libellé ne change pas avec la période. L'énergie consommée a aussi une ligne « Calcul » : Brute, toute l'énergie sortie de la batterie (par défaut), ou Nette, récupération déduite, qui peut devenir négative. Les bulles d'information proposent maintenant ces quatre compteurs de trajet, avec leur unité.</p>
-        <p data-l="en">“Period” row in the settings of a driver display slot or an information bubble. Since READY: reset each time the car goes READY, as before. Since start-up: several READY sessions add up until the central screen goes off. Since last charge: reset when a charge is seen, or when the battery gained at least 2 points between two READY sessions. The label stays the same whatever the period. Energy used also has a “Calculation” row: Gross, all the energy taken from the battery (default), or Net, regeneration subtracted, which can go negative. Information bubbles now offer these four trip counters, with their unit.</p>
+        <p data-l="fr">Ligne « Période » dans le réglage d'une case de l'écran conducteur ou d'une bulle d'information. Depuis READY : remis à zéro à chaque passage en READY, comme avant. Depuis le démarrage : plusieurs passages en READY s'additionnent jusqu'à ce que l'écran central s'éteigne. Depuis la dernière charge : remis à zéro quand une charge est vue, ou quand la batterie a pris au moins 2 points entre deux passages en READY. Le libellé ne change pas avec la période. L'énergie consommée a aussi une ligne « Calcul » : Brute, toute l'énergie sortie de la batterie (par défaut), ou Nette, récupération déduite, qui peut devenir négative. Les bulles d'information proposent les mêmes compteurs de trajet, avec leur unité.</p>
+        <p data-l="en">“Period” row in the settings of a driver display slot or an information bubble. Since READY: reset each time the car goes READY, as before. Since start-up: several READY sessions add up until the central screen goes off. Since last charge: reset when a charge is seen, or when the battery gained at least 2 points between two READY sessions. The label stays the same whatever the period. Energy used also has a “Calculation” row: Gross, all the energy taken from the battery (default), or Net, regeneration subtracted, which can go negative. Information bubbles offer the same trip counters, with their unit.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-tripcost" data-hl-key="cl-layout" data-demo="tripCost">
+      <h3><span data-l="fr">Le coût du trajet</span><span data-l="en">The trip cost</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Une nouvelle valeur « Coût du trajet », sur l'écran conducteur comme dans les bulles d'information.</p>
+      <p data-l="en">A new “Trip cost” value, on the driver display as well as in information bubbles.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">L'énergie de la période choisie (depuis READY, le démarrage ou la dernière charge) multipliée par le prix moyen du kWh de vos charges des 30 derniers jours, le même que dans les Statistiques ; sans charge sur la période, le tarif AC. Nette par défaut : la récupération réduit le coût. Brute au choix, ligne « Calcul ». La devise est celle des Statistiques.</p>
+        <p data-l="en">The energy of the chosen period (since READY, start-up or the last charge) multiplied by the average price per kWh of your charges over the last 30 days, the same as in Statistics; with no charge in that period, the AC tariff. Net by default: regeneration lowers the cost. Gross on request, “Calculation” row. The currency is the one set in Statistics.</p>
       </details>
     </div>
     <div class="pt" id="f-slotcolor" data-hl-key="cl-layout" data-demo="slotColor">
@@ -1810,6 +1853,24 @@
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
         <p data-l="fr">En Auto, l'app suit le mode jour/nuit du launcher MG. Les pop-ups et les bandeaux (sélecteur de profils, pop-up HVAC, confirmation, alerte de mise à jour, extinction) prennent le thème de l'application. La taille du texte (+12,5 % ou +25 %) s'applique à toute l'app, popups compris, et le turc rejoint les langues. Essayez dans la maquette.</p>
         <p data-l="en">In Auto, the app follows the MG launcher's day/night mode. Pop-ups and banners (profile picker, HVAC pop-up, confirmation, update alert, power-off) take the app's theme. Text size (+12.5% or +25%) applies to the whole app, popups included, and Turkish joins the languages. Try it in the mockup.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-clockoffset" data-hl-key="s-clockoffset" data-demo="clockOffset">
+      <h3><span data-l="fr">Une heure affichée en avance</span><span data-l="en">A displayed time that runs ahead</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Pour ceux qui règlent leur montre quelques minutes en avance : l'information « Heure » peut être décalée, de −60 à +60 minutes (#311).</p>
+      <p data-l="en">For those who set their watch a few minutes ahead: the “Time” information can be shifted, from −60 to +60 minutes (#311).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">Dans Réglages › Interface, par minute ; maintenir − ou + fait défiler. Seule l'heure des bulles et des cases de l'écran conducteur est décalée : l'horloge de la voiture, iSMART, les automatisations et les Statistiques gardent l'heure exacte.</p>
+        <p data-l="en">In Settings › Interface, minute by minute; hold − or + to scroll. Only the time in bubbles and driver display slots is shifted: the car's clock, iSMART, automations and Statistics keep the exact time.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-volumepill" data-hl-key="s-volume" data-demo="volumePill">
+      <h3><span data-l="fr">Une pastille pour le volume</span><span data-l="en">A pill for the volume</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Quand un raccourci ou une automatisation règle le volume, MG4Control peut montrer une petite pastille en haut de l'écran, ou rien (#315).</p>
+      <p data-l="en">When a shortcut or an automation sets the volume, MG4Control can show a small pill at the top of the screen, or nothing (#315).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">Dans Réglages › Interface, « Affichage du volume » : MG4Control, ou Aucun (par défaut). La pastille s'étire depuis un rond, montre le niveau, puis se replie après 1 à 10 secondes (3 par défaut) ; elle ne prend aucun toucher. La barre de volume de la voiture ne s'affiche pas quand MG4Control règle le volume ; les commandes d'origine la gardent.</p>
+        <p data-l="en">In Settings › Interface, “Volume display”: MG4Control, or None (default). The pill stretches out of a circle, shows the level, then folds back after 1 to 10 seconds (3 by default); it takes no touch. The car's volume bar does not show when MG4Control sets the volume; the original controls keep it.</p>
       </details>
     </div>
     <div class="pt" id="f-popupdelay" data-hl-key="s-popupdelay" data-go="settings:1">
