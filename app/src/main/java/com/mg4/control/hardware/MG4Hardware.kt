@@ -27,6 +27,7 @@ import com.mg4.control.model.DriveMode
 import com.mg4.control.model.HvacPopup
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.model.SeatHeat
+import com.mg4.control.model.VolumeTarget
 import com.mg4.control.shortcut.AudioSource
 import com.mg4.control.util.ClimateAutoScope
 import com.mg4.control.util.FirmwareInfo
@@ -4352,6 +4353,33 @@ object MG4Hardware {
     }
 
     /**
+     * Le volume du son en cours (2026-12-13) : média, guidage GPS, voix, appel ou sonnerie, tel que la voiture
+     * le désigne à sa propre touche de volume. Le média si elle ne répond pas. Une annonce CarPlay qui ne
+     * baisse pas la musique n'y compte pas : la voiture la laisse de côté, donc nous aussi.
+     */
+    private fun volumeEnCours(): VolumeTarget {
+        val (lu, cible) = when {
+            isOldSdkSound() -> smartSoundGetInt("getCurrentAudioUsage").let { "usage $it" to VolumeTarget.ofUsage(it) }
+            isA9Sound()     -> typeAudioCourant().let { "type ${it ?: "-"}" to VolumeTarget.ofA9Type(it ?: -1) }
+            else            -> "inconnu" to VolumeTarget.MEDIA
+        }
+        AppLogger.i(VOL_TAG, "son en cours : $lu → volume ${cible.name}")
+        return cible
+    }
+
+    private fun lireVolume(cible: VolumeTarget, max: Boolean): Int = when {
+        isOldSdkSound() -> smartSoundGetInt(if (max) "getMaxVolume" else "getVolume", cible.oldSdkType)
+        isA9Sound()     -> audioGetArg(if (max) AUDIO_GET_MAX_VOL else AUDIO_GET_VOLUME, cible.a9Type)
+        else            -> -1
+    }
+
+    private fun ecrireVolume(cible: VolumeTarget, level: Int): Boolean = when {
+        isOldSdkSound() -> smartSoundSetVolume(level, cible.oldSdkType)
+        isA9Sound()     -> audioSet3(AUDIO_SET_VOLUME, cible.a9Type, level, 0)
+        else            -> false
+    }
+
+    /**
      * Voies du volume média, dans l'ordre : SAIC (ancien SDK ou A9), puis le CarAudioManager
      * d'Android Automotive, puis AudioManager — ces deux replis viennent du fork sensoyg (firmware
      * turc DBI68, 2026-10-30), dont le SmartSoundManager ne répondait pas.
@@ -4477,6 +4505,10 @@ object MG4Hardware {
         val m = sSmartSound ?: return -1
         return try { m.javaClass.getMethod(method, Int::class.javaPrimitiveType).invoke(m, arg) as? Int ?: -1 }
         catch (_: Exception) { -1 }
+    }
+    private fun smartSoundGetInt(method: String): Int {
+        val m = sSmartSound ?: return -1
+        return try { m.javaClass.getMethod(method).invoke(m) as? Int ?: -1 } catch (_: Exception) { -1 }
     }
     private fun smartSoundSetVolume(level: Int, type: Int = VOL_TYPE_MEDIA): Boolean {
         val m = sSmartSound ?: return false
@@ -5108,23 +5140,19 @@ object MG4Hardware {
     private const val AUDIO_GET_CURRENT_TYPE = 0x2c
 
     /**
-     * SONDE — source audio déclarée par le véhicule sur A9, ou `null` si indisponible.
+     * Type de son en cours déclaré par le véhicule sur A9, ou `null` si indisponible.
      *
-     * Elle ne sert encore À RIEN dans les décisions : elle est là pour être relevée dans les
-     * rapports, parce qu'il nous manque une information et une seule.
+     * Valeurs lues dans le service (2026-12-13) : 0 média, 1 appel, 2 navigation et voix, 3 sonnerie,
+     * 5 notification (SWI69, SWI132). Elles disent quel VOLUME régler ([volumeEnCours]), pas quelle source
+     * joue : la radio et le Bluetooth rendent tous deux 0. Pour choisir la source, la sonde reste un relevé.
      *
      * Le problème mesuré sur SWI132 : quand un téléphone est connecté, la session Bluetooth et
      * celle de la radio se déclarent **toutes deux en lecture**. Relevé sur un essai radio :
      * 18 fois la radio retenue, 16 fois le Bluetooth — un tirage au sort. Départager par
      * l'ordre de la liste ne peut pas marcher.
      *
-     * `getCurrentAudioType` est la seule source qui sache dire quelle source est réellement
-     * audible. Il reste à apprendre son espace de valeurs : d'où cette lecture, journalisée
-     * dans les cas ambigus et dans le rapport de diagnostic. Deux rapports — un sur radio, un
-     * sur Bluetooth — suffiront à établir la table, et l'aiguillage deviendra déterministe.
-     *
-     * ⚠️ Absent du launcher SWI131 (interface plus ancienne, 0x2c hors plage) : la transaction
-     * y est rejetée sans effet de bord. Vérifié dans le smali avant d'oser l'appel.
+     * Même code (0x2c) dans le service des quatre extraits A9 : SWI69, SWI131, SWI132 et SWI173 ; seul le
+     * launcher SWI131 a une interface plus ancienne. Refusé ailleurs sans effet de bord.
      */
     private fun typeAudioCourant(): Int? {
         if (!isA9Sound()) return null
@@ -5877,6 +5905,32 @@ object MG4Hardware {
         }
     }
 
+    /** Un volume réglé : sa cible, son niveau et son maximum (-1 quand ils ne se lisent pas). */
+    class VolumeRegle(val cible: VolumeTarget, val niveau: Int, val max: Int)
+
+    /**
+     * Monte ou descend d'un cran le volume du son en cours ([volumeEnCours]). Guidage GPS, voix, appel ou
+     * sonnerie : par la voie SAIC ; le média, ou l'un d'eux s'il ne se lit pas : [mediaVolumeStep].
+     * Une écriture refusée ne se rabat pas sur le média : la musique bougerait à la place de la voix.
+     */
+    fun volumeStep(delta: Int): VolumeRegle {
+        assurerHelperAudio()
+        val cible = volumeEnCours()
+        if (cible != VolumeTarget.MEDIA) {
+            val actuel = lireVolume(cible, max = false)
+            val max = lireVolume(cible, max = true)
+            if (actuel >= 0 && max > 0) {
+                val vise = VolumeTarget.step(actuel, delta, max)
+                val ok = vise == actuel || ecrireVolume(cible, vise)
+                AppLogger.i(VOL_TAG, "volume ${cible.name} $actuel → $vise (max $max) = $ok")
+                return VolumeRegle(cible, if (ok) vise else actuel, max)
+            }
+            AppLogger.w(VOL_TAG, "volume ${cible.name} illisible ($actuel/$max) → média")
+        }
+        mediaVolumeStep(delta)
+        return VolumeRegle(VolumeTarget.MEDIA, getMediaVolume(), getMediaVolumeMax())
+    }
+
     /**
      * Monte ou descend le volume média d'un cran.
      *
@@ -5891,8 +5945,7 @@ object MG4Hardware {
      * Contrairement aux touches média, aucune des deux ne dépend d'une application : le volume
      * est un réglage du véhicule.
      */
-    fun mediaVolumeStep(delta: Int): Boolean {
-        assurerHelperAudio()
+    private fun mediaVolumeStep(delta: Int): Boolean {
         val actuel = getMediaVolume()
         val max = getMediaVolumeMax()
         if (actuel >= 0 && max > 0) {

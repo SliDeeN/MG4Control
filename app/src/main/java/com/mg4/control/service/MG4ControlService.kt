@@ -742,15 +742,12 @@ class MG4ControlService : Service() {
             ShortcutAction.VOLUME_UP, ShortcutAction.VOLUME_DOWN -> {
                 val delta = if (action == ShortcutAction.VOLUME_UP) 1 else -1
                 AppLogger.i(TAG, "SHORTCUT volume ${if (delta > 0) "+" else "-"}")
-                MG4Hardware.mediaVolumeStep(delta)
-                // Affichage du volume (issue #315) : la pastille suit aussi les raccourcis Volume + / −.
+                val regle = MG4Hardware.volumeStep(delta)
+                // Affichage du volume (issue #315) : la pastille suit aussi les raccourcis Volume + / −, et
+                // montre le volume réglé, qui n'est pas toujours celui du média.
                 val mode = com.mg4.control.util.VolumeDisplaySetting.mode(this)
-                if (mode == com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL) {
-                    val niveau = MG4Hardware.getMediaVolume()
-                    val max = MG4Hardware.getMediaVolumeMax()
-                    if (com.mg4.control.model.VolumeDisplay.pillAfterShortcut(mode, niveau, max))
-                        com.mg4.control.service.VolumeOverlay.show(this, niveau, max)
-                }
+                if (com.mg4.control.model.VolumeDisplay.pillAfterShortcut(mode, regle.niveau, regle.max))
+                    com.mg4.control.service.VolumeOverlay.show(this, regle.niveau, regle.max)
             }
 
             ShortcutAction.MEDIA_NEXT, ShortcutAction.MEDIA_PREVIOUS,
