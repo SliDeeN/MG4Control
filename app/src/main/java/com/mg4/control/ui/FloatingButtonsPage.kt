@@ -614,11 +614,13 @@ class FloatingButtonsPage {
         val cle = b.info
         val trajet = info && cle in com.mg4.control.model.ClusterInfo.TRIP_KEYS
         val periode = info && com.mg4.control.model.TripPeriod.applies(cle)
-        boite.visibility = if (trajet || periode) View.VISIBLE else View.GONE
-        if (!trajet && !periode) return
+        // Consommation en direct (2026-12-14) : son unité, sans période.
+        val direct = info && cle == com.mg4.control.model.ClusterInfo.LIVE_CONSUMPTION
+        boite.visibility = if (trajet || periode || direct) View.VISIBLE else View.GONE
+        if (!trajet && !periode && !direct) return
         val bloc = com.mg4.control.model.ClusterBlock(cle, unit = b.unit, net = b.net)
         val unites = com.mg4.control.model.ClusterInfo.units(cle)
-        if (trajet && unites.isNotEmpty()) {
+        if ((trajet || direct) && unites.isNotEmpty()) {
             val u = com.mg4.control.model.ClusterInfo.unit(bloc)
             val d = com.mg4.control.util.DistanceSetting.unit(ctx)
             rangeeTrajet(boite, R.string.cluster_layout_unit, unites.map { k ->
@@ -639,6 +641,7 @@ class FloatingButtonsPage {
                 setPadding(0, (6 * ctx.resources.displayMetrics.density).toInt(), 0, 0)
             })
         }
+        if (!periode) return
         val p = com.mg4.control.model.TripPeriod.of(b.period)
         rangeeTrajet(boite, R.string.trip_period, com.mg4.control.model.TripPeriod.entries.map { q ->
             val nom = when (q) {

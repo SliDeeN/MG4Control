@@ -72,6 +72,30 @@ class LiveConsumptionTest {
         assertEquals(rien, lu(conso, 12f, null))
     }
 
+    @Test
+    fun `dans les bulles - à côté de la puissance, relue chaque seconde, une seule fois au combiné`() {
+        val bulles = BubbleInfo.choices()
+        val rang = bulles.indexOf(ClusterInfo.LIVE_CONSUMPTION)
+        assertEquals(RuleSignal.BATTERY_POWER.name, bulles[rang - 1])
+        assertEquals(ClusterInfo.TRIP_AVERAGE, bulles[rang + 1])
+        assertEquals(bulles.size, bulles.distinct().size)
+        assertTrue(BubbleInfo.fast(ClusterInfo.LIVE_CONSUMPTION))
+        assertEquals(1, ClusterInfo.choices().count { it == ClusterInfo.LIVE_CONSUMPTION })
+    }
+
+    @Test
+    fun `la puissance d une bulle est lissée une fois par relevé, et repart à neuf après un trou`() {
+        val l = com.mg4.control.model.LivePower()
+        assertEquals(20f, l.add(20f, 1_000L)!!, 0f)
+        assertEquals(30f, l.add(40f, 2_000L)!!, 0f)
+        // Une deuxième bulle au même relevé : la même valeur, sans lisser deux fois.
+        assertEquals(30f, l.add(44f, 2_050L)!!, 0f)
+        // Illisible, puis un long trou : jamais une ancienne valeur.
+        assertEquals(null, l.add(null, 3_000L))
+        assertEquals(-12f, l.add(-12f, 4_000L)!!, 0f)
+        assertEquals(50f, l.add(50f, 60_000L)!!, 0f)
+    }
+
     private fun blocs(langue: String, kw: Float, kmh: Float, d: ClusterLayout): List<ClusterGaugeView.Bloc?> {
         LocaleHelper.setLanguage(app, langue)
         val loc = LocaleHelper.applyLocale(app)

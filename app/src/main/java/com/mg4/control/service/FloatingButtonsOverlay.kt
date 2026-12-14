@@ -767,6 +767,16 @@ object FloatingButtonsOverlay {
             val unite = com.mg4.control.ui.widget.ClusterBlocks.unite(ctx, v.second)
             return (if (unite.isNullOrEmpty() || v.first == BubbleInfo.UNKNOWN) v.first else "${v.first} $unite") to null
         }
+        // Consommation en direct (2026-12-14) : le calcul de la jauge de l'écran conducteur ; « — » sous 5 km/h.
+        if (cle == com.mg4.control.model.ClusterInfo.LIVE_CONSUMPTION) {
+            val kw = puissanceDirecte.add(runCatching { com.mg4.control.hardware.EnergyReader.dischargeKw() }.getOrNull(),
+                android.os.SystemClock.elapsedRealtime())
+            val kmh = runCatching { com.mg4.control.hardware.MG4Hardware.getVehicleSpeedKmh() }.getOrNull()?.takeIf { it in 0f..300f }
+            val (texte, unite) = com.mg4.control.model.ClusterInfo.liveConsumption(
+                com.mg4.control.model.ClusterBlock(cle, unit = b.unit), kw, kmh,
+                com.mg4.control.util.DistanceSetting.unit(ctx), ctx.resources.configuration.locales[0])
+            return (if (unite == null) texte else "$texte $unite") to null
+        }
         if (cle == BubbleInfo.TIME) {
             val maintenant = System.currentTimeMillis()
             // Horloge d'usine au réveil (~2019) : pas d'heure plutôt qu'une heure fausse.
@@ -793,12 +803,15 @@ object FloatingButtonsOverlay {
             { m.value(s, it) }, decimal = BubbleInfo.oneDecimal(s)) to BubbleInfo.toggleState(v)
     }
 
+    /** Puissance lissée de la « Consommation en direct » (fil mg4-float seulement). */
+    private val puissanceDirecte = com.mg4.control.model.LivePower()
+
     /** Tour de relecture des informations ; 0 = aucune. */
     @Volatile private var infoTour = 0
     /** Bulles d'information posées (id, clé), pour le fil de lecture. */
     @Volatile private var infosPosees: List<Pair<String, FloatingButton>> = emptyList()
 
-    /** Fil mg4-float : chaque seconde l'heure et la vitesse, toutes les 5 s le reste. */
+    /** Fil mg4-float : chaque seconde ce qui bouge vite ([BubbleInfo.fast]), toutes les 5 s le reste. */
     private fun lireInfos(tour: Int, tic: Int) {
         if (infoTour != tour) return
         val ctx = app

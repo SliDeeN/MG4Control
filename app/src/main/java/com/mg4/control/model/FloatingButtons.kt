@@ -59,7 +59,7 @@ data class FloatingButton(
      */
     val widthDp: Int? = null,
     // Bulle d'information (issue #236, 2026-11-10) ; `null` partout = bulle-titre d'avant ([BubbleInfo]).
-    /** Information affichée : nom d'un [RuleSignal] ou [BubbleInfo.TIME] ; `null` = le titre. */
+    /** Information affichée : nom d'un [RuleSignal], [BubbleInfo.TIME] ou clé de [ClusterInfo] ; `null` = le titre. */
     val info: String? = null,
     /** [BubbleInfo.STYLE_VALUE], [BubbleInfo.STYLE_LABEL] (défaut) ou [BubbleInfo.STYLE_ICON]. */
     val infoStyle: String? = null,
@@ -77,7 +77,7 @@ data class FloatingButton(
     val icon: String? = null,
     // Compteurs de trajet dans une bulle (2026-11-22) ; `null` partout = comme sur l'écran conducteur
     // par défaut : unité par défaut, énergie brute, depuis READY.
-    /** Unité d'un compteur de trajet ([ClusterInfo.units]). */
+    /** Unité d'un compteur de trajet ou de la consommation en direct ([ClusterInfo.units]). */
     val unit: String? = null,
     /** Énergie consommée nette (récupération déduite) ; `null` = brute. */
     val net: Boolean? = null,

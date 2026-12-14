@@ -26,7 +26,7 @@ object BubbleInfo {
     // Compteurs de trajet (2026-11-22) : lus en mémoire ([com.mg4.control.service.TripMeter]).
     // Puissance de la batterie (issue #309) : elle bouge à chaque coup d'accélérateur.
     private val RAPIDES = setOf(TIME, RuleSignal.SPEED.name, RuleSignal.DRIVE_MINUTES.name, RuleSignal.BATTERY_POWER.name) +
-        ClusterInfo.TRIP_KEYS
+        ClusterInfo.TRIP_KEYS + ClusterInfo.LIVE_CONSUMPTION
 
     /** Ce qu'affiche une valeur illisible : jamais un chiffre inventé. */
     const val UNKNOWN = "—"
@@ -48,8 +48,11 @@ object BubbleInfo {
     /** Les choix, dans l'ordre ; [available] écarte ce que la voiture ne sait pas lire. */
     fun choices(available: (RuleSignal) -> Boolean = { true }): List<String> {
         val reste = RuleSignal.entries.filter { it !in EXCLUS && it.name !in FIRST }.map { it.name }
-        // Compteurs de trajet (2026-11-22) : après les plus utiles, avant le reste.
-        return (FIRST + ClusterInfo.TRIP_KEYS + reste).filter { k -> k == TIME || k in ClusterInfo.TRIP_KEYS || signal(k)?.let(available) == true }
+        // Puissance et consommation en direct (2026-12-14), puis compteurs de trajet (2026-11-22) : après les
+        // plus utiles, avant le reste.
+        val combine = ClusterInfo.TRIP_KEYS + ClusterInfo.LIVE_CONSUMPTION
+        return (FIRST + RuleSignal.BATTERY_POWER.name + ClusterInfo.LIVE_CONSUMPTION + ClusterInfo.TRIP_KEYS + reste).distinct()
+            .filter { k -> k == TIME || k in combine || signal(k)?.let(available) == true }
     }
 
     fun isInfo(b: FloatingButton): Boolean = b.info != null
@@ -145,4 +148,24 @@ object BubbleInfo {
 
     /** Une valeur oui / non colore la bulle comme une bascule (choix du 2026-11-10) ; sinon rien. */
     fun toggleState(value: Any?): Boolean? = value as? Boolean
+}
+
+/**
+ * Puissance lissée pour la « Consommation en direct » d'une bulle (2026-12-14), comme la jauge de l'écran
+ * conducteur ([ClusterGauge.smooth]) : une seule fois par relevé, même avec plusieurs bulles, et à neuf
+ * après une lecture ratée ou un long trou.
+ */
+class LivePower {
+    private var lisse: Float? = null
+    private var dernierMs = 0L
+
+    fun add(kw: Float?, nowMs: Long): Float? {
+        val ecart = nowMs - dernierMs
+        if (lisse != null && ecart < BubbleInfo.TICK_MS / 2) return lisse
+        dernierMs = nowMs
+        lisse = kw?.takeUnless { it.isNaN() }?.let { if (ecart > TROU_MS) it else ClusterGauge.smooth(lisse, it) }
+        return lisse
+    }
+
+    private companion object { const val TROU_MS = 3_000L }
 }
