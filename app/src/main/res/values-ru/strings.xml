@@ -1395,7 +1395,10 @@
     <string name="preclim_surv_off_title">Климат выключен во время наблюдения</string>
     <string name="preclim_surv_off_text">Энергию потребляют только экран и камеры: около 0,2 кВт.\nВаши текущие настройки восстанавливаются в конце.</string>
     <string name="preclim_surv_warning">Регулярно проверяйте, что наблюдение всё ещё активно: низкий заряд или засыпание автомобиля его останавливают.</string>
-    <string name="preclim_plan_surv">Наблюдение · климат выключен · экран включён · остановка около %1$s</string>
+    <string name="preclim_plan_surv">Климат выключен · примерно до %1$s</string>
+    <string name="preclim_plan_surv_on">Климат %1$s · примерно до %2$s</string>
+    <string name="preclim_surv_clim_off">Выключен</string>
+    <string name="preclim_surv_clim_on">Включён</string>
     <string name="preclim_cd_surv">Наблюдение: климат выключен, экран включён для прохожих</string>
     <string name="keeper_event_person">Человек</string>
     <string name="keeper_event_vehicle">Транспорт</string>
@@ -1505,6 +1508,7 @@
     <string name="cluster_surv_stop">остановка</string>
     <string name="cluster_surv_lock_in">Запирание через</string>
     <string name="cluster_surv_state">Климат выкл. · экран вкл.</string>
+    <string name="cluster_surv_state_on">Климат %1$s · экран вкл.</string>
     <string name="sound_title">Звуки</string>
     <string name="sound_desc">Воспроизводить звук, импортированный с USB-накопителя, в выбранные моменты с нужной громкостью.</string>
     <string name="sound_slot">Звук %1$d</string>
@@ -2234,7 +2238,7 @@
     <string name="preclim_cam_nocam_warn_title">Видео записываться не будет</string>
     <string name="preclim_cam_nocam_warn_text">Без приложения видеорегистратора наблюдение показывает экран предупреждения и выключает A/C, но ничего не снимается. При взломе у вас не будет записи.</string>
     <string name="preclim_cam_nocam_confirm">Понятно, включить</string>
-    <string name="preclim_surv_ban_novideo_text">Нет приложения видеорегистратора: только экран предупреждения и выключенный A/C.</string>
+    <string name="preclim_surv_ban_novideo_text">Нет приложения видеорегистратора: только экран предупреждения.</string>
     <string name="preclim_cam_auto">Начинать запись автоматически</string>
     <string name="preclim_cam_auto_desc">При запуске наблюдения MG4Control просит приложение вести непрерывную запись, а в конце останавливает её.</string>
     <string name="preclim_cam_place">Расположение</string>

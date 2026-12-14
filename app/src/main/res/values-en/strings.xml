@@ -1494,6 +1494,9 @@
     <string name="preclim_surv_off_text">Only the screen and the cameras use power: about 0.2 kW.\nYour current settings are restored at the end.</string>
     <string name="preclim_surv_warning">Check regularly that surveillance is still active: a low battery or the car going to sleep stops it.</string>
     <string name="preclim_plan_surv">Surveillance · climate off · screen on · stops around %1$s</string>
+    <string name="preclim_plan_surv_on">Surveillance · climate at %1$s · screen on · stops around %2$s</string>
+    <string name="preclim_surv_clim_off">Off</string>
+    <string name="preclim_surv_clim_on">On</string>
     <string name="preclim_cd_surv">Surveillance: climate off, screen on for passers-by</string>
     <string name="keeper_event_person">Person</string>
     <string name="keeper_event_vehicle">Vehicle</string>
@@ -1593,6 +1596,7 @@
     <string name="cluster_surv_stop">stops</string>
     <string name="cluster_surv_lock_in">Locking in</string>
     <string name="cluster_surv_state">Climate off · screen on</string>
+    <string name="cluster_surv_state_on">Climate %1$s · screen on</string>
     <string name="sound_title">Sounds</string>
     <string name="sound_desc">Play a sound imported from a USB drive at chosen moments, at the volume you want.</string>
     <string name="sound_slot">Sound %1$d</string>
@@ -2314,7 +2318,7 @@
     <string name="preclim_cam_nocam_warn_title">No video will be recorded</string>
     <string name="preclim_cam_nocam_warn_text">Without a dashcam app, surveillance shows the warning screen and turns the A/C off, but nothing is filmed. If someone breaks in, you will have no footage.</string>
     <string name="preclim_cam_nocam_confirm">I understand, turn on</string>
-    <string name="preclim_surv_ban_novideo_text">No dashcam app: warning screen and A/C off only.</string>
+    <string name="preclim_surv_ban_novideo_text">No dashcam app: warning screen only.</string>
     <string name="preclim_cam_auto">Start recording automatically</string>
     <string name="preclim_cam_auto_desc">When surveillance starts, MG4Control asks the app to record continuously, then stops it at the end.</string>
     <string name="preclim_cam_place">Location</string>

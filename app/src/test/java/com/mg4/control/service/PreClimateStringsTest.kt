@@ -15,7 +15,7 @@ import java.util.Locale
 class PreClimateStringsTest {
 
     private val langues = listOf("values", "values-en", "values-de", "values-es", "values-it", "values-pt", "values-tr",
-        "values-pl", "values-nb", "values-cs")
+        "values-pl", "values-nb", "values-cs", "values-ru", "values-uk")
     private val parametre = Regex("""%(\d+)\$([sd])""")
 
     private fun textes(dossier: String): Map<String, String> {

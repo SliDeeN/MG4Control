@@ -1515,6 +1515,9 @@
     <string name="preclim_surv_off_text">Seuls l’écran et les caméras consomment : environ 0,2 kW.\nVos réglages actuels sont rétablis à la fin.</string>
     <string name="preclim_surv_warning">Vérifiez régulièrement que la surveillance est toujours active : une batterie trop faible ou une mise en veille de la voiture l’arrête.</string>
     <string name="preclim_plan_surv">Surveillance · clim coupée · écran allumé · arrêt vers %1$s</string>
+    <string name="preclim_plan_surv_on">Surveillance · clim à %1$s · écran allumé · arrêt vers %2$s</string>
+    <string name="preclim_surv_clim_off">Coupée</string>
+    <string name="preclim_surv_clim_on">Allumée</string>
     <string name="preclim_cd_surv">Surveillance : clim coupée, écran allumé pour les passants</string>
     <string name="keeper_event_person">Personne</string>
     <string name="keeper_event_vehicle">Véhicule</string>
@@ -1619,6 +1622,7 @@
     <string name="cluster_surv_stop">arrêt</string>
     <string name="cluster_surv_lock_in">Verrouillage dans</string>
     <string name="cluster_surv_state">Clim coupée · écran allumé</string>
+    <string name="cluster_surv_state_on">Clim %1$s · écran allumé</string>
     <string name="sound_title">Sons</string>
     <string name="sound_desc">Jouer un son importé depuis une clé USB à des moments choisis, au volume voulu.</string>
     <string name="sound_slot">Son %1$d</string>
@@ -2353,7 +2357,7 @@
     <string name="preclim_cam_nocam_warn_title">Aucune vidéo ne sera enregistrée</string>
     <string name="preclim_cam_nocam_warn_text">Sans application dashcam, la surveillance affiche l’écran d’avertissement et coupe la clim, mais rien n’est filmé. En cas d’effraction, vous n’aurez aucune image.</string>
     <string name="preclim_cam_nocam_confirm">J’ai compris, activer</string>
-    <string name="preclim_surv_ban_novideo_text">Pas d’application dashcam : écran d’avertissement et clim coupée seulement.</string>
+    <string name="preclim_surv_ban_novideo_text">Pas d’application dashcam : écran d’avertissement seulement.</string>
     <string name="preclim_cam_auto">Lancer l’enregistrement automatiquement</string>
     <string name="preclim_cam_auto_desc">Au démarrage de la surveillance, MG4Control demande à l’application de filmer en continu, puis l’arrête à la fin.</string>
     <string name="preclim_cam_place">Emplacement</string>

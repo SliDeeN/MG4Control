@@ -1494,7 +1494,10 @@
     <string name="preclim_surv_off_title">Klima av under overvåking</string>
     <string name="preclim_surv_off_text">Bare skjermen og kameraene bruker strøm: ca. 0,2 kW.\nDine nåværende innstillinger gjenopprettes på slutten.</string>
     <string name="preclim_surv_warning">Sjekk regelmessig at overvåking fortsatt er aktiv: et lavt batteri eller bilen som går i dvale stopper den.</string>
-    <string name="preclim_plan_surv">Overvåking · klima av · skjermen på · stopper rundt %1$s</string>
+    <string name="preclim_plan_surv">Overvåking · klima av · stopper rundt %1$s</string>
+    <string name="preclim_plan_surv_on">Overvåking · klima %1$s · stopper rundt %2$s</string>
+    <string name="preclim_surv_clim_off">Av</string>
+    <string name="preclim_surv_clim_on">På</string>
     <string name="preclim_cd_surv">Overvåking: klima av, skjerm på for forbipasserende</string>
     <string name="keeper_event_person">Person</string>
     <string name="keeper_event_vehicle">Kjøretøy</string>
@@ -1594,6 +1597,7 @@
     <string name="cluster_surv_stop">stopper</string>
     <string name="cluster_surv_lock_in">Låser om</string>
     <string name="cluster_surv_state">Klima av · skjermen på</string>
+    <string name="cluster_surv_state_on">Klima %1$s · skjermen på</string>
     <string name="sound_title">Lyder</string>
     <string name="sound_desc">Spill av en lyd importert fra en USB-stasjon på utvalgte tidspunkter, med det volumet du ønsker.</string>
     <string name="sound_slot">Lyd %1$d</string>
@@ -2315,7 +2319,7 @@
     <string name="preclim_cam_nocam_warn_title">Ingen video blir tatt opp</string>
     <string name="preclim_cam_nocam_warn_text">Uten dashcam-app viser overvåkingen varselskjermen og slår av klimaanlegget, men ingenting filmes. Ved innbrudd har du ingen opptak.</string>
     <string name="preclim_cam_nocam_confirm">Jeg forstår, slå på</string>
-    <string name="preclim_surv_ban_novideo_text">Ingen dashcam-app: bare varselskjerm og klimaanlegg av.</string>
+    <string name="preclim_surv_ban_novideo_text">Ingen dashcam-app: bare varselskjerm.</string>
     <string name="preclim_cam_auto">Start opptaket automatisk</string>
     <string name="preclim_cam_auto_desc">Når overvåkingen starter, ber MG4Control appen ta opp kontinuerlig, og stopper den til slutt.</string>
     <string name="preclim_cam_place">Plassering</string>

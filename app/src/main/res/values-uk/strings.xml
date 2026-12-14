@@ -1395,7 +1395,10 @@
     <string name="preclim_surv_off_title">Клімат вимкнено під час спостереження</string>
     <string name="preclim_surv_off_text">Енергію споживають лише екран і камери: близько 0,2 кВт.\nВаші поточні налаштування відновлюються наприкінці.</string>
     <string name="preclim_surv_warning">Регулярно перевіряйте, що спостереження досі активне: низький заряд або засинання автомобіля його зупиняють.</string>
-    <string name="preclim_plan_surv">Спостереження · клімат вимкнено · екран увімкнено · зупинка близько %1$s</string>
+    <string name="preclim_plan_surv">Клімат вимкнено · приблизно до %1$s</string>
+    <string name="preclim_plan_surv_on">Клімат %1$s · приблизно до %2$s</string>
+    <string name="preclim_surv_clim_off">Вимкнено</string>
+    <string name="preclim_surv_clim_on">Увімкнено</string>
     <string name="preclim_cd_surv">Спостереження: клімат вимкнено, екран увімкнено для перехожих</string>
     <string name="keeper_event_person">Людина</string>
     <string name="keeper_event_vehicle">Транспорт</string>
@@ -1505,6 +1508,7 @@
     <string name="cluster_surv_stop">зупинка</string>
     <string name="cluster_surv_lock_in">Зачинення через</string>
     <string name="cluster_surv_state">Клімат вимк. · екран увімк.</string>
+    <string name="cluster_surv_state_on">Клімат %1$s · екран увімк.</string>
     <string name="sound_title">Звуки</string>
     <string name="sound_desc">Відтворювати звук, імпортований з USB-накопичувача, у вибрані моменти з потрібною гучністю.</string>
     <string name="sound_slot">Звук %1$d</string>
@@ -2234,7 +2238,7 @@
     <string name="preclim_cam_nocam_warn_title">Відео не записуватиметься</string>
     <string name="preclim_cam_nocam_warn_text">Без застосунку відеореєстратора спостереження показує екран попередження й вимикає A/C, але нічого не знімається. У разі злому у вас не буде запису.</string>
     <string name="preclim_cam_nocam_confirm">Зрозуміло, увімкнути</string>
-    <string name="preclim_surv_ban_novideo_text">Немає застосунку відеореєстратора: лише екран попередження й вимкнений A/C.</string>
+    <string name="preclim_surv_ban_novideo_text">Немає застосунку відеореєстратора: лише екран попередження.</string>
     <string name="preclim_cam_auto">Починати запис автоматично</string>
     <string name="preclim_cam_auto_desc">Під час запуску спостереження MG4Control просить застосунок вести безперервний запис, а наприкінці зупиняє його.</string>
     <string name="preclim_cam_place">Розташування</string>

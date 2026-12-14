@@ -67,8 +67,8 @@ class KeeperSceneLayoutTest {
     }
 
     private fun demande(mode: PreClimateMode = PreClimateMode.NOW, chien: Boolean = false, surv: Boolean = false,
-                        camp: CampingConfig? = null) =
-        PreClimateRequest(mode, 120, 450, 15, 3, 10, 22, camp?.fan ?: 4, chien, surv, camp)
+                        camp: CampingConfig? = null, survClim: Boolean = false) =
+        PreClimateRequest(mode, 120, 450, 15, 3, 10, 22, camp?.fan ?: 4, chien, surv, camp, survClimate = survClim)
 
     private fun etat(r: PreClimateRequest, attente: Boolean = false, verrou: PreClimate.LockState = PreClimate.LockState.LOCKED,
                      dehors: Float? = 12f, watts: Int? = 2100,
@@ -96,6 +96,8 @@ class KeeperSceneLayoutTest {
         "chien" to etat(demande(chien = true)),
         "surveillance" to etat(demande(surv = true)),
         "surveillance, verrou en échec" to etat(demande(surv = true), verrou = PreClimate.LockState.FAILED),
+        "surveillance, clim allumée" to etat(demande(surv = true, survClim = true)),
+        "surveillance, clim allumée, verrou en échec" to etat(demande(surv = true, survClim = true), verrou = PreClimate.LockState.FAILED),
         "camping nuit" to etat(camping()),
         "camping caméra" to etat(camping(cam = true)),
         "camping eCall" to etat(camping(ecall = true)),
@@ -195,7 +197,10 @@ class KeeperSceneLayoutTest {
         lire("cycle en marche", *partout, "Cycle 1 / 3", "Restant 13 min", "jusqu’à 07:45")
         lire("attente", *partout, "Clim dans 10 min", "à 07:30")
         lire("chien", *partout, "Pas d’inquiétude", "réglée sur", "Dehors, il fait 12 °C", "Clim en marche depuis 06:40")
-        lire("surveillance", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "arrêt à 08:40")
+        val coupee = lire("surveillance", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "arrêt à 08:40", "Clim coupée pendant la surveillance")
+        assertTrue(coupee, !coupee.contains("22 °C"))
+        val allumee = lire("surveillance, clim allumée", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "Clim en marche : 22 °C")
+        assertTrue(allumee, !allumee.contains("Clim coupée"))
         lire("camping caméra + eCall", *partout, "Surveillance vidéo active", "filmé en continu, à 360°", "eCall actif", "En marche depuis 12 min")
         lire("camping nuit", *partout, "Bonne nuit.", "Ventilation 2 · A/C", "Extérieur 12 °C", "Sans limite de durée")
         lire("camping sans message", *partout, "Ventilation AUTO")
@@ -513,7 +518,7 @@ class KeeperSceneLayoutTest {
             assertEquals("noir complet", 1f, voile.alpha, 0.001f)
         }
         for (c in cas().keys) ouvrir(cas().getValue(c)) { _, racine ->
-            assertEquals(c, !c.startsWith("surveillance"), racine.findViewById<View>(R.id.keeper_action).isShown)
+            assertEquals(c, !c.startsWith("surveillance") || c.contains("clim allumée"), racine.findViewById<View>(R.id.keeper_action).isShown)
             assertEquals(c, c.startsWith("camping"), racine.findViewById<View>(R.id.keeper_sleep).isShown)
         }
     }

@@ -108,6 +108,9 @@ class PreClimatePlanTest {
         assertFalse(PreClimatePlan.canChangeTemp(r, 15, 16..30))
         assertFalse(PreClimatePlan.canChangeTemp(r, 31, 16..30))
         assertFalse(PreClimatePlan.canChangeTemp(r.copy(surveillance = true), 21, 16..30))
+        // Clim allumée en avancé (2026-12-14) : la consigne se règle comme ailleurs.
+        assertTrue(PreClimatePlan.canChangeTemp(r.copy(surveillance = true, survClimate = true), 21, 16..30))
+        assertFalse(PreClimatePlan.canChangeTemp(r.copy(surveillance = true, survClimate = true), 31, 16..30))
         val camp = r.copy(camping = CampingConfig())
         assertTrue(PreClimatePlan.canChangeTemp(camp, 18, 16..30))
         assertFalse(PreClimatePlan.canChangeTemp(camp, 31, 16..30))

@@ -474,7 +474,8 @@ class PreClimateActivity : Activity() {
         val clim = resumeDemande(e)
         v.cdClim.text = when {
             camp -> v.s(R.string.preclim_cd_camp, clim)
-            e.req.surveillance -> v.s(R.string.preclim_cd_surv)
+            e.req.climateOff -> v.s(R.string.preclim_cd_surv)
+            e.req.surveillance -> climSurveillance(e)
             e.req.mode == PreClimateMode.NOW -> v.s(R.string.preclim_cd_now, clim)
             else -> v.s(R.string.preclim_cd_at, heure(e.wallTimes.firstOrNull()?.first ?: 0), clim)
         }
@@ -545,7 +546,8 @@ class PreClimateActivity : Activity() {
         }), rouge = camera || ecall, icone = camera, taille = if (surveillance) 44f else if (ecall && !camera) 58f else 40f)
         val step = e.step
         v.message.text = when {
-            surveillance -> grand(v.s(R.string.preclim_surv_screen_text)).append("\n" + v.s(R.string.preclim_surv_off_title))
+            surveillance -> grand(v.s(R.string.preclim_surv_screen_text)).append("\n" +
+                if (e.req.climateOff) v.s(R.string.preclim_surv_off_title) else climSurveillance(e))
             camera -> grand(v.s(R.string.preclim_surv_screen_text)).apply {
                 if (ecall) append("\n").append(v.s(R.string.preclim_camp_msg_ecall), StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
@@ -564,7 +566,7 @@ class PreClimateActivity : Activity() {
         v.dehors.visibility = if (e.req.dog) View.GONE else View.VISIBLE
         v.dehors.text = v.s(R.string.preclim_outside, temperatureDehors(e))
         v.cycles.visibility = if (e.req.mode == PreClimateMode.AT_TIME) View.VISIBLE else View.GONE
-        v.action.visibility = if (surveillance) View.GONE else View.VISIBLE
+        v.action.visibility = if (e.req.climateOff) View.GONE else View.VISIBLE
         v.sleep.visibility = if (camp != null) View.VISIBLE else View.GONE
         KeeperScene.serrer(listOf(v.action, v.sleep, v.hide, v.stop), camping = camp != null)
         v.threshold.text = v.s(R.string.preclim_scene_threshold, e.minSoc)
@@ -813,6 +815,10 @@ class PreClimateActivity : Activity() {
         java.text.NumberFormat.getIntegerInstance(v.locale).format(w) + " W"
 
     /** « 25 °C · ventilation 8 · A/C » : ce que la pré-climatisation règle (compresseur toujours en marche, sauf camping sans A/C). */
+    /** Surveillance clim allumée : « Clim en marche : 21 °C », la ventilation pouvant être en AUTO. */
+    private fun climSurveillance(e: PreClimate.Etat): String =
+        v.s(R.string.preclim_cd_now, v.s(R.string.preclim_value_celsius, e.req.tempC))
+
     private fun resumeDemande(e: PreClimate.Etat): String = v.s(
         if (e.req.camping?.ac == false) R.string.preclim_summary else R.string.preclim_summary_ac,
         v.s(R.string.preclim_value_celsius, e.req.tempC), e.req.fan.toString())

@@ -1494,6 +1494,9 @@
     <string name="preclim_surv_off_text">Só o ecrã e as câmaras consomem: cerca de 0,2 kW.\nAs suas definições atuais são repostas no fim.</string>
     <string name="preclim_surv_warning">Verifique regularmente se a vigilância continua ativa: uma bateria demasiado fraca ou a suspensão do carro param-na.</string>
     <string name="preclim_plan_surv">Vigilância · clima desligado · ecrã ligado · fim por volta das %1$s</string>
+    <string name="preclim_plan_surv_on">Vigilância · clima a %1$s · ecrã ligado · fim por volta das %2$s</string>
+    <string name="preclim_surv_clim_off">Desligada</string>
+    <string name="preclim_surv_clim_on">Ligada</string>
     <string name="preclim_cd_surv">Vigilância: clima desligado, ecrã ligado para quem passa</string>
     <string name="keeper_event_person">Pessoa</string>
     <string name="keeper_event_vehicle">Veículo</string>
@@ -1598,6 +1601,7 @@
     <string name="cluster_surv_stop">fim</string>
     <string name="cluster_surv_lock_in">Trancar em</string>
     <string name="cluster_surv_state">Clima desligado · ecrã ligado</string>
+    <string name="cluster_surv_state_on">Clima %1$s · ecrã ligado</string>
     <string name="sound_title">Sons</string>
     <string name="sound_desc">Reproduzir um som importado de uma pen USB em momentos escolhidos, ao volume pretendido.</string>
     <string name="sound_slot">Som %1$d</string>
@@ -2326,7 +2330,7 @@
     <string name="preclim_cam_nocam_warn_title">Nenhum vídeo será gravado</string>
     <string name="preclim_cam_nocam_warn_text">Sem app de dashcam, a vigilância mostra o ecrã de aviso e desliga a climatização, mas nada é filmado. Em caso de assalto, não terá nenhuma imagem.</string>
     <string name="preclim_cam_nocam_confirm">Compreendi, ativar</string>
-    <string name="preclim_surv_ban_novideo_text">Sem app de dashcam: só ecrã de aviso e climatização desligada.</string>
+    <string name="preclim_surv_ban_novideo_text">Sem app de dashcam: só ecrã de aviso.</string>
     <string name="preclim_cam_auto">Iniciar a gravação automaticamente</string>
     <string name="preclim_cam_auto_desc">Quando a vigilância começa, o MG4Control pede à app que grave continuamente e para-a no fim.</string>
     <string name="preclim_cam_place">Localização</string>

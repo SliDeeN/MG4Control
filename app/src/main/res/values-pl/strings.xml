@@ -1494,6 +1494,9 @@
     <string name="preclim_surv_off_text">Energię zużywają tylko ekran i kamery: około 0,2 kW.\nTwoje obecne ustawienia są przywracane na końcu.</string>
     <string name="preclim_surv_warning">Regularnie sprawdzaj, czy nadzór jest nadal aktywny: niski poziom baterii lub uśpienie samochodu go zatrzymują.</string>
     <string name="preclim_plan_surv">Nadzór · klimatyzacja wyłączona · ekran włączony · koniec około %1$s</string>
+    <string name="preclim_plan_surv_on">Nadzór · klimatyzacja %1$s · ekran włączony · koniec około %2$s</string>
+    <string name="preclim_surv_clim_off">Wyłączona</string>
+    <string name="preclim_surv_clim_on">Włączona</string>
     <string name="preclim_cd_surv">Nadzór: klimatyzacja wyłączona, ekran włączony dla przechodniów</string>
     <string name="keeper_event_person">Osoba</string>
     <string name="keeper_event_vehicle">Pojazd</string>
@@ -1603,6 +1606,7 @@
     <string name="cluster_surv_stop">koniec</string>
     <string name="cluster_surv_lock_in">Zamknięcie za</string>
     <string name="cluster_surv_state">Klimatyzacja wyłączona · ekran włączony</string>
+    <string name="cluster_surv_state_on">Klimatyzacja %1$s · ekran włączony</string>
     <string name="sound_title">Dźwięki</string>
     <string name="sound_desc">Odtwarzaj dźwięk zaimportowany z pendrive’a w wybranych momentach, z wybraną głośnością.</string>
     <string name="sound_slot">Dźwięk %1$d</string>
@@ -2340,7 +2344,7 @@
     <string name="preclim_cam_nocam_warn_title">Żadne nagranie nie zostanie zapisane</string>
     <string name="preclim_cam_nocam_warn_text">Bez aplikacji kamery nadzór wyświetla ekran ostrzegawczy i wyłącza klimatyzację, ale nic nie jest nagrywane. W razie włamania nie będzie żadnego obrazu.</string>
     <string name="preclim_cam_nocam_confirm">Rozumiem, włącz</string>
-    <string name="preclim_surv_ban_novideo_text">Brak aplikacji kamery: tylko ekran ostrzegawczy i wyłączona klimatyzacja.</string>
+    <string name="preclim_surv_ban_novideo_text">Brak aplikacji kamery: tylko ekran ostrzegawczy.</string>
     <string name="preclim_cam_auto">Uruchamiaj nagrywanie automatycznie</string>
     <string name="preclim_cam_auto_desc">Po rozpoczęciu nadzoru MG4Control prosi aplikację o ciągłe nagrywanie, a na końcu je zatrzymuje.</string>
     <string name="preclim_cam_place">Lokalizacja</string>

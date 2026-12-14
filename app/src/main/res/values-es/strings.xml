@@ -1493,7 +1493,10 @@
     <string name="preclim_surv_off_title">Climatización apagada durante la vigilancia</string>
     <string name="preclim_surv_off_text">Solo la pantalla y las cámaras consumen: unos 0,2 kW.\nTus ajustes actuales se restauran al final.</string>
     <string name="preclim_surv_warning">Comprueba con regularidad que la vigilancia sigue activa: una batería demasiado baja o la suspensión del coche la detienen.</string>
-    <string name="preclim_plan_surv">Vigilancia · clima apagado · pantalla encendida · fin hacia las %1$s</string>
+    <string name="preclim_plan_surv">Vigilancia · clima apagado · fin hacia las %1$s</string>
+    <string name="preclim_plan_surv_on">Vigilancia · clima a %1$s · pantalla encendida · fin hacia las %2$s</string>
+    <string name="preclim_surv_clim_off">Apagada</string>
+    <string name="preclim_surv_clim_on">Encendida</string>
     <string name="preclim_cd_surv">Vigilancia: clima apagado, pantalla encendida para los transeúntes</string>
     <string name="keeper_event_person">Persona</string>
     <string name="keeper_event_vehicle">Vehículo</string>
@@ -1598,6 +1601,7 @@
     <string name="cluster_surv_stop">fin</string>
     <string name="cluster_surv_lock_in">Bloqueo en</string>
     <string name="cluster_surv_state">Clima apagado · pantalla encendida</string>
+    <string name="cluster_surv_state_on">Clima %1$s · pantalla encendida</string>
     <string name="sound_title">Sonidos</string>
     <string name="sound_desc">Reproducir un sonido importado desde una memoria USB en momentos elegidos, con el volumen deseado.</string>
     <string name="sound_slot">Sonido %1$d</string>
@@ -2326,7 +2330,7 @@
     <string name="preclim_cam_nocam_warn_title">No se grabará ningún vídeo</string>
     <string name="preclim_cam_nocam_warn_text">Sin app de dashcam, la vigilancia muestra la pantalla de aviso y apaga la climatización, pero no se graba nada. En caso de robo, no tendrá ninguna imagen.</string>
     <string name="preclim_cam_nocam_confirm">Entendido, activar</string>
-    <string name="preclim_surv_ban_novideo_text">Sin app de dashcam: solo pantalla de aviso y climatización apagada.</string>
+    <string name="preclim_surv_ban_novideo_text">Sin app de dashcam: solo pantalla de aviso.</string>
     <string name="preclim_cam_auto">Iniciar la grabación automáticamente</string>
     <string name="preclim_cam_auto_desc">Al iniciar la vigilancia, MG4Control pide a la app que grabe de forma continua y la detiene al final.</string>
     <string name="preclim_cam_place">Ubicación</string>

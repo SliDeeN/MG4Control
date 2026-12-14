@@ -164,6 +164,7 @@ object PreClimateSettings {
                 eco = p.getBoolean(k("eco"), d.eco),
                 recirc = p.getInt(k("recirc"), d.recirc),
             ).normalized(),
+            climateOn = p.getBoolean(k("climate_on"), false),
         )
     }
 
@@ -183,6 +184,7 @@ object PreClimateSettings {
             .putBoolean(k("ac"), cl.ac)
             .putBoolean(k("eco"), cl.eco)
             .putInt(k("recirc"), cl.recirc)
+            .putBoolean(k("climate_on"), c.climateOn)
             .apply()
     }
 

@@ -986,6 +986,7 @@ internal object ClusterModuleOverlay {
         return ClusterGaugeView.PreClim(
             chien = e.req.dog,
             surveillance = e.req.surveillance,
+            survClim = e.req.surveillance && !e.req.climateOff,
             camping = PreClimatePlan.camping(e.req),
             tendance = if (enMarche) PreClimatePlan.trend(e.req.tempC, e.outsideC) else PreClimateTrend.HOLDING,
             enMarche = enMarche,

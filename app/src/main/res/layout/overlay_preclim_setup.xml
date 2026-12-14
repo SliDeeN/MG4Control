@@ -177,6 +177,21 @@
                     android:orientation="vertical"
                     android:visibility="gone" />
 
+                <!-- « Avancés » de la surveillance : alerte dissuasive et vidéo, à gauche depuis le 2026-12-14 ;
+                     dessous, la ligne ou l'avertissement caméra, déplacés ici par le code. -->
+                <LinearLayout
+                    android:id="@+id/preclim_adv_surv"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/preclim_surv_cam_slot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
                 <!-- Mode camping (2026-11-24) : ses réglages à la place des onglets et des durées —
                      délai avant activation, portes, batterie minimum, vidéo, écran la nuit, message.
                      Lignes de 42 dp construites par le code (PreClimatePopupOverlay). -->
@@ -209,6 +224,14 @@
                     android:textStyle="bold"
                     android:letterSpacing="0.08"
                     android:textAllCaps="true" />
+
+                <!-- Surveillance en « Avancés » (2026-12-14) : clim coupée ou allumée ; ligne faite par le code. -->
+                <LinearLayout
+                    android:id="@+id/preclim_surv_power"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
 
                 <include android:id="@+id/preclim_row_temp" layout="@layout/item_preclim_stepper" />
                 <include android:id="@+id/preclim_row_fan" layout="@layout/item_preclim_stepper" />
@@ -257,6 +280,7 @@
                         android:src="@drawable/ic_hvac_ac" />
 
                     <TextView
+                        android:id="@+id/preclim_surv_off_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
@@ -354,15 +378,6 @@
                         android:text="@string/preclim_surv_warning"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp" />
-
-                    <!-- « Avancés » de la surveillance (2026-12-09) : vidéo et alerte dissuasive. -->
-                    <LinearLayout
-                        android:id="@+id/preclim_adv_surv"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="vertical"
-                        android:visibility="gone" />
 
                 </LinearLayout>
 

@@ -189,7 +189,7 @@ object PreClimate {
                     // Vidéo seulement avec une appli caméra pilotable : sinon ni START, ni message caméra la nuit.
                     record = it.record && DashcamApp.detecter(app) is DashcamApp.Detection.Pilotable)
             }
-            val borne = req.copy(
+            val demande = req.copy(
                 tempC = (camp?.tempC ?: req.tempC).coerceIn(clim.tempMin, clim.tempMax),
                 fan = (camp?.fan ?: req.fan).coerceIn(clim.fanMin, clim.fanMax),
                 camping = camp,
@@ -201,10 +201,12 @@ object PreClimate {
                 maxMin = PreClimatePlan.maxMinutes(req.copy(surveillance = surveillance)))
             val maintenant = SystemClock.elapsedRealtime()
             val mur = minuteDuJour()
-            val cycles = PreClimatePlan.cycles(borne, maintenant, mur)
+            val cycles = PreClimatePlan.cycles(demande, maintenant, mur)
             // Réglages du mode (2026-12-09) ; la clim avancée relève tout ce qu'elle va changer, comme le camping.
-            val modeK = com.mg4.control.model.KeeperMode.of(borne)
+            val modeK = com.mg4.control.model.KeeperMode.of(demande)
             val cfg = if (camp == null) PreClimateSettings.keeper(app, modeK) else null
+            // Surveillance : clim coupée, sauf si ses « Avancés » l'allument (2026-12-14).
+            val borne = demande.copy(survClimate = surveillance && cfg?.appliesClimate(modeK) == true)
             val snap = instantane(clim, camping = camp != null || cfg?.appliesClimate(modeK) == true)
             val soc = EnergyReader.soc()
             presetApplied = false
@@ -233,8 +235,8 @@ object PreClimate {
             AppLogger.i(TAG, "démarrée : ${borne.mode} " + (if (borne.mode == PreClimateMode.NOW)
                 "max ${borne.maxMin} min" else "${borne.runs} × ${borne.runMin} min (pause ${borne.pauseMin} min), " +
                 "1er cycle dans ${"%.0f".format(java.util.Locale.US, PreClimatePlan.minutesUntil(borne.firstMinuteOfDay, mur))} min") +
-                (if (borne.surveillance) ", SURVEILLANCE (clim coupée)" else
-                    ", clim ${borne.tempC} °C ventil. ${borne.fan}${if (borne.dog) ", mode chien" else ""}") +
+                (if (borne.climateOff) ", SURVEILLANCE (clim coupée)" else
+                    ", clim ${borne.tempC} °C ventil. ${borne.fan}${if (borne.dog) ", mode chien" else if (borne.surveillance) ", SURVEILLANCE" else ""}") +
                 (camp?.let { ", CAMPING (${if (attendreReady) "READY demandé, " else "déjà en READY, "}${if (it.auto) "AUTO débit ${it.autoVolume}" else "manuel"}, A/C ${it.ac}, ECO ${it.eco}, air ${it.airMask}, recyclage ${it.recirc}, " +
                     "vidéo ${it.record}, écran ${it.screen}, messages caméra ${it.msgCamera} eCall ${it.msgEcall})" } ?: "") + ", activation dans " +
                 "${(e.lockAtMs - maintenant) / 1000} s, arrêt sous ${e.minSoc} % (batterie ${soc ?: "?"} %)" +
@@ -251,9 +253,9 @@ object PreClimate {
             FloatingButtonsOverlay.refresh(app)
             publier(e)
             // Mode « Maintenant » : la clim prend tout de suite les réglages choisis — ou, en
-            // surveillance, elle s'arrête : seuls l'écran et les caméras consomment.
+            // surveillance sans clim, elle s'arrête : seuls l'écran et les caméras consomment.
             if (borne.mode == PreClimateMode.NOW) {
-                if (borne.surveillance) couperPourSurveillance() else appliquer(borne)
+                if (borne.climateOff) couperPourSurveillance() else appliquer(borne)
             }
             // L'appli caméra filme dès « Démarrer », décompte compris (sa décision, 2026-11-08).
             // Vidéo selon le réglage du mode (2026-12-09) : surveillance, et mode chien en avancé.
@@ -450,7 +452,7 @@ object PreClimate {
             when (step) {
                 // « Maintenant » : déjà réglée au démarrage.
                 is PreClimatePlan.Step.Running ->
-                    if (!e.req.surveillance && (e.req.mode == PreClimateMode.AT_TIME || !presetApplied)) {
+                    if (!e.req.climateOff && (e.req.mode == PreClimateMode.AT_TIME || !presetApplied)) {
                         AppLogger.i(TAG, "cycle ${step.index + 1} : clim en marche")
                         appliquer(e.req)
                     }
@@ -464,7 +466,7 @@ object PreClimate {
             lastStepKey = cle
             climOffReads = 0
             acGuard.reset()
-        } else if (step is PreClimatePlan.Step.Running && !e.req.surveillance && ticks % CLIM_CHECK_TICKS == 0) {
+        } else if (step is PreClimatePlan.Step.Running && !e.req.climateOff && ticks % CLIM_CHECK_TICKS == 0) {
             // La clim doit tourner : relancée si elle s'est arrêtée (voiture, appui sur le bouton…).
             val clim = MG4Hardware.getClimateState()
             climOffReads = if (clim?.powerOn == false) climOffReads + 1 else 0
@@ -540,7 +542,7 @@ object PreClimate {
     }
 
     /**
-     * Pré-climatisation et mode chien en « Avancés » (2026-12-09) : la clim complète, par le même chemin
+     * Pré-climatisation, mode chien et surveillance clim allumée, en « Avancés » (2026-12-09) : la clim complète, par le même chemin
      * que le camping et les profils — AUTO et son débit, ventilation, A/C, ECO, sens de l'air et dégivrage
      * arrière, recirculation. En AUTO, le sens de l'air reste à la voiture si « Ce que règle AUTO » le lui laisse.
      */

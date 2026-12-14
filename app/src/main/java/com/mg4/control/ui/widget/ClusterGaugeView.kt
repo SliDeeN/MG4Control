@@ -117,6 +117,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val chien: Boolean,
         /** Surveillance (issue #180) : sa propre fiche, temps restant en grand (maquette C du 2026-10-30). */
         val surveillance: Boolean = false,
+        /** Surveillance avec la clim allumée (2026-12-14) : la fiche donne sa consigne. */
+        val survClim: Boolean = false,
         /** Mode camping (2026-11-24) : sa tente et son titre. */
         val camping: Boolean = false,
         val tendance: PreClimateTrend,
@@ -1062,7 +1064,7 @@ class ClusterGaugeView(context: Context) : View(context) {
     /**
      * Surveillance (issue #180, maquette C) : le temps restant en grand, en rouge, et l'heure d'arrêt
      * à droite ; pendant le décompte, les secondes avant le verrouillage. Ni animation ni
-     * clignotement. Clim coupée : pas de consigne ni de température extérieure.
+     * clignotement. Clim coupée, ou sa consigne si elle est allumée ; jamais de température extérieure.
      */
     private fun surveillance(canvas: Canvas, p: PreClim) {
         val d = COTE - MARGE_FICHE
@@ -1100,7 +1102,10 @@ class ClusterGaugeView(context: Context) : View(context) {
             cadre.set(MARGE_FICHE, 160f, MARGE_FICHE + (d - MARGE_FICHE) * part, 167f)
             canvas.drawRoundRect(cadre, 3.5f, 3.5f, plein)
         }
-        aGauche(canvas, context.getString(R.string.cluster_surv_state), MARGE_FICHE, 192f, 13f, cTexte2, Typeface.DEFAULT)
+        val etatClim = if (p.survClim)
+            context.getString(R.string.cluster_surv_state_on, context.getString(R.string.preclim_value_celsius, p.consigneC))
+        else context.getString(R.string.cluster_surv_state)
+        aGauche(canvas, etatClim, MARGE_FICHE, 192f, 13f, cTexte2, Typeface.DEFAULT)
 
         val verrou = when (p.verrou) {
             PreClimate.LockState.LOCKED -> context.getString(R.string.preclim_lock_ok)

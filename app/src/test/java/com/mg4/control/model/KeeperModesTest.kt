@@ -70,6 +70,24 @@ class KeeperModesTest {
     }
 
     @Test
+    fun `surveillance - clim coupée d office, allumée seulement si on l a choisie en avancé`() {
+        assertFalse(PreClimateSettings.keeper(ctx, KeeperMode.WATCH).climateOn)
+        val c = KeeperModeConfig(advanced = true, climateOn = true)
+        assertTrue(c.appliesClimate(KeeperMode.WATCH))
+        assertFalse(c.copy(advanced = false).appliesClimate(KeeperMode.WATCH))
+        assertFalse(c.copy(climateOn = false).appliesClimate(KeeperMode.WATCH))
+        PreClimateSettings.saveKeeper(ctx, KeeperMode.WATCH, c)
+        assertTrue(PreClimateSettings.keeper(ctx, KeeperMode.WATCH).climateOn)
+    }
+
+    @Test
+    fun `une demande dit si sa clim est coupée`() {
+        assertFalse(base.climateOff)
+        assertTrue(base.copy(surveillance = true).climateOff)
+        assertFalse(base.copy(surveillance = true, survClimate = true).climateOff)
+    }
+
+    @Test
     fun `écran toujours allumé en mode chien, vidéo du chien seulement en avancé`() {
         val c = KeeperModeConfig(screen = PreClimateScreenMode.OFF, record = true)
         assertEquals(PreClimateScreenMode.NORMAL, c.screenFor(KeeperMode.DOG))

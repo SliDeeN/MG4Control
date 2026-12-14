@@ -1493,7 +1493,10 @@
     <string name="preclim_surv_off_title">Klima aus während der Überwachung</string>
     <string name="preclim_surv_off_text">Nur Bildschirm und Kameras verbrauchen Strom: etwa 0,2 kW.\nIhre aktuellen Einstellungen werden am Ende wiederhergestellt.</string>
     <string name="preclim_surv_warning">Prüfen Sie regelmäßig, ob die Überwachung noch aktiv ist: Ein zu niedriger Akkustand oder der Ruhemodus des Autos beendet sie.</string>
-    <string name="preclim_plan_surv">Überwachung · Klima aus · Bildschirm an · Ende gegen %1$s</string>
+    <string name="preclim_plan_surv">Überwachung · Klima aus · Ende gegen %1$s</string>
+    <string name="preclim_plan_surv_on">Überwachung · Klima %1$s · Ende gegen %2$s</string>
+    <string name="preclim_surv_clim_off">Aus</string>
+    <string name="preclim_surv_clim_on">An</string>
     <string name="preclim_cd_surv">Überwachung: Klima aus, Bildschirm an für Passanten</string>
     <string name="keeper_event_person">Person</string>
     <string name="keeper_event_vehicle">Fahrzeug</string>
@@ -1593,6 +1596,7 @@
     <string name="cluster_surv_stop">Ende</string>
     <string name="cluster_surv_lock_in">Verriegelung in</string>
     <string name="cluster_surv_state">Klima aus · Bildschirm an</string>
+    <string name="cluster_surv_state_on">Klima %1$s · Bildschirm an</string>
     <string name="sound_title">Töne</string>
     <string name="sound_desc">Einen von einem USB-Stick importierten Ton zu gewählten Momenten abspielen, in der gewünschten Lautstärke.</string>
     <string name="sound_slot">Ton %1$d</string>
@@ -2314,7 +2318,7 @@
     <string name="preclim_cam_nocam_warn_title">Es wird kein Video aufgezeichnet</string>
     <string name="preclim_cam_nocam_warn_text">Ohne Dashcam-App zeigt die Überwachung den Warnbildschirm und schaltet die Klimaanlage aus, aber nichts wird gefilmt. Bei einem Einbruch haben Sie keine Aufnahmen.</string>
     <string name="preclim_cam_nocam_confirm">Verstanden, einschalten</string>
-    <string name="preclim_surv_ban_novideo_text">Keine Dashcam-App: nur Warnbildschirm und Klima aus.</string>
+    <string name="preclim_surv_ban_novideo_text">Keine Dashcam-App: nur Warnbildschirm.</string>
     <string name="preclim_cam_auto">Aufnahme automatisch starten</string>
     <string name="preclim_cam_auto_desc">Beim Start der Überwachung bittet MG4Control die App, durchgehend aufzunehmen, und beendet die Aufnahme am Ende.</string>
     <string name="preclim_cam_place">Speicherort</string>

@@ -1395,7 +1395,10 @@
     <string name="preclim_surv_off_title">Klimatizace během dohledu vypnuta</string>
     <string name="preclim_surv_off_text">Energii odebírají jen obrazovka a kamery, s příkonem asi 0,2 kW.\nPo ukončení se obnoví vaše původní nastavení.</string>
     <string name="preclim_surv_warning">Pravidelně kontrolujte, zda je dohled stále aktivní: nízký stav nabití baterie nebo uspání vozu jej zastaví.</string>
-    <string name="preclim_plan_surv">Dohled · klimatizace vypnuta · obrazovka zapnutá · skončí kolem %1$s</string>
+    <string name="preclim_plan_surv">Dohled · klimatizace vypnuta · skončí kolem %1$s</string>
+    <string name="preclim_plan_surv_on">Dohled · klimatizace %1$s · skončí kolem %2$s</string>
+    <string name="preclim_surv_clim_off">Vypnuta</string>
+    <string name="preclim_surv_clim_on">Zapnuta</string>
     <string name="preclim_cd_surv">Dohled: klimatizace vypnuta, obrazovka zapnutá pro kolemjdoucí</string>
     <string name="keeper_event_person">Osoba</string>
     <string name="keeper_event_vehicle">Vozidlo</string>
@@ -1505,6 +1508,7 @@
     <string name="cluster_surv_stop">konec</string>
     <string name="cluster_surv_lock_in">Zamknutí za</string>
     <string name="cluster_surv_state">Klimatizace vypnuta · obrazovka zapnutá</string>
+    <string name="cluster_surv_state_on">A/C %1$s · obrazovka zapnutá</string>
     <string name="sound_title">Zvuky</string>
     <string name="sound_desc">Přehrát zvuk importovaný z USB disku při zvolených událostech a s požadovanou hlasitostí.</string>
     <string name="sound_slot">Zvuk %1$d</string>
@@ -2234,7 +2238,7 @@
     <string name="preclim_cam_nocam_warn_title">Nebude nahráváno žádné video</string>
     <string name="preclim_cam_nocam_warn_text">Bez aplikace pro záznam z kamer dohled pouze zobrazí výstražnou obrazovku a vypne A/C. Nic se nenahrává. Při vloupání nebudete mít žádný videozáznam.</string>
     <string name="preclim_cam_nocam_confirm">Rozumím, zapnout</string>
-    <string name="preclim_surv_ban_novideo_text">Žádná aplikace pro záznam z kamer: pouze výstražná obrazovka a vypnuté A/C.</string>
+    <string name="preclim_surv_ban_novideo_text">Žádná aplikace pro záznam z kamer: pouze výstražná obrazovka.</string>
     <string name="preclim_cam_auto">Spustit nahrávání automaticky</string>
     <string name="preclim_cam_auto_desc">Při zahájení dohledu MG4Control požádá aplikaci o nepřetržité nahrávání a na konci ho zastaví.</string>
     <string name="preclim_cam_place">Umístění záznamů</string>

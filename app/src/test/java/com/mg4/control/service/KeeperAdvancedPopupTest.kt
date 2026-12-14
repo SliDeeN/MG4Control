@@ -127,6 +127,107 @@ class KeeperAdvancedPopupTest {
         capturer(v, "keeper_adv_surv.png")
     }
 
+    /** Le panneau (gauche ou droite) qui porte [v]. */
+    private fun colonne(racine: View, v: View): String {
+        var p: View? = v
+        while (p != null) {
+            if (p === racine.findViewById<View>(R.id.preclim_modes).parent) return "gauche"
+            if (p === racine.findViewById<View>(R.id.preclim_clim_caption).parent) return "droite"
+            p = p.parent as? View
+        }
+        return "nulle part"
+    }
+
+    private fun etape(v: View) { shadowOf(Looper.getMainLooper()).idle(); mesurer(v) }
+
+    @Test
+    fun `surveillance en Avancés - la surveillance à gauche, la clim au choix à droite`() {
+        prefs.edit().putBoolean("preclim_surveillance", true).commit()
+        val v = ouvrir()
+        mesurer(v)
+        fun vue(id: Int) = v.findViewById<View>(id)
+        // Simple : comme avant, tout à droite, clim coupée, pas de choix.
+        assertEquals("droite", colonne(v, vue(R.id.preclim_surv_cam_banner)))
+        assertTrue(!vue(R.id.preclim_surv_power).isShown)
+        assertTrue(vue(R.id.preclim_surv_off_title).isShown)
+        assertTrue(!vue(R.id.preclim_row_temp).isShown)
+        capturer(v, "surv_clim_simple.png")
+
+        vue(R.id.preclim_advanced).performClick(); etape(v)
+        assertEquals("gauche", colonne(v, vue(R.id.preclim_adv_surv)))
+        assertEquals("gauche", colonne(v, vue(R.id.preclim_surv_cam_banner)))
+        assertEquals("droite", colonne(v, vue(R.id.preclim_surv_warning)))
+        assertTrue(vue(R.id.preclim_surv_power).isShown)
+        assertTrue(!vue(R.id.preclim_surv_off_title).isShown)
+        assertTrue(vue(R.id.preclim_surv_off_text).isShown)
+        assertTrue(!vue(R.id.preclim_row_temp).isShown)
+        capturer(v, "surv_clim_coupee.png")
+
+        // « Allumée » : les réglages de la clim, retenus pour la surveillance seule.
+        val segments = (lignes(v.findViewById(R.id.preclim_surv_power))[0] as ViewGroup).getChildAt(1) as ViewGroup
+        segments.getChildAt(1).performClick(); etape(v)
+        assertTrue(PreClimateSettings.keeper(ctx, KeeperMode.WATCH).climateOn)
+        assertTrue(!PreClimateSettings.keeper(ctx, KeeperMode.DOG).climateOn)
+        for (id in listOf(R.id.preclim_row_temp, R.id.preclim_row_fan, R.id.preclim_adv_clim, R.id.preclim_surv_warning)) assertTrue(vue(id).isShown)
+        assertTrue(!vue(R.id.preclim_surv_off_text).isShown)
+        assertTrue(v.findViewById<TextView>(R.id.preclim_plan).text.toString().contains("clim à 21 °C"))
+        capturer(v, "surv_clim_allumee.png")
+
+        // « Avancés » décoché : clim coupée, même réglée sur « Allumée », et la caméra revient à droite.
+        vue(R.id.preclim_advanced).performClick(); etape(v)
+        assertTrue(!vue(R.id.preclim_row_temp).isShown)
+        assertTrue(vue(R.id.preclim_surv_off_title).isShown)
+        assertEquals("droite", colonne(v, vue(R.id.preclim_surv_cam_banner)))
+        assertTrue(v.findViewById<TextView>(R.id.preclim_plan).text.toString().contains("clim coupée"))
+    }
+
+    @Test
+    fun `Maintenant ou À une heure - en pré-climatisation seulement`() {
+        val v = ouvrir()
+        mesurer(v)
+        fun choix() = v.findViewById<View>(R.id.preclim_modes).isShown
+        fun titre() = v.findViewById<TextView>(R.id.preclim_title_text).text.toString()
+        assertTrue(choix())
+        assertEquals("Pré-climatisation", titre())
+        for (id in listOf(R.id.preclim_dog_toggle, R.id.preclim_surv_toggle)) {
+            v.findViewById<View>(id).performClick(); etape(v)
+            assertTrue(!choix())
+            assertEquals(if (id == R.id.preclim_dog_toggle) "Mode chien" else "Surveillance", titre())
+            capturer(v, "onglets_${v.resources.getResourceEntryName(id)}.png")
+        }
+        // Le mode quitté, le choix revient ; « À une heure », même avec le mode chien encore retenu, aussi.
+        v.findViewById<View>(R.id.preclim_surv_toggle).performClick(); etape(v)
+        assertTrue(choix())
+        v.findViewById<ViewGroup>(R.id.preclim_modes).getChildAt(1).performClick(); etape(v)
+        assertTrue(choix())
+        assertTrue(v.findViewById<View>(R.id.preclim_at).isShown)
+    }
+
+    @Test
+    fun `surveillance en Avancés - chaque langue tient sur ses lignes`() {
+        prefs.edit().putBoolean("preclim_surveillance", true).putBoolean("keeper_watch_advanced", true)
+            .putBoolean("keeper_watch_climate_on", true).putBoolean("preclim_surv_without_camera", true).commit()
+        val defauts = StringBuilder()
+        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) for (clim in listOf(true, false)) {
+            prefs.edit().putBoolean("keeper_watch_climate_on", clim).commit()
+            com.mg4.control.util.LocaleHelper.setLanguage(ctx, langue)
+            val v = ouvrir()
+            mesurer(v)
+            fun textes(x: View): List<TextView> = if (x is ViewGroup) (0 until x.childCount).flatMap { textes(x.getChildAt(it)) } else listOfNotNull(x as? TextView)
+            val vues = listOf(R.id.preclim_surv_power, R.id.preclim_surv_cam_banner, R.id.preclim_adv_surv).flatMap { textes(v.findViewById(it)) } +
+                v.findViewById<TextView>(R.id.preclim_plan)
+            vues.filter { it.isShown }.forEach { t ->
+                val l = t.layout
+                if ((0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height - t.paddingTop - t.paddingBottom + 1)
+                    defauts.append("$langue (clim $clim) coupé : ${t.text}\n")
+            }
+            if (clim && langue in listOf("de", "ru")) capturer(v, "surv_clim_$langue.png")
+            PreClimatePopupOverlay.fermer("langue suivante")
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertEquals("", defauts.toString())
+    }
+
     @Test
     fun `camping - Avancés montre le message, le sens de l'air, les options et la recirculation`() {
         val v = ouvrir()

@@ -1493,7 +1493,10 @@
     <string name="preclim_surv_off_title">Clima spento durante la sorveglianza</string>
     <string name="preclim_surv_off_text">Consumano solo lo schermo e le telecamere: circa 0,2 kW.\nLe impostazioni attuali vengono ripristinate alla fine.</string>
     <string name="preclim_surv_warning">Controlla regolarmente che la sorveglianza sia ancora attiva: una batteria troppo bassa o lo standby dell’auto la interrompono.</string>
-    <string name="preclim_plan_surv">Sorveglianza · clima spento · schermo acceso · fine verso le %1$s</string>
+    <string name="preclim_plan_surv">Clima spento · fine verso le %1$s</string>
+    <string name="preclim_plan_surv_on">Clima a %1$s · fine verso le %2$s</string>
+    <string name="preclim_surv_clim_off">Spenta</string>
+    <string name="preclim_surv_clim_on">Accesa</string>
     <string name="preclim_cd_surv">Sorveglianza: clima spento, schermo acceso per i passanti</string>
     <string name="keeper_event_person">Persona</string>
     <string name="keeper_event_vehicle">Veicolo</string>
@@ -1598,6 +1601,7 @@
     <string name="cluster_surv_stop">fine</string>
     <string name="cluster_surv_lock_in">Blocco tra</string>
     <string name="cluster_surv_state">Clima spento · schermo acceso</string>
+    <string name="cluster_surv_state_on">Clima %1$s · schermo acceso</string>
     <string name="sound_title">Suoni</string>
     <string name="sound_desc">Riproduci un suono importato da una chiavetta USB in momenti scelti, al volume desiderato.</string>
     <string name="sound_slot">Suono %1$d</string>
@@ -2326,7 +2330,7 @@
     <string name="preclim_cam_nocam_warn_title">Non verrà registrato alcun video</string>
     <string name="preclim_cam_nocam_warn_text">Senza app dashcam, la sorveglianza mostra lo schermo di avviso e spegne il clima, ma non viene filmato nulla. In caso di effrazione, non avrete alcuna immagine.</string>
     <string name="preclim_cam_nocam_confirm">Ho capito, attiva</string>
-    <string name="preclim_surv_ban_novideo_text">Nessuna app dashcam: solo schermo di avviso e clima spento.</string>
+    <string name="preclim_surv_ban_novideo_text">Nessuna app dashcam: solo schermo di avviso.</string>
     <string name="preclim_cam_auto">Avvia la registrazione automaticamente</string>
     <string name="preclim_cam_auto_desc">All’avvio della sorveglianza, MG4Control chiede all’app di registrare in continuo, poi la ferma alla fine.</string>
     <string name="preclim_cam_place">Posizione</string>

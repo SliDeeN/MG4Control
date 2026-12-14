@@ -251,7 +251,11 @@ object PreClimatePopupOverlay {
         val arretsSurveillance: TextView = racine.findViewById(R.id.preclim_surv_stops)
         val ligneTemp: View = racine.findViewById(R.id.preclim_row_temp)
         val ligneVentil: View = racine.findViewById(R.id.preclim_row_fan)
-        val panneauSurveillance: View = racine.findViewById(R.id.preclim_surv_panel)
+        val panneauSurveillance: LinearLayout = racine.findViewById(R.id.preclim_surv_panel)
+        /** Surveillance en « Avancés » (2026-12-14) : clim coupée ou allumée, et la place de la caméra à gauche. */
+        val survMarche: LinearLayout = racine.findViewById(R.id.preclim_surv_power)
+        val placeCamera: LinearLayout = racine.findViewById(R.id.preclim_surv_cam_slot)
+        val titreClimCoupee: View = racine.findViewById(R.id.preclim_surv_off_title)
         val iconeClimCoupee: ImageView = racine.findViewById(R.id.preclim_surv_off_icon)
         val avertSurveillance: TextView = racine.findViewById(R.id.preclim_surv_warning)
         val cameraSurveillance: TextView = racine.findViewById(R.id.preclim_surv_camera)
@@ -630,12 +634,12 @@ object PreClimatePopupOverlay {
 
     /**
      * Les lignes « Avancés » du mode [m], refaites à chaque changement de mode : délai, batterie
-     * minimum, puis l'écran (pré-climatisation, surveillance) ou la vidéo (chien) à gauche ; la clim
-     * du camping à droite (pré-climatisation, chien) ; vidéo et alerte dissuasive sous « Clim coupée »
-     * (surveillance).
+     * minimum, puis l'écran (pré-climatisation, surveillance) ou la vidéo (chien) à gauche, avec l'alerte
+     * dissuasive et la vidéo en surveillance ; la clim du camping à droite — en surveillance, sous le
+     * choix « Coupée / Allumée » (2026-12-14).
      */
     private fun construireAvance(v: Vues, m: KeeperMode) {
-        listOf(v.advProg, v.advClim, v.advSurv).forEach { it.removeAllViews() }
+        listOf(v.advProg, v.advClim, v.advSurv, v.survMarche).forEach { it.removeAllViews() }
         v.advBoutonsAir.clear()
         v.advDelai = null; v.advBatterie = null; v.advDebit = null; v.advAir = null
         v.advAc = null; v.advEco = null; v.advDegivrage = null
@@ -657,6 +661,16 @@ object PreClimatePopupOverlay {
                 listOf(R.string.preclim_screen_normal, R.string.preclim_screen_dim, R.string.preclim_screen_off).map { v.s(it) },
                 ecrans.indexOf(cfg.screen).coerceAtLeast(0), 330f) { i -> changerCfg(m) { it.copy(screen = ecrans[i]) } })
         }
+        if (m == KeeperMode.WATCH) {
+            v.advSurv.addView(rangeeChoix(v, R.string.preclim_cfg_alert, ouiNon, if (cfg.deterrent) 1 else 0, 200f) { i ->
+                changerCfg(m) { it.copy(deterrent = i == 1) }
+            })
+            v.survMarche.addView(rangeeChoix(v, R.string.clim_card_title,
+                listOf(v.s(R.string.preclim_surv_clim_off), v.s(R.string.preclim_surv_clim_on)), if (cfg.climateOn) 1 else 0, 240f) { i ->
+                changerCfg(m) { it.copy(climateOn = i == 1) }
+                AppLogger.i(TAG, "Pop-up — surveillance : clim ${if (i == 1) "allumée" else "coupée"}")
+            })
+        }
         // Vidéo : seulement si l'appli caméra se pilote (sinon MG4Control ne peut rien lancer).
         if (camera.pilotable && (m == KeeperMode.DOG || m == KeeperMode.WATCH)) {
             val video = rangeeChoix(v, R.string.preclim_camp_record, ouiNon, if (cfg.record) 1 else 0, 200f) { i ->
@@ -664,12 +678,7 @@ object PreClimatePopupOverlay {
             }
             (if (m == KeeperMode.DOG) v.advProg else v.advSurv).addView(video)
         }
-        if (m == KeeperMode.WATCH) {
-            v.advSurv.addView(rangeeChoix(v, R.string.preclim_cfg_alert, ouiNon, if (cfg.deterrent) 1 else 0, 200f) { i ->
-                changerCfg(m) { it.copy(deterrent = i == 1) }
-            })
-        }
-        if (m == KeeperMode.WARM || m == KeeperMode.DOG) construireClimAvance(v, m, cfg.climate)
+        construireClimAvance(v, m, cfg.climate)
     }
 
     /** La clim du camping pour [m] : mode, débit en AUTO, sens de l'air, options, recirculation. */
@@ -740,7 +749,6 @@ object PreClimatePopupOverlay {
             l.moins.alpha = if (cfg.minSoc <= PreClimatePlan.clampSoc(0)) ALPHA_GRISE else 1f
             l.plus.alpha = if (cfg.minSoc >= PreClimatePlan.clampSoc(100)) ALPHA_GRISE else 1f
         }
-        if (m != KeeperMode.WARM && m != KeeperMode.DOG) return
         val c = cfg.climate
         v.advDebit?.visibility = if (c.auto && v.clim.autoVolOk) View.VISIBLE else View.GONE
         val airVoiture = c.auto && com.mg4.control.util.ClimateAutoScope.carSetsAir(v.loc)
@@ -860,8 +868,9 @@ object PreClimatePopupOverlay {
         val r = req ?: return
         val maintenant = r.mode == PreClimateMode.NOW
         val camp = PreClimatePlan.camping(r)
-        // Camping (2026-11-24) : ses réglages à la place des onglets et des durées.
-        v.modes.visibility = if (camp) View.GONE else View.VISIBLE
+        // « Maintenant » ou « À une heure » : en pré-climatisation seulement (2026-12-14). Le chien, la
+        // surveillance et le camping partent toujours tout de suite ; le camping a aussi ses propres durées.
+        v.modes.visibility = if (camp || maintenant && (r.dog || r.surveillance)) View.GONE else View.VISIBLE
         v.blocMaintenant.visibility = if (maintenant && !camp) View.VISIBLE else View.GONE
         v.blocHeure.visibility = if (maintenant) View.GONE else View.VISIBLE
         v.campBloc.visibility = if (camp) View.VISIBLE else View.GONE
@@ -898,13 +907,15 @@ object PreClimatePopupOverlay {
         val surv = maintenant && r.surveillance
         v.surveillance.visibility = if (maintenant) View.VISIBLE else View.GONE
         peindreBascule(v, v.surveillance, surv, v.danger, v.dangerDoux)
-        v.titre.text = v.s(when { surv -> R.string.preclim_surv; camp -> R.string.preclim_camp; else -> R.string.preclim_title })
-        v.icone.setImageResource(when { surv -> R.drawable.ic_preclim_cctv; camp -> R.drawable.ic_preclim_tent; else -> R.drawable.ic_hvac_ac })
+        v.titre.text = v.s(when { surv -> R.string.preclim_surv; camp -> R.string.preclim_camp; maintenant && r.dog -> R.string.preclim_dog; else -> R.string.preclim_title })
+        v.icone.setImageResource(when { surv -> R.drawable.ic_preclim_cctv; camp -> R.drawable.ic_preclim_tent; maintenant && r.dog -> R.drawable.ic_preclim_paw; else -> R.drawable.ic_hvac_ac })
         v.icone.imageTintList = ColorStateList.valueOf(if (surv) v.danger else v.accent)
         v.legendeMaintenant.text = v.s(if (surv) R.string.preclim_surv_caption else R.string.preclim_now_caption)
         v.arretsSurveillance.visibility = if (surv) View.VISIBLE else View.GONE
         v.arretsSurveillance.text = v.s(R.string.preclim_surv_stops, cfgs[KeeperMode.WATCH]?.minSoc ?: PreClimateSettings.minSoc(v.loc))
-        listOf(v.ligneTemp, v.ligneVentil, v.barre, v.actuels).forEach { it.visibility = if (surv) View.GONE else View.VISIBLE }
+        val survClim = surv && cfgs[KeeperMode.WATCH]?.appliesClimate(KeeperMode.WATCH) == true
+        listOf(v.ligneTemp, v.ligneVentil, v.barre).forEach { it.visibility = if (surv && !survClim) View.GONE else View.VISIBLE }
+        v.actuels.visibility = if (surv) View.GONE else View.VISIBLE
         // Camping : six lignes de clim — sans titre, ni ligne « actuels », ni ventilation de la pré-climatisation.
         if (camp) listOf(v.ligneVentil, v.barre, v.legendeClim, v.actuels).forEach { it.visibility = View.GONE }
         else v.legendeClim.visibility = View.VISIBLE
@@ -925,6 +936,7 @@ object PreClimatePopupOverlay {
         }
         if (!(surv && !survPossible)) v.demarrer.alpha = 1f
         v.plan.text = when {
+            survClim -> v.s(R.string.preclim_plan_surv_on, v.s(R.string.preclim_value_celsius, temp), heure(v, (mur + max).roundToInt()))
             surv -> v.s(R.string.preclim_plan_surv, heure(v, (mur + max).roundToInt()))
             maintenant && r.dog -> v.s(R.string.preclim_plan_dog, heure(v, (mur + max).roundToInt()))
             camp -> r.camping!!.let { v.s(R.string.preclim_plan_camp, delai(v, it.delayS), it.minSoc) }
@@ -988,8 +1000,31 @@ object PreClimatePopupOverlay {
             v.bandeauIcone.imageTintList = ColorStateList.valueOf(vif)
         }
         v.bandeauCamera.visibility = if (visible) View.VISIBLE else View.GONE
-        // La ligne du bas dit déjà « clim coupée · écran allumé » : le texte « 0,2 kW » cède sa place.
-        v.texteClimCoupee.visibility = if (visible) View.GONE else View.VISIBLE
+        // En « Avancés », la caméra rejoint les réglages de la surveillance à gauche, et la droite parle de
+        // la clim seule ; sinon la ligne du bas dit déjà « clim coupée · écran allumé » : le texte
+        // « 0,2 kW » cède sa place au bandeau.
+        val cfg = cfgs[KeeperMode.WATCH]
+        val avance = surv && cfg?.advanced == true
+        val climAllumee = surv && cfg?.appliesClimate(KeeperMode.WATCH) == true
+        placerCamera(v, aGauche = avance)
+        v.survMarche.visibility = if (avance) View.VISIBLE else View.GONE
+        v.iconeClimCoupee.visibility = if (climAllumee) View.GONE else View.VISIBLE
+        v.titreClimCoupee.visibility = if (avance) View.GONE else View.VISIBLE
+        v.texteClimCoupee.visibility = if (climAllumee || visible && !avance) View.GONE else View.VISIBLE
+    }
+
+    /** La ligne et l'avertissement caméra, dans la colonne de gauche ou à leur place d'origine, à droite. */
+    private fun placerCamera(v: Vues, aGauche: Boolean) {
+        val cible = if (aGauche) v.placeCamera else v.panneauSurveillance
+        if (v.bandeauCamera.parent === cible) return
+        listOf(v.bandeauCamera, v.cameraSurveillance).forEach { (it.parent as android.view.ViewGroup).removeView(it) }
+        if (aGauche) {
+            cible.addView(v.bandeauCamera)
+            cible.addView(v.cameraSurveillance)
+        } else {
+            cible.addView(v.bandeauCamera, cible.indexOfChild(v.texteClimCoupee))
+            cible.addView(v.cameraSurveillance, cible.indexOfChild(v.texteClimCoupee) + 1)
+        }
     }
 
     /**

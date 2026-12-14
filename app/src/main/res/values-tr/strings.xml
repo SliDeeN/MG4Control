@@ -1494,6 +1494,9 @@
     <string name="preclim_surv_off_text">Yalnızca ekran ve kameralar enerji harcar: yaklaşık 0,2 kW.\nMevcut ayarlarınız sonunda geri yüklenir.</string>
     <string name="preclim_surv_warning">Gözetimin hâlâ etkin olduğunu düzenli olarak kontrol edin: düşük batarya veya aracın uyku moduna geçmesi onu durdurur.</string>
     <string name="preclim_plan_surv">Gözetim · klima kapalı · ekran açık · bitiş yaklaşık %1$s</string>
+    <string name="preclim_plan_surv_on">Gözetim · klima %1$s · ekran açık · bitiş yaklaşık %2$s</string>
+    <string name="preclim_surv_clim_off">Kapalı</string>
+    <string name="preclim_surv_clim_on">Açık</string>
     <string name="preclim_cd_surv">Gözetim: klima kapalı, ekran yoldan geçenler için açık</string>
     <string name="keeper_event_person">Kişi</string>
     <string name="keeper_event_vehicle">Araç</string>
@@ -1593,6 +1596,7 @@
     <string name="cluster_surv_stop">bitiş</string>
     <string name="cluster_surv_lock_in">Kilitlenmeye</string>
     <string name="cluster_surv_state">Klima kapalı · ekran açık</string>
+    <string name="cluster_surv_state_on">Klima %1$s · ekran açık</string>
     <string name="sound_title">Sesler</string>
     <string name="sound_desc">USB bellekten içe aktarılan bir sesi seçilen anlarda, istenen ses seviyesinde çal.</string>
     <string name="sound_slot">Ses %1$d</string>
@@ -2314,7 +2318,7 @@
     <string name="preclim_cam_nocam_warn_title">Hiçbir video kaydedilmeyecek</string>
     <string name="preclim_cam_nocam_warn_text">Dashcam uygulaması olmadan gözetim uyarı ekranını gösterir ve klimayı kapatır, ama hiçbir şey kaydedilmez. Bir hırsızlık olursa hiç görüntünüz olmaz.</string>
     <string name="preclim_cam_nocam_confirm">Anladım, aç</string>
-    <string name="preclim_surv_ban_novideo_text">Dashcam uygulaması yok: yalnızca uyarı ekranı ve klima kapalı.</string>
+    <string name="preclim_surv_ban_novideo_text">Dashcam uygulaması yok: yalnızca uyarı ekranı.</string>
     <string name="preclim_cam_auto">Kaydı otomatik başlat</string>
     <string name="preclim_cam_auto_desc">Gözetim başladığında MG4Control uygulamadan sürekli kayıt yapmasını ister, sonunda kaydı durdurur.</string>
     <string name="preclim_cam_place">Konum</string>
