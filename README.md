@@ -292,8 +292,8 @@ save it.
 
 ### Up to ten pieces of information
 
-Prefer figures to a gauge? Take it out and fill the screen with what matters to you: range, power,
-temperature, trip cost… The fewer you choose, the larger they get.
+Prefer figures to a gauge? Take it out and fill the screen with what matters to you: range, live
+power and consumption, temperature, trip cost… The fewer you choose, the larger they get.
 
 ![Four modules without a gauge, from ten pieces of information to two](docs/assets/readme/en/ecran-conducteur-infos.png)
 
@@ -320,8 +320,8 @@ Tap an area of the preview to set it up, press and hold to move it.
 <br>
 
 - **As many modules as you like**, shared by all profiles; each profile chooses those of its tabs.
-- **Up to four pieces of information around the gauge**: profile, drive mode, average, recovered
-  energy, distance, battery, range, temperature, time, altitude, odometer…
+- **Up to four pieces of information around the gauge**: live power and consumption, profile, drive mode,
+  average, recovered energy, distance, battery, range, temperature, time, altitude, odometer…
 - **Dynamic or Discreet style**: a gauge and a counting number, or a thin bar with no scrolling
   number.
 - **Colours, icons, sizes and units of your choice**, kilometres or miles, kW or horsepower.

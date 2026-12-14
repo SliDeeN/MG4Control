@@ -297,7 +297,7 @@ l'enregistrer.
 ### Jusqu'à dix informations
 
 Vous préférez des chiffres à une jauge ? Retirez-la et remplissez l'écran avec ce qui compte pour vous :
-autonomie, puissance, température, coût du trajet… Moins vous en mettez, plus elles sont grandes.
+autonomie, puissance et consommation en direct, température, coût du trajet… Moins vous en mettez, plus elles sont grandes.
 
 ![Quatre modules sans jauge, de dix informations à deux](docs/assets/readme/ecran-conducteur-infos.png)
 
@@ -325,8 +325,8 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 
 - **Autant de modules que vous voulez**, communs à tous les profils ; chaque profil choisit ceux de
   ses onglets.
-- **Jusqu'à quatre informations autour de la jauge** : profil, mode de conduite, moyenne, énergie
-  récupérée, distance, batterie, autonomie, température, heure, altitude, compteur kilométrique…
+- **Jusqu'à quatre informations autour de la jauge** : puissance et consommation en direct, profil, mode
+  de conduite, moyenne, énergie récupérée, distance, batterie, autonomie, température, heure, altitude, compteur kilométrique…
 - **Style Dynamique ou Discret** : une jauge et un chiffre qui comptent, ou une barre fine sans
   chiffre qui défile.
 - **Couleurs, icônes, tailles et unités au choix**, kilomètres ou miles, kW ou chevaux.

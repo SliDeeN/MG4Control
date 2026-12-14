@@ -938,15 +938,17 @@ there, and the card does not appear in the settings.
   the gauge to set it, long-press it to move it. Selecting the middle area sets the module (name,
   centre, style, consumption unit) and its centre; a slot only shows its own settings. **The gauge**
   sits at the top, middle or bottom; **up to 4 pieces of information** surround it (two rows of two):
-  profile, drive mode, average, energy recovered, distance, energy used, trip cost, power, battery, range,
+  live power and live consumption first, then the trip counters, profile, drive mode, battery, range,
   temperature, time, altitude, odometer, tyres and the bubbles' other values. Each slot: *Value*,
   *Label + value*, *Icon + value* or *Badge* (profile and mode — the last applied profile, in
   capitals, in the colour of its drive mode), three sizes, full width when the neighbour is free,
   its own icon in *Icon + value* (each piece of information has its default symbol; *Choose…* opens
-  the bubbles' catalogue, *Default* goes back), and its own unit (the average in Wh/km, kWh/100 km or km/kWh; the power in kW or horsepower). Labels
+  the bubbles' catalogue, *Default* goes back), and its own unit (the average in Wh/km, kWh/100 km or km/kWh; the power in kW or horsepower). **Live consumption**
+  (`ClusterInfo.LIVE_CONSUMPTION`): the gauge's calculation and refresh rate, in kWh/100 km (default) or Wh/km, negative
+  and in the regeneration colour when regenerating, "—" below 5 km/h — a slot doesn't switch to kW as the gauge does. Labels
   are always in capitals, with a short word for long names (TRIP AVG, OUT TEMP, TRIP DIST…, #268).
   **Value colour**: nine swatches, a custom colour or Default (white, the regeneration colour for
-  energy recovered) — only the figure takes it, never "—", not for a badge. **Energy used**:
+  energy recovered and for a negative live consumption) — only the figure takes it, never "—", not for a badge. **Energy used**:
   *Gross* (default) or *Net*, regeneration subtracted, which can go negative. **Trip cost**: the
   period's energy — *Net* by default here, *Gross* on request — times the average price per kWh of your
   charges over the last 30 days, the figure of the Statistics tab; the AC tariff when there was no charge
@@ -3071,16 +3073,18 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   case ou la jauge pour la régler, on la presse longuement pour la déplacer. La zone du milieu règle
   le module (nom, centre, style, unité de consommation) et son centre ; une case ne montre que ses
   propres réglages. **La jauge** se place en haut, au milieu ou en bas ; **jusqu'à 4 informations**
-  l'entourent (deux rangées de deux) : profil, mode de conduite, moyenne, énergie récupérée,
-  distance, énergie consommée, coût du trajet, puissance, batterie, autonomie, température, heure, altitude,
+  l'entourent (deux rangées de deux) : puissance et consommation en direct, en tête de la liste, profil, mode de conduite, moyenne, énergie récupérée,
+  distance, énergie consommée, coût du trajet, batterie, autonomie, température, heure, altitude,
   compteur kilométrique, pneus et les autres valeurs des bulles. Chaque case : *Valeur*, *Libellé +
   valeur*, *Icône + valeur* ou *Pastille* (profil et mode — le dernier profil appliqué, en
   capitales, dans la couleur de son mode de conduite), trois tailles, toute la largeur si la voisine
   est libre, son icône en *Icône + valeur* (chaque information a son symbole par défaut ; *Choisir…*
   ouvre le catalogue des bulles, *Par défaut* y revient), et son unité (la moyenne en Wh/km, kWh/100 km ou km/kWh ; la puissance en kW ou en
-  chevaux). Les libellés sont toujours en capitales, avec un mot court pour les noms longs (MOY.
+  chevaux). **Consommation en direct** (`ClusterInfo.LIVE_CONSUMPTION`) : le calcul et le rythme de la jauge, en
+  kWh/100 km (par défaut) ou en Wh/km, négative et dans la couleur de la récupération quand la voiture récupère, « — »
+  sous 5 km/h — une case ne passe pas en kW comme la jauge. Les libellés sont toujours en capitales, avec un mot court pour les noms longs (MOY.
   TRAJET, TEMP. EXT., DIST. TRAJET…, #268). **Couleur de la valeur** : neuf pastilles, une couleur
-  personnalisée ou Par défaut (blanc, la couleur de la récupération pour l'énergie récupérée) — seul
+  personnalisée ou Par défaut (blanc, la couleur de la récupération pour l'énergie récupérée et pour une consommation en direct négative) — seul
   le chiffre la prend, jamais « — », pas pour une pastille. **Énergie consommée** : *Brute* (par
   défaut) ou *Nette*, récupération déduite, qui peut devenir négative. **Coût du trajet** : l'énergie de
   la période — *Nette* par défaut ici, *Brute* au choix — multipliée par le prix moyen du kWh de vos

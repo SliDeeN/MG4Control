@@ -131,7 +131,7 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span>
-        <b><span data-l="fr">18 nouveautés dans cette version</span><span data-l="en">18 new things in this release</span></b>
+        <b><span data-l="fr">19 nouveautés dans cette version</span><span data-l="en">19 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
@@ -141,6 +141,7 @@
         <a href="#f-deterrent" data-feature="f-deterrent"><span data-l="fr">🚨 Alerte dissuasive en surveillance</span><span data-l="en">🚨 Deterrent alert in surveillance</span></a>
         <a href="#f-keeper-energy" data-feature="f-keeper-energy"><span data-l="fr">🔋 Consommation et bilan du Garde-voiture</span><span data-l="en">🔋 Car keeper consumption and summary</span></a>
         <a href="#f-cluster-infos" data-feature="f-cluster-infos"><span data-l="fr">🔢 Jusqu'à 10 informations dans un module</span><span data-l="en">🔢 Up to 10 pieces of information in one module</span></a>
+        <a href="#f-live-consumption" data-feature="f-live-consumption"><span data-l="fr">📈 La consommation en direct dans les cases</span><span data-l="en">📈 Live consumption in the slots</span></a>
         <a href="#f-tripcost" data-feature="f-tripcost"><span data-l="fr">💶 Le coût du trajet</span><span data-l="en">💶 The trip cost</span></a>
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="fr">🕹️ Clic central du joystick sur les modules</span><span data-l="en">🕹️ Joystick centre press on modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="fr">🗺️ La page d'origine parmi vos modules</span><span data-l="en">🗺️ The car's own page among your modules</span></a>
@@ -1653,8 +1654,8 @@
     </div>
     <div class="pt" id="f-cluster-layout" data-hl-key="s-cluster-layout" data-demo="clusterLayout">
       <h3><span data-l="fr">La jauge et 4 infos à placer</span><span data-l="en">The gauge and 4 infos to place</span></h3>
-      <p data-l="fr">La jauge en haut, au milieu ou en bas, et jusqu'à 4 informations autour : profil, mode, moyenne, récupération, distance, énergie, puissance, batterie, autonomie, température, heure, altitude… (#229).</p>
-      <p data-l="en">The gauge at the top, middle or bottom, and up to 4 pieces of information around it: profile, mode, average, regeneration, distance, energy, power, battery, range, temperature, time, altitude… (#229).</p>
+      <p data-l="fr">La jauge en haut, au milieu ou en bas, et jusqu'à 4 informations autour : puissance et consommation en direct, profil, mode, moyenne, récupération, distance, énergie, batterie, autonomie, température, heure, altitude… (#229).</p>
+      <p data-l="en">The gauge at the top, middle or bottom, and up to 4 pieces of information around it: live power and consumption, profile, mode, average, regeneration, distance, energy, battery, range, temperature, time, altitude… (#229).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
         <p data-l="fr">Réglages › Interface › Écran conducteur › Mes modules, puis le module à régler : un aperçu animé à gauche ; touchez une case ou la jauge pour la régler, maintenez le doigt dessus, puis faites-la glisser pour la déplacer. Chaque case : valeur, libellé en capitales + valeur, icône + valeur ou pastille, trois tailles, la couleur de sa valeur, et son unité (la moyenne en Wh/km, kWh/100 km ou km/kWh, la puissance en kW ou en chevaux). La jauge : position, épaisseur, couleurs de la consommation et de la récupération, repère de la moyenne du trajet, kW sous la consommation ou consommation sous les kW — les options suivent le centre choisi pour le module. La jauge de puissance peut compter en chevaux, avec des graduations rondes (25, 50, 100, 200 ch…). Une rangée sans information disparaît sur le combiné et la jauge s'agrandit. Rien n'est enregistré avant « Enregistrer ».</p>
         <p data-l="en">Settings › Interface › Driver display › My modules, then the module to set: an animated preview on the left; tap a slot or the gauge to set it, press and hold it, then drag to move it. Each slot: value, capitalised label + value, icon + value or badge, three sizes, its value colour, and its own unit (the average in Wh/km, kWh/100 km or km/kWh, the power in kW or horsepower). The gauge: position, thickness, consumption and regeneration colours, trip-average marker, kW under the consumption or consumption under the kW — the options follow the centre chosen for the module. The power gauge can count in horsepower, with round marks (25, 50, 100, 200 hp…). A row with no information disappears on the cluster and the gauge grows. Nothing is saved before “Save”.</p>
@@ -1730,6 +1731,15 @@
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
         <p data-l="fr">Ligne « Période » dans le réglage d'une case de l'écran conducteur ou d'une bulle d'information. Depuis READY : remis à zéro à chaque passage en READY, comme avant. Depuis le démarrage : plusieurs passages en READY s'additionnent jusqu'à ce que l'écran central s'éteigne. Depuis la dernière charge : remis à zéro quand une charge est vue, ou quand la batterie a pris au moins 2 points entre deux passages en READY. Le libellé ne change pas avec la période. L'énergie consommée a aussi une ligne « Calcul » : Brute, toute l'énergie sortie de la batterie (par défaut), ou Nette, récupération déduite, qui peut devenir négative. Les bulles d'information proposent les mêmes compteurs de trajet, avec leur unité.</p>
         <p data-l="en">“Period” row in the settings of a driver display slot or an information bubble. Since READY: reset each time the car goes READY, as before. Since start-up: several READY sessions add up until the central screen goes off. Since last charge: reset when a charge is seen, or when the battery gained at least 2 points between two READY sessions. The label stays the same whatever the period. Energy used also has a “Calculation” row: Gross, all the energy taken from the battery (default), or Net, regeneration subtracted, which can go negative. Information bubbles offer the same trip counters, with their unit.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-live-consumption" data-hl-key="cl-layout" data-demo="liveInfos">
+      <h3><span data-l="fr">La consommation en direct</span><span data-l="en">Live consumption</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">La consommation du moment dans une case de l'écran conducteur, avec ou sans jauge, à côté de la puissance en direct.</p>
+      <p data-l="en">The current consumption in a driver display slot, with or without a gauge, next to the live power.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">« Puissance en direct » et « Consommation en direct » sont en tête de la liste des informations d'une case. La consommation s'affiche en kWh/100 km ou en Wh/km, en kilomètres ou en miles, au même rythme que la jauge. En récupération, elle devient négative et prend la couleur de la récupération ; sous 5 km/h, où elle n'a plus de sens, elle affiche « — ».</p>
+        <p data-l="en">“Live power” and “Live consumption” are at the top of a slot's list of information. The consumption shows in kWh/100 km or Wh/km, in kilometres or miles, at the same pace as the gauge. When regenerating, it turns negative and takes the regeneration colour; below 5 km/h, where it no longer means anything, it shows “—”.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-tripcost" data-hl-key="cl-layout" data-demo="tripCost">
