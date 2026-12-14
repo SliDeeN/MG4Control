@@ -79,6 +79,7 @@ object ClusterBlocks {
         ClusterInfo.TRIP_REGEN -> ctx.getString(R.string.cluster_info_trip_regen)
         ClusterInfo.TRIP_COST -> ctx.getString(R.string.cluster_info_trip_cost)
         ClusterInfo.POWER -> ctx.getString(R.string.cluster_info_power)
+        ClusterInfo.LIVE_CONSUMPTION -> ctx.getString(R.string.cluster_info_live_consumption)
         BubbleInfo.TIME -> ctx.getString(R.string.floating_info_time)
         else -> BubbleInfo.signal(key)?.let { mots.signal(it) } ?: key.orEmpty()
     }
@@ -93,6 +94,8 @@ object ClusterBlocks {
 
     /** Libellé court d'une information, ou `null` : son nom suffit. */
     fun court(key: String?): Int? = when (key) {
+        ClusterInfo.POWER -> R.string.settings_cluster_power
+        ClusterInfo.LIVE_CONSUMPTION -> R.string.settings_cluster_consumption
         ClusterInfo.TRIP_AVERAGE -> R.string.cluster_trip_avg
         ClusterInfo.TRIP_REGEN -> R.string.cluster_regen
         ClusterInfo.TRIP_DISTANCE -> R.string.cluster_lbl_trip_distance
@@ -151,6 +154,10 @@ object ClusterBlocks {
             return fait(v, couleur = if (b.info == ClusterInfo.TRIP_REGEN && v.first != BubbleInfo.UNKNOWN) recup else null)
         }
         return when (b.info) {
+            ClusterInfo.LIVE_CONSUMPTION -> {
+                val v = ClusterInfo.liveConsumption(b, lu.trajet.powerKw, lu.vitesseKmh, general, locale)
+                fait(v, couleur = recup.takeIf { v.first.startsWith("-") })
+            }
             RuleSignal.PROFILE.name -> {
                 val nom = lu.profilNom?.trim()?.takeIf { it.isNotEmpty() }
                 val p = ClusterGauge.pill(ClusterPill.PROFILE, lu.mode, nom, lu.profilMode, locale)

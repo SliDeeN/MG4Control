@@ -291,7 +291,10 @@ object ClusterInfo {
     /** Coût du trajet (2026-12-11) : énergie de la période × prix moyen des charges ([TripPrice]). */
     const val TRIP_COST = "TRIP_COST"
     const val POWER = "POWER"
-    val CLUSTER = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST, POWER)
+    /** Consommation à l'instant (2026-12-14) : le calcul de la jauge de consommation ([liveConsumption]). */
+    const val LIVE_CONSUMPTION = "LIVE_CONSUMPTION"
+    /** Les deux valeurs en direct d'abord : après les compteurs de trajet, la puissance passait inaperçue. */
+    val CLUSTER = listOf(POWER, LIVE_CONSUMPTION, TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
     /** Les compteurs de trajet : ceux qui ont une période ([TripPeriod]), aussi proposés aux bulles. */
     val TRIP_KEYS = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
 
@@ -356,12 +359,14 @@ object ClusterInfo {
         TRIP_AVERAGE -> AverageUnit.entries.map { it.key }
         TRIP_ENERGY, TRIP_REGEN -> listOf(UNIT_KWH, UNIT_WH)
         POWER -> listOf(UNIT_KW, UNIT_HP)
+        // Comme la jauge : pas de km/kWh, sans sens en récupération.
+        LIVE_CONSUMPTION -> listOf(AverageUnit.KWH_PER_100KM.key, AverageUnit.WH_PER_KM.key)
         else -> emptyList()
     }
 
     /** Ce qui se compte en distance : km, miles, ou le réglage général. */
     fun hasDistance(key: String?): Boolean =
-        key == TRIP_AVERAGE || key == TRIP_DISTANCE || key == RuleSignal.SPEED.name || key == RuleSignal.RANGE.name ||
+        key == LIVE_CONSUMPTION || key == TRIP_AVERAGE || key == TRIP_DISTANCE || key == RuleSignal.SPEED.name || key == RuleSignal.RANGE.name ||
             key == RuleSignal.ALTITUDE.name || key == RuleSignal.ODOMETER.name
 
     fun unit(b: ClusterBlock): String? = units(b.info).let { u -> b.unit?.takeIf { it in u } ?: u.firstOrNull() }
@@ -427,6 +432,20 @@ object ClusterInfo {
             } ?: (BubbleInfo.UNKNOWN to null)
             else -> null
         }
+    }
+
+    /**
+     * « Consommation en direct » : la puissance [kw] rapportée à la vitesse [kmh], comme la jauge —
+     * négative en récupération. Un tiret sous [ClusterGauge.STOP_KMH], où la division n'a pas de sens :
+     * la jauge y passe en kW, mais une case ne change pas d'unité toute seule.
+     */
+    fun liveConsumption(b: ClusterBlock, kw: Float?, kmh: Float?, general: DistanceUnit, locale: Locale): Pair<String, String?> {
+        val wh = kw?.let { ClusterGauge.whPerKm(it, kmh) ?: ClusterGauge.regenWhPerKm(it, kmh) } ?: return BubbleInfo.UNKNOWN to null
+        val d = distance(b, general)
+        val u = if (unit(b) == AverageUnit.WH_PER_KM.key) ConsumptionUnit.WH_PER_KM else ConsumptionUnit.KWH_PER_100KM
+        // Le signe des autres cases, et pas de « -0,0 ».
+        val texte = ClusterGauge.formatConsumption(abs(wh) * d.factor, u, locale)
+        return (if (wh < 0f && texte.any { it in '1'..'9' }) "-$texte" else texte) to u.labelFor(d)
     }
 
     /**

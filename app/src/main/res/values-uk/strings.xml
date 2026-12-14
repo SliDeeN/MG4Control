@@ -871,7 +871,8 @@
     <string name="cluster_info_trip_distance">Відстань поїздки</string>
     <string name="cluster_info_trip_energy">Витрачено енергії</string>
     <string name="cluster_info_trip_regen">Рекуперовано енергії</string>
-    <string name="cluster_info_power">Потужність</string>
+    <string name="cluster_info_power">Поточна потужність</string>
+    <string name="cluster_info_live_consumption">Поточна витрата</string>
     <string name="cluster_unit_hp">к.с.</string>
     <string name="cluster_layout_title">Розширене налаштування</string>
     <string name="cluster_layout_hint">Натискання: налаштувати · Довге натискання: перемістити</string>

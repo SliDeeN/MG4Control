@@ -871,7 +871,8 @@
     <string name="cluster_info_trip_distance">Ujetá vzdálenost</string>
     <string name="cluster_info_trip_energy">Spotřebovaná energie</string>
     <string name="cluster_info_trip_regen">Rekuperovaná energie</string>
-    <string name="cluster_info_power">Výkon</string>
+    <string name="cluster_info_power">Okamžitý výkon</string>
+    <string name="cluster_info_live_consumption">Okamžitá spotřeba</string>
     <string name="cluster_unit_hp">k</string>
     <string name="cluster_layout_title">Pokročilé přizpůsobení</string>
     <string name="cluster_layout_hint">Klepnutí: upravit · Dlouhý stisk: přesunout</string>

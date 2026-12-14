@@ -964,7 +964,8 @@
     <string name="cluster_info_trip_distance">Yolculuk mesafesi</string>
     <string name="cluster_info_trip_energy">Tüketilen enerji</string>
     <string name="cluster_info_trip_regen">Geri kazanılan enerji</string>
-    <string name="cluster_info_power">Güç</string>
+    <string name="cluster_info_power">Anlık güç</string>
+    <string name="cluster_info_live_consumption">Anlık tüketim</string>
     <string name="cluster_unit_hp">BG</string>
     <string name="cluster_layout_title">Gelişmiş özelleştirme</string>
     <string name="cluster_layout_hint">Dokun: ayarla · Uzun bas: taşı</string>

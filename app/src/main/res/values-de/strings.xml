@@ -964,7 +964,8 @@
     <string name="cluster_info_trip_distance">Fahrtstrecke</string>
     <string name="cluster_info_trip_energy">Verbrauchte Energie</string>
     <string name="cluster_info_trip_regen">Zurückgewonnene Energie</string>
-    <string name="cluster_info_power">Leistung</string>
+    <string name="cluster_info_power">Momentane Leistung</string>
+    <string name="cluster_info_live_consumption">Momentanverbrauch</string>
     <string name="cluster_unit_hp">PS</string>
     <string name="cluster_layout_title">Erweiterte Anpassung</string>
     <string name="cluster_layout_hint">Tippen: einstellen · Lang drücken: verschieben</string>

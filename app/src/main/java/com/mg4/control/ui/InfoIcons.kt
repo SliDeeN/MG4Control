@@ -24,6 +24,7 @@ object InfoIcons {
             ClusterInfo.TRIP_REGEN -> return R.drawable.ic_sym_savings
             ClusterInfo.TRIP_COST -> return R.drawable.ic_sym_euro
             ClusterInfo.POWER -> return R.drawable.ic_sym_bolt
+            ClusterInfo.LIVE_CONSUMPTION -> return R.drawable.ic_sym_graphic_eq
         }
         val s = BubbleInfo.signal(key) ?: return R.drawable.ic_sym_info
         return when (s) {

@@ -856,7 +856,8 @@ class ClusterGaugeView(context: Context) : View(context) {
             texte.textSize = 13f
             texte.letterSpacing = 0.04f
             texte.color = if (recup) cRecup else cTexte2
-            canvas.drawText(motPuissance(c), cx, cy + 28f, texte)
+            // Avec une décimale (à l'arrêt), l'unité descend : la virgule du grand chiffre la touchait (2026-12-14).
+            canvas.drawText(motPuissance(c), cx, cy + if (chiffre.any { it == ',' || it == '.' }) 34f else 28f, texte)
         }
         // Consommation instantanée en grand (28, en blanc) et son unité en petit et en gris
         // (issue #152) ; en récupération, négative et en bleu (issue #158) ; sous 5 km/h, le mot

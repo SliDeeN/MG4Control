@@ -871,7 +871,8 @@
     <string name="cluster_info_trip_distance">Расстояние поездки</string>
     <string name="cluster_info_trip_energy">Израсходовано энергии</string>
     <string name="cluster_info_trip_regen">Рекуперировано энергии</string>
-    <string name="cluster_info_power">Мощность</string>
+    <string name="cluster_info_power">Текущая мощность</string>
+    <string name="cluster_info_live_consumption">Текущий расход</string>
     <string name="cluster_unit_hp">л.с.</string>
     <string name="cluster_layout_title">Расширенная настройка</string>
     <string name="cluster_layout_hint">Нажатие: настроить · Долгое нажатие: переместить</string>

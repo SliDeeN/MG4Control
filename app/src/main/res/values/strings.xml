@@ -982,7 +982,8 @@
     <string name="cluster_info_trip_distance">Distance du trajet</string>
     <string name="cluster_info_trip_energy">Énergie consommée</string>
     <string name="cluster_info_trip_regen">Énergie récupérée</string>
-    <string name="cluster_info_power">Puissance</string>
+    <string name="cluster_info_power">Puissance en direct</string>
+    <string name="cluster_info_live_consumption">Consommation en direct</string>
     <string name="cluster_unit_hp">ch</string>
     <string name="cluster_layout_title">Personnalisation avancée</string>
     <string name="cluster_layout_hint">Toucher : régler · Appui long : déplacer</string>

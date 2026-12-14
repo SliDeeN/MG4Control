@@ -964,7 +964,8 @@
     <string name="cluster_info_trip_distance">Trip distance</string>
     <string name="cluster_info_trip_energy">Energy used</string>
     <string name="cluster_info_trip_regen">Energy recovered</string>
-    <string name="cluster_info_power">Power</string>
+    <string name="cluster_info_power">Live power</string>
+    <string name="cluster_info_live_consumption">Live consumption</string>
     <string name="cluster_unit_hp">hp</string>
     <string name="cluster_layout_title">Advanced customisation</string>
     <string name="cluster_layout_hint">Tap: adjust · Long press: move</string>
@@ -1493,8 +1494,8 @@
     <string name="preclim_surv_off_title">Climate off during surveillance</string>
     <string name="preclim_surv_off_text">Only the screen and the cameras use power: about 0.2 kW.\nYour current settings are restored at the end.</string>
     <string name="preclim_surv_warning">Check regularly that surveillance is still active: a low battery or the car going to sleep stops it.</string>
-    <string name="preclim_plan_surv">Surveillance · climate off · screen on · stops around %1$s</string>
-    <string name="preclim_plan_surv_on">Surveillance · climate at %1$s · screen on · stops around %2$s</string>
+    <string name="preclim_plan_surv">Surveillance · climate off · stops around %1$s</string>
+    <string name="preclim_plan_surv_on">Surveillance · climate at %1$s · stops around %2$s</string>
     <string name="preclim_surv_clim_off">Off</string>
     <string name="preclim_surv_clim_on">On</string>
     <string name="preclim_cd_surv">Surveillance: climate off, screen on for passers-by</string>

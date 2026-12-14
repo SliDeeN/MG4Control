@@ -965,7 +965,8 @@
     <string name="cluster_info_trip_distance">Turens distanse</string>
     <string name="cluster_info_trip_energy">Brukt energi</string>
     <string name="cluster_info_trip_regen">Gjenvunnet energi</string>
-    <string name="cluster_info_power">Effekt</string>
+    <string name="cluster_info_power">Effekt nå</string>
+    <string name="cluster_info_live_consumption">Forbruk nå</string>
     <string name="cluster_unit_hp">hk</string>
     <string name="cluster_layout_title">Avansert tilpasning</string>
     <string name="cluster_layout_hint">Trykk: juster · Langt trykk: flytt</string>

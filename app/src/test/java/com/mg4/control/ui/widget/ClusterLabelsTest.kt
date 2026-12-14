@@ -19,14 +19,14 @@ import java.util.Locale
 
 /**
  * Libellés des cases de l'écran conducteur (issue #268, variante B) : tous en capitales, et un mot
- * court qui tient dans une demi-case pour chaque information au nom long, dans les 10 langues.
+ * court qui tient dans une demi-case pour chaque information au nom long, dans les 12 langues.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ClusterLabelsTest {
 
     private val app: Context = ApplicationProvider.getApplicationContext()
-    private val langues = listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")
+    private val langues = listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")
 
     private fun localise(langue: String): Context =
         app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(langue)) })
@@ -37,6 +37,8 @@ class ClusterLabelsTest {
         val mots = AndroidRuleWords(loc)
         assertEquals("TEMP. EXT.", ClusterBlocks.libelle(loc, "OUTSIDE_TEMP", mots, Locale.FRENCH))
         assertEquals("BATTERIE", ClusterBlocks.libelle(loc, "SOC", mots, Locale.FRENCH))
+        assertEquals("PUISSANCE", ClusterBlocks.libelle(loc, ClusterInfo.POWER, mots, Locale.FRENCH))
+        assertEquals("CONSOMMATION", ClusterBlocks.libelle(loc, ClusterInfo.LIVE_CONSUMPTION, mots, Locale.FRENCH))
         assertEquals("MOY. TRAJET", ClusterBlocks.libelle(loc, ClusterInfo.TRIP_AVERAGE, mots, Locale.FRENCH))
     }
 

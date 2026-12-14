@@ -964,7 +964,8 @@
     <string name="cluster_info_trip_distance">Dystans trasy</string>
     <string name="cluster_info_trip_energy">Zużyta energia</string>
     <string name="cluster_info_trip_regen">Odzyskana energia</string>
-    <string name="cluster_info_power">Moc</string>
+    <string name="cluster_info_power">Moc chwilowa</string>
+    <string name="cluster_info_live_consumption">Zużycie chwilowe</string>
     <string name="cluster_unit_hp">KM</string>
     <string name="cluster_layout_title">Zaawansowane dostosowanie</string>
     <string name="cluster_layout_hint">Dotknij: ustaw · Przytrzymaj: przesuń</string>
