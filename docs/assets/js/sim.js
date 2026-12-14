@@ -252,7 +252,8 @@
                  // Réglages par mode (KeeperModeConfig, 2026-12-09) : délai, batterie, écran, vidéo, alerte, clim avancée.
                  cfg: { warm: { adv: false, lock: 20, soc: 20, screen: 'dim', record: false, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } },
                         dog: { adv: false, lock: 20, soc: 20, screen: 'normal', record: false, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } },
-                        watch: { adv: false, lock: 20, soc: 20, screen: 'normal', record: true, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } } },
+                        // Surveillance : `on` = clim allumée au lieu d'être coupée (KeeperModeConfig.climateOn, 2026-12-14).
+                        watch: { adv: false, on: false, lock: 20, soc: 20, screen: 'normal', record: true, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } } },
                  campAdv: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
                  cluster: true, unlock: true,
                  // Images des écrans (KeeperImageStore) : une par mode ; null = celle d'origine.
@@ -1215,6 +1216,8 @@
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   };
   const pcFirst = (at, now) => at.first ?? (Math.ceil((now + 1) / 5) * 5) % PC_DAY;
+  /** La clim reste coupée pendant tout le programme (PreClimateRequest.climateOff). */
+  const pcClimOff = (r) => !!r.surv && !r.survClim;
   const pcCanStart = () => car().inPark && car().speed === 0;
   /** Mode camping (2026-11-24, remplace « ∞ ») : sans limite, READY demandé une seule fois au lancement (#194). */
   const PC_INF = 100000;
@@ -1235,7 +1238,7 @@
     // Camping : ses propres réglages (température, AUTO ou ventilation, A/C, recirculation).
     const air = (m) => ({ face: !!(m & AIR.FACE), feet: !!(m & AIR.FEET), ws: !!(m & AIR.WS) });
     if (r.camping) { const k = r.camp; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(k.temp, cl.tMin, cl.tMax), fan: clamp(k.fan, cl.fMin, cl.fMax), loop: k.loop, air: air(k.air) }); return; }
-    // Avancés (pré-climatisation, chien) : AUTO ou manuel, sens de l'air, A/C, recirculation choisis.
+    // Avancés (pré-climatisation, chien, surveillance clim allumée) : AUTO ou manuel, sens de l'air, A/C, recirculation choisis.
     if (r.adv) { const k = r.clim; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(r.temp, cl.tMin, cl.tMax), fan: clamp(r.fan, cl.fMin, cl.fMax), loop: k.loop, air: air(k.air) }); return; }
     // Le compresseur tourne toujours : refroidir comme réchauffer.
     Object.assign(cl, { power: true, ac: true, auto: false, temp: clamp(r.temp, cl.tMin, cl.tMax), fan: clamp(r.fan, cl.fMin, cl.fMax) });
@@ -1251,7 +1254,7 @@
                  wh: 0, liveMin: 0, soc0: null, events: [], alert: null,
                  snap: { power: cl.power, ac: cl.ac, auto: cl.auto, temp: cl.temp, fan: cl.fan, loop: cl.loop }, hidden: false, wake: Date.now(), started };
     // « À une heure » conserve la clim pendant le décompte et applique le premier état au verrouillage.
-    if (r.surv) cl.power = false;
+    if (pcClimOff(r)) cl.power = false;
     else if (r.mode === 'now') pcClim(true);
     clearInterval(pcTimer); pcTimer = setInterval(pcTick, PC_TICK);
     commit();
@@ -1283,7 +1286,7 @@
     pc.wh += pcPowerNum() * (pc.min - m0) / 60; pc.liveMin += pc.min - m0;
     if (pc.min >= pc.plan[pc.plan.length - 1][1]) return pcEnd('done');
     const running = pc.plan.some(([a, b]) => pc.min >= a && pc.min < b);
-    if (!pc.req.surv && running !== !!cur) pcClim(running);
+    if (!pcClimOff(pc.req) && running !== !!cur) pcClim(running);
     commit();
   }
   /** Fin : la clim retrouve toujours ses réglages d'avant ; la voiture ne s'éteint qu'à la fin du programme ou batterie faible. */
@@ -1310,7 +1313,7 @@
     if (!pc || !state.preclim.cluster || !caps().cluster) return null;
     const plan = pc.plan, cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
     const left = pc.phase === 'cd' || pc.phase === 'ready' ? null : cur ? cur[1] - pc.min : next ? next[0] - pc.min : 0;
-    return { cd: pc.phase === 'cd' ? Math.max(0, Math.ceil(pc.left)) : null, needReady: pc.phase === 'ready', surv: pc.req.surv, dog: pc.req.dog, camp: !!pc.req.camping, running: !!cur, left,
+    return { cd: pc.phase === 'cd' ? Math.max(0, Math.ceil(pc.left)) : null, needReady: pc.phase === 'ready', surv: pc.req.surv, survClim: !!pc.req.survClim, dog: pc.req.dog, camp: !!pc.req.camping, running: !!cur, left,
              unl: !!pc.req.camping, ran: pc.min,
              cycle: plan.length > 1 ? [plan.indexOf(cur || next) + 1, plan.length] : null, temp: pc.req.temp, off: pcClock(pc.started + plan[plan.length - 1][1]) };
   }
@@ -2969,7 +2972,7 @@
           '<div class="pcs-btns"><button class="mw-b d" data-a="pcStop"><span>' + esc(S('preclim_cancel')) + '</span></button></div></div>';
       }
       if (pc.phase === 'cd') {
-        const line = r.surv ? S('preclim_cd_surv') : r.mode === 'at' ? S('preclim_cd_at', pcClock(pc.started + pc.plan[0][0]), sum(r.temp, false, r.fan)) : S('preclim_cd_now', sum(r.temp, false, r.fan));
+        const line = pcClimOff(r) ? S('preclim_cd_surv') : r.surv ? S('preclim_cd_now', S('preclim_value_celsius', r.temp)) : r.mode === 'at' ? S('preclim_cd_at', pcClock(pc.started + pc.plan[0][0]), sum(r.temp, false, r.fan)) : S('preclim_cd_now', sum(r.temp, false, r.fan));
         return '<div class="a-pcs" data-hl="preclim-screen"><div class="pcs-cd"><div class="pcs-sec"><b>' + Math.max(0, Math.ceil(pc.left)) + '</b><span>' + esc(S('preclim_cd_unit')) + '</span></div>' +
           '<div class="pcs-cdtxt"><div class="pcs-t">' + esc(S('preclim_cd_title')) + '</div><div class="pcs-p">' + esc(S('preclim_cd_text')) + '</div><div class="pcs-p acc">' + esc(line) + '</div>' +
           (r.dog ? warn('preclim_dog_warning') : r.surv ? warn('preclim_surv_warning', true) : '') + '</div></div>' +
@@ -3014,7 +3017,7 @@
       const fx = veil ? '' : air ? 'air:' + campTrend + ':' + force.toFixed(2) : !img && r.surv ? 'watch' : !img && r.camping ? 'night' : '';
       const fan = S('preclim_fan') + ' ' + (r.camping ? (k.auto ? S('clim_auto').toUpperCase() : k.fan) : r.fan) + (r.camping && !k.ac ? '' : ' · A/C');
       const big = (t) => '<span class="big">' + esc(t) + '</span>';
-      const msg = r.surv ? big(S('preclim_surv_screen_text')) + '\n' + esc(S('preclim_surv_off_title'))
+      const msg = r.surv ? big(S('preclim_surv_screen_text')) + '\n' + esc(pcClimOff(r) ? S('preclim_surv_off_title') : S('preclim_cd_now', S('preclim_value_celsius', r.temp)))
         : cam ? big(S('preclim_surv_screen_text')) + (ecall ? '\n<b>' + esc(S('preclim_camp_msg_ecall')) + '</b>' : '')
         : r.dog ? big(S('preclim_dog_title')) + '\n' + esc(S('preclim_scene_dog_text'))
         : !cur ? esc(S('preclim_state_wait')) : esc(S('preclim_state_run') + ' · ' + fan);
@@ -3045,7 +3048,7 @@
         // Événements de l'application caméra : le dernier en pastille, le nombre dessous (surveillance, camping).
         event: (r.surv || r.camping) && pc.events.length ? pc.events[pc.events.length - 1] : null, evCount: pc.events.length,
         flash: r.surv && pc.events.some((e) => e.type === 'impact' && Date.now() - e.t < 6000),
-        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (r.surv ? '' : btn(S('preclim_temp'), 'pcSetTemp')) + (r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : '') +
+        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (pcClimOff(r) ? '' : btn(S('preclim_temp'), 'pcSetTemp')) + (r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : '') +
           btn(S('preclim_hide'), 'pcHide') + btn(S('preclim_stop'), 'pcStop'),
       });
     }
@@ -4954,7 +4957,8 @@
     }
     /**
      * Fenêtre du Garde-voiture (PreClimatePopupOverlay) : « Maintenant » (durée, mode chien,
-     * surveillance) ou « À une heure » (cycles) à gauche ; la clim, ou la surveillance clim coupée, à droite.
+     * surveillance) ou « À une heure » (cycles, en pré-climatisation seulement) à gauche ; la clim à droite.
+     * Surveillance en « Avancés » (2026-12-14) : ses réglages et la caméra à gauche, la clim au choix à droite.
      * Application caméra : celle choisie dans la carte « Caméra de surveillance » (démonstration) ; sans application, Démarrer est grisé.
      */
     /** « Démarrer » validé : la fenêtre se ferme, le décompte part. */
@@ -4973,7 +4977,8 @@
       const g = p.cfg[surv ? 'watch' : dog ? 'dog' : 'warm'];
       // MG4Control demande la vidéo : surveillance selon son réglage, chien seulement en Avancés (KeeperModeConfig.records).
       const record = surv ? g.record : dog ? g.adv && g.record : false;
-      pcStart({ ...p, camping, surv, dog, lock: g.lock, soc: g.soc, screen: dog ? 'normal' : g.screen, record, deter: g.deter, adv: g.adv && !surv, clim: JSON.parse(JSON.stringify(g.clim)) });
+      const survClim = surv && g.adv && g.on;
+      pcStart({ ...p, camping, surv, dog, lock: g.lock, soc: g.soc, screen: dog ? 'normal' : g.screen, record, deter: g.deter, survClim, adv: g.adv && (!surv || survClim), clim: JSON.parse(JSON.stringify(g.clim)) });
       p.camping = false;
     }
     preclimPopupHtml() {
@@ -5008,7 +5013,8 @@
           (a.runs > 1 ? step(S('preclim_pause'), clDur(a.pause), 'pcAtPause', a.pause === 10, a.pause === 120) : '');
       }
       // Avancés, colonne de gauche : délai, batterie minimum, puis l'écran (pré-climatisation, surveillance)
-      // ou la vidéo (chien, si l'application caméra se pilote).
+      // ou la vidéo (chien, si l'application caméra se pilote). Surveillance : l'alerte dissuasive, la vidéo
+      // et l'état de la caméra s'y ajoutent (2026-12-14), plus bas.
       if (adv && !camp) left += '<div class="pcp-adv" data-hl="preclim-adv">' + step(S('preclim_cfg_lock'), S('preclim_value_seconds', g.lock), 'pcCfgLock', g.lock <= 10, g.lock >= 60) +
         step(S('preclim_camp_soc'), S('preclim_value_percent', g.soc), 'pcCfgSoc', g.soc <= 10, g.soc >= 40) +
         (pm !== 'dog' ? seg(S('preclim_cfg_screen'), [['normal', S('preclim_screen_normal')], ['dim', S('preclim_screen_dim')], ['off', S('preclim_screen_off')]], g.screen, 'pcCfgScreen') : '') +
@@ -5022,7 +5028,10 @@
         : p.nocam ? [S('preclim_cam_nocam_warn_title'), S('preclim_surv_ban_novideo_text'), false]
         : [S('preclim_surv_ban_none_title'), S('preclim_surv_ban_none_text'), true];
       const banner = ban ? '<div class="pcp-ban' + (ban[2] ? ' red' : '') + '" data-hl="preclim-cam-ban">' + (ban[2] ? MW.cam : MW.warning) + '<div><b>' + esc(ban[0]) + '</b><span>' + esc(ban[1]) + '</span></div></div>' : '';
-      const blocked = surv && cam === 'none' && !p.nocam;
+      const ouiNon = (key, on, act) => seg(S(key), [['0', S('segment_no')], ['1', S('segment_yes')]], on ? '1' : '0', act);
+      if (surv && adv) left += '<div class="pcp-adv"><div data-hl="preclim-deter">' + ouiNon('preclim_cfg_alert', g.deter, 'pcCfgDeter') + '</div>' +
+        (cam === 'ok' ? ouiNon('preclim_camp_record', g.record, 'pcCfgRec') : '') + banner + camLine + '</div>';
+      const blocked = surv && cam === 'none' && !p.nocam, survClim = surv && adv && g.on;
       const fan = p.fan ?? cl.fan;
       const fanBar = '<div class="pcp-fan-bar" aria-hidden="true">' +
         Array.from({ length: cl.fMax - cl.fMin + 1 }, (_, i) => '<i' + (i + cl.fMin <= fan ? ' class="on"' : '') + '></i>').join('') + '</div>';
@@ -5033,32 +5042,33 @@
           (k.auto ? '' : step(S('preclim_fan'), String(k.fan), 'pcCampFan', k.fan <= cl.fMin, k.fan >= cl.fMax)) +
           // Sens de l'air, options et recirculation : sous « Avancés » (2026-12-09).
           (adv ? this.pcAirRow(k.air, k.auto) + this.pcOptRow(k) + seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(k.loop), 'pcCampLoop') : '')
-        : surv
+        : surv && !adv
         // L'avertissement caméra prend la place du texte « 0,2 kW » (proposition 1, 2026-11-08).
-        ? '<div class="ov-cap">' + esc(S('preclim_surv_off_title')) + '</div>' + (banner || '<div class="pcp-text">' + esc(S('preclim_surv_off_text')) + '</div>') + camLine + warn('preclim_surv_warning', true) +
-          // Avancés : la vidéo (si l'application se pilote) et l'alerte dissuasive, sous « Clim coupée ».
-          (adv ? (cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.record ? '1' : '0', 'pcCfgRec') : '') +
-            '<div data-hl="preclim-deter">' + seg(S('preclim_cfg_alert'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.deter ? '1' : '0', 'pcCfgDeter') + '</div>' : '')
-        : '<div class="ov-cap">' + esc(S('preclim_clim_caption')) + '</div>' + step(S('preclim_temp'), S('preclim_value_celsius', p.temp ?? cl.temp), 'pcTemp') + step(S('preclim_fan'), String(fan), 'pcFan') + fanBar +
+        ? '<div class="ov-cap">' + esc(S('preclim_surv_off_title')) + '</div>' + (banner || '<div class="pcp-text">' + esc(S('preclim_surv_off_text')) + '</div>') + camLine + warn('preclim_surv_warning', true)
+        : '<div class="ov-cap">' + esc(S('preclim_clim_caption')) + '</div>' +
+          // Surveillance en « Avancés » : clim coupée (par défaut) ou allumée, avec les réglages du mode chien.
+          (surv ? '<div data-hl="preclim-surv-clim">' + seg(S('clim_card_title'), [['0', S('preclim_surv_clim_off')], ['1', S('preclim_surv_clim_on')]], g.on ? '1' : '0', 'pcCfgOn') + '</div>' : '') +
+          (surv && !survClim ? '<div class="pcp-text pcp-off">' + esc(S('preclim_surv_off_text')) + '</div>' + warn('preclim_surv_warning', true) : step(S('preclim_temp'), S('preclim_value_celsius', p.temp ?? cl.temp), 'pcTemp') + step(S('preclim_fan'), String(fan), 'pcFan') + fanBar +
           // Avancés : la clim du camping pour la pré-climatisation et le mode chien.
           (adv ? '<div class="pcp-adv" data-hl="preclim-adv-clim">' + seg(S('preclim_camp_hvac_mode'), [['1', S('clim_auto')], ['0', S('preclim_camp_manual')]], g.clim.auto ? '1' : '0', 'pcClAuto') +
             (g.clim.auto ? seg(S('clim_section_autovol'), [['2', S('rule_level_low')], ['1', S('rule_level_medium')], ['0', S('rule_level_high')]], String(g.clim.vol), 'pcClVol') : '') +
             this.pcAirRow(g.clim.air, g.clim.auto) + this.pcOptRow(g.clim) + seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(g.clim.loop), 'pcClLoop') + '</div>' : '') +
-          (dog ? warn('preclim_dog_warning') : '') + '<div class="pcp-text pcp-current">' + esc(S('preclim_current', S('preclim_summary', cl.temp + ' °C', cl.auto ? S('clim_auto') : cl.fan))) + '</div>';
+          (surv ? warn('preclim_surv_warning', true) : (dog ? warn('preclim_dog_warning') : '') +
+            '<div class="pcp-text pcp-current">' + esc(S('preclim_current', S('preclim_summary', cl.temp + ' °C', cl.auto ? S('clim_auto') : cl.fan))) + '</div>'));
       const plan = pcPlan({ ...p, dur: durNow, dog, surv, camping: false }, minute), off = pcClock(minute + plan[plan.length - 1][1]);
       const times = plan.map(([start]) => pcClock(minute + start)).join(' · ');
       const starts = pcFirst(p.at, minute) - minute < 1 ? S('preclim_tomorrow', times) : times;
-      const planTxt = surv ? S('preclim_plan_surv', off) : dog ? S('preclim_plan_dog', off) : camp ? S('preclim_plan_camp', campDelay(k.delay), k.soc) : now ? S('preclim_plan_now', off) : S('preclim_plan_at', starts, off);
+      const planTxt = survClim ? S('preclim_plan_surv_on', S('preclim_value_celsius', p.temp ?? cl.temp), off) : surv ? S('preclim_plan_surv', off) : dog ? S('preclim_plan_dog', off) : camp ? S('preclim_plan_camp', campDelay(k.delay), k.soc) : now ? S('preclim_plan_now', off) : S('preclim_plan_at', starts, off);
       const modes = now ? '<button class="ov-tile pcp-mode' + (dog ? ' on' : '') + '" data-a="pcDog" aria-pressed="' + dog + '">' + MW.paw + '<span>' + esc(S('preclim_dog')) + '</span></button>' +
         '<button class="ov-tile pcp-mode surv' + (surv ? ' on' : '') + '" data-a="pcSurv" data-hl="preclim-surv" aria-pressed="' + surv + '">' + MW.cam + '<span>' + esc(S('preclim_surv')) + '</span></button>' +
         // Tuile « Camping » (#194) : toujours proposée en « Maintenant », READY ou non.
         '<button class="ov-tile pcp-mode' + (camp ? ' on' : '') + '" data-a="pcCamp" data-hl="preclim-camp-tile" aria-pressed="' + camp + '">' + MW.tent + '<span>' + esc(S('preclim_camp_short')) + '</span></button>' : '';
-      const icon = surv ? MW.cam : camp ? MW.tent : MW.fan;
+      const icon = surv ? MW.cam : camp ? MW.tent : dog ? MW.paw : MW.fan;
       return '<div class="a-scrim" data-a="pcBg"><div class="ov-card pcp' + (surv ? ' surv' : '') + '" data-hl="preclim-popup">' +
-        '<div class="ov-head">' + icon + '<div class="ov-title">' + esc(S(surv ? 'preclim_surv' : camp ? 'preclim_camp' : 'preclim_title')) + '</div>' +
+        '<div class="ov-head">' + icon + '<div class="ov-title">' + esc(S(surv ? 'preclim_surv' : camp ? 'preclim_camp' : dog ? 'preclim_dog' : 'preclim_title')) + '</div>' +
         '<button class="pcp-advb' + (adv ? ' on' : '') + '" data-a="pcAdv" data-hl="preclim-adv-chip" aria-pressed="' + adv + '">' + MW.tune + '<span>' + esc(S('preclim_advanced')) + '</span></button>' +
         '<button class="pcp-gear" data-a="pcGear" data-hl="preclim-gear" aria-label="' + esc(S('preclim_settings_open')) + '" title="' + esc(S('preclim_settings_open')) + '">' + MW.gear + '</button><button class="ov-x" data-a="pcClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
-        '<div class="pcp-body' + (adv ? ' adv' : '') + '"><div class="ov-pan pcp-left">' + (camp ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
+        '<div class="pcp-body' + (adv ? ' adv' : '') + '"><div class="ov-pan pcp-left">' + (camp || surv || dog ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
         '<div class="pcp-foot"><span>' + esc(planTxt) + '</span>' + modes + '<button class="mw-b sm" data-a="pcClose"><span>' + esc(S('preclim_cancel')) + '</span></button>' +
         '<button class="mw-b sm ' + (blocked ? 'off' : surv ? 'd' : 'p') + '" data-a="pcGo"' + (blocked ? ' disabled' : '') + '><span>' + esc(S('preclim_start')) + '</span></button></div></div></div>';
     }
@@ -7254,6 +7264,7 @@
         case 'pcCfgSoc': { const g = state.preclim.cfg[pcPopMode()]; g.soc = clamp(g.soc + n * 5, 10, 40); return r(); }
         case 'pcCfgScreen': state.preclim.cfg[pcPopMode()].screen = v; return r();
         case 'pcCfgRec': state.preclim.cfg[pcPopMode()].record = v === '1'; return r();
+        case 'pcCfgOn': state.preclim.cfg.watch.on = v === '1'; return r();
         case 'pcCfgDeter': state.preclim.cfg.watch.deter = v === '1'; return r();
         case 'pcClAuto': state.preclim.cfg[pcPopMode()].clim.auto = v === '1'; return r();
         case 'pcClVol': state.preclim.cfg[pcPopMode()].clim.vol = +v; return r();
@@ -8209,6 +8220,12 @@
           this.demo('preclim'); if (u.overlay?.type !== 'preclim') return true;
           state.preclim.cfg.warm.adv = true; commit(); this.highlight('preclim-adv-chip'); return true;
         }
+        // La clim pendant la surveillance : la fenêtre, « Avancés » coché et la clim allumée.
+        case 'survClimate': {
+          this.demo('surveillance'); if (u.overlay?.type !== 'preclim') return true;
+          if (state.preclim.cam === 'none' && !state.preclim.nocam) state.preclim.cam = 'ok';
+          state.preclim.cfg.watch.adv = true; state.preclim.cfg.watch.on = true; commit(); this.highlight('preclim-surv-clim'); return true;
+        }
         case 'keeperEvents': case 'deterrent': {
           this.demo('surveillance'); if (u.overlay?.type !== 'preclim') return true;
           if (state.preclim.cam === 'none' && !state.preclim.nocam) state.preclim.cam = 'ok';
@@ -8516,7 +8533,7 @@
   /** Puissance tirée de la batterie pendant le Garde-voiture (#210) : lissée, arrondie à 10 W. */
   function pcPowerNum() {
     const pc = state.pc; if (!pc) return 0;
-    const r = pc.req, on = !r.surv && pc.plan.some(([a, b]) => pc.min >= a && pc.min < b), t = r.camping ? r.camp.temp : r.temp, f = r.camping ? r.camp.fan : r.fan;
+    const r = pc.req, on = !pcClimOff(r) && pc.plan.some(([a, b]) => pc.min >= a && pc.min < b), t = r.camping ? r.camp.temp : r.temp, f = r.camping ? r.camp.fan : r.fan;
     return Math.round(((on ? 900 + Math.abs(t - car().outside) * 90 + f * 55 : 0) + (r.surv ? 210 : 170) + Math.sin(Date.now() / 7000) * 25) / 10) * 10;
   }
   const pcW = (w) => (Math.round(w / 10) * 10).toLocaleString(appLang() === 'en' ? 'en-GB' : appLang()) + ' W';
@@ -9364,7 +9381,7 @@
       clTxt(big, 130, 126, big.length > 6 ? 40 : 50, p.surv ? col : CL.text, 500);
     h += '<rect x="30" y="146" width="200" height="6" rx="3" fill="' + CL.track + '"/>';
     if (p.surv) {
-      h += clTxt(L('Clim coupée · écran allumé', 'Climate off · screen on'), 130, 184, 13, CL.text2);
+      h += clTxt(p.survClim ? S('cluster_surv_state_on', S('preclim_value_celsius', p.temp)) : S('cluster_surv_state'), 130, 184, 13, CL.text2);
     } else {
       h += clTxt((p.cycle ? S('preclim_cycle', p.cycle[0], p.cycle[1]) + ' · ' : '') + S('preclim_value_celsius', p.temp), 130, 184, 14, p.running ? CL.text : CL.discret);
     }

@@ -349,8 +349,8 @@ Tap an area of the preview to set it up, press and hold to move it.
 
 - **Pre-conditioning**: a cabin at the right temperature, right away or at a set time.
 - **Dog mode**: the climate runs for two hours, and the screen reassures passers-by.
-- **Surveillance**: the climate is off and the screen warns that the car is filming, with a compatible
-  camera app.
+- **Surveillance**: the screen warns that the car is filming, with a compatible camera app. The climate
+  is off, or on if you choose so.
 - **Camping**: heating or air conditioning to sleep, with no time limit.
 
 ![The Car keeper start window](docs/assets/readme/en/garde-voiture.png)

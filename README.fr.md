@@ -354,8 +354,8 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 
 - **Pré-climatisation** : un habitacle à la bonne température, tout de suite ou à l'heure dite.
 - **Mode chien** : la clim tourne deux heures, et l'écran rassure les passants.
-- **Surveillance** : la clim est coupée et l'écran prévient que la voiture filme, avec une
-  application caméra compatible.
+- **Surveillance** : l'écran prévient que la voiture filme, avec une application caméra compatible.
+  La clim est coupée, ou allumée si vous le choisissez.
 - **Camping** : le chauffage ou la clim pour dormir, sans limite de durée.
 
 ![La fenêtre de démarrage du Garde-voiture](docs/assets/readme/garde-voiture.png)

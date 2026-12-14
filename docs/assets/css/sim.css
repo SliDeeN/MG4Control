@@ -1919,6 +1919,7 @@
 .pcp-body.adv .ov-pan { overflow-y: auto; scrollbar-width: thin; }
 .pcp-body.adv .ov-pan > * { flex-shrink: 0; }
 .pcp-adv { display: flex; flex-direction: column; gap: 8px; }
+.pcp-off { text-align: center; padding: 14px 0; }
 /* Lignes Avancés : l'intitulé prend la place, les segments gardent la leur (comme l'application, 300 dp). */
 .pcp-body.adv .pcp-row > span { flex: 1 1 auto; min-width: 0; }
 .pcp-body.adv .pcp-row .ov-seg { flex: 0 0 250px; }

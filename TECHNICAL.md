@@ -408,8 +408,8 @@ The **Car keeper** shortcut (#130, #180) keeps the car **on and locked** while y
 window always starts on "Now" and is set by touch (the joystick keeps its usual functions); the
 car must be in P, checked before anything else.
 
-- **Pre-conditioning** — *Now*: the climate runs for 15 min, 30 min, 1 h or 2 h. *At a time*:
-  first cycle, cycle length, number of cycles (5 at most) and pause between them; the climate stays
+- **Pre-conditioning** — *Now*: the climate runs for 15 min, 30 min, 1 h or 2 h. *At a set time*, a
+  choice offered in this mode only (the three others always start right away): first cycle, cycle length, number of cycles (5 at most) and pause between them; the climate stays
   off while waiting. Temperature and fan level are chosen in the window, the A/C always runs
   (cooling or heating).
 - **Camping mode** (#194, *Now* only), to sleep in the car with the heating or the climate on, with
@@ -432,8 +432,9 @@ car must be in P, checked before anything else.
   ([MG4-360-Camera-App](https://github.com/jamakr4/MG4-360-Camera-App) or
   [MG4_Dashcam](https://github.com/Tommasov/MG4_Dashcam)) — without one, *Start* is greyed out,
   unless *Surveillance without a camera* is turned on (off by default, after a warning that no
-  video will be recorded: warning screen and A/C off only). The
-  car stays on and locked, **climate off** (about 0.2 kW), for up to 2 h; the screen shows, in a
+  video will be recorded: warning screen only). The
+  car stays on and locked for up to 2 h, with the **climate off** (about 0.2 kW) unless *Advanced* turns it
+  on; the screen shows, in a
   fixed red frame, "CAMERA SURVEILLANCE" in red, with a **REC** badge at the bottom left and the recorded
   time (grey and frozen while the car's own camera takes over).
 
@@ -468,13 +469,13 @@ doors did not lock):
 |---|---|---|
 | Pre-conditioning | setpoint, outside temperature, fan level, time left and end time, or the current cycle and the wait before the next one | particles |
 | Dog mode | message for passers-by, setpoint **in very large type**, start time and time left; the outside temperature is small and set apart, so that nobody mistakes it for the cabin's | particles |
-| Surveillance | red title and frame, "filmed all around" notice, **REC** badge and recorded time, start, time left and end | blue waves around the car, breathing lights |
+| Surveillance | red title and frame, "filmed all around" notice, climate off or its setpoint, **REC** badge and recorded time, start, time left and end | blue waves around the car, breathing lights |
 | Camping | the chosen messages (red title, no frame) or "Good night.", setpoint, outside temperature, running time, **REC** badge | flickering lantern, twinkling stars |
 
 Particles are **orange and rise when the climate heats, blue and fall when it cools** — setpoint against
 outside temperature, the cabin one being unreadable —, only while it runs; the setpoint takes their
 colour. Animations stop when the screen dims. *Temperature* changes the setpoint while the program runs
-(not in surveillance; during a pause, it waits for the next cycle), *Cycles* shows where they
+(in surveillance, only with the climate on; during a pause, it waits for the next cycle), *Cycles* shows where they
 are, *Turn screen off* makes the screen black when camping, *Hide* leaves the program running and *Stop*
 asks for confirmation. The top bar shows the battery **with one decimal**, the power and, once a minute
 has been measured, the **average power and the energy used** since the start (`KeeperEnergy`).
@@ -521,18 +522,27 @@ OFF **yourself**: the app doesn't do it (the countdown screen reminds you). At t
 settings and the car switches off. Everything stops if the car is unlocked (it then stays on), if
 it moves, or below an adjustable battery level. While waiting, the screen stays normal, dims (the default) or turns
 off, set for each mode (surveillance *Normal* by default, dog mode always on), and *Off* turns it fully black. The floating buttons disappear from the countdown until the end of the program. On SWI133, SWI68 and SWI165, a card on the driver display also shows the countdown, the time
-left and the setpoint, or the surveillance in progress.
+left and the setpoint, or the surveillance in progress with its climate off or its setpoint.
 
 **Settings per mode — *Advanced*** (2.7.2, `KeeperModes`): in the launch window, an *Advanced* button,
 remembered for each mode, adds the settings of the mode shown, and a gear opens *Shortcuts → Car keeper*.
 Pre-conditioning: lock delay (10–60 s), minimum battery (10–40 %), screen while waiting, and the full
 camping climate (AUTO or manual, AUTO air volume, air direction, A/C, ECO, rear defrost, recirculation),
 applied only with *Advanced* on. Dog mode: delay, minimum battery, video recording (when the camera app
-can be controlled) and the same climate. Surveillance: delay, minimum battery, screen, video recording
-and deterrent alert. Camping keeps its settings, its message, air direction, options and recirculation
+can be controlled) and the same climate. Surveillance: delay, minimum battery, screen, deterrent alert, video
+recording and a **Climate** choice, *Off* (the default) or *On* with the same climate as dog mode. Its own
+settings and the camera status are then on the left, the climate on the right. Camping keeps its settings, its message, air direction, options and recirculation
 moving under *Advanced*. Each mode keeps its own values (`PreClimateSettings.keeper`, keys
 `keeper_<mode>_…`), first read from the former global settings; delay and battery apply even with
-*Advanced* closed. With *Advanced*, the middle of the window scrolls. The *Car keeper* page keeps the
+*Advanced* closed.
+
+Climate during surveillance: `KeeperModeConfig.climateOn` (key `keeper_watch_climate_on`) only counts with
+*Advanced* on. At the start it becomes `PreClimateRequest.survClimate`, and the program reads `climateOff`: while
+the climate is on it is checked and restarted like in the other modes, the setpoint can be changed from
+the screen, and the former settings come back at the end. The temperature and the fan level are the ones shared
+by pre-conditioning and dog mode.
+
+With *Advanced*, the middle of the window scrolls. The *Car keeper* page keeps the
 cluster card, the reminder before leaving, *Surveillance without a camera*, the camera and the images.
 
 > ⚠️ **Warning**
@@ -1110,7 +1120,7 @@ no more keyboard input.
 | Profile picker | Full frame: one card per profile (drive mode in colour, current profile marked "Active", a star and a "DEFAULT" badge on the default one), brightness (Night / Medium / Day and a slider), Open MG4Control, Car keeper, Power the car off |
 | HVAC pop-up | Full frame: heating, temperature and fan speed on the joystick, AUTO and its airflow, A/C, ECO and recirculation |
 | Quick settings pop-up | Full frame: the chosen tiles, the values of the tapped tile in a bubble attached to it |
-| Car keeper | Start window (Now / At a time, dog mode, camping, surveillance), then a full-screen photo scene for the mode, with the windows *Temperature*, *Cycles* and *Stop* |
+| Car keeper | Start window (Now / At a set time for pre-conditioning, dog mode, camping, surveillance), then a full-screen photo scene for the mode, with the windows *Temperature*, *Cycles* and *Stop* |
 | Charging pop-up | Full frame: level and charge limit, curve since the start, end time, power, energy, range gained, cost, duration; AC current, start / stop, port lock |
 | Tyre pressure pop-up | 760 dp card: the car from above, pressure, temperature and status of each tyre, unit in the header |
 | Car keeper end summary | Consumption tiles (energy, average, battery, duration) and, after camera events, their chips and list with *Open* the camera app |
@@ -1407,7 +1417,7 @@ MG4Control/
 │   │   │   ├── ChargeModule.kt        # Cluster charge module: target, time left, energy
 │   │   │   ├── ChargePopupModel.kt    # Charging pop-up: limit, curve scale, charge log
 │   │   │   ├── KeeperImages.kt       # Car keeper: modes, rules and framing of imported images
-│   │   │   ├── KeeperModes.kt         # Car keeper: settings per mode, advanced climate
+│   │   │   ├── KeeperModes.kt         # Car keeper: settings per mode, advanced climate (surveillance included)
 │   │   │   ├── KeeperEnergy.kt        # Car keeper: energy, average power, battery text
 │   │   │   ├── DashcamEvents.kt       # Camera app events: table, labels, deterrent alert
 │   │   │   ├── PreClimatePlan.kt      # Car keeper: cycles, endings, climate snapshot and restore
@@ -2495,7 +2505,7 @@ votre absence. Sa fenêtre démarre toujours sur « Maintenant » et se règle a
 garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant toute chose.
 
 - **Pré-climatisation** — *Maintenant* : la clim tourne 15 min, 30 min, 1 h ou 2 h. *À une
-  heure* : premier cycle, durée d'un cycle, nombre de cycles (5 au plus) et pause entre deux ; la
+  heure*, un choix proposé dans ce mode seulement (les trois autres partent toujours tout de suite) : premier cycle, durée d'un cycle, nombre de cycles (5 au plus) et pause entre deux ; la
   clim reste coupée en attendant. Température et ventilation se choisissent dans la fenêtre, l'A/C
   tourne toujours (refroidir ou réchauffer).
 - **Mode camping** (#194, *Maintenant* seulement), pour dormir dans la voiture avec le chauffage ou
@@ -2520,8 +2530,9 @@ garde ses fonctions habituelles) ; la voiture doit être en P, vérifié avant t
   ([MG4-360-Camera-App](https://github.com/jamakr4/MG4-360-Camera-App) ou
   [MG4_Dashcam](https://github.com/Tommasov/MG4_Dashcam)) — sans elle, *Démarrer* est grisé, sauf
   si *Surveillance sans caméra* est activée (désactivée par défaut, après un avertissement : aucune
-  vidéo n'est enregistrée, seulement l'écran d'avertissement et la clim coupée). La
-  voiture reste allumée et verrouillée, **clim coupée** (environ 0,2 kW), jusqu'à 2 h ; l'écran
+  vidéo n'est enregistrée, seulement l'écran d'avertissement). La
+  voiture reste allumée et verrouillée jusqu'à 2 h, **clim coupée** (environ 0,2 kW) sauf si *Avancés*
+  l'allume ; l'écran
   affiche, dans un cadre rouge fixe, « SURVEILLANCE CAMÉRA » en rouge, avec une pastille **REC** en bas à
   gauche et la durée filmée (grise et figée quand la caméra d'origine de la voiture prend la main).
 
@@ -2558,13 +2569,13 @@ si les portes ne se sont pas verrouillées) :
 |---|---|---|
 | Pré-climatisation | consigne, température extérieure, ventilation, temps restant et heure de fin, ou cycle en cours et attente du suivant | particules |
 | Mode chien | message pour les passants, consigne **en très grand**, heure de départ et temps restant ; la température extérieure est en petit et à l'écart, pour que personne ne la prenne pour celle de l'habitacle | particules |
-| Surveillance | titre et cadre rouges, « filmé en continu, à 360° », pastille **REC** et durée filmée, départ, temps restant et fin | ondes bleues autour de la voiture, feux qui respirent |
+| Surveillance | titre et cadre rouges, « filmé en continu, à 360° », clim coupée ou sa consigne, pastille **REC** et durée filmée, départ, temps restant et fin | ondes bleues autour de la voiture, feux qui respirent |
 | Camping | les messages choisis (titre rouge, sans cadre) ou « Bonne nuit. », consigne, température extérieure, durée, pastille **REC** | lanterne qui vacille, étoiles qui scintillent |
 
 Les particules sont **orange et montent quand la clim chauffe, bleues et descendent quand elle refroidit**
 — consigne comparée à l'extérieur, la température de l'habitacle n'étant pas lisible —, seulement quand
 elle tourne ; la consigne prend leur couleur. Les animations s'arrêtent quand l'écran s'atténue.
-*Température* change la consigne pendant le programme (sauf en surveillance ; pendant une
+*Température* change la consigne pendant le programme (en surveillance, seulement clim allumée ; pendant une
 pause, elle attend le cycle suivant), *Cycles* montre où ils en sont, *Éteindre l'écran* le rend noir en
 camping, *Masquer* laisse le programme tourner et *Arrêter* demande confirmation. La barre du haut montre
 la batterie **à une décimale**, la puissance et, une fois une minute mesurée, la **puissance moyenne et
@@ -2615,7 +2626,7 @@ la voiture s'éteint. Tout s'arrête si la voiture est déverrouillée (elle res
 elle roule, ou sous un niveau de batterie réglable. Pendant l'attente, l'écran reste normal, s'atténue (par défaut)
 ou s'éteint, réglé pour chaque mode (surveillance *Normal* par défaut, mode chien toujours allumé), et
 *Éteint* le rend entièrement noir. Les boutons flottants disparaissent du décompte jusqu'à la fin du programme. Sur SWI133, SWI68 et SWI165, une fiche sur l'écran conducteur montre aussi le décompte,
-le temps restant et la consigne, ou la surveillance en cours.
+le temps restant et la consigne, ou la surveillance en cours avec sa clim coupée ou sa consigne.
 
 **Réglages par mode — *Avancés*** (2.7.2, `KeeperModes`) : dans la fenêtre de lancement, un bouton
 *Avancés*, retenu pour chaque mode, ajoute les réglages du mode montré, et une roue dentée ouvre
@@ -2623,11 +2634,20 @@ le temps restant et la consigne, ou la surveillance en cours.
 (10–40 %), écran pendant l'attente, et toute la clim du camping (AUTO ou manuel, débit en AUTO, sens de
 l'air, A/C, ECO, dégivrage arrière, recirculation), appliquée seulement *Avancés* coché. Mode chien :
 délai, batterie minimum, enregistrement vidéo (si l'application caméra se pilote) et la même clim.
-Surveillance : délai, batterie minimum, écran, enregistrement vidéo et alerte dissuasive. Le camping
+Surveillance : délai, batterie minimum, écran, alerte dissuasive, enregistrement vidéo et un choix
+**Climatisation**, *Coupée* (par défaut) ou *Allumée* avec la même clim que le mode chien. Ses propres réglages
+et l'état de la caméra sont alors à gauche, la clim à droite. Le camping
 garde ses réglages, son message, le sens de l'air, les options et la recirculation passant sous
 *Avancés*. Chaque mode garde ses valeurs (`PreClimateSettings.keeper`, clés `keeper_<mode>_…`), lues
-d'abord dans les anciens réglages communs ; délai et batterie valent même *Avancés* fermé. Avec
-*Avancés*, le milieu de la fenêtre défile. La page *Garde-voiture* garde la fiche du combiné, le rappel
+d'abord dans les anciens réglages communs ; délai et batterie valent même *Avancés* fermé.
+
+Clim pendant la surveillance : `KeeperModeConfig.climateOn` (clé `keeper_watch_climate_on`) ne compte
+qu'*Avancés* coché. Au départ, il devient `PreClimateRequest.survClimate`, et le programme lit `climateOff` :
+allumée, la clim est relue et relancée comme dans les autres modes, la consigne se change depuis l'écran, et les
+réglages d'avant reviennent à la fin. La température et la ventilation sont celles que partagent la
+pré-climatisation et le mode chien.
+
+Avec *Avancés*, le milieu de la fenêtre défile. La page *Garde-voiture* garde la fiche du combiné, le rappel
 avant le départ, *Surveillance sans caméra*, la caméra et les images.
 
 > ⚠️ **Attention**
@@ -3245,7 +3265,7 @@ gros boutons, et plus aucune saisie au clavier.
 | Sélecteur de profils | Plein cadre : une carte par profil (mode de conduite en couleur, profil en cours marqué « Actif », une étoile et un badge « PAR DÉFAUT » sur celui par défaut), luminosité (Nuit / Moyen / Jour et curseur), Ouvrir MG4Control, Garde-voiture, Éteindre la voiture |
 | Pop-up HVAC | Plein cadre : chauffages, température et ventilation au joystick, AUTO et son débit, A/C, ECO et recirculation |
 | Pop-up Réglages rapides | Plein cadre : les tuiles choisies, les valeurs de la tuile touchée dans une bulle accrochée à elle |
-| Garde-voiture | Fenêtre de lancement (Maintenant / À une heure, mode chien, camping, surveillance), puis une scène plein écran, en photo, pour le mode, avec les fenêtres *Température*, *Cycles* et *Arrêter* |
+| Garde-voiture | Fenêtre de lancement (Maintenant / À une heure pour la pré-climatisation, mode chien, camping, surveillance), puis une scène plein écran, en photo, pour le mode, avec les fenêtres *Température*, *Cycles* et *Arrêter* |
 | Pop-up de charge | Plein cadre : niveau et limite de charge, courbe depuis le début, heure de fin, puissance, énergie, autonomie gagnée, coût, durée ; courant AC, démarrer / arrêter, verrou de la prise |
 | Pop-up Pression des pneus | Carte de 760 dp : la voiture vue de dessus, pression, température et état de chaque pneu, unité dans l'en-tête |
 | Bilan de fin du Garde-voiture | Tuiles de consommation (énergie, moyenne, batterie, durée) et, après des événements caméra, leurs pastilles et leur liste, avec *Ouvrir* l'application caméra |
@@ -3550,7 +3570,7 @@ MG4Control/
 │   │   │   ├── ChargeModule.kt        # Module de charge du combiné : cible, temps restant, énergie
 │   │   │   ├── ChargePopupModel.kt    # Pop-up de charge : limite, échelle de la courbe, relevés de la charge
 │   │   │   ├── KeeperImages.kt       # Garde-voiture : modes, règles et cadrage des images importées
-│   │   │   ├── KeeperModes.kt         # Garde-voiture : réglages par mode, clim avancée
+│   │   │   ├── KeeperModes.kt         # Garde-voiture : réglages par mode, clim avancée (surveillance comprise)
 │   │   │   ├── KeeperEnergy.kt        # Garde-voiture : énergie, puissance moyenne, texte de la batterie
 │   │   │   ├── DashcamEvents.kt       # Événements de l'application caméra : tableau, libellés, alerte dissuasive
 │   │   │   ├── HeatEquipment.kt       # Sièges et volant chauffants : règles des écrans d'origine
