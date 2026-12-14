@@ -566,13 +566,14 @@ the page's switch belongs to the chosen profile. They hide in
 reverse, in Garage mode and while Car keeper is running.
 
 - **Information bubbles** (#236): instead of a title, a bubble can show a value read from the car —
-  battery, range, outside temperature, speed, climate setpoint, drive mode, regeneration, profile,
+  battery, range, outside temperature, speed, battery power, **live consumption** (same calculation, unit and "—" below
+  5 km/h as on the driver display), climate setpoint, drive mode, regeneration, profile,
   volume, time, **altitude** (#254), **odometer** (#268), each tyre's pressure and temperature,
   time since READY as a stopwatch ("12:34", then "1:02:03"), the five **trip counters** (average,
   distance, energy used, energy recovered, trip cost, with their unit, gross / net energy and period — see the
   driver display)… —, as *Value*, *Label + value* or *Icon + value*. On tap: run the action, or nothing
   (display only; a long press still moves the bubble). A yes / no value colours it like a toggle;
-  the time and the speed are read every second, the rest every 5 s, "—" when the value is unreadable
+  the time, the speed, the power, the live consumption and the trip counters are read every second, the rest every 5 s, "—" when the value is unreadable
 - **Each bubble's look** (#230, #222): background opacity (0 to 100 %), dark, tinted, light or
   black background, **width** *Automatic* or *Fixed* (60 to 240 dp, so the bubble no longer
   changes width with its value), border or none, and **dimming when idle** (40 % after 5 s without a touch; a touch runs the action
@@ -2675,14 +2676,15 @@ l'interrupteur de la page vaut pour le profil choisi. Elles se cachent
 en marche arrière, en Mode Garage et pendant le Garde-voiture.
 
 - **Bulles d'information** (#236) : au lieu d'un titre, une bulle peut afficher une valeur lue sur
-  la voiture — batterie, autonomie, température extérieure, vitesse, consigne de clim, mode de
+  la voiture — batterie, autonomie, température extérieure, vitesse, puissance de la batterie, **consommation en
+  direct** (même calcul, mêmes unités et « — » sous 5 km/h que sur l'écran conducteur), consigne de clim, mode de
   conduite, régénération, profil, volume, heure, **altitude** (#254), **compteur kilométrique**
   (#268), pression et température de chaque pneu, temps depuis READY en chronomètre (« 12:34 », puis
   « 1:02:03 »), les cinq **compteurs de trajet** (moyenne, distance, énergie consommée, énergie
   récupérée, coût du trajet, avec leur unité, l'énergie brute ou nette et la période — cf. écran conducteur)… —, en
   *Valeur*, *Libellé + valeur* ou *Icône + valeur*. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la
-  bulle). Une valeur oui / non la colore comme une bascule ; l'heure et la vitesse sont relues chaque
-  seconde, le reste toutes les 5 s, « — » quand la valeur est illisible
+  bulle). Une valeur oui / non la colore comme une bascule ; l'heure, la vitesse, la puissance, la consommation en direct et les
+  compteurs de trajet sont relus chaque seconde, le reste toutes les 5 s, « — » quand la valeur est illisible
 - **Apparence de chaque bulle** (#230, #222) : opacité du fond (0 à 100 %), fond sombre, teinté,
   clair ou noir, **largeur** *Automatique* ou *Fixe* (60 à 240 dp, la bulle ne change plus de
   largeur avec sa valeur), bordure ou non, et **atténuation au repos** (40 % après 5 s sans toucher ; un toucher lance
