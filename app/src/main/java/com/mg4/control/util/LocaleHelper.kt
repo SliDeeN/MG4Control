@@ -65,16 +65,21 @@ object LocaleHelper {
      *
      * La taille du texte est posée ici parce que tous les contextes de l'app y passent déjà :
      * activité, application, et popups du service (dont le contexte ne reçoit rien d'autre).
+     *
+     * Avant le déverrouillage ([UserStorage]), les deux réglages sont illisibles : langue de la
+     * voiture et taille standard, sans planter (issue #319). [com.mg4.control.MG4App] recommence après.
      */
     fun applyLocale(context: Context): Context {
-        val lang   = getLanguage(context)
+        val lisible = UserStorage.isReadable(context)
+        val lang   = if (lisible) getLanguage(context) else AppLanguage.effective(null, carLanguage())
+        val taille = if (lisible) TextSize.get(context) else TextSize.STANDARD
         val locale = Locale(lang)
         Locale.setDefault(locale)
         val config = Configuration(context.resources.configuration)
         config.setLocale(locale)
         // Calculée depuis l'échelle SYSTÈME, pas depuis celle du contexte reçu : un contexte déjà
         // enveloppé l'aurait sinon appliquée deux fois (×1,25 × 1,25).
-        config.fontScale = Resources.getSystem().configuration.fontScale * TextSize.get(context).scale
+        config.fontScale = Resources.getSystem().configuration.fontScale * taille.scale
         return context.createConfigurationContext(config)
     }
 }

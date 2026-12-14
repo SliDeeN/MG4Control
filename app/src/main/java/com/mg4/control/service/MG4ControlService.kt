@@ -222,6 +222,8 @@ class MG4ControlService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // Issue #319 : processus lancé avant le déverrouillage, son avis peut arriver après nous.
+        com.mg4.control.MG4App.ensureSettings(this)
         // Issue #208 : relevé de l'A/C, seulement si l'option est active.
         com.mg4.control.automation.AcKeepOff.demarrer(this)
         AppLogger.i(TAG, "onCreate")

@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Issue #319 : processus lancé avant le déverrouillage — le thème doit être connu ici.
+        MG4App.ensureSettings(this)
         super.onCreate(savedInstanceState)
 
         // Init firmware EN PREMIER — avant toute inflation de fragment
