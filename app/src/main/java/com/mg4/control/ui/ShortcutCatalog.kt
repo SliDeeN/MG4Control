@@ -118,6 +118,8 @@ object ShortcutCatalog {
                 add(Item(ctx.getString(R.string.shortcuts_action_cluster_next), ShortcutAction.CLUSTER_NEXT_MODULE))
                 add(Item(ctx.getString(R.string.shortcuts_action_cluster_prev), ShortcutAction.CLUSTER_PREV_MODULE))
             }
+            // Thème clair / sombre de MG4Control : rien dans la voiture, donc aucun filtre firmware.
+            add(Item(ctx.getString(R.string.shortcuts_action_theme_toggle), ShortcutAction.THEME_TOGGLE))
             // Réglages rapides (issue #197) : ses tuiles sont filtrées par firmware.
             if (isKnown) add(Item(ctx.getString(R.string.shortcuts_action_quick_settings), ShortcutAction.QUICK_SETTINGS))
             // Pré-climatisation (issue #130) : verrouillage, clim et extinction existent sur tout

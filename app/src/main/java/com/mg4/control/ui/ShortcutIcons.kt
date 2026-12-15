@@ -57,6 +57,7 @@ object ShortcutIcons {
         ShortcutAction.PROJECTION -> R.drawable.ic_sym_cast
         ShortcutAction.CLUSTER_NEXT_MODULE -> R.drawable.ic_sym_arrow_downward
         ShortcutAction.CLUSTER_PREV_MODULE -> R.drawable.ic_sym_arrow_upward
+        ShortcutAction.THEME_TOGGLE -> R.drawable.ic_sym_invert_colors
         ShortcutAction.TRACK_MODE -> R.drawable.ic_sym_sports_motorsports
         ShortcutAction.OPEN_APP -> R.drawable.ic_sym_home
         ShortcutAction.OPEN_CUSTOM_APP -> R.drawable.ic_sym_apps

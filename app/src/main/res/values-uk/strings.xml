@@ -1096,6 +1096,7 @@
     <string name="quick_tile_steering">Підігрів керма</string>
     <string name="quick_tile_brightness">Яскравість</string>
     <string name="shortcuts_action_tyre_popup">Вікно тиску в шинах</string>
+    <string name="shortcuts_action_theme_toggle">Тема MG4Control (світла / темна)</string>
     <string name="tyre_popup_title">Тиск у шинах</string>
     <string name="tyre_popup_hint">Тиск зростає під час руху: порівнюйте з холодними шинами.</string>
     <string name="tyre_state_normal">Норма</string>
@@ -1306,6 +1307,8 @@
     <string name="floating_summary">%1$s · %2$s · текст %3$d sp</string>
     <string name="floating_value_fan">Вент. %1$s</string>
     <string name="floating_value_autovol">Потік AUTO %1$s</string>
+    <string name="floating_value_theme_light">Світла</string>
+    <string name="floating_value_theme_dark">Темна</string>
     <string name="floating_value_volume">Гучність %1$d</string>
     <string name="preclim_cfg_hint">Запускається ярликом на кермі. Три режими, автомобіль залишається увімкненим і зачиненим: попереднє кондиціонування, режим «Собака» й спостереження. Параметри вибираються в його вікні, яке завжди відкривається на «Зараз». Наприкінці клімат повертається до попередніх налаштувань.</string>
     <string name="preclim_cfg_lock">Зачинити двері через</string>

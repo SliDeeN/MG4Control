@@ -1183,6 +1183,21 @@ class MG4ControlService : Service() {
             return
         }
 
+        // Thème clair / sombre de MG4Control : l'inverse de ce qui est affiché (voir ThemeToggle).
+        // setDefaultNightMode recrée l'application si elle est à l'écran ; les fenêtres du service
+        // prennent le nouveau thème à leur prochaine ouverture (ThemeHelper.withAppTheme).
+        if (action == ShortcutAction.THEME_TOGGLE) {
+            val mode = com.mg4.control.util.ThemeToggle.toggle(this@MG4ControlService)
+            AppLogger.i(TAG, "SHORTCUT thème de l'application → $mode")
+            val loc = LocaleHelper.applyLocale(this@MG4ControlService)
+            Handler(Looper.getMainLooper()).post {
+                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(ThemeHelper.resolveNightMode(this@MG4ControlService))
+                Toast.makeText(loc, loc.getString(if (mode == "light") R.string.settings_theme_light else R.string.settings_theme_dark),
+                    Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         // VEHICLE_POWER_OFF : check P → confirmation (overlay) → extinction. Sinon message "en P".
         if (action == ShortcutAction.VEHICLE_POWER_OFF) {
             VehiclePowerOffOverlay.demander(this@MG4ControlService, "raccourci")

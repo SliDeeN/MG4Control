@@ -1193,6 +1193,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Pop-up de pressão dos pneus</string>
+    <string name="shortcuts_action_theme_toggle">Tema do MG4Control (claro / escuro)</string>
     <string name="tyre_popup_title">Pressão dos pneus</string>
     <string name="tyre_popup_hint">A pressão sobe em andamento: compare com os pneus frios.</string>
     <string name="tyre_state_normal">Normal</string>
@@ -1404,6 +1405,8 @@
     <string name="floating_summary">%1$s · %2$s · texto %3$d sp</string>
     <string name="floating_value_fan">Ventilação %1$s</string>
     <string name="floating_value_autovol">Fluxo %1$s</string>
+    <string name="floating_value_theme_light">Claro</string>
+    <string name="floating_value_theme_dark">Escuro</string>
     <string name="floating_value_volume">Volume %1$d</string>
     <string name="preclim_cfg_hint">Inicia-se com o atalho no volante. Três modos, com o carro ligado e trancado: pré-climatização, modo cão e vigilância. As definições escolhem-se na sua janela, que abre sempre em «Agora». No fim, o clima volta às definições que tinha antes.</string>
     <string name="preclim_cfg_lock">Trancar as portas após</string>

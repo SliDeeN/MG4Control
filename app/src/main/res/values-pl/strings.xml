@@ -1193,6 +1193,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Okno ciśnienia w oponach</string>
+    <string name="shortcuts_action_theme_toggle">Motyw MG4Control (jasny / ciemny)</string>
     <string name="tyre_popup_title">Ciśnienie w oponach</string>
     <string name="tyre_popup_hint">Ciśnienie rośnie podczas jazdy: porównuj na zimnych oponach.</string>
     <string name="tyre_state_normal">Normalne</string>
@@ -1404,6 +1405,8 @@
     <string name="floating_summary">%1$s · %2$s · tekst %3$d sp</string>
     <string name="floating_value_fan">Nawiew %1$s</string>
     <string name="floating_value_autovol">Powietrze auto %1$s</string>
+    <string name="floating_value_theme_light">Jasny</string>
+    <string name="floating_value_theme_dark">Ciemny</string>
     <string name="floating_value_volume">Głośność %1$d</string>
     <string name="preclim_cfg_hint">Uruchamiany skrótem z kierownicy. Trzy tryby, z samochodem włączonym i zamkniętym: klimatyzacja wstępna, tryb psa i nadzór. Ustawienia wybiera się w jego oknie, które zawsze otwiera się na „Teraz”. Na końcu klimatyzacja wraca do poprzednich ustawień.</string>
     <string name="preclim_cfg_lock">Zamknij drzwi po</string>

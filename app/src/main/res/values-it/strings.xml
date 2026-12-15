@@ -1193,6 +1193,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Pop-up pressione pneumatici</string>
+    <string name="shortcuts_action_theme_toggle">Tema di MG4Control (chiaro / scuro)</string>
     <string name="tyre_popup_title">Pressione pneumatici</string>
     <string name="tyre_popup_hint">La pressione sale guidando: confronta a pneumatici freddi.</string>
     <string name="tyre_state_normal">Normale</string>
@@ -1404,6 +1405,8 @@
     <string name="floating_summary">%1$s · %2$s · testo %3$d sp</string>
     <string name="floating_value_fan">Ventilazione %1$s</string>
     <string name="floating_value_autovol">Portata %1$s</string>
+    <string name="floating_value_theme_light">Chiara</string>
+    <string name="floating_value_theme_dark">Scura</string>
     <string name="floating_value_volume">Volume %1$d</string>
     <string name="preclim_cfg_hint">Si avvia con la scorciatoia al volante. Tre modalità, con l’auto accesa e chiusa: preclimatizzazione, modalità cane e sorveglianza. Le impostazioni si scelgono nella sua finestra, che si apre sempre su «Adesso». Alla fine, il clima ritrova le impostazioni che aveva prima.</string>
     <string name="preclim_cfg_lock">Blocca le porte dopo</string>

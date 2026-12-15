@@ -1193,6 +1193,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Reifendruck-Pop-up</string>
+    <string name="shortcuts_action_theme_toggle">MG4Control-Design (hell / dunkel)</string>
     <string name="tyre_popup_title">Reifendruck</string>
     <string name="tyre_popup_hint">Der Druck steigt während der Fahrt: mit kalten Reifen vergleichen.</string>
     <string name="tyre_state_normal">Normal</string>
@@ -1404,6 +1405,8 @@
     <string name="floating_summary">%1$s · %2$s · Text %3$d sp</string>
     <string name="floating_value_fan">Gebläse %1$s</string>
     <string name="floating_value_autovol">AUTO-Gebläse %1$s</string>
+    <string name="floating_value_theme_light">Hell</string>
+    <string name="floating_value_theme_dark">Dunkel</string>
     <string name="floating_value_volume">Lautstärke %1$d</string>
     <string name="preclim_cfg_hint">Wird über die Lenkradtaste gestartet. Drei Modi, das Auto bleibt eingeschaltet und verriegelt: Vorklimatisierung, Hundemodus und Überwachung. Die Einstellungen werden in ihrem Fenster gewählt, das sich immer auf „Jetzt“ öffnet. Am Ende kehrt die Klimaanlage zu ihren vorherigen Einstellungen zurück.</string>
     <string name="preclim_cfg_lock">Türen verriegeln nach</string>

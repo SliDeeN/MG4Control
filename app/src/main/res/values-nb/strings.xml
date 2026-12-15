@@ -1194,6 +1194,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Dekktrykk pop-up</string>
+    <string name="shortcuts_action_theme_toggle">MG4Control-tema (lys / mørk)</string>
     <string name="tyre_popup_title">Dekktrykk</string>
     <string name="tyre_popup_hint">Trykket stiger under kjøring: sammenlign med kalde dekk.</string>
     <string name="tyre_state_normal">Normal</string>
@@ -1405,6 +1406,8 @@
     <string name="floating_summary">%1$s · %2$s · tekst %3$d sp</string>
     <string name="floating_value_fan">Vifte %1$s</string>
     <string name="floating_value_autovol">Autoluft %1$s</string>
+    <string name="floating_value_theme_light">Lys</string>
+    <string name="floating_value_theme_dark">Mørk</string>
     <string name="floating_value_volume">Volum %1$d</string>
     <string name="preclim_cfg_hint">Starter fra snarveien på rattet. Tre moduser, med bilen igjen på og låst: forhåndskondisjonering, hundemodus og overvåking. Innstillingene velges i vinduet, som alltid åpnes på &quot;Nå&quot;. På slutten går klimaet tilbake til de innstillingene det hadde før.</string>
     <string name="preclim_cfg_lock">Lås dørene etter</string>

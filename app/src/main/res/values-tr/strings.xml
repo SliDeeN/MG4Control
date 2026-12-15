@@ -1193,6 +1193,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Lastik basıncı açılır penceresi</string>
+    <string name="shortcuts_action_theme_toggle">MG4Control teması (açık / koyu)</string>
     <string name="tyre_popup_title">Lastik basıncı</string>
     <string name="tyre_popup_hint">Basınç sürüşte yükselir: soğuk lastiklerle karşılaştırın.</string>
     <string name="tyre_state_normal">Normal</string>
@@ -1404,6 +1405,8 @@
     <string name="floating_summary">%1$s · %2$s · metin %3$d sp</string>
     <string name="floating_value_fan">Fan %1$s</string>
     <string name="floating_value_autovol">Debi %1$s</string>
+    <string name="floating_value_theme_light">Açık</string>
+    <string name="floating_value_theme_dark">Koyu</string>
     <string name="floating_value_volume">Ses %1$d</string>
     <string name="preclim_cfg_hint">Direksiyondaki kısayolla başlatılır. Araç açık ve kilitli kalırken üç mod: ön iklimlendirme, köpek modu ve gözetim. Ayarlar, her zaman «Şimdi» sekmesinde açılan penceresinden seçilir. Sonunda klima önceki ayarlarına döner.</string>
     <string name="preclim_cfg_lock">Kapıları şu süre sonra kilitle</string>

@@ -1212,6 +1212,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Pop-up Pression des pneus</string>
+    <string name="shortcuts_action_theme_toggle">Thème de MG4Control (clair / sombre)</string>
     <string name="tyre_popup_title">Pression des pneus</string>
     <string name="tyre_popup_hint">La pression monte en roulant : comparez pneus froids.</string>
     <string name="tyre_state_normal">Normal</string>
@@ -1425,6 +1426,8 @@
     <string name="floating_summary">%1$s · %2$s · texte %3$d sp</string>
     <string name="floating_value_fan">Ventilation %1$s</string>
     <string name="floating_value_autovol">Débit %1$s</string>
+    <string name="floating_value_theme_light">Clair</string>
+    <string name="floating_value_theme_dark">Sombre</string>
     <string name="floating_value_volume">Volume %1$d</string>
     <string name="preclim_cfg_hint">Se lance avec le raccourci au volant. Trois modes, voiture laissée allumée et verrouillée : pré-climatisation, mode chien et surveillance. Les réglages se choisissent dans sa fenêtre, qui s’ouvre toujours sur « Maintenant ». À la fin, la clim retrouve les réglages qu’elle avait avant.</string>
     <string name="preclim_cfg_lock">Verrouillage des portes après</string>

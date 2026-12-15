@@ -126,7 +126,10 @@ enum class ShortcutAction(val id: Int) {
     // dans la carte des vitres), depuis leur position actuelle. Actions directes, sans bascule.
     WINDOWS_PULSE_OPEN(57),
     WINDOWS_PULSE_CLOSE(58),
-    CLUSTER_PREV_MODULE(59);
+    CLUSTER_PREV_MODULE(59),
+    // Thème clair / sombre de MG4Control (2026-12-15), pas celui de la voiture : l'inverse de ce qui
+    // est affiché (voir ThemeToggle). N'écrit rien dans le véhicule.
+    THEME_TOGGLE(60);
 
     /** Proposée sur un bouton du volant ? Pas les modules de l'écran conducteur : le joystick droit s'en charge. */
     val onWheel: Boolean get() = this != CLUSTER_NEXT_MODULE && this != CLUSTER_PREV_MODULE

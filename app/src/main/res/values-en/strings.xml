@@ -1193,6 +1193,7 @@
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Tyre pressure pop-up</string>
+    <string name="shortcuts_action_theme_toggle">MG4Control theme (light / dark)</string>
     <string name="tyre_popup_title">Tyre pressure</string>
     <string name="tyre_popup_hint">Pressure rises while driving: compare with cold tyres.</string>
     <string name="tyre_state_normal">Normal</string>
@@ -1404,6 +1405,8 @@
     <string name="floating_summary">%1$s · %2$s · text %3$d sp</string>
     <string name="floating_value_fan">Fan %1$s</string>
     <string name="floating_value_autovol">Auto air %1$s</string>
+    <string name="floating_value_theme_light">Light</string>
+    <string name="floating_value_theme_dark">Dark</string>
     <string name="floating_value_volume">Volume %1$d</string>
     <string name="preclim_cfg_hint">Starts from the steering-wheel shortcut. Three modes, with the car left on and locked: pre-conditioning, dog mode and surveillance. The settings are chosen in its window, which always opens on “Now”. At the end, the climate goes back to the settings it had before.</string>
     <string name="preclim_cfg_lock">Lock the doors after</string>

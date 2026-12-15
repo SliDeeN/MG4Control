@@ -72,6 +72,10 @@ object FloatingButtonState {
                 MG4Hardware.AutoVolume.HIGH -> loc.getString(R.string.clim_autovol_high)
                 else -> null
             }?.let { loc.getString(R.string.floating_value_autovol, it) }
+            // Le thème de l'application, lu sur le service : c'est le mode résolu, pas son uiMode.
+            ShortcutAction.THEME_TOGGLE -> loc.getString(
+                if (com.mg4.control.util.ThemeToggle.nightShown(ctx)) R.string.floating_value_theme_dark
+                else R.string.floating_value_theme_light)
             ShortcutAction.HVAC_TEMP_UP, ShortcutAction.HVAC_TEMP_DOWN ->
                 MG4Hardware.getClimateState()?.tempC?.let { loc.getString(R.string.preclim_value_celsius, it) }
             ShortcutAction.HVAC_FAN_UP, ShortcutAction.HVAC_FAN_DOWN -> MG4Hardware.getClimateState()?.let { etat ->

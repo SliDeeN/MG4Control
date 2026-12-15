@@ -1096,6 +1096,7 @@
     <string name="quick_tile_steering">Подогрев руля</string>
     <string name="quick_tile_brightness">Яркость</string>
     <string name="shortcuts_action_tyre_popup">Окно давления в шинах</string>
+    <string name="shortcuts_action_theme_toggle">Тема MG4Control (светлая / тёмная)</string>
     <string name="tyre_popup_title">Давление в шинах</string>
     <string name="tyre_popup_hint">Давление растёт во время движения: сравнивайте с холодными шинами.</string>
     <string name="tyre_state_normal">Норма</string>
@@ -1306,6 +1307,8 @@
     <string name="floating_summary">%1$s · %2$s · текст %3$d sp</string>
     <string name="floating_value_fan">Вент. %1$s</string>
     <string name="floating_value_autovol">Поток AUTO %1$s</string>
+    <string name="floating_value_theme_light">Светлая</string>
+    <string name="floating_value_theme_dark">Тёмная</string>
     <string name="floating_value_volume">Громкость %1$d</string>
     <string name="preclim_cfg_hint">Запускается ярлыком на руле. Три режима, автомобиль остаётся включённым и запертым: предварительная климатизация, режим «Собака» и наблюдение. Параметры выбираются в его окне, которое всегда открывается на «Сейчас». В конце климат возвращается к прежним настройкам.</string>
     <string name="preclim_cfg_lock">Запереть двери через</string>

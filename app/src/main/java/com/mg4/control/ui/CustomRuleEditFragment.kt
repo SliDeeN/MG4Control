@@ -1453,6 +1453,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             lancer(ShortcutAction.VOLUME_UP, plus), lancer(ShortcutAction.VOLUME_DOWN, moins))
         // Écran et applis
         seul(ShortcutAction.QUICK_SETTINGS, Cat.SCREEN_APPS)
+        seul(ShortcutAction.THEME_TOGGLE, Cat.SCREEN_APPS)
         // Connexions
         reglage(RuleKeys.WIFI, Cat.CONNECTIONS)
         reglage(RuleKeys.BLUETOOTH, Cat.CONNECTIONS)
