@@ -2531,8 +2531,10 @@ object MG4Hardware {
             }
             FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI68 ||
             FirmwareInfo.isSWI165() -> {
-                // SWI68 / SWI165 : setFcwAutoBrakeMode uniquement (1=Alerte, 2=Alerte+Freinage)
-                callVsm("setFcwAutoBrakeMode", if (mode == AebMode.ALARM_BRAKE) 2 else 1) != null
+                // SWI68 / SWI165 : setFcwAutoBrakeMode uniquement (1=Alerte, 2=Alerte+Freinage).
+                // Méthode void (vérifié dans system-SWI68 et le service SWI165) : juger sur la valeur
+                // rendue la notait toujours en échec (journal de l'issue #289, 2026-12-16).
+                callVsmVoid("setFcwAutoBrakeMode", if (mode == AebMode.ALARM_BRAKE) 2 else 1)
             }
             else -> {
                 // SWI133 smali exact
