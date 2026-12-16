@@ -3171,14 +3171,16 @@ object MG4Hardware {
         FirmwareInfo.isNewGenVsm() || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132 -> {
             // SWI69/SWI131/SWI132 — CarVehicleSettingClient
             AppLogger.i(TAG, "  ELK SET mode=$mode via VSM (Las)")
-            callVsm("setLasMode", mode)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLasMode", mode)
         }
         else -> {
             // SWI68/SWI165 — VehicleSettingManager
             AppLogger.i(TAG, "  ELK SET mode=$mode via VSM")
-            callVsm("setLaneKeepingAsstMode", mode)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLaneKeepingAsstMode", mode)
         }
     }
 
@@ -3222,14 +3224,16 @@ object MG4Hardware {
         FirmwareInfo.isNewGenVsm() || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132 -> {
             // SWI69/SWI131/SWI132 — CarVehicleSettingClient
             AppLogger.i(TAG, "  ELK SET sensitivity=$level via VSM (Las)")
-            callVsm("setLasSensitivity", level)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLasSensitivity", level)
         }
         else -> {
             // SWI68/SWI165 — VehicleSettingManager
             AppLogger.i(TAG, "  ELK SET sensitivity=$level via VSM")
-            callVsm("setLaneKeepingAsstSen", level)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLaneKeepingAsstSen", level)
         }
     }
 
@@ -3247,8 +3251,8 @@ object MG4Hardware {
     fun setLasWarningSound(enabled: Boolean): Boolean {
         if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return false
         AppLogger.i(TAG, "  LAS SET sound=${if (enabled) "ON" else "OFF"} via VSM")
-        callVsm("setLasWarningSound", if (enabled) 1 else 0)
-        return true
+        // Méthode void : réussite = exécutée sans erreur.
+        return callVsmVoid("setLasWarningSound", if (enabled) 1 else 0)
     }
 
     /**
@@ -3265,8 +3269,8 @@ object MG4Hardware {
     fun setLasWarningVibration(enabled: Boolean): Boolean {
         if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return false
         AppLogger.i(TAG, "  LAS SET vibration=${if (enabled) "ON" else "OFF"} via VSM")
-        callVsm("setLasWarningVibration", if (enabled) 1 else 0)
-        return true
+        // Méthode void : réussite = exécutée sans erreur.
+        return callVsmVoid("setLasWarningVibration", if (enabled) 1 else 0)
     }
 
     /**
