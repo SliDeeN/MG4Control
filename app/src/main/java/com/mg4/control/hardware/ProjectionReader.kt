@@ -36,10 +36,53 @@ object ProjectionReader {
     /**
      * Appareil en session, d'après `com.allgo.rui.RemoteDevice` : statut de session, nom, UUID,
      * adresse BT, type, transport, connu, activé — dans cet ordre (SWI69 comme SWI133). Le nom du
-     * téléphone est lu mais pas gardé : il n'a rien à faire dans le journal.
+     * téléphone est lu mais pas gardé : il n'a rien à faire dans le journal ; on retient seulement
+     * s'il est transmis.
      */
-    data class Appareil(val type: Int, val transport: Int, val session: Int) {
+    data class Appareil(
+        val type: Int, val transport: Int, val session: Int,
+        /** Issue #320 : adresse Bluetooth donnée par AllGo, `null` si vide. */
+        val adresse: String? = null,
+        val nomPresent: Boolean = false,
+        val uuid: String? = null,
+    ) {
         val kind: ProjectionKind? get() = ProjectionKind.fromType(type)
+    }
+
+    /** Dernière session écrite au journal ([journaliser]). */
+    @Volatile private var dernierJournal: Appareil? = null
+    @Volatile private var journalPose = false
+
+    /** Une ligne seulement quand la session change : début, fin ou autre téléphone. */
+    internal fun nouvelle(avant: Appareil?, apres: Appareil?): Boolean = avant != apres
+
+    /**
+     * Issue #320 : ce qu'AllGo sait du téléphone, et si son adresse est celle d'un téléphone appairé
+     * ([appaires]) et déjà relié en Bluetooth à la voiture ([relies]). Adresse en clair, comme les
+     * lignes `[BT] Appareil connecté`, pour les comparer d'un coup d'œil.
+     */
+    internal fun decrire(a: Appareil?, appaires: Set<String>, relies: Set<String>): String {
+        if (a == null) return "AllGo : aucune session"
+        val nom = a.kind?.label ?: "type ${a.type}"
+        val adresse = a.adresse?.let { ad ->
+            val connu = appaires.any { it.equals(ad, ignoreCase = true) }
+            val relie = relies.any { it.equals(ad, ignoreCase = true) }
+            "adresse BT $ad (appairé : ${if (connu) "oui" else "non"}, relié en Bluetooth à la voiture : ${if (relie) "oui" else "non"})"
+        } ?: "adresse BT absente"
+        return "AllGo : session $nom · transport ${a.transport} · statut ${a.session} · $adresse · " +
+            "nom transmis : ${if (a.nomPresent) "oui" else "non"} · UUID ${a.uuid ?: "absent"}"
+    }
+
+    /** Écrit la session au journal si elle a changé depuis la dernière ligne ; [force] : toujours (Diagnostic). */
+    fun journaliser(ctx: Context, lecture: Lecture, force: Boolean = false) {
+        val a = (lecture as? Lecture.Lue ?: return).appareil
+        if (!force && journalPose && !nouvelle(dernierJournal, a)) return
+        dernierJournal = a
+        journalPose = true
+        val appaires = runCatching {
+            com.mg4.control.bluetooth.BluetoothProfileManager.getBondedDevices(ctx).map { it.mac }.toSet()
+        }.getOrDefault(emptySet())
+        AppLogger.i(TAG, decrire(a, appaires, com.mg4.control.bluetooth.BluetoothProfileManager.getConnectedMacs()))
     }
 
     sealed class Lecture {
@@ -63,8 +106,13 @@ object ProjectionReader {
         }
     }
 
-    /** Hors du fil principal : liaison au premier appel, puis un appel binder. */
-    fun appareilActif(ctx: Context): Lecture {
+    /**
+     * Hors du fil principal : liaison au premier appel, puis un appel binder. Chaque changement de
+     * session est écrit au journal (issue #320).
+     */
+    fun appareilActif(ctx: Context): Lecture = lire(ctx).also { journaliser(ctx, it) }
+
+    private fun lire(ctx: Context): Lecture {
         val b = lier(ctx) ?: return Lecture.Injoignable
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -74,12 +122,13 @@ object ProjectionReader {
             reply.readException()
             if (reply.readInt() == 0) return Lecture.Lue(null)
             val session = reply.readInt()
-            reply.readString()   // nom
-            reply.readString()   // UUID
-            reply.readString()   // adresse BT
+            val nom = reply.readString()
+            val uuid = reply.readString()
+            val adresse = reply.readString()
             val type = reply.readInt()
             val transport = reply.readInt()
-            Lecture.Lue(Appareil(type, transport, session))
+            Lecture.Lue(Appareil(type, transport, session, adresse = adresse?.takeIf { it.isNotBlank() },
+                nomPresent = !nom.isNullOrBlank(), uuid = uuid?.takeIf { it.isNotBlank() }))
         } catch (e: Exception) {
             AppLogger.w(TAG, "appareil actif illisible : ${e.javaClass.simpleName} ${e.message}")
             Lecture.Injoignable

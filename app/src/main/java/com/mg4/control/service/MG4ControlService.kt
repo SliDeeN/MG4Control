@@ -229,6 +229,7 @@ class MG4ControlService : Service() {
         AppLogger.i(TAG, "onCreate")
         // Issue #251 : relance de la détection du téléphone branché (démarrage et réveil), si l'option est active.
         ProjectionKick.start(this)
+        ProjectionWatch.start(this)          // issue #320
         // Issue #248 : applis en plein écran, remises dans policy_control (fusion avec MG4Dash).
         ImmersiveApps.refresh(this, "démarrage")
         ImmersiveApps.watch(this)
@@ -386,6 +387,7 @@ class MG4ControlService : Service() {
         externalApiReceiver?.let { unregisterReceiver(it) } // issue #79
         externalApiReceiver = null
         ProjectionKick.stop(this)            // issue #251
+        ProjectionWatch.stop()               // issue #320
         panneauClimSaic.stop()
         ImmersiveApps.unwatch(this)          // issue #248
         ClusterModuleOverlay.stop()

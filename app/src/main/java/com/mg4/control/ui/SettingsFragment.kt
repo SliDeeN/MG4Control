@@ -1697,6 +1697,12 @@ class SettingsFragment : Fragment() {
         // Sonde accessibilité : service connecté ou non, et la liste brute des Réglages — sa
         // forme courte faisait dire « inactif » à tort après une MAJ ou un redémarrage.
         com.mg4.control.accessibility.KeyCaptureService.journaliserEtat(ctx)
+        // Sonde projection (issue #320) : ce qu'AllGo sait du téléphone en session. Appel binder hors
+        // du fil principal ; la liaison est déjà faite par ProjectionWatch au démarrage du service.
+        Thread {
+            com.mg4.control.hardware.ProjectionReader.journaliser(ctx,
+                com.mg4.control.hardware.ProjectionReader.appareilActif(ctx), force = true)
+        }.apply { start(); join(2_500) }
         // Sonde type de batterie : décide du curseur de limite du pop-up de charge sur A9
         // (Standard LFP sans, Confort NMC avec — même firmware SWI69).
         com.mg4.control.hardware.BatteryTypeConfig.journaliser()
