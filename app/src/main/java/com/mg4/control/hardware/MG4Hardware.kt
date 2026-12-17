@@ -6387,6 +6387,35 @@ object MG4Hardware {
         }
     }
 
+    /**
+     * Plage de consigne A9 (issue #325), demandée une fois au `CarModel` du lanceur, comme le fait
+     * l'application clim d'origine : `isTempRange16to30CarModel()` (SWI69, SWI132). Lanceur sans
+     * cette méthode (SWI131, dont l'application clim ne connaît que 18–32) : 18–32.
+     */
+    @Volatile private var sPlageA9: com.mg4.control.model.A9Temp.Plage? = null
+
+    /** Tests : oublie la plage retenue. */
+    @androidx.annotation.VisibleForTesting
+    internal fun oublierPlageA9() { sPlageA9 = null }
+
+    private fun plageA9(): com.mg4.control.model.A9Temp.Plage {
+        sPlageA9?.let { return it }
+        // Le lanceur n'est pas encore chargé : 18–32 pour cette fois, la question sera reposée.
+        val cl = sVsm?.javaClass?.classLoader ?: return com.mg4.control.model.A9Temp.plage(false)
+        val seize = try {
+            val cls = cl.loadClass("com.saicmotor.carapi.constant.CarModel")
+            val modele = cls.getMethod("getInstance", Context::class.java).invoke(null, sAppContext)
+            cls.getMethod("isTempRange16to30CarModel").invoke(modele) as? Boolean ?: false
+        } catch (e: Throwable) {
+            AppLogger.i(CLIM_TAG, "A9 : plage du modèle indisponible (${(e.cause ?: e).javaClass.simpleName}) → 18–32")
+            false
+        }
+        return com.mg4.control.model.A9Temp.plage(seize).also {
+            sPlageA9 = it
+            AppLogger.i(CLIM_TAG, "A9 : plage de consigne ${if (seize) "LO, 16–30, HI" else "LO, 18–32, HI"} (${it.bornes})")
+        }
+    }
+
     /** Lecture sans argument sur le client HVAC A9 (Boolean, Int ou Float selon la méthode). */
     private fun a9Get(name: String): Any? {
         val c = hvacA9() ?: return null
@@ -6597,6 +6626,7 @@ object MG4Hardware {
         (if (isClimateA9()) getClimateStateA9() else getClimateStateOldSdk())
             ?.let { it.copy(lastManualFan = rememberManualFan(it)) }
             ?.also { traceAirFlowChange(it) }
+            ?.also { com.mg4.control.model.ClimateTemp.bornesConnues = it.tempMin..it.tempMax }
 
     /**
      * Vrai quand la climatisation répond. Au démarrage à froid elle arrive APRÈS
@@ -6680,23 +6710,26 @@ object MG4Hardware {
      *
      * L'écart entre 18–32 (le launcher) et 17–33 (la mesure) n'est pas une contradiction : 18–32
      * est la plage NUMÉRIQUE, tandis que 17 et 33 sont les positions LO et HI qui l'encadrent.
-     * On garde donc 17–33, ce que le véhicule accepte réellement.
      *
-     * ⚠️ Le launcher connaît une seconde variante (ventilation 1–8, température 16–28). Si un
-     * jour un A9 refuse ces bornes, c'est la première piste — et il faudra alors trouver comment
-     * le véhicule déclare sa variante, le SDK ne le disant pas.
+     * Issue #325 (2026-12-17) : la température dépend du MODÈLE. L'application clim d'origine
+     * (SWI69, SWI132) demande `CarModel.isTempRange16to30CarModel()` : LO, 16–30, HI pour l'Europe /
+     * Royaume-Uni, l'Australie et d'autres ; LO, 18–32, HI sinon. Même question ici ([plageA9]),
+     * avec LO / HI écrits et lus en x,5 °C ([com.mg4.control.model.A9Temp]).
      *
      * Reste supposé : l'encodage de `getAirCirculationStatus()` — même convention que l'old-SDK
      * (0=intérieur, 1=extérieur, 2=auto), à confirmer par la sonde Diagnostic.
      */
     private fun getClimateStateA9(): ClimateState? {
         if (hvacA9() == null) return null
-        val temp = (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }?.toInt()
+        val plage = plageA9()
+        val temp = (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }
+            ?.let { com.mg4.control.model.A9Temp.lire(it, plage) }
         return ClimateState(
             powerOn      = a9Get("getHvacPowerStatus") as? Boolean,
             tempC        = temp,
-            tempMin      = 17,        // LO, mesuré
-            tempMax      = 33,        // HI, mesuré
+            // LO et HI selon le modèle (issue #325) : 15–31 ou 17–33.
+            tempMin      = plage.bornes.first,
+            tempMax      = plage.bornes.last,
             fanLevel     = (a9Get("getFanSpeed") as? Int)?.takeIf { it >= 0 },
             fanMin       = 1,         // 0 = éteint, ce qui relève de l'interrupteur, pas du cran
             fanMax       = 11,        // mesuré, et identique à AUTO_FANS_MAX_LEVEL du launcher
@@ -6739,7 +6772,10 @@ object MG4Hardware {
         if (com.mg4.control.automation.AcKeepOff.isOn(sAppContext))
             com.mg4.control.automation.AcKeepOff.avantConsigne(etatAc())
         return if (isClimateA9())
-            a9Set("setDriverTemperature", celsius.toFloat()).also { climLog("A9 temp=$celsius", it) }
+            // LO et HI s'écrivent en x,5 °C, comme dans l'application clim d'origine (issue #325).
+            com.mg4.control.model.A9Temp.ecrire(celsius, plageA9()).let { v ->
+                a9Set("setDriverTemperature", v).also { climLog("A9 temp=$celsius ($v)", it) }
+            }
         else
             acSet("setDrvTemp", celsius).also { climLog("temp=$celsius", it) }
     }
@@ -6763,7 +6799,8 @@ object MG4Hardware {
 
     /** Consigne de température lue sur la voiture, en °C entiers ; null si illisible. */
     fun consigneLue(): Int? = try {
-        if (isClimateA9()) (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }?.let { Math.round(it) }
+        if (isClimateA9()) (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }
+            ?.let { com.mg4.control.model.A9Temp.lire(it, plageA9()) }
         else acInt("getDrvTemp")?.takeIf { it > 0 }
     } catch (_: Exception) { null }
 

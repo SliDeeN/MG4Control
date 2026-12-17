@@ -181,4 +181,25 @@ class HvacPopupSkinTest {
             assertEquals(HvacPopup.HAUTEUR_DP * densite, carte.measuredHeight.toFloat(), 1f)
         }
     }
+
+    /**
+     * Issue #325 : LOW et HIGH restent centrés dans le cadran. L'unité masquée ne doit plus garder sa
+     * place à droite du mot, sinon il est décalé vers la gauche.
+     */
+    @Test
+    fun `LOW et HIGH sont centres, sans la place de l'unite`() {
+        val (view, skin) = gonfler()
+        skin.brancher(gestes, false)
+        val valeur = view.findViewById<android.widget.TextView>(R.id.hvac_temp_value)
+        val unite = view.findViewById<View>(R.id.hvac_temp_unit)
+        val ligne = valeur.parent as View
+        for (t in listOf(17, 33)) {
+            skin.peindre(complet.copy(tempC = t), null)
+            ligne.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            assertEquals("$t : ${valeur.text}", View.GONE, unite.visibility)
+            assertEquals("$t : la ligne a la largeur du mot", valeur.measuredWidth, ligne.measuredWidth)
+        }
+        skin.peindre(complet.copy(tempC = 21), null)
+        assertEquals(View.VISIBLE, unite.visibility)
+    }
 }

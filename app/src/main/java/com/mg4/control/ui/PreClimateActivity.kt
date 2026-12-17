@@ -316,7 +316,7 @@ class PreClimateActivity : Activity() {
         var temp = e.req.tempC
         fun regler(t: Int) {
             temp = t.coerceIn(e.temperatureRange)
-            valeur.text = v.s(R.string.preclim_value_celsius, temp)
+            valeur.text = celsius(temp, e.temperatureRange)
         }
         regler(temp)
         AppDialog.repeter(vue.findViewById(R.id.keeper_temp_minus)) { regler(temp - 1) }
@@ -556,7 +556,7 @@ class PreClimateActivity : Activity() {
             else -> v.s(R.string.preclim_state_run) + " · " + resumeVentilation(e)
         }
         v.thermostat.visibility = if (surveillance) View.GONE else View.VISIBLE
-        v.degrees.text = v.s(R.string.preclim_value_celsius, e.req.tempC)
+        v.degrees.text = celsius(e.req.tempC, e.temperatureRange)
         v.degrees.setTextSize(TypedValue.COMPLEX_UNIT_SP, when { e.req.dog -> 88f; camera && ecall -> 52f; else -> 64f })
         // Mode chien (2026-11-29, sa demande) : seule la consigne est près du grand chiffre. L'extérieur, en
         // petit sur la ligne du bas, ne doit pas pouvoir être pris pour la température de l'habitacle.
@@ -817,11 +817,15 @@ class PreClimateActivity : Activity() {
     /** « 25 °C · ventilation 8 · A/C » : ce que la pré-climatisation règle (compresseur toujours en marche, sauf camping sans A/C). */
     /** Surveillance clim allumée : « Clim en marche : 21 °C », la ventilation pouvant être en AUTO. */
     private fun climSurveillance(e: PreClimate.Etat): String =
-        v.s(R.string.preclim_cd_now, v.s(R.string.preclim_value_celsius, e.req.tempC))
+        v.s(R.string.preclim_cd_now, celsius(e.req.tempC, e.temperatureRange))
 
     private fun resumeDemande(e: PreClimate.Etat): String = v.s(
         if (e.req.camping?.ac == false) R.string.preclim_summary else R.string.preclim_summary_ac,
-        v.s(R.string.preclim_value_celsius, e.req.tempC), e.req.fan.toString())
+        celsius(e.req.tempC, e.temperatureRange), e.req.fan.toString())
+
+    /** Consigne en « 21 °C », ou LO / HI aux bornes de la clim (issue #325). */
+    private fun celsius(t: Int, bornes: IntRange): String =
+        com.mg4.control.model.ClimateTemp.texte(t, bornes) { v.s(R.string.preclim_value_celsius, it) }
 
     /** Minutes restantes jusqu'à [jusqua], arrondies au-dessus : « 1 min » jusqu'à la dernière seconde. */
     private fun minutesRestantes(jusqua: Long, maintenant: Long): Int =

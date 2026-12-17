@@ -1567,7 +1567,9 @@ class DashboardFragment : Fragment() {
         climFanSlider?.addOnSliderTouchListener(touchGuard)
 
         climTempSlider?.addOnChangeListener { _, value, fromUser ->
-            climTempValue?.text = "${value.toInt()}°"
+            // LO / HI aux bornes du curseur (issue #325).
+            climTempValue?.text = com.mg4.control.model.ClimateTemp.texte(value.toInt(),
+                climTempSlider?.let { it.valueFrom.toInt()..it.valueTo.toInt() }) { "$it°" }
             if (fromUser && !isRefreshing) {
                 val target = value.toInt()
                 climateWriteDebounced { MG4Hardware.setClimateTemp(target) }
@@ -1660,7 +1662,7 @@ class DashboardFragment : Fragment() {
                     s.tempC?.let { value = it.coerceIn(s.tempMin, s.tempMax).toFloat() }
                     isEnabled = s.tempC != null
                 }
-                climTempValue?.text = s.tempC?.let { "$it°" } ?: "--°"
+                climTempValue?.text = s.tempC?.let { com.mg4.control.model.ClimateTemp.texte(it, s.tempMin..s.tempMax) { c -> "$c°" } } ?: "--°"
 
                 // En AUTO la voiture annonce 15, qui n'est pas un cran : on écrit « AUTO », et le
                 // curseur reste sur le dernier niveau réglé à la main — celui d'où l'on repartira

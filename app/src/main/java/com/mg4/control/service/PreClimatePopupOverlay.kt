@@ -893,7 +893,7 @@ object PreClimatePopupOverlay {
         v.pause.valeur.text = duree(v, r.pauseMin)
         val temp = r.camping?.takeIf { camp }?.tempC ?: r.tempC
         val ventil = r.camping?.takeIf { camp }?.fan ?: r.fan
-        v.temp.valeur.text = v.s(R.string.preclim_value_celsius, temp)
+        v.temp.valeur.text = celsius(v, temp)
         v.ventil.valeur.text = ventil.toString()
         v.crans.forEachIndexed { i, cran ->
             OverlayKit.fond(cran, if (v.clim.fanMin + i <= ventil) v.accent else v.bordure, rayon = v.dp(3f).toFloat())
@@ -936,7 +936,7 @@ object PreClimatePopupOverlay {
         }
         if (!(surv && !survPossible)) v.demarrer.alpha = 1f
         v.plan.text = when {
-            survClim -> v.s(R.string.preclim_plan_surv_on, v.s(R.string.preclim_value_celsius, temp), heure(v, (mur + max).roundToInt()))
+            survClim -> v.s(R.string.preclim_plan_surv_on, celsius(v, temp), heure(v, (mur + max).roundToInt()))
             surv -> v.s(R.string.preclim_plan_surv, heure(v, (mur + max).roundToInt()))
             maintenant && r.dog -> v.s(R.string.preclim_plan_dog, heure(v, (mur + max).roundToInt()))
             camp -> r.camping!!.let { v.s(R.string.preclim_plan_camp, delai(v, it.delayS), it.minSoc) }
@@ -1099,10 +1099,14 @@ object PreClimatePopupOverlay {
         t.compoundDrawableTintList = ColorStateList.valueOf(if (choisi) vif else v.texte2)
     }
 
+    /** Consigne en « 21 °C », ou LO / HI aux bornes de la clim (issue #325). */
+    private fun celsius(v: Vues, t: Int): String =
+        com.mg4.control.model.ClimateTemp.texte(t, v.clim.tempMin..v.clim.tempMax) { v.s(R.string.preclim_value_celsius, it) }
+
     /** « 21 °C · ventilation 4 · A/C » de la clim telle qu'elle est maintenant. */
     private fun resumeActuel(v: Vues): String {
         val c = v.clim
-        val temp = c.temp?.let { v.s(R.string.preclim_value_celsius, it) } ?: "–"
+        val temp = c.temp?.let { celsius(v, it) } ?: "–"
         val ventil = if (c.auto) v.s(R.string.clim_auto).uppercase(v.loc.resources.configuration.locales[0]) else c.fan?.toString() ?: "–"
         return v.s(if (c.ac == true) R.string.preclim_summary_ac else R.string.preclim_summary, temp, ventil)
     }

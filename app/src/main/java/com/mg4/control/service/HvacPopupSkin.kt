@@ -19,6 +19,7 @@ import com.mg4.control.R
 import com.mg4.control.accessibility.JoystickFocus
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.model.AirFlow
+import com.mg4.control.model.ClimateTemp
 import com.mg4.control.model.HvacPopup
 import com.mg4.control.model.SeatHeat
 import com.mg4.control.ui.widget.ArcGaugeView
@@ -99,6 +100,7 @@ internal class HvacPopupSkin(
     private val temperature: TextView   = view.findViewById(R.id.hvac_temp_value)
     private val tempMin: TextView       = view.findViewById(R.id.hvac_temp_min)
     private val tempMax: TextView       = view.findViewById(R.id.hvac_temp_max)
+    private val uniteTemp: TextView     = view.findViewById(R.id.hvac_temp_unit)
     private val tempMoins: ImageView    = view.findViewById(R.id.hvac_temp_down)
     private val tempPlus: ImageView     = view.findViewById(R.id.hvac_temp_up)
 
@@ -207,7 +209,7 @@ internal class HvacPopupSkin(
         // Ce qui ne change pas avec l'état de la clim.
         view.findViewById<ImageView>(R.id.hvac_title_icon).imageTintList = ColorStateList.valueOf(accent)
         view.findViewById<ImageView>(R.id.hvac_fan_icon).imageTintList = ColorStateList.valueOf(accent)
-        view.findViewById<TextView>(R.id.hvac_temp_unit).text = "°C"
+        uniteTemp.text = "°C"
         fond(fermer, bouton, bordure, traitFin, ovale = true)
         fermer.imageTintList = ColorStateList.valueOf(texteSecondaire)
         jauge.couleurPiste = bordure
@@ -321,9 +323,14 @@ internal class HvacPopupSkin(
         dernier = etat
         val r = etat.reglages()
 
-        temperature.text = etat.tempC?.toString() ?: "--"
-        tempMin.text = "${etat.tempMin}°"
-        tempMax.text = "${etat.tempMax}°"
+        // Issue #325 : les bornes sont les positions LO et HI, comme sur l'écran d'origine.
+        val bornes = etat.tempMin..etat.tempMax
+        val texteTemp = etat.tempC?.let { ClimateTemp.texte(it, bornes) { c -> c.toString() } } ?: "--"
+        temperature.text = texteTemp
+        // GONE, pas INVISIBLE : sa place à droite décalerait LOW / HIGH vers la gauche du cadran.
+        uniteTemp.visibility = if (texteTemp == ClimateTemp.LO || texteTemp == ClimateTemp.HI) View.GONE else View.VISIBLE
+        tempMin.text = ClimateTemp.LO
+        tempMax.text = ClimateTemp.HI
         jauge.part = HvacPopup.part(etat.tempC, etat.tempMin, etat.tempMax)
 
         // En AUTO la voiture annonce 15 pour la ventilation : on écrit « AUTO », pas ce nombre,

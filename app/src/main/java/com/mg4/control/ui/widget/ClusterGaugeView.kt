@@ -997,7 +997,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         if (p.surveillance) { surveillance(canvas, p); return }
         val couleur = if (p.tendance == PreClimateTrend.HEATING) cChaud else cAccent
         val d = COTE - MARGE_FICHE
-        val consigne = context.getString(R.string.preclim_value_celsius, p.consigneC)
+        // LO / HI aux bornes connues de la clim (issue #325).
+        val consigne = com.mg4.control.model.ClimateTemp.texte(p.consigneC) { context.getString(R.string.preclim_value_celsius, it) }
         val dehors = p.dehorsC?.let { context.getString(R.string.preclim_value_celsius, it.roundToInt()) } ?: "–"
         val batterie = p.batterie?.let { context.getString(R.string.preclim_value_percent, it.roundToInt()) } ?: "–"
 
@@ -1104,7 +1105,8 @@ class ClusterGaugeView(context: Context) : View(context) {
             canvas.drawRoundRect(cadre, 3.5f, 3.5f, plein)
         }
         val etatClim = if (p.survClim)
-            context.getString(R.string.cluster_surv_state_on, context.getString(R.string.preclim_value_celsius, p.consigneC))
+            context.getString(R.string.cluster_surv_state_on,
+                com.mg4.control.model.ClimateTemp.texte(p.consigneC) { context.getString(R.string.preclim_value_celsius, it) })
         else context.getString(R.string.cluster_surv_state)
         aGauche(canvas, etatClim, MARGE_FICHE, 192f, 13f, cTexte2, Typeface.DEFAULT)
 

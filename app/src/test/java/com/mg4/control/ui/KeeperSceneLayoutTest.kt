@@ -496,7 +496,10 @@ class KeeperSceneLayoutTest {
             d.findViewById<View>(R.id.keeper_temp_plus).performClick()
             assertEquals("23 °C", valeur.text.toString())
             repeat(20) { d.findViewById<View>(R.id.keeper_temp_minus).performClick() }
-            assertEquals("bornée à 16", "16 °C", valeur.text.toString())
+            // Bornée à 16, la borne basse de la clim : la position LO (issue #325).
+            assertEquals("bornée à la borne basse", "LOW", valeur.text.toString())
+            d.findViewById<View>(R.id.keeper_temp_plus).performClick()
+            assertEquals("17 °C", valeur.text.toString())
             d.findViewById<View>(R.id.keeper_temp_cancel).performClick()
             assertTrue(!d.isShowing)
         }
