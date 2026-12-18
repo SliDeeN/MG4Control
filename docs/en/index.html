@@ -138,10 +138,13 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.2</span>
-        <b><span data-l="en">19 new things in this release</span></b>
+        <b><span data-l="en">22 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
+        <a href="#f-quickcustom" data-feature="f-quickcustom"><span data-l="en">⚡ Your custom shortcuts in Quick settings</span></a>
+        <a href="#f-themetoggle" data-feature="f-themetoggle"><span data-l="en">🌓 Light / dark theme in one press</span></a>
+        <a href="#f-lowhigh" data-feature="f-lowhigh"><span data-l="en">🌡️ LOW and HIGH, and the right temperature range</span></a>
         <a href="#f-keeper-advanced" data-feature="f-keeper-advanced"><span data-l="en">🎛️ Car keeper: “Advanced” for each mode</span></a>
         <a href="#f-surv-climate" data-feature="f-surv-climate"><span data-l="en">❄️ Climate during surveillance</span></a>
         <a href="#f-keeper-events" data-feature="f-keeper-events"><span data-l="en">📹 Camera events on screen</span></a>
@@ -659,6 +662,13 @@
         <p data-l="en">A shortcut action opens the window, including when Android Auto or CarPlay fills the screen and hides the climate bar. Here the joystick moves no focus: up/down change the temperature, left/right the fan speed, the centre toggles AUTO mode (adjusting the fan speed leaves it) and, held for 1 s, steps the airflow in AUTO. At fan level 1, pressing left turns the climate off (the fan shows “OFF”); while it is off, left does nothing, and right turns it back on as it was before, at the same level or in AUTO, like changing the temperature does. The “Climate: fan +” shortcut does the same. A hint at the top of the window recalls these gestures, and a gauge shows the temperature between its two limits. A/C, recirculation and the air direction (face, feet, front and rear screen) are chosen by touch; on equipped cars, a column adds the heated steering wheel and the seats, whose level is picked with one tap, one colour per level: green, orange, red. The window closes by itself after the set delay (10 s by default) without action, on a second press of the shortcut or with its cross. The joystick needs the accessibility service; without it, the window still works by touch. In the mockup, the right ★ of the virtual vehicle opens and closes it.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-lowhigh" data-hl-key="hvac-popup" data-demo="lowHigh">
+      <h3><span data-l="en">LOW and HIGH, and the right temperature range</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">As on the car's own screen, the two ends of the set temperature show LOW and HIGH (#325).</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">Wherever the set temperature appears: HVAC pop-up, Dashboard, temperature bubble, pre-conditioning and Car keeper, driver display. On SWI69 and SWI132, the range now follows the car model, like the car's own climate app: LOW, 16 to 30, HIGH in Europe, the UK and Australia among others, LOW, 18 to 32, HIGH elsewhere; LOW and HIGH are sent to the car the way that app does. The other firmwares keep the limits the car gives.</p>
+      </details>
+    </div>
     <div class="pt" id="f-tyres" data-hl-key="tyre-popup" data-demo="tyres">
       <h3><span data-l="en">Tyre pressure pop-up</span></h3>
       <p data-l="en">A shortcut, or a bubble, opens the four tyres around the car: pressure, temperature and status sent by the car, with the unit of your choice (bar, PSI, kPa), in the pop-up or in Settings › Interface, next to the distance unit: available even without the driver display module.</p>
@@ -692,6 +702,20 @@
       <p data-l="en">Up to 8 tiles of your choice on top of the screen: lane keeping, cruise / limiter, regeneration, battery heating, drive mode… (#197).</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
         <p data-l="en">Tiles are chosen and ordered in Shortcuts › Quick settings: lane departure and its sensitivity, cruise / limiter (ACC, TJA or ICA and the limiter, mutually exclusive on the car, make one tile), forward collision, traffic signs, overspeed, automatic high beam, regeneration (One Pedal included), drive mode, energy saving, battery heating, A/C, recirculation, defrosters, seats, heated wheel, brightness. A two-value tile toggles with one tap (⇄ mark); the others open their values in a bubble attached to the tile, and you choose in Shortcuts › Quick settings which values are offered. The choice goes to the car straight away and is read back. The right joystick moves between tiles and inside the bubble. A setting the car only accepts when stopped is greyed out while driving. The pop-up closes with its cross, a second press of the shortcut or by itself after the pop-up delay.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-quickcustom" data-hl-key="quick-popup" data-demo="quickCustom">
+      <h3><span data-l="en">Your custom shortcuts in Quick settings</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">A Quick settings tile can run a custom shortcut with a single tap: a garage door webhook, an app… (#326).</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">In Shortcuts › Quick settings, the “Custom shortcuts” family of the catalogue offers one tile per custom shortcut; with no custom shortcut, it points to their page. The tile shows the shortcut's name and “Run”. A tap runs it as a floating button would — webhook reply and asked value included —, the tile says “Done” for a moment, and the window stays open with its timer restarted, like the other tiles. It is ordered and removed like the others, within the 8-tile limit; a deleted custom shortcut drops out of the window. Handy to keep the screen clear, with no bubble over Android Auto or CarPlay.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-themetoggle" data-hl-key="sc-btn1" data-demo="themeToggle">
+      <h3><span data-l="en">Light / dark theme in one press</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">The “MG4Control theme (light / dark)” shortcut switches the app between dark and light.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">Put it on a hardware button, a floating button or in My automations. From Auto, it switches to the opposite of what is shown, and the setting then stays fixed: choose Auto again in Settings › Appearance. A message names the chosen mode, and a bubble shows “Light” or “Dark” for a moment. Only MG4Control's theme changes, not the car's; the windows on top of the screen (climate, profiles, Quick settings…) take it the next time they open.</p>
       </details>
     </div>
     <div class="pt" id="f-runrule" data-hl-key="sc-btn1" data-demo="runRule">
@@ -2043,8 +2067,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=777356d4"></script>
-<script src="../assets/js/sim.js?v=a9a562c7"></script>
+<script src="../assets/js/strings.js?v=78b45dd1"></script>
+<script src="../assets/js/sim.js?v=79eee31c"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>
