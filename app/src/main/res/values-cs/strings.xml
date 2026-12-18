@@ -1062,6 +1062,9 @@
     <string name="quick_title">Rychlé nastavení</string>
     <string name="quick_closes_in">zavře se za %1$d s</string>
     <string name="quick_choose_tiles">Vybrat dlaždice</string>
+    <string name="quick_action_run">Spustit</string>
+    <string name="quick_action_done">Spuštěno</string>
+    <string name="quick_custom_empty">Zatím žádná vlastní zkratka. Vytvořte ji na stránce „Vlastní zkratky“ a pak se sem vraťte.</string>
     <string name="quick_card_mine">V okně</string>
     <string name="quick_card_add">Přidat dlaždici</string>
     <string name="quick_card_preview">Náhled okna</string>

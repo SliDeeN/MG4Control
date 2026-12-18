@@ -1157,6 +1157,9 @@
     <string name="quick_title">Szybkie ustawienia</string>
     <string name="quick_closes_in">zamknięcie za %1$d s</string>
     <string name="quick_choose_tiles">Wybierz kafelki</string>
+    <string name="quick_action_run">Uruchom</string>
+    <string name="quick_action_done">Uruchomiono</string>
+    <string name="quick_custom_empty">Nie ma jeszcze żadnego skrótu własnego. Utwórz go na stronie „Skróty własne”, a potem wróć tutaj.</string>
     <string name="quick_card_mine">W oknie</string>
     <string name="quick_card_add">Dodaj kafelek</string>
     <string name="quick_card_preview">Podgląd okna</string>

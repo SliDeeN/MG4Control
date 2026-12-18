@@ -5,6 +5,7 @@ import com.mg4.control.R
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.hardware.MG4Hardware.Swi68Mode
 import com.mg4.control.model.DriveMode
+import com.mg4.control.model.QuickEntry
 import com.mg4.control.model.QuickSettings
 import com.mg4.control.model.QuickTile
 import com.mg4.control.model.RegenLevel
@@ -33,17 +34,28 @@ object QuickTiles {
         CLIMATE(R.string.rule_cat_climate, R.drawable.ic_cat_snow),
         COMFORT(R.string.rule_cat_comfort, R.drawable.ic_cat_seat),
         SCREEN(R.string.rule_cat_screen_sound, R.drawable.ic_cat_screen),
+        /** Issue #326 : les raccourcis perso, sur la page de réglage seulement (aucun réglage n'y est rangé). */
+        PERSO(R.string.shortcuts_cat_custom, R.drawable.ic_sym_bolt),
     }
 
     // ── Liste choisie ─────────────────────────────────────────────────────────
 
-    fun tiles(ctx: Context): List<QuickTile> =
-        QuickSettings.decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
-            .filter { disponible(it) }
-
-    fun save(ctx: Context, tiles: List<QuickTile>) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, QuickSettings.encode(tiles)).apply()
+    /**
+     * Les cases du pop-up (issue #326) : réglages disponibles sur ce firmware et raccourcis perso qui
+     * existent encore — un raccourci perso supprimé disparaît du pop-up.
+     */
+    fun entries(ctx: Context): List<QuickEntry> {
+        val perso = com.mg4.control.util.CustomShortcutSettings.all(ctx).map { it.id }.toSet()
+        return QuickSettings.decodeEntries(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+            .filter { e -> when (e) { is QuickEntry.Reglage -> disponible(e.tile); is QuickEntry.Perso -> e.id in perso } }
     }
+
+    fun saveEntries(ctx: Context, entries: List<QuickEntry>) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, QuickSettings.encodeEntries(entries)).apply()
+    }
+
+    /** Nom d'un raccourci perso, `null` s'il n'existe plus. */
+    fun nomPerso(ctx: Context, id: String): String? = com.mg4.control.util.CustomShortcutSettings.get(ctx, id)?.name
 
     private const val KEY_VALUES = "values"
 

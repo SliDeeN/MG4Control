@@ -1062,6 +1062,9 @@
     <string name="quick_title">Швидкі налаштування</string>
     <string name="quick_closes_in">закриється через %1$d с</string>
     <string name="quick_choose_tiles">Вибрати плитки</string>
+    <string name="quick_action_run">Запустити</string>
+    <string name="quick_action_done">Запущено</string>
+    <string name="quick_custom_empty">Власних ярликів поки немає. Створіть ярлик на сторінці «Власні ярлики» і поверніться сюди.</string>
     <string name="quick_card_mine">У вікні</string>
     <string name="quick_card_add">Додати плитку</string>
     <string name="quick_card_preview">Попередній перегляд вікна</string>

@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
+import com.mg4.control.model.QuickEntry
 import com.mg4.control.model.QuickSettings
 import com.mg4.control.model.QuickTile
 import com.mg4.control.service.OverlayKit
@@ -29,11 +30,14 @@ import java.util.concurrent.Executors
  * pop-up dans l'ordre (glisser ⋮⋮ pour déplacer, « − » pour retirer), à droite le catalogue par
  * catégories, dessous l'aperçu du pop-up avec les valeurs lues sur la voiture. Tout s'enregistre
  * aussitôt, comme les boutons flottants.
+ *
+ * Issue #326 : la famille « Raccourcis perso » du catalogue ajoute une case qui lance un raccourci
+ * perso ; sans raccourci perso, elle renvoie vers leur page ([ouvrirPerso]).
  */
-class QuickSettingsPage {
+class QuickSettingsPage(private val ouvrirPerso: () -> Unit = {}) {
 
     private var page: LinearLayout? = null
-    private var tuiles: MutableList<QuickTile> = mutableListOf()
+    private var tuiles: MutableList<QuickEntry> = mutableListOf()
     private var categorie = QuickTiles.Cat.ADAS
     private val valeurs = HashMap<QuickTile, Int?>()
     private val lecteur = Executors.newSingleThreadExecutor { r -> Thread(r, "mg4-quick-page") }
@@ -50,7 +54,7 @@ class QuickSettingsPage {
     fun bind(container: LinearLayout) {
         page = container
         val ctx = container.context
-        tuiles = QuickTiles.tiles(ctx).toMutableList()
+        tuiles = QuickTiles.entries(ctx).toMutableList()
         container.removeAllViews()
 
         val rangee = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
@@ -87,7 +91,7 @@ class QuickSettingsPage {
             gravity = Gravity.END
             setPadding(dp(ctx, 14f), dp(ctx, 12f), dp(ctx, 14f), 0)
             addView(bouton(ctx, ctx.getString(R.string.quick_defaults)) {
-                tuiles = QuickSettings.DEFAULT.filter { QuickTiles.disponible(it) }.toMutableList()
+                tuiles = QuickSettings.DEFAULT.filter { QuickTiles.disponible(it) }.map { QuickEntry.Reglage(it) }.toMutableList()
                 enregistrer(ctx, "tuiles par défaut")
             })
         })
@@ -106,7 +110,7 @@ class QuickSettingsPage {
     /** La page s'affiche : liste relue (elle a pu changer ailleurs) et valeurs lues sur la voiture. */
     fun refresh() {
         val ctx = page?.context ?: return
-        tuiles = QuickTiles.tiles(ctx).toMutableList()
+        tuiles = QuickTiles.entries(ctx).toMutableList()
         peindre()
         val aLire = QuickTile.entries.filter { QuickTiles.disponible(it) }
         lecteur.execute {
@@ -116,8 +120,8 @@ class QuickSettingsPage {
     }
 
     private fun enregistrer(ctx: Context, quoi: String) {
-        QuickTiles.save(ctx, tuiles)
-        AppLogger.i("MG4_QUICK", "Réglages rapides ($quoi) : ${tuiles.joinToString { it.name }}")
+        QuickTiles.saveEntries(ctx, tuiles)
+        AppLogger.i("MG4_QUICK", "Réglages rapides ($quoi) : ${tuiles.joinToString { it.cle }}")
         peindre()
     }
 
@@ -136,7 +140,8 @@ class QuickSettingsPage {
         val p = pastilles ?: return
         val c = catalogue ?: return
         val dispo = QuickTile.entries.filter { QuickTiles.disponible(it) }
-        val cats = QuickTiles.Cat.entries.filter { cat -> dispo.any { QuickTiles.cat(it) == cat } }
+        // « Raccourcis perso » toujours proposée : vide, elle renvoie vers leur page.
+        val cats = QuickTiles.Cat.entries.filter { cat -> cat == QuickTiles.Cat.PERSO || dispo.any { QuickTiles.cat(it) == cat } }
         if (categorie !in cats) categorie = cats.firstOrNull() ?: categorie
         p.removeAllViews()
         cats.forEach { cat ->
@@ -160,12 +165,13 @@ class QuickSettingsPage {
         }
         c.removeAllViews()
         val plein = tuiles.size >= QuickSettings.MAX_TILES
+        if (categorie == QuickTiles.Cat.PERSO) { peindrePerso(ctx, c, plein); return }
         dispo.filter { QuickTiles.cat(it) == categorie }.chunked(3).forEachIndexed { i, ligne ->
             val rangee = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             repeat(3) { col ->
                 val t = ligne.getOrNull(col)
                 val vue: View = if (t == null) View(ctx) else {
-                    val deja = t in tuiles
+                    val deja = QuickEntry.Reglage(t) in tuiles
                     LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -181,8 +187,53 @@ class QuickSettingsPage {
                         }, LinearLayout.LayoutParams(dp(ctx, 40f), dp(ctx, 40f)).also { it.marginStart = dp(ctx, 8f) })
                         setOnClickListener {
                             if (deja || plein) return@setOnClickListener
-                            tuiles = QuickSettings.ajouter(tuiles, t).toMutableList()
+                            tuiles = QuickSettings.ajouter(tuiles, QuickEntry.Reglage(t)).toMutableList()
                             enregistrer(ctx, "ajout ${t.name}")
+                        }
+                    }
+                }
+                rangee.addView(vue, LinearLayout.LayoutParams(0, dp(ctx, 64f), 1f).also { if (col > 0) it.marginStart = dp(ctx, 10f) })
+            }
+            c.addView(rangee, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .also { if (i > 0) it.topMargin = dp(ctx, 10f) })
+        }
+    }
+
+    /** Issue #326 : un raccourci perso par case ; aucun → un mot et le chemin vers leur page. */
+    private fun peindrePerso(ctx: Context, c: LinearLayout, plein: Boolean) {
+        val perso = com.mg4.control.util.CustomShortcutSettings.all(ctx)
+        if (perso.isEmpty()) {
+            c.addView(texte(ctx, ctx.getString(R.string.quick_custom_empty), 18f, R.color.text_secondary, lignes = 3))
+            c.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(ctx, 12f), 0, 0)
+                addView(bouton(ctx, ctx.getString(R.string.shortcuts_cat_custom)) { ouvrirPerso() })
+            })
+            return
+        }
+        perso.chunked(3).forEachIndexed { i, ligne ->
+            val rangee = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            repeat(3) { col ->
+                val cs = ligne.getOrNull(col)
+                val vue: View = if (cs == null) View(ctx) else {
+                    val e = QuickEntry.Perso(cs.id)
+                    val deja = e in tuiles
+                    LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(ctx, 14f), 0, dp(ctx, 8f), 0)
+                        OverlayKit.fond(this, ctx.getColor(R.color.dash_btn), ctx.getColor(R.color.dash_border), dp(ctx, 1f), dp(ctx, 14f).toFloat())
+                        alpha = if (deja || plein) 0.45f else 1f
+                        addView(texte(ctx, cs.name, 18f, R.color.text_primary, lignes = 2),
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(texte(ctx, if (deja) "✓" else "+", 22f, R.color.dash_accent, gras = true).apply {
+                            gravity = Gravity.CENTER
+                            if (!deja) OverlayKit.fond(this, ctx.getColor(R.color.dash_accent_dim), rayon = dp(ctx, 12f).toFloat())
+                        }, LinearLayout.LayoutParams(dp(ctx, 40f), dp(ctx, 40f)).also { it.marginStart = dp(ctx, 8f) })
+                        setOnClickListener {
+                            if (deja || plein) return@setOnClickListener
+                            tuiles = QuickSettings.ajouter(tuiles, e).toMutableList()
+                            enregistrer(ctx, "ajout du raccourci perso « ${cs.name} »")
                         }
                     }
                 }
@@ -197,15 +248,17 @@ class QuickSettingsPage {
         val ctx = page?.context ?: return
         val a = apercu ?: return
         a.removeAllViews()
-        val cases: List<QuickTile?> = tuiles + (if (tuiles.size < QuickSettings.MAX_TILES) listOf(null) else emptyList())
+        val cases: List<QuickEntry?> = tuiles + (if (tuiles.size < QuickSettings.MAX_TILES) listOf(null) else emptyList())
         cases.chunked(4).forEachIndexed { i, ligne ->
             val rangee = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             repeat(4) { col ->
+                val e = ligne.getOrNull(col)
                 val v: View = when {
                     col >= ligne.size -> View(ctx)
-                    ligne[col] == null -> QuickTileViews.ajout(ctx) {}
+                    e == null -> QuickTileViews.ajout(ctx) {}
+                    e is QuickEntry.Perso -> QuickTileViews.action(ctx, QuickTiles.nomPerso(ctx, e.id) ?: "—")
                     else -> {
-                        val t = ligne[col]!!
+                        val t = (e as QuickEntry.Reglage).tile
                         val val_ = valeurs[t]?.let { v -> QuickTiles.options(t).firstOrNull { it.valeur == v } }
                             ?.let { QuickTiles.libelle(ctx, t, it) } ?: "—"
                         QuickTileViews.tuile(ctx, t, val_, style = QuickTileViews.style(ctx, t, valeurs[t]))
@@ -318,7 +371,7 @@ class QuickSettingsPage {
     }
 
     private val glisser = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
-        private var avant: List<QuickTile>? = null
+        private var avant: List<QuickEntry>? = null
         override fun isLongPressDragEnabled() = false
         override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, cible: RecyclerView.ViewHolder): Boolean {
             val de = vh.bindingAdapterPosition
@@ -416,17 +469,29 @@ class QuickSettingsPage {
 
         override fun onBindViewHolder(h: Ligne, position: Int) {
             val ctx = h.vue.context
-            val t = tuiles[position]
+            val e = tuiles[position]
             h.rang.text = "${position + 1}"
-            h.icone.setImageResource(QuickTiles.cat(t).icone)
-            h.nom.text = ctx.getString(QuickTiles.nom(t))
-            h.arret.visibility = if (QuickTiles.aLArret(t)) View.VISIBLE else View.GONE
-            peindreValeurs(h, t)
+            when (e) {
+                is QuickEntry.Reglage -> {
+                    val t = e.tile
+                    h.icone.setImageResource(QuickTiles.cat(t).icone)
+                    h.nom.text = ctx.getString(QuickTiles.nom(t))
+                    h.arret.visibility = if (QuickTiles.aLArret(t)) View.VISIBLE else View.GONE
+                    peindreValeurs(h, t)
+                }
+                is QuickEntry.Perso -> {
+                    h.icone.setImageResource(QuickTiles.Cat.PERSO.icone)
+                    h.nom.text = QuickTiles.nomPerso(ctx, e.id) ?: "—"
+                    h.arret.visibility = View.GONE
+                    h.puces.removeAllViews()
+                    h.valeurs.visibility = View.GONE
+                }
+            }
             h.retirer.setOnClickListener {
                 val i = h.bindingAdapterPosition
                 if (i !in tuiles.indices) return@setOnClickListener
                 val retiree = tuiles.removeAt(i)
-                enregistrer(ctx, "retrait ${retiree.name}")
+                enregistrer(ctx, "retrait ${retiree.cle}")
             }
         }
     }

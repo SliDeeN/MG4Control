@@ -73,7 +73,7 @@ class ShortcutsFragment : Fragment() {
         private var ongletRetenu = 0
     }
 
-    private val quickPage = QuickSettingsPage()
+    private val quickPage = QuickSettingsPage { rootView?.findViewById<View>(R.id.btn_sc_sub_custom)?.performClick() }
     /** La page Réglages rapides a été demandée par son pop-up : elle reste dans la rangée. */
     private var quickForcee = false
 

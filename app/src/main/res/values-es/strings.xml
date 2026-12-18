@@ -1157,6 +1157,9 @@
     <string name="quick_title">Ajustes rápidos</string>
     <string name="quick_closes_in">se cierra en %1$d s</string>
     <string name="quick_choose_tiles">Elegir mosaicos</string>
+    <string name="quick_action_run">Ejecutar</string>
+    <string name="quick_action_done">Ejecutado</string>
+    <string name="quick_custom_empty">Aún no hay ningún atajo personalizado. Crea uno en la página «Atajos personalizados» y vuelve aquí.</string>
     <string name="quick_card_mine">En la ventana</string>
     <string name="quick_card_add">Añadir un mosaico</string>
     <string name="quick_card_preview">Vista previa</string>

@@ -1158,6 +1158,9 @@
     <string name="quick_title">Hurtiginnstillinger</string>
     <string name="quick_closes_in">lukkes om %1$d s</string>
     <string name="quick_choose_tiles">Velg fliser</string>
+    <string name="quick_action_run">Kjør</string>
+    <string name="quick_action_done">Kjørt</string>
+    <string name="quick_custom_empty">Ingen egendefinerte snarveier ennå. Lag en på siden «Egendefinerte snarveier», og kom så tilbake hit.</string>
     <string name="quick_card_mine">I pop-upen</string>
     <string name="quick_card_add">Legg til en flis</string>
     <string name="quick_card_preview">Forhåndsvisning av pop-upen</string>

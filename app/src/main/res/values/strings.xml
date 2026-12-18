@@ -1176,6 +1176,9 @@
     <string name="quick_title">Réglages rapides</string>
     <string name="quick_closes_in">se ferme dans %1$d s</string>
     <string name="quick_choose_tiles">Choisir les tuiles</string>
+    <string name="quick_action_run">Lancer</string>
+    <string name="quick_action_done">Lancé</string>
+    <string name="quick_custom_empty">Aucun raccourci perso pour l’instant. Créez-en un dans la page « Raccourcis perso », puis revenez ici.</string>
     <string name="quick_card_mine">Dans la fenêtre</string>
     <string name="quick_card_add">Ajouter une tuile</string>
     <string name="quick_card_preview">Aperçu du pop-up</string>

@@ -1157,6 +1157,9 @@
     <string name="quick_title">Schnelleinstellungen</string>
     <string name="quick_closes_in">schließt in %1$d s</string>
     <string name="quick_choose_tiles">Kacheln wählen</string>
+    <string name="quick_action_run">Ausführen</string>
+    <string name="quick_action_done">Ausgeführt</string>
+    <string name="quick_custom_empty">Noch keine eigene Verknüpfung. Legen Sie eine auf der Seite „Eigene Verknüpfungen“ an und kommen Sie dann hierher zurück.</string>
     <string name="quick_card_mine">Im Pop-up</string>
     <string name="quick_card_add">Kachel hinzufügen</string>
     <string name="quick_card_preview">Vorschau des Pop-ups</string>

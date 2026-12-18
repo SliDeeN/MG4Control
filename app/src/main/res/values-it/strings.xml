@@ -1157,6 +1157,9 @@
     <string name="quick_title">Impostazioni rapide</string>
     <string name="quick_closes_in">si chiude tra %1$d s</string>
     <string name="quick_choose_tiles">Scegli i riquadri</string>
+    <string name="quick_action_run">Avvia</string>
+    <string name="quick_action_done">Avviato</string>
+    <string name="quick_custom_empty">Ancora nessuna scorciatoia personalizzata. Creane una nella pagina «Scorciatoie personalizzate», poi torna qui.</string>
     <string name="quick_card_mine">Nel pop-up</string>
     <string name="quick_card_add">Aggiungi un riquadro</string>
     <string name="quick_card_preview">Anteprima del pop-up</string>
