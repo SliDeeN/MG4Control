@@ -342,6 +342,25 @@ class SettingsFragment : Fragment() {
         AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_minus)) { pasHeure(-1) }
         AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_plus)) { pasHeure(1) }
         peindreHeure()
+        // Décalage de la consigne de température (2026-12-18) : − / + par degré, appui maintenu qui répète ; 0 = désactivé.
+        val consigneValeur = view.findViewById<TextView>(R.id.tv_setpoint_offset)
+        fun peindreConsigne() {
+            val ctx = context ?: return
+            val d = com.mg4.control.util.SetpointOffsetSetting.degres(ctx)
+            consigneValeur.text = com.mg4.control.model.SetpointOffset.signed(d)
+                ?.let { getString(R.string.settings_setpoint_offset_value, it) } ?: getString(R.string.settings_setpoint_offset_off)
+            consigneValeur.setTextColor(ctx.getColor(if (d == 0) R.color.dash_text_lo else R.color.text_primary))
+        }
+        fun pasConsigne(pas: Int) {
+            val ctx = context ?: return
+            val d = com.mg4.control.model.SetpointOffset.clamp(com.mg4.control.util.SetpointOffsetSetting.degres(ctx) + pas)
+            com.mg4.control.util.SetpointOffsetSetting.set(ctx, d)
+            AppLogger.i("MG4_SETTINGS", "décalage de la consigne de température → $d °C")
+            peindreConsigne()
+        }
+        AppDialog.repeter(view.findViewById(R.id.btn_setpoint_offset_minus)) { pasConsigne(-1) }
+        AppDialog.repeter(view.findViewById(R.id.btn_setpoint_offset_plus)) { pasConsigne(1) }
+        peindreConsigne()
         // Affichage du volume (issue #315) : quand un raccourci de MG4Control le règle, la pastille ou rien.
         val volBtns = listOf(
             com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL to view.findViewById<MaterialButton>(R.id.btn_volume_display_mg4),

@@ -2478,6 +2478,12 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">One minute earlier</string>
     <string name="settings_clock_offset_plus">One minute later</string>
+    <string name="settings_setpoint_offset">Set temperature offset</string>
+    <string name="settings_setpoint_offset_desc">If your car heats less than the temperature you ask for, MG4Control sends the set temperature raised (or lowered) by this many degrees, and still shows you the temperature you want. The car’s own climate screen shows the value sent.</string>
+    <string name="settings_setpoint_offset_off">Off</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">One degree lower</string>
+    <string name="settings_setpoint_offset_plus">One degree higher</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Trip cost</string>
     <string name="cluster_lbl_trip_cost">COST</string>

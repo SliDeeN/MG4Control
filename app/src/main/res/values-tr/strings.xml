@@ -2478,6 +2478,12 @@
     <string name="settings_clock_offset_value">%1$s dk</string>
     <string name="settings_clock_offset_minus">Bir dakika geri</string>
     <string name="settings_clock_offset_plus">Bir dakika ileri</string>
+    <string name="settings_setpoint_offset">Ayar sıcaklığı farkı</string>
+    <string name="settings_setpoint_offset_desc">Aracınız istenen sıcaklıktan daha az ısıtıyorsa, MG4Control ayar sıcaklığını bu kadar derece artırarak (veya azaltarak) gönderir ve size her zaman istediğiniz sıcaklığı gösterir. Aracın kendi klima ekranı gönderilen değeri gösterir.</string>
+    <string name="settings_setpoint_offset_off">Kapalı</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">Bir derece azalt</string>
+    <string name="settings_setpoint_offset_plus">Bir derece artır</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Yolculuk maliyeti</string>
     <string name="cluster_lbl_trip_cost">MALİYET</string>

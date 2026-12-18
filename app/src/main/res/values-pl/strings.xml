@@ -2504,6 +2504,12 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Minuta wcześniej</string>
     <string name="settings_clock_offset_plus">Minuta później</string>
+    <string name="settings_setpoint_offset">Przesunięcie temperatury zadanej</string>
+    <string name="settings_setpoint_offset_desc">Jeśli samochód grzeje słabiej, niż wynika z zadanej temperatury, MG4Control wysyła temperaturę zadaną zwiększoną (lub zmniejszoną) o tyle stopni i nadal pokazuje temperaturę, której chcesz. Ekran klimatyzacji samochodu pokazuje wysłaną wartość.</string>
+    <string name="settings_setpoint_offset_off">Wyłączone</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">O stopień mniej</string>
+    <string name="settings_setpoint_offset_plus">O stopień więcej</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Koszt trasy</string>
     <string name="cluster_lbl_trip_cost">KOSZT</string>

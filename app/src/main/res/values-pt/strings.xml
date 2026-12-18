@@ -2490,6 +2490,12 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Um minuto a menos</string>
     <string name="settings_clock_offset_plus">Um minuto a mais</string>
+    <string name="settings_setpoint_offset">Desfasamento da temperatura de consigna</string>
+    <string name="settings_setpoint_offset_desc">Se o seu carro aquece menos do que a temperatura pedida, o MG4Control envia a consigna aumentada (ou diminuída) neste número de graus e continua a mostrar-lhe a temperatura desejada. O ecrã de climatização do carro mostra o valor enviado.</string>
+    <string name="settings_setpoint_offset_off">Desativado</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">Menos um grau</string>
+    <string name="settings_setpoint_offset_plus">Mais um grau</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Custo do trajeto</string>
     <string name="cluster_lbl_trip_cost">CUSTO</string>

@@ -2392,6 +2392,12 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">O minutu zpět</string>
     <string name="settings_clock_offset_plus">O minutu dopředu</string>
+    <string name="settings_setpoint_offset">Posun nastavené teploty</string>
+    <string name="settings_setpoint_offset_desc">Pokud vůz topí méně, než odpovídá požadované teplotě, MG4Control odešle nastavenou teplotu zvýšenou (nebo sníženou) o tento počet stupňů a stále vám ukazuje požadovanou teplotu. Obrazovka klimatizace vozu ukazuje odeslanou hodnotu.</string>
+    <string name="settings_setpoint_offset_off">Vypnuto</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">O stupeň méně</string>
+    <string name="settings_setpoint_offset_plus">O stupeň více</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Náklady na jízdu</string>
     <string name="cluster_lbl_trip_cost">NÁKLADY</string>

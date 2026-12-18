@@ -2392,6 +2392,12 @@
     <string name="settings_clock_offset_value">%1$s хв</string>
     <string name="settings_clock_offset_minus">На хвилину назад</string>
     <string name="settings_clock_offset_plus">На хвилину вперед</string>
+    <string name="settings_setpoint_offset">Зміщення заданої температури</string>
+    <string name="settings_setpoint_offset_desc">Якщо автомобіль гріє слабше за задану температуру, MG4Control надсилає задану температуру, збільшену (або зменшену) на цю кількість градусів, і далі показує бажану температуру. Штатний екран клімату показує надіслане значення.</string>
+    <string name="settings_setpoint_offset_off">Вимкнено</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">На градус менше</string>
+    <string name="settings_setpoint_offset_plus">На градус більше</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Вартість поїздки</string>
     <string name="cluster_lbl_trip_cost">ВАРТІСТЬ</string>

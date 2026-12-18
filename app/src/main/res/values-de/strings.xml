@@ -2478,6 +2478,12 @@
     <string name="settings_clock_offset_value">%1$s Min.</string>
     <string name="settings_clock_offset_minus">Eine Minute zurück</string>
     <string name="settings_clock_offset_plus">Eine Minute vor</string>
+    <string name="settings_setpoint_offset">Versatz der Solltemperatur</string>
+    <string name="settings_setpoint_offset_desc">Wenn Ihr Auto weniger heizt als die gewünschte Temperatur, sendet MG4Control die Solltemperatur um so viele Grad erhöht (oder gesenkt) und zeigt Ihnen weiterhin die gewünschte Temperatur. Der Klimabildschirm des Autos zeigt den gesendeten Wert.</string>
+    <string name="settings_setpoint_offset_off">Aus</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">Ein Grad weniger</string>
+    <string name="settings_setpoint_offset_plus">Ein Grad mehr</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Fahrtkosten</string>
     <string name="cluster_lbl_trip_cost">KOSTEN</string>

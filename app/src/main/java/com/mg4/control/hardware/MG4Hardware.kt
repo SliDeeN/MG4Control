@@ -6624,9 +6624,24 @@ object MG4Hardware {
      */
     fun getClimateState(): ClimateState? =
         (if (isClimateA9()) getClimateStateA9() else getClimateStateOldSdk())
+            ?.let { decalerConsigne(it) }
             ?.let { it.copy(lastManualFan = rememberManualFan(it)) }
             ?.also { traceAirFlowChange(it) }
             ?.also { com.mg4.control.model.ClimateTemp.bornesConnues = it.tempMin..it.tempMax }
+
+    /** Décalage de la consigne réglé dans Réglages › Avancé (0 = aucun). */
+    private fun decalage(): Int = com.mg4.control.util.SetpointOffsetSetting.degres(sAppContext)
+
+    /**
+     * Décalage de la consigne (2026-12-18) : l'état lu sur la voiture, ramené à la température voulue.
+     * Consigne ET bornes glissent : LOW et HIGH restent les bornes réelles de la voiture.
+     */
+    private fun decalerConsigne(s: ClimateState): ClimateState {
+        val d = decalage()
+        if (d == 0) return s
+        return s.copy(tempC = s.tempC?.let { com.mg4.control.model.SetpointOffset.depuisVoiture(it, d) },
+            tempMin = s.tempMin - d, tempMax = s.tempMax - d)
+    }
 
     /**
      * Vrai quand la climatisation répond. Au démarrage à froid elle arrive APRÈS
@@ -6771,13 +6786,17 @@ object MG4Hardware {
         // est lu AVANT l'écriture, pour savoir si l'A/C était coupé ([AcKeepOff]).
         if (com.mg4.control.automation.AcKeepOff.isOn(sAppContext))
             com.mg4.control.automation.AcKeepOff.avantConsigne(etatAc())
+        // Décalage de la consigne (2026-12-18) : [celsius] est la température voulue, la voiture reçoit la sienne.
+        val d = decalage()
+        val voiture = com.mg4.control.model.SetpointOffset.versVoiture(celsius, d)
+        val note = if (d == 0) "" else " (voulue $celsius, décalage $d)"
         return if (isClimateA9())
             // LO et HI s'écrivent en x,5 °C, comme dans l'application clim d'origine (issue #325).
-            com.mg4.control.model.A9Temp.ecrire(celsius, plageA9()).let { v ->
-                a9Set("setDriverTemperature", v).also { climLog("A9 temp=$celsius ($v)", it) }
+            com.mg4.control.model.A9Temp.ecrire(voiture, plageA9()).let { v ->
+                a9Set("setDriverTemperature", v).also { climLog("A9 temp=$voiture ($v)$note", it) }
             }
         else
-            acSet("setDrvTemp", celsius).also { climLog("temp=$celsius", it) }
+            acSet("setDrvTemp", voiture).also { climLog("temp=$voiture$note", it) }
     }
 
     /** Marche, A/C, AUTO et dégivrage avant, lus en quatre appels ([AcKeepOff]) ; null si la clim est injoignable. */
@@ -6797,8 +6816,13 @@ object MG4Hardware {
         }
     } catch (_: Exception) { null }
 
-    /** Consigne de température lue sur la voiture, en °C entiers ; null si illisible. */
+    /** Consigne de température voulue (lue sur la voiture, décalage retiré), en °C entiers ; null si illisible. */
     fun consigneLue(): Int? = try {
+        // La température voulue : la consigne lue, moins le décalage.
+        consigneVoiture()?.let { com.mg4.control.model.SetpointOffset.depuisVoiture(it, decalage()) }
+    } catch (_: Exception) { null }
+
+    private fun consigneVoiture(): Int? = try {
         if (isClimateA9()) (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }
             ?.let { com.mg4.control.model.A9Temp.lire(it, plageA9()) }
         else acInt("getDrvTemp")?.takeIf { it > 0 }

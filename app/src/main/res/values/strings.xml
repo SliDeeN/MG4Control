@@ -2517,6 +2517,12 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Retarder d\'une minute</string>
     <string name="settings_clock_offset_plus">Avancer d\'une minute</string>
+    <string name="settings_setpoint_offset">Décalage de la consigne de température</string>
+    <string name="settings_setpoint_offset_desc">Si votre voiture chauffe moins que la température demandée, MG4Control envoie la consigne augmentée (ou diminuée) de ce nombre de degrés, et vous montre toujours la température voulue. L’écran de clim de la voiture affiche la valeur envoyée.</string>
+    <string name="settings_setpoint_offset_off">Désactivé</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">Baisser d’un degré</string>
+    <string name="settings_setpoint_offset_plus">Monter d’un degré</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Coût du trajet</string>
     <string name="cluster_lbl_trip_cost">COÛT</string>

@@ -2490,6 +2490,12 @@
     <string name="settings_clock_offset_value">%1$s min</string>
     <string name="settings_clock_offset_minus">Un minuto indietro</string>
     <string name="settings_clock_offset_plus">Un minuto avanti</string>
+    <string name="settings_setpoint_offset">Sfasamento della temperatura impostata</string>
+    <string name="settings_setpoint_offset_desc">Se l’auto scalda meno della temperatura richiesta, MG4Control invia la temperatura impostata aumentata (o diminuita) di questi gradi e ti mostra sempre la temperatura voluta. Lo schermo del clima dell’auto mostra il valore inviato.</string>
+    <string name="settings_setpoint_offset_off">Disattivato</string>
+    <string name="settings_setpoint_offset_value">%1$s °C</string>
+    <string name="settings_setpoint_offset_minus">Un grado in meno</string>
+    <string name="settings_setpoint_offset_plus">Un grado in più</string>
     <!-- Coût du trajet (2026-12-11) -->
     <string name="cluster_info_trip_cost">Costo del tragitto</string>
     <string name="cluster_lbl_trip_cost">COSTO</string>
