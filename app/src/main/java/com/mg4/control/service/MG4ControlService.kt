@@ -1519,6 +1519,13 @@ class MG4ControlService : Service() {
             this, btAclReceiver, filter, ContextCompat.RECEIVER_EXPORTED
         )
         AppLogger.i(TAG, "[BT] BtAclReceiver enregistré")
+        // Ce qui est déjà connecté : les événements ne diront que ce qui change ensuite. Après
+        // l'écoute (rien ne se perd entre les deux), avant les automatisations (pas de faux
+        // « un téléphone se connecte »). Même règle que l'écoute : rien en Mode Garage.
+        if (!GarageMode.isOn(this)) {
+            val deja = BluetoothProfileManager.semerConnectes(applicationContext)
+            AppLogger.i(TAG, "[BT] déjà connectés au démarrage : ${if (deja.isEmpty()) "aucun" else deja.joinToString()}")
+        }
     }
 
     /**

@@ -20,14 +20,39 @@ import android.content.Context
 object BluetoothProfileManager {
 
     // ── Appareils actuellement connectés (en mémoire) ─────────────────────────
-    // Mis à jour depuis MG4ControlService via ACTION_ACL_CONNECTED/DISCONNECTED.
-    // Remis à zéro si le service redémarre — le chemin HFP async compense ce cas.
+    // Mis à jour depuis MG4ControlService via ACTION_ACL_CONNECTED/DISCONNECTED, et rempli au
+    // démarrage du service avec ce qui est déjà connecté ([semerConnectes]).
 
-    private val connectedMacs = mutableSetOf<String>()
+    private val connectedMacs = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     fun onDeviceConnected(mac: String)    { connectedMacs.add(mac) }
     fun onDeviceDisconnected(mac: String) { connectedMacs.remove(mac) }
-    fun getConnectedMacs(): Set<String>   = connectedMacs.toSet()
+    fun getConnectedMacs(): Set<String>   = synchronized(connectedMacs) { connectedMacs.toSet() }
+
+    /**
+     * Téléphones déjà connectés au démarrage du service (2026-12-18). Les événements ne disent que
+     * ce qui change APRÈS : après une mise à jour ou un redémarrage du service, un téléphone déjà là
+     * n'était pas connu — « Téléphone connecté », le profil Bluetooth au READY et le journal Android
+     * Auto le croyaient absent. Rend les adresses ajoutées.
+     *
+     * À appeler avant le démarrage des automatisations : sinon un téléphone déjà là passerait pour
+     * « un téléphone se connecte ».
+     */
+    fun semerConnectes(context: Context): Set<String> {
+        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            ?: return emptySet()
+        val appaires = try { adapter.bondedDevices ?: emptySet<BluetoothDevice>() } catch (_: SecurityException) { return emptySet() }
+        // `isConnected()` est caché dans le SDK, ouvert à une application signée par la plateforme.
+        val methode = runCatching { BluetoothDevice::class.java.getMethod("isConnected") }.getOrNull() ?: return emptySet()
+        return retenirConnectes(appaires.map { d -> d.address to (runCatching { methode.invoke(d) as? Boolean }.getOrNull()) })
+    }
+
+    /** Ajoute les adresses lues connectées ; un état illisible (`null`) n'ajoute rien, rien n'est retiré. */
+    internal fun retenirConnectes(appareils: List<Pair<String, Boolean?>>): Set<String> {
+        val connectes = appareils.filter { it.second == true }.map { it.first }.toSet()
+        connectedMacs.addAll(connectes)
+        return connectes
+    }
 
     // ── Appareils appairés ────────────────────────────────────────────────────
 
