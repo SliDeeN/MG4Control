@@ -38,7 +38,8 @@ data class KeeperClimate(
  * non ; la clim avancée seulement quand [advanced] est coché (pré-climatisation et chien ; surveillance si
  * [climateOn] l'allume, 2026-12-14 — coupée sinon). L'écran ne
  * concerne que la pré-climatisation et la surveillance (le mode chien reste allumé pour les passants),
- * la vidéo le chien et la surveillance, l'alerte dissuasive la surveillance.
+ * la vidéo la surveillance, et le chien et la pré-climatisation en avancé (2026-12-18), l'alerte dissuasive
+ * la surveillance.
  */
 data class KeeperModeConfig(
     val advanced: Boolean = false,
@@ -63,6 +64,8 @@ data class KeeperModeConfig(
     fun records(mode: KeeperMode): Boolean = when (mode) {
         KeeperMode.WATCH -> record
         KeeperMode.DOG -> advanced && record
+        // Pré-climatisation (2026-12-18) : comme le mode chien, dès « Démarrer », « À une heure » compris.
+        KeeperMode.WARM -> advanced && record
         else -> false
     }
 }

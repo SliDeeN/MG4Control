@@ -99,6 +99,14 @@ class KeeperModesTest {
     }
 
     @Test
+    fun `vidéo de la pré-climatisation - en avancé seulement, comme le mode chien`() {
+        val c = KeeperModeConfig(record = true)
+        assertFalse(c.records(KeeperMode.WARM))
+        assertTrue(c.copy(advanced = true).records(KeeperMode.WARM))
+        assertFalse(c.copy(advanced = true, record = false).records(KeeperMode.WARM))
+    }
+
+    @Test
     fun `sens de l air - le dernier bouton reste allumé, le dégivrage arrière se bascule librement`() {
         val c = KeeperClimate(airMask = AirFlow.FACE)
         assertEquals(c, c.toggleAir(AirFlow.FACE))

@@ -672,11 +672,11 @@ object PreClimatePopupOverlay {
             })
         }
         // Vidéo : seulement si l'appli caméra se pilote (sinon MG4Control ne peut rien lancer).
-        if (camera.pilotable && (m == KeeperMode.DOG || m == KeeperMode.WATCH)) {
+        if (camera.pilotable && (m == KeeperMode.DOG || m == KeeperMode.WATCH || m == KeeperMode.WARM)) {
             val video = rangeeChoix(v, R.string.preclim_camp_record, ouiNon, if (cfg.record) 1 else 0, 200f) { i ->
                 changerCfg(m) { it.copy(record = i == 1) }
             }
-            (if (m == KeeperMode.DOG) v.advProg else v.advSurv).addView(video)
+            (if (m == KeeperMode.WATCH) v.advSurv else v.advProg).addView(video)
         }
         construireClimAvance(v, m, cfg.climate)
     }
@@ -927,11 +927,11 @@ object PreClimatePopupOverlay {
             OverlayKit.fond(v.demarrer, v.bouton, v.bordure, v.dp(1f), v.dp(12f).toFloat())
             v.demarrer.setTextColor(v.texte2)
             v.demarrer.alpha = ALPHA_GRISE
-        } else if (surv) {
-            OverlayKit.fond(v.demarrer, v.danger, rayon = v.dp(12f).toFloat())
-            v.demarrer.setTextColor(v.blanc)
         } else {
-            v.demarrer.setBackgroundResource(R.drawable.bg_dialog_primary)
+            // Bleu dans tous les modes (2026-12-18), surveillance comprise. Peint sur place, pas par
+            // setBackgroundResource : la vue porte déjà cette ressource, Android ignorait l'appel et le
+            // bouton restait rouge (ou gris) en revenant d'une surveillance.
+            OverlayKit.fond(v.demarrer, v.accent, rayon = v.dp(12f).toFloat())
             v.demarrer.setTextColor(v.surAccent)
         }
         if (!(surv && !survPossible)) v.demarrer.alpha = 1f

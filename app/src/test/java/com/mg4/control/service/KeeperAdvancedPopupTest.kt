@@ -259,4 +259,46 @@ class KeeperAdvancedPopupTest {
         assertEquals(MainActivity::class.java.name, i.component?.className)
         assertEquals(MainActivity.PAGE_CAR_KEEPER, i.getStringExtra(MainActivity.EXTRA_OPEN_PAGE))
     }
+
+    /** Une application caméra pilotable pour la fenêtre ouverte, et ses lignes « Avancés » refaites. */
+    private fun cameraPilotable() {
+        val o = PreClimatePopupOverlay::class.java
+        o.getDeclaredField("camera").apply { isAccessible = true }.set(PreClimatePopupOverlay,
+            com.mg4.control.util.DashcamApp.Detection.Pilotable(
+                com.mg4.control.model.DashcamContract.Commands("p", "p.action.", "S", "T", null, null), "Caméra"))
+        o.getDeclaredField("lignesDe").apply { isAccessible = true }.set(PreClimatePopupOverlay, null)
+    }
+
+    @Test
+    fun `pré-climatisation en Avancés - la ligne Vidéo avec une application caméra`() {
+        val v = ouvrir()
+        cameraPilotable()
+        v.findViewById<TextView>(R.id.preclim_advanced).performClick(); etape(v)
+        val prog = v.findViewById<LinearLayout>(R.id.preclim_adv_prog)
+        // Délai, batterie, écran, puis la vidéo.
+        assertEquals(4, lignes(prog).size)
+        assertTrue(!PreClimateSettings.keeper(ctx, KeeperMode.WARM).record)
+        val video = lignes(prog)[3] as ViewGroup
+        fun cases(g: View): List<View> = if (g is ViewGroup) (0 until g.childCount).flatMap { cases(g.getChildAt(it)) } else listOf(g)
+        cases(video).filterIsInstance<TextView>().first { it.text.toString() == "Oui" }.performClick(); etape(v)
+        assertTrue(PreClimateSettings.keeper(ctx, KeeperMode.WARM).record)
+        assertTrue(PreClimateSettings.keeper(ctx, KeeperMode.WARM).records(KeeperMode.WARM))
+        assertTrue(!PreClimateSettings.keeper(ctx, KeeperMode.DOG).record)
+        capturer(v, "keeper_adv_preclim_video.png")
+    }
+
+    @Test
+    fun `Démarrer reste bleu en passant par la surveillance`() {
+        prefs.edit().putBoolean("preclim_surv_without_camera", true).commit()
+        val v = ouvrir()
+        val bouton = v.findViewById<TextView>(R.id.preclim_start)
+        val bleu = ctx.getColor(R.color.dash_accent)
+        fun couleur() = (bouton.background as android.graphics.drawable.GradientDrawable).color?.defaultColor
+        fun verifier(quand: String) = assertEquals(quand, bleu, couleur())
+        mesurer(v); verifier("pré-climatisation")
+        v.findViewById<View>(R.id.preclim_surv_toggle).performClick(); etape(v); verifier("surveillance")
+        capturer(v, "keeper_start_surveillance.png")
+        v.findViewById<View>(R.id.preclim_surv_toggle).performClick(); etape(v); verifier("retour à la pré-climatisation")
+        v.findViewById<View>(R.id.preclim_dog_toggle).performClick(); etape(v); verifier("mode chien")
+    }
 }

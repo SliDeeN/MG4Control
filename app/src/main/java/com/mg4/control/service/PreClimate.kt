@@ -258,8 +258,10 @@ object PreClimate {
                 if (borne.climateOff) couperPourSurveillance() else appliquer(borne)
             }
             // L'appli caméra filme dès « Démarrer », décompte compris (sa décision, 2026-11-08).
-            // Vidéo selon le réglage du mode (2026-12-09) : surveillance, et mode chien en avancé.
-            if (cfg?.records(modeK) == true) DashcamRemote.demarrer(app, borne.maxMin, cfg.delayS, chien = borne.dog)
+            // Vidéo selon le réglage du mode (2026-12-09) : surveillance, et mode chien en avancé ; la
+            // pré-climatisation en avancé aussi (2026-12-18), dès « Démarrer », « À une heure » compris.
+            if (cfg?.records(modeK) == true) DashcamRemote.demarrer(app, borne.maxMin, cfg.delayS, chien = borne.dog,
+                preclim = modeK == com.mg4.control.model.KeeperMode.WARM)
             travail.postDelayed(tick, TICK_MS)
         }
     }
