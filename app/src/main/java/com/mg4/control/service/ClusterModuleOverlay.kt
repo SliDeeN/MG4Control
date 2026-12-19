@@ -44,6 +44,7 @@ import com.mg4.control.model.ClusterGaugeStyle
 import com.mg4.control.model.ClusterJoystick
 import com.mg4.control.model.ClusterModule
 import com.mg4.control.model.ClusterTab
+import com.mg4.control.model.MG4LinkYield
 import com.mg4.control.model.ClusterTrip
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.DrivingProfile
@@ -651,6 +652,8 @@ internal object ClusterModuleOverlay {
 
     private fun arreterReleves() {
         lecteur.post {
+            // Plus de fenêtre : MG4Link reprend sa place tout de suite, sans attendre la fin des 60 s.
+            appContext?.let { cederAMG4Link(it, null, SystemClock.elapsedRealtime()) }
             enMarche = false
             lecteur.removeCallbacks(relancePret)
             lecteur.removeCallbacks(tic)
@@ -865,6 +868,8 @@ internal object ClusterModuleOverlay {
                         aide(LocaleHelper.applyLocale(ctx), def) else null,
                 )
             }
+            // Issue #327 : MG4Link s'efface de l'onglet où notre contenu s'affiche (illisible : la navigation).
+            cederAMG4Link(ctx, contenu?.let { MG4LinkYield.page(ClusterTab.fromValue(onglet) ?: ClusterTab.NAVIGATION) }, maintenant)
             main.post {
                 val v = vue ?: return@post
                 if (contenu == null) {
@@ -876,6 +881,30 @@ internal object ClusterModuleOverlay {
                 }
             }
             lecteur.postDelayed(this, intervalle)
+        }
+    }
+
+    // ── MG4Link (issue #327) ─────────────────────────────────────────────────
+
+    /** La page que MG4Link nous a cédée ; fil du lecteur. */
+    private var cedeParMG4Link = MG4LinkYield.Etat()
+
+    /**
+     * Demande à MG4Link de s'effacer de la page [page] (`null` : rendre celle qu'il nous a cédée),
+     * répétée toutes les 30 s tant qu'elle reste la même ([MG4LinkYield]). Sans MG4Link, la diffusion
+     * ne trouve personne. Fil du lecteur.
+     */
+    private fun cederAMG4Link(ctx: Context, page: String?, maintenant: Long) {
+        val (suite, envois) = MG4LinkYield.suivant(cedeParMG4Link, page, maintenant)
+        val nouvelle = suite.page != cedeParMG4Link.page
+        cedeParMG4Link = suite
+        envois.forEach { e ->
+            runCatching {
+                ctx.sendBroadcast(android.content.Intent(MG4LinkYield.ACTION).setPackage(MG4LinkYield.PACKAGE)
+                    .putExtra("hidden", e.hidden).putExtra("page", e.page))
+            }.onFailure { AppLogger.w(TAG, "MG4Link : envoi impossible (${it.javaClass.simpleName})") }
+            // Un mot par changement, pas à chaque répétition.
+            if (nouvelle) AppLogger.i(TAG, "MG4Link : " + (if (e.hidden) "s'efface" else "reprend sa place") + " sur « ${e.page} »")
         }
     }
 
