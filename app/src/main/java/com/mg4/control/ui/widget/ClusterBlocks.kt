@@ -147,9 +147,11 @@ object ClusterBlocks {
         val icone = icone(b)
         val lib = libelle(ctx, b.info, mots, locale)
         // Couleur choisie pour la valeur (2026-11-22) : par-dessus celle de la récupération ; jamais sur « — ».
+        // Case Consommation en direct, couleurs par tranches actives (2026-12-20) : la couleur fixe est ignorée.
+        val fixe = b.color.takeUnless { b.info == ClusterInfo.LIVE_CONSUMPTION && lu.couleursConso != null }
         fun fait(v: Pair<String, String?>, pastille: com.mg4.control.model.PillContent? = null, couleur: Int? = null) =
             ClusterGaugeView.Bloc(v.first, unite(ctx, v.second), lib, icone, pastille, style, taille,
-                if (v.first != BubbleInfo.UNKNOWN) b.color ?: couleur else couleur)
+                if (v.first != BubbleInfo.UNKNOWN) fixe ?: couleur else couleur)
 
         ClusterInfo.tripValue(b, lu.trajetDe(slot, b), general, locale,
             if (b.info == ClusterInfo.TRIP_COST) com.mg4.control.stats.TripCostPrice.get(ctx) else null)?.let { v ->

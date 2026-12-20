@@ -912,6 +912,7 @@
     <string name="trip_period_note">С момента READY: сбрасывается при каждом переходе автомобиля в READY. С момента запуска: с включения центрального экрана. С последней зарядки: сбрасывается при каждой зарядке. Подпись остаётся прежней.</string>
     <string name="cluster_layout_value_color">Цвет значения</string>
     <string name="cluster_layout_value_color_note">По умолчанию: белый, а для рекуперированной энергии — цвет рекуперации. Подпись, единица и значок остаются серыми.</string>
+    <string name="cluster_layout_color_by_consumption">Цвет по расходу: задаётся в Настройки › Экран водителя.</string>
     <string name="backup_title">Резервная копия настроек</string>
     <string name="backup_desc">Все настройки MG4Control в одном файле (профили, ярлыки, кнопки, экран водителя, автоматизации…), чтобы вернуть их после сброса экрана. Аккаунты ABRP и ярлыки Webhook никогда не включаются.</string>
     <string name="backup_export">Экспорт…</string>

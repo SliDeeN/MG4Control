@@ -1005,6 +1005,7 @@
     <string name="trip_period_note">Od READY: zerowane przy każdym przejściu w READY. Od uruchomienia: od włączenia ekranu centralnego. Od ostatniego ładowania: zerowane przy każdym ładowaniu. Etykieta się nie zmienia.</string>
     <string name="cluster_layout_value_color">Kolor wartości</string>
     <string name="cluster_layout_value_color_note">Domyślnie: biały, a dla odzyskanej energii kolor rekuperacji. Etykieta, jednostka i ikona pozostają szare.</string>
+    <string name="cluster_layout_color_by_consumption">Kolor według zużycia: ustawiany w Ustawienia › Ekran kierowcy.</string>
     <string name="backup_title">Kopia ustawień</string>
     <string name="backup_desc">Wszystkie ustawienia MG4Control w jednym pliku (profile, skróty, dymki, ekran kierowcy, automatyzacje…), aby odzyskać je po zresetowaniu ekranu. Konta ABRP i skróty Webhook nigdy nie są dołączane.</string>
     <string name="backup_export">Eksportuj…</string>

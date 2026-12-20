@@ -117,15 +117,18 @@ class LiveConsumptionTest {
     }
 
     @Test
-    fun `couleurs de la consommation - faible, moyenne, elevee, jamais en kW ni sur une couleur choisie`() {
+    fun `couleurs de la consommation - faible, moyenne, elevee, jamais en kW, la couleur fixe ignoree`() {
         val pal = com.mg4.control.model.ConsumptionColors.Palette(com.mg4.control.model.ConsumptionColors.Seuils(150, 220), listOf(1, 2, 3))
+        // La seconde case a une couleur fixe : son réglage est masqué tant que l'option est active, elle est ignorée.
         val d = ClusterLayout(slots = listOf(conso, conso.copy(color = 0xFF00FF00.toInt())), regenColor = 0xFF112233.toInt())
         fun c(kw: Float, kmh: Float) = blocs("fr", kw, kmh, d, pal).take(2).map { it?.couleur }
-        assertEquals(listOf(1, 0xFF00FF00.toInt()), c(12.4f, 100f))
-        assertEquals(listOf(2, 0xFF00FF00.toInt()), c(17.8f, 100f))
-        assertEquals(listOf(3, 0xFF00FF00.toInt()), c(26.3f, 100f))
-        assertEquals(listOf(0xFF112233.toInt(), 0xFF00FF00.toInt()), c(-25f, 60f))
-        assertEquals(listOf(null, 0xFF00FF00.toInt()), c(30f, 0f))
+        assertEquals(listOf(1, 1), c(12.4f, 100f))
+        assertEquals(listOf(2, 2), c(17.8f, 100f))
+        assertEquals(listOf(3, 3), c(26.3f, 100f))
+        assertEquals(listOf(0xFF112233.toInt(), 0xFF112233.toInt()), c(-25f, 60f))
+        assertEquals(listOf(null, null), c(30f, 0f))
+        // Option coupée : la couleur fixe revient.
+        assertEquals(listOf(null, 0xFF00FF00.toInt()), blocs("fr", 12.4f, 100f, d).take(2).map { it?.couleur })
     }
 
     @Test

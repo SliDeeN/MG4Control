@@ -459,8 +459,13 @@ class ClusterLayoutEditor(
         ).map { (v, t) -> Option(ctx.getString(t), ep == v) {
             disposition = disposition.copy(thickness = v.takeIf { it != ClusterLayouts.NORMAL }); maj()
         } })
-        etiquette(R.string.cluster_layout_color_consumption)
-        couleur(disposition.consumptionColor, { ctx.getColor(R.color.dash_warn) }) { disposition = disposition.copy(consumptionColor = it) }
+        // Couleurs de la consommation actives (2026-12-20) : la jauge du module Consommation suit les
+        // tranches, sa couleur fixe ne servirait à rien ; celle de la récupération reste.
+        val parTranches = module == ClusterModule.CONSUMPTION && com.mg4.control.util.ConsumptionColorSetting.isOn(ctx)
+        if (parTranches) note(R.string.cluster_layout_color_by_consumption) else {
+            etiquette(R.string.cluster_layout_color_consumption)
+            couleur(disposition.consumptionColor, { ctx.getColor(R.color.dash_warn) }) { disposition = disposition.copy(consumptionColor = it) }
+        }
         etiquette(R.string.cluster_layout_color_regen)
         couleur(disposition.regenColor, { ctx.getColor(R.color.cluster_accent) }) { disposition = disposition.copy(regenColor = it) }
         // Les options propres à une jauge suivent la jauge choisie en haut (2026-11-12) : réglée sur
@@ -528,7 +533,11 @@ class ClusterLayoutEditor(
         })
         // Couleur de la valeur (2026-11-22) : le chiffre seul ; libellé, unité et icône restent gris.
         // Pas pour une pastille (profil, mode), qui a déjà la couleur de son mode.
-        if (st != ClusterInfo.STYLE_PILL) {
+        // Couleurs de la consommation actives (2026-12-20) : la case Consommation en direct suit les
+        // tranches, une couleur fixe y est ignorée (gardée pour le jour où l'option est coupée).
+        if (b.info == ClusterInfo.LIVE_CONSUMPTION && com.mg4.control.util.ConsumptionColorSetting.isOn(ctx)) {
+            note(R.string.cluster_layout_color_by_consumption)
+        } else if (st != ClusterInfo.STYLE_PILL) {
             etiquette(R.string.cluster_layout_value_color)
             val defaut = if (b.info == ClusterInfo.TRIP_REGEN) disposition.regenColor ?: ctx.getColor(R.color.cluster_accent)
                 else ctx.getColor(R.color.cluster_text)

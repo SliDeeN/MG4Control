@@ -912,6 +912,7 @@
     <string name="trip_period_note">Od READY: vynuluje se při každém přechodu do READY. Od spuštění: od zapnutí centrální obrazovky. Od posledního nabíjení: vynuluje se při každém nabíjení. Popisek zůstává stejný.</string>
     <string name="cluster_layout_value_color">Barva hodnoty</string>
     <string name="cluster_layout_value_color_note">Výchozí: bílá, u rekuperované energie barva rekuperace. Popisek, jednotka a ikona zůstávají šedé.</string>
+    <string name="cluster_layout_color_by_consumption">Barva podle spotřeby: nastavuje se v Nastavení › Přístrojový displej.</string>
     <string name="backup_title">Záloha nastavení</string>
     <string name="backup_desc">Všechna nastavení MG4Control v jednom souboru (profily, zkratky, bubliny, přístrojový displej, automatizace…), abyste je po resetu obrazovky získali zpět. Účty ABRP a zkratky Webhook se nikdy nezahrnují.</string>
     <string name="backup_export">Exportovat…</string>

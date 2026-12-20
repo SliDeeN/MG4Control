@@ -1005,6 +1005,7 @@
     <string name="trip_period_note">Desde READY: reposto a zero cada vez que o carro passa a READY. Desde o arranque: desde que o ecrã central se ligou. Desde o último carregamento: reposto a zero a cada carregamento. O texto mantém-se.</string>
     <string name="cluster_layout_value_color">Cor do valor</string>
     <string name="cluster_layout_value_color_note">Predefinição: branco, e a cor da regeneração para a energia recuperada. O texto, a unidade e o ícone ficam cinzentos.</string>
+    <string name="cluster_layout_color_by_consumption">Cor conforme o consumo: definida em Definições › Ecrã do condutor.</string>
     <string name="backup_title">Cópia de segurança das definições</string>
     <string name="backup_desc">Todas as definições do MG4Control num ficheiro (perfis, atalhos, bolhas, ecrã do condutor, automatizações…), para as recuperar depois de repor o ecrã. As contas ABRP e os atalhos Webhook nunca são incluídos.</string>
     <string name="backup_export">Exportar…</string>

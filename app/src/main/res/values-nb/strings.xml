@@ -1006,6 +1006,7 @@
     <string name="trip_period_note">Siden READY: nullstilles hver gang bilen går i READY. Siden oppstart: siden midtskjermen ble slått på. Siden siste lading: nullstilles ved hver lading. Teksten forblir den samme.</string>
     <string name="cluster_layout_value_color">Verdifarge</string>
     <string name="cluster_layout_value_color_note">Standard: hvit, og regenereringsfargen for gjenvunnet energi. Tekst, enhet og ikon forblir grå.</string>
+    <string name="cluster_layout_color_by_consumption">Farge etter forbruk: stilles i Innstillinger › Sjåførskjermen.</string>
     <string name="backup_title">Sikkerhetskopi av innstillinger</string>
     <string name="backup_desc">Alle MG4Control-innstillinger i én fil (profiler, snarveier, bobler, sjåførskjerm, automatiseringer…), for å få dem tilbake etter at skjermen er tilbakestilt. ABRP-kontoer og Webhook-snarveier tas aldri med.</string>
     <string name="backup_export">Eksporter…</string>
