@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="assets/css/sim.css?v=197f1989">
+  <link rel="stylesheet" href="assets/css/sim.css?v=184ffc3f">
   <link rel="stylesheet" href="assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,13 +138,14 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span>
-        <b><span data-l="fr">22 nouveautés dans cette version</span></b>
+        <b><span data-l="fr">25 nouveautés dans cette version</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span></button>
       </div>
       <div class="wn-list">
         <a href="#f-quickcustom" data-feature="f-quickcustom"><span data-l="fr">⚡ Vos raccourcis perso dans les Réglages rapides</span></a>
         <a href="#f-themetoggle" data-feature="f-themetoggle"><span data-l="fr">🌓 Thème clair / sombre en un appui</span></a>
         <a href="#f-lowhigh" data-feature="f-lowhigh"><span data-l="fr">🌡️ LOW et HIGH, et la bonne plage de température</span></a>
+        <a href="#f-setpoffset" data-feature="f-setpoffset"><span data-l="fr">🔥 Une consigne décalée pour les voitures qui chauffent moins</span></a>
         <a href="#f-keeper-advanced" data-feature="f-keeper-advanced"><span data-l="fr">🎛️ Garde-voiture : « Avancés » pour chaque mode</span></a>
         <a href="#f-surv-climate" data-feature="f-surv-climate"><span data-l="fr">❄️ La clim pendant la surveillance</span></a>
         <a href="#f-keeper-events" data-feature="f-keeper-events"><span data-l="fr">📹 Les événements de la caméra à l'écran</span></a>
@@ -152,9 +153,11 @@
         <a href="#f-keeper-energy" data-feature="f-keeper-energy"><span data-l="fr">🔋 Consommation et bilan du Garde-voiture</span></a>
         <a href="#f-cluster-infos" data-feature="f-cluster-infos"><span data-l="fr">🔢 Jusqu'à 10 informations dans un module</span></a>
         <a href="#f-live-consumption" data-feature="f-live-consumption"><span data-l="fr">📈 La consommation en direct</span></a>
+        <a href="#f-consocolors" data-feature="f-consocolors"><span data-l="fr">🎨 La consommation en couleurs</span></a>
         <a href="#f-tripcost" data-feature="f-tripcost"><span data-l="fr">💶 Le coût du trajet</span></a>
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="fr">🕹️ Clic central du joystick sur les modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="fr">🗺️ La page d'origine parmi vos modules</span></a>
+        <a href="#f-mg4link" data-feature="f-mg4link"><span data-l="fr">🧭 MG4Link laisse la place à vos modules</span></a>
         <a href="#f-battery-power" data-feature="f-battery-power"><span data-l="fr">⚡ La puissance de la batterie dans les automatisations</span></a>
         <a href="#f-confirm-block" data-feature="f-confirm-block"><span data-l="fr">❓ Une question à trois branches</span></a>
         <a href="#f-webhook-ask" data-feature="f-webhook-ask"><span data-l="fr">🌐 Webhook : une valeur demandée à l'envoi</span></a>
@@ -669,6 +672,13 @@
         <p data-l="fr">Partout où la consigne apparaît : pop-up HVAC, Tableau de bord, bulle de température, pré-climatisation et Garde-voiture, écran conducteur. Sur SWI69 et SWI132, la plage suit maintenant le modèle de la voiture, comme l'application clim d'origine : LOW, 16 à 30, HIGH en Europe, au Royaume-Uni et en Australie notamment, LOW, 18 à 32, HIGH ailleurs ; LOW et HIGH sont envoyés à la voiture comme le fait cette application. Les autres firmwares gardent les bornes que donne la voiture.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-setpoffset" data-hl-key="s-setpoffset" data-demo="setpointOffset">
+      <h3><span data-l="fr">Décalage de la consigne de température</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">Pour les voitures qui chauffent moins que la température demandée : MG4Control envoie la consigne décalée, de −10 à +10 °C, et vous montre toujours la température voulue.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">Sur certains firmwares (RXX), l'écart est constant : il faut demander 27 °C pour en avoir 20. Réglages › Avancé, degré par degré ; 0 = désactivé (par défaut). Avec +5, 20 °C s'affichent et 25 °C partent à la voiture. Le réglage est commun à tous les profils et compris dans la sauvegarde des réglages. Tout suit : Tableau de bord, pop-up HVAC, profils, pré-climatisation et Garde-voiture, automatisations, API et ABRP ; LOW et HIGH restent les vraies limites de la voiture. L'écran de clim de la voiture, lui, affiche la valeur envoyée.</p>
+      </details>
+    </div>
     <div class="pt" id="f-tyres" data-hl-key="tyre-popup" data-demo="tyres">
       <h3><span data-l="fr">Pop-up Pression des pneus</span></h3>
       <p data-l="fr">Un raccourci, ou une bulle, ouvre les quatre pneus autour de la voiture : pression, température et état envoyés par la voiture, avec l'unité au choix (bar, PSI, kPa), dans le pop-up ou dans Réglages › Interface, à côté de l'unité de distance : réglable même sans le module de l'écran conducteur.</p>
@@ -912,7 +922,7 @@
       <h3><span data-l="fr">« Avancés » : des réglages par mode</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
       <p data-l="fr">Dans la fenêtre de lancement, le bouton « Avancés », retenu pour chaque mode, ajoute les réglages du mode montré ; la roue dentée ouvre Raccourcis › Garde-voiture.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Pré-climatisation : délai de verrouillage, batterie minimum, écran pendant l'attente, et toute la clim (AUTO ou manuel, débit en AUTO, sens de l'air, A/C, ECO, dégivrage arrière, recirculation). Mode chien : délai, batterie minimum, enregistrement vidéo (si l'application caméra se pilote) et la même clim ; l'écran reste allumé. Surveillance : délai, batterie minimum, écran, alerte dissuasive, enregistrement vidéo, et la clim, coupée ou allumée. Camping : le message, le sens de l'air, les options et la recirculation passent sous Avancés. Chaque mode garde ses propres réglages, partis de vos réglages actuels ; le délai et la batterie valent aussi Avancés fermé. Avec Avancés, le milieu de la fenêtre défile. Ces réglages ont quitté la page Garde-voiture.</p>
+        <p data-l="fr">Pré-climatisation : délai de verrouillage, batterie minimum, écran pendant l'attente, enregistrement vidéo (si l'application caméra se pilote : dès « Démarrer », « À une heure » compris), et toute la clim (AUTO ou manuel, débit en AUTO, sens de l'air, A/C, ECO, dégivrage arrière, recirculation). Mode chien : délai, batterie minimum, enregistrement vidéo (si l'application caméra se pilote) et la même clim ; l'écran reste allumé. Surveillance : délai, batterie minimum, écran, alerte dissuasive, enregistrement vidéo, et la clim, coupée ou allumée. Camping : le message, le sens de l'air, les options et la recirculation passent sous Avancés. Chaque mode garde ses propres réglages, partis de vos réglages actuels ; le délai et la batterie valent aussi Avancés fermé. Avec Avancés, le milieu de la fenêtre défile. Ces réglages ont quitté la page Garde-voiture.</p>
       </details>
     </div>
     <div class="pt" id="f-camping" data-hl-key="preclim-camp-tile" data-demo="camping">
@@ -1444,9 +1454,16 @@
     </div>
     <div class="pt is-new" id="f-cluster-native" data-hl-key="cl-native" data-demo="clusterNative">
       <h3><span data-l="fr">La page d'origine parmi vos modules</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
-      <p data-l="fr">Ajoutez « Page d'origine » à la liste Navigation ou Musique comme un module : à son tour, l'affichage de la voiture (navigation, musique) reparaît.</p>
+      <p data-l="fr">Ajoutez « Navigation » ou « Musique » à la liste de son onglet comme un module : à son tour, la page de la voiture reparaît, ou celle de MG4Link quand il tourne.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Une fois par onglet, en pointillés dans la liste ; MG4Control ne dessine rien à sa place. Le joystick (Bas / Haut) passe de vos modules à la page de la voiture et inversement.</p>
+        <p data-l="fr">Une fois par onglet, en pointillés dans la liste, sous le nom de l'onglet ; MG4Control ne dessine rien à sa place. Le joystick (Bas / Haut) passe de vos modules à cette page et inversement.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-mg4link" data-hl-key="cl-mg4link-chip" data-demo="mg4link">
+      <h3><span data-l="fr">MG4Link laisse la place à vos modules</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">Avec MG4Link 2.3.1-beta16 ou plus récent, sa carte ou sa page musique ne recouvre plus vos modules, et elle devient un module de son onglet pendant Android Auto (#327).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">MG4Link pose, comme MG4Control, une fenêtre sur l'écran conducteur : la dernière ouverte passait devant. Tant qu'un module ou la carte du Garde-voiture s'affiche sur Navigation ou Musique, MG4Control demande à MG4Link de masquer la page de cet onglet. La demande vaut 60 s : elle est renouvelée toutes les 25 s, et tout de suite quand MG4Link passe au premier plan ou qu'une session Android Auto commence. Dès que MG4Control n'affiche plus rien (page de l'onglet, mode Garage, module coupé), MG4Link reprend la place. Pendant une session Android Auto avec MG4Link, la page « Navigation » ou « Musique » s'ajoute en dernier aux modules de son onglet, si vous ne l'avez pas déjà placée vous-même (vous choisissez alors sa place) : le joystick y amène MG4Link. Dans Réglages › Interface › Écran conducteur, elle apparaît en pointillés grisés, avec une ligne sous chaque onglet ; un interrupteur des réglages communs, activé par défaut et montré seulement si MG4Link est installé, la retire. MG4Link porte le nom de paquet de l'application Android Auto d'origine : MG4Control le reconnaît à une permission que lui seul déclare. Dans la maquette, choisissez MG4Link dans le véhicule virtuel, puis Android Auto au premier plan. Pas encore vu en voiture.</p>
       </details>
     </div>
     <div class="pt" id="f-cluster-graph" data-hl-key="s-cluster-library" data-demo="clusterGraph">
@@ -1474,7 +1491,14 @@
       <h3><span data-l="fr">La consommation en direct</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
       <p data-l="fr">La consommation du moment dans une case de l'écran conducteur, avec ou sans jauge, ou dans une bulle d'information.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">« Puissance en direct » et « Consommation en direct » sont en tête de la liste des informations d'une case. La consommation s'affiche en kWh/100 km ou en Wh/km, en kilomètres ou en miles, au même rythme que la jauge. En récupération, elle devient négative et prend la couleur de la récupération ; sous 5 km/h, où elle n'a plus de sens, elle affiche « — ». Une bulle d'information la propose aussi, avec la même unité au choix.</p>
+        <p data-l="fr">« Puissance en direct » et « Consommation en direct » sont en tête de la liste des informations d'une case. La consommation s'affiche en kWh/100 km ou en Wh/km, en kilomètres ou en miles, au même rythme que la jauge. En récupération, elle devient négative et prend la couleur de la récupération ; sous 5 km/h, où elle n'a plus de sens, elle laisse la place à la puissance en kW, en blanc sur l'écran conducteur. Une bulle d'information la propose aussi, avec la même unité au choix.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-consocolors" data-hl-key="s-conso-colors" data-demo="consoColors">
+      <h3><span data-l="fr">La consommation en couleurs</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">La consommation en direct et la jauge de consommation de l'écran conducteur passent au vert, à l'orange ou au rouge selon que vous consommez peu, moyennement ou beaucoup.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">Réglages › Interface › Écran conducteur, dans les réglages communs ; désactivé par défaut. Automatique (par défaut) calcule les seuils sur les quelque 100 derniers km gardés pour le module Graphique : le tiers le plus sobre est « faible », le plus gourmand « élevé », et les seuils suivent la saison et votre conduite ; avant 5 km d'historique, les seuils du mode Manuel servent en attendant. Manuel : glissez les deux poignées de la barre (15 et 22 kWh/100 km par défaut). Touchez une couleur pour la changer. Sur la jauge Consommation, l'anneau et son grand chiffre (style dynamique) ou la barre (style discret) prennent la couleur ; la jauge Puissance n'est pas concernée. La récupération garde sa couleur, et les kW à l'arrêt restent blancs. Tant que l'option est active, l'éditeur d'un module ne propose plus de couleur fixe pour une case Consommation en direct ni pour la jauge Consommation : une note renvoie à ce réglage. Les seuils retenus sont écrits dans le journal quand ils changent.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-tripcost" data-hl-key="cl-layout" data-demo="tripCost">
@@ -2067,8 +2091,8 @@
 <div class="dock" aria-label="Véhicule virtuel"></div>
 <button type="button" class="to-top" aria-label="Revenir en haut de la page" title="Revenir en haut de la page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="assets/js/strings.js?v=78b45dd1"></script>
-<script src="assets/js/sim.js?v=79eee31c"></script>
+<script src="assets/js/strings.js?v=a53cdb78"></script>
+<script src="assets/js/sim.js?v=42a32247"></script>
 <script src="assets/js/site.js?v=a3c1886a"></script>
 <script src="assets/js/explorer.js?v=16d44a4f"></script>
 </body>

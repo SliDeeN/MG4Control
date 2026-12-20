@@ -175,7 +175,7 @@
         brightness: 70, volume: 14, volMax: 30, prevVolume: null, navVol: 12, navPrompt: false,
         soc: 64, lights: false, batHeat: false, highBeam: true,
         // Portes verrouillées (Garde-voiture), unité de distance de la voiture, projection à l'écran.
-        locked: false, distUnit: 'km', projection: null, rhd: false, mg4Dash: 'absent',
+        locked: false, distUnit: 'km', projection: null, rhd: false, mg4Dash: 'absent', mg4Link: 'absent',
         doors: { L: false, R: false }, hvacStartupClosed: false,
         media: { playing: false, track: 3, source: 'RADIO' },
         // Recharge simulée (véhicule virtuel) et limite de charge réglée sur la voiture.
@@ -196,7 +196,8 @@
                   chargePopup: false, tyreUnit: 'bar', hideApps: false, hideAppsList: ['Waze', 'ABRP'],
                   // Plein écran, zone clim pendant Android Auto / CarPlay, raccourci de secours,
                   // « Ce que règle AUTO », distance et fin d'échelle de puissance du combiné.
-                  fullscreen: false, hvacZone: false, rescue: true, scopeLoop: true, clockOffset: 0, volDisplay: 'none', volShow: 3,
+                  fullscreen: false, hvacZone: false, rescue: true, scopeLoop: true, clockOffset: 0, setpOffset: 0, mg4linkPage: true,
+                  consoColors: { on: false, auto: true, low: 150, high: 220, colors: ['#4CC38A', '#F0A030', '#E5534B'] }, volDisplay: 'none', volShow: 3,
                   // Unité de distance générale et dernière jauge ouverte dans l'éditeur du combiné.
                   distUnit: 'auto', clLayMod: null,
                   // Côté du menu (NavSide) et « Garder l'A/C coupé » (#208, désactivé par défaut).
@@ -363,12 +364,25 @@
   // ── Bibliothèque de modules (ClusterModuleDefs) ───────────────────────────
   const CL_TYPES = ['consumption', 'power', 'tyres', 'graph', 'infos'];
   const clTypeName = (t) => S({ consumption: 'settings_cluster_consumption', power: 'settings_cluster_power', tyres: 'settings_cluster_tyres', graph: 'settings_cluster_graph', infos: 'cluster_type_infos' }[t] || 'settings_cluster_consumption');
-  /** « Page d'origine » (2026-12-05) : une entrée des listes d'onglet, pas un module ; l'affichage de la voiture reparaît. */
+  /**
+   * « Page d'origine » (2026-12-05) : une entrée des listes d'onglet, pas un module. Nommée d'après son onglet
+   * (2026-12-20) : « Navigation » ou « Musique » ; la page de la voiture, ou celle de MG4Link quand il tourne.
+   */
   const CL_NATIVE = '@native';
-  const clDef = (id) => id === CL_NATIVE ? { id, type: 'native', name: S('cluster_native_page') } : state.clLib.find((d) => d.id === id) || null;
+  const clNativeName = (tab) => S(tab === 'media' ? 'settings_cluster_row_media' : 'settings_cluster_row_nav');
+  const clDef = (id) => id === CL_NATIVE ? { id, type: 'native', name: clNativeName(state.clTab) } : state.clLib.find((d) => d.id === id) || null;
   const clField = (tab) => (tab === 'media' ? 'mediaMods' : 'navMods');
   /** Les modules d'un onglet, dans l'ordre ; un module supprimé de la bibliothèque n'y est plus. */
   const clList = (cfg, tab) => (cfg[clField(tab)] || []).filter((id) => clDef(id));
+  /**
+   * MG4Link (#327, 2026-12-20, MG4LinkPage) : installé (reconnu à sa permission), dans une version qui sait
+   * s'effacer (2.3.1-beta16 et plus), réglage actif et session Android Auto en cours : la page de l'onglet
+   * s'ajoute en dernier aux modules si elle n'y est pas déjà (ClusterModules.withTabPage). Les réglages
+   * montrent la liste de l'utilisateur ; le joystick et le combiné, la liste complète.
+   */
+  const mlInstalled = () => car().mg4Link !== 'absent';
+  const mlSession = () => car().mg4Link === 'compatible' && state.settings.mg4linkPage !== false && car().projection === 'Android Auto';
+  const clRotList = (cfg, tab) => { const l = clList(cfg, tab); return mlSession() && !l.includes(CL_NATIVE) ? l.concat(CL_NATIVE) : l; };
   /** Disposition par défaut d'un type : les pneus prennent tout le carré, sans case. */
   const clDefaultLayout = (d) => {
     if (d.type === 'tyres') return { gauge: 'middle', slots: [null, null, null, null] };
@@ -393,7 +407,7 @@
   }
   /** Le module montré sur un onglet : le n° retenu pour ce profil et cet onglet (en mémoire seulement). */
   function clShown(cfg, tab, pid) {
-    const l = clList(cfg, tab); if (!l.length) return null;
+    const l = clRotList(cfg, tab); if (!l.length) return null;
     return clDef(l[(state.clRot[(pid || '') + tab] || 0) % l.length]);
   }
   /** Ce qu'affiche le combiné, recopié dans les réglages que lisent les dessins (style, unité, disposition). */
@@ -409,7 +423,7 @@
    * modules ; pas de nom en pastille sur le combiné (issue #268).
    */
   function clStep(step) {
-    const tab = state.clTab || 'nav', pid = flFollowed(), l = clList(state.settings, tab);
+    const tab = state.clTab || 'nav', pid = flFollowed(), l = clRotList(state.settings, tab);
     if (!caps().cluster || !state.settings.cluster) return L('Écran conducteur : module coupé', 'Driver display: module off');
     if (l.length < 2) return S(l.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none');
     const key = (pid || '') + tab;
@@ -461,7 +475,7 @@
   function clJoystick(code) {
     const step = code === 298 ? 1 : code === 297 ? -1 : 0;
     if (!step || !state.joyCluster || !caps().cluster || !state.settings.cluster || car().charge || state.pc) return null;
-    if (clList(state.settings, state.clTab || 'nav').length < 2) return null;
+    if (clRotList(state.settings, state.clTab || 'nav').length < 2) return null;
     return clStep(step);
   }
 
@@ -533,6 +547,26 @@
     }
     return out;
   })();
+  /**
+   * Couleurs de la consommation en direct (2026-12-20, ConsumptionColors) : faible, moyenne ou élevée selon deux
+   * seuils en Wh/km. Automatique : les tiers des derniers km gardés pour le module Graphique (25 tranches de 200 m
+   * au moins, sinon les seuils manuels). Jamais en récupération ni sous 5 km/h.
+   */
+  const CC_DEF = { on: false, auto: true, low: 150, high: 220, colors: ['#4CC38A', '#F0A030', '#E5534B'] };
+  const ccCfg = () => { const s = state.settings; if (!s.consoColors) s.consoColors = JSON.parse(JSON.stringify(CC_DEF)); return s.consoColors; };
+  const ccClamp = (low, high) => { const l = clamp(Math.round(low), 50, 395); return { low: l, high: clamp(Math.round(high), l + 5, 400) }; };
+  const clgHistory = () => CLG_BINS.slice(0, Math.round((car().graphHistoryKm ?? 100) / 0.2));
+  function ccAuto() {
+    const v = clgHistory().filter((b) => b.km > 0).map((b) => b.wh / b.km).filter((x) => x > 0).sort((a, b) => a - b);
+    if (v.length < 25) return null;
+    const q = (p) => v[Math.round((v.length - 1) * p)];
+    return ccClamp(q(1 / 3), q(2 / 3));
+  }
+  const ccSeuils = () => { const c = ccCfg(); return (c.auto && ccAuto()) || ccClamp(c.low, c.high); };
+  const ccPalette = () => { const c = ccCfg(); return c.on ? { ...ccSeuils(), colors: c.colors } : null; };
+  const ccColor = (wh, p) => (!p || wh == null || wh <= 0 ? null : p.colors[wh < p.low ? 0 : wh < p.high ? 1 : 2]);
+  /** Un seuil en Wh/km dans l'unité d'affichage : kWh/100 km ou kWh/100 mi, une décimale. */
+  const ccTxt = (wh) => cl1(wh / 10 * (clMiles() ? MI_KM : 1));
   /** Les barres (ClusterHistory.series) : tranches regroupées depuis la plus récente. */
   function clgSeries(bins, info, total, bars) {
     const pas = total / bars, g = Array.from({ length: bars }, () => []);
@@ -3620,13 +3654,18 @@
       const tabRow = (tab, key) => {
         const lists = selected.map((c) => JSON.stringify(clList(c, tab))), ids = clList(cfg, tab), mix = lists.some((x) => x !== lists[0]);
         const chips = ids.map((id, i) => '<span class="clt-chip' + (i === 0 ? ' first' : '') + (id === CL_NATIVE ? ' native' : '') + '"><i>' + (i + 1) + '</i>' +
-          (id === CL_NATIVE ? '<em aria-hidden="true">' + (tab === 'media' ? '♫' : '⌖') + '</em>' : '') + '<b>' + esc(clDef(id).name) + '</b>' +
+          (id === CL_NATIVE ? '<em aria-hidden="true">' + (tab === 'media' ? '♫' : '⌖') + '</em>' : '') + '<b>' + esc(id === CL_NATIVE ? clNativeName(tab) : clDef(id).name) + '</b>' +
           (i > 0 ? '<button data-a="clTabMove" data-x="' + tab + '" data-v="' + i + '" data-dir="-1" aria-label="' + esc(S('cluster_tab_move_up')) + '">‹</button>' : '') +
           (i < ids.length - 1 ? '<button data-a="clTabMove" data-x="' + tab + '" data-v="' + i + '" data-dir="1" aria-label="' + esc(S('cluster_tab_move_down')) + '">›</button>' : '') +
           '<button data-a="clTabDel" data-x="' + tab + '" data-v="' + i + '" aria-label="' + esc(S('cluster_tab_remove')) + '">✕</button></span>').join('');
+        // Pendant MG4Link (2026-12-20) : la page de l'onglet, ajoutée d'office en dernier, en pointillés grisés, sans
+        // commande — seulement si l'utilisateur ne l'a pas déjà placée lui-même.
+        const auto = mlInstalled() && state.settings.mg4linkPage !== false && !ids.includes(CL_NATIVE);
+        const autoChip = auto ? '<span class="clt-chip native auto" data-hl="cl-mg4link-chip"><i>' + (ids.length + 1) + '</i><em aria-hidden="true">' + (tab === 'media' ? '♫' : '⌖') + '</em><b>' + esc(clNativeName(tab)) + '</b></span>' : '';
         return '<div class="clt-row"><span class="cls-lbl">' + esc(S(key)) + (mix ? '<small class="cls-mixed">' + esc(S('settings_cluster_mixed')) + '</small>' : '') + '</span>' +
-          '<div class="clt-main"><div class="clt-chips">' + chips + '<button class="b sm clt-add" data-a="clTabAdd" data-v="' + tab + '">' + esc(S('cluster_tab_add')) + '</button></div>' +
-          '<div class="a-desc">' + esc(S(ids.length > 1 ? 'cluster_tab_note_many' : ids.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none')) + '</div></div></div>';
+          '<div class="clt-main"><div class="clt-chips">' + chips + autoChip + '<button class="b sm clt-add" data-a="clTabAdd" data-v="' + tab + '">' + esc(S('cluster_tab_add')) + '</button></div>' +
+          '<div class="a-desc">' + esc(S(ids.length > 1 ? 'cluster_tab_note_many' : ids.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none')) + '</div>' +
+          (auto ? '<div class="a-desc">' + esc(S(tab === 'media' ? 'cluster_tab_mg4link_media' : 'cluster_tab_mg4link_nav')) + '</div>' : '') + '</div></div>';
       };
       const usedIn = (id) => {
         const out = [];
@@ -3652,9 +3691,35 @@
           '<div class="a-sub">' + esc(S('settings_cluster_animation')) + '</div>' +
           '<div class="a-row set-level">' + range('clusterAnim', 2, 20, anim) + '<span class="a-val" data-out="clusterAnim">' + esc(fmtS(cfg.clusterAnim) + ' s') + '</span></div>' +
           '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div>' +
-          '<div class="a-row" data-hl="s-cluster-presshint"><span class="lbl">' + esc(S('settings_cluster_press_hint')) + '<small>' + esc(S('settings_cluster_press_hint_desc')) + '</small></span>' + sw(!!state.settings.clusterPressHint, 'clPressHint') + '</div></div>' : '');
+          '<div class="a-row" data-hl="s-cluster-presshint"><span class="lbl">' + esc(S('settings_cluster_press_hint')) + '<small>' + esc(S('settings_cluster_press_hint_desc')) + '</small></span>' + sw(!!state.settings.clusterPressHint, 'clPressHint') + '</div>' +
+          this.ccBox() +
+          // Page de l'onglet pendant MG4Link (2026-12-20) : activé par défaut, montré seulement si MG4Link est installé.
+          (mlInstalled() ? '<div class="a-row" data-hl="s-cluster-mg4link"><span class="lbl">' + esc(S('cluster_mg4link_page')) + '<small>' + esc(S('cluster_mg4link_page_desc')) + '</small></span>' + sw(state.settings.mg4linkPage !== false, 'mlPage') + '</div>' : '') +
+          '</div>' : '');
       return h + '<div class="cls-set cls-lib"><div class="a-sub">' + esc(S('cluster_tabs_title')) + '</div><div class="cls-group" data-hl="s-cluster-tabs">' +
         tabRow('nav', 'settings_cluster_row_nav') + tabRow('media', 'settings_cluster_row_media') + '</div>' + lib + commonBox + '</div></div>';
+    }
+    /**
+     * Couleurs de la consommation en direct (2026-12-20) : interrupteur, Automatique / Manuel, la barre à deux
+     * poignées (déplaçables en Manuel), les trois couleurs (le sélecteur du navigateur) et la note.
+     */
+    ccBox() {
+      const c = ccCfg(), auto = c.auto && ccAuto(), sl = ccSeuils(), u = (clMiles() ? 'kWh/100 mi' : 'kWh/100 km'), pc = (wh) => (wh / 400 * 100).toFixed(2) + '%';
+      let h = '<div class="cc-box" data-hl="s-conso-colors"><div class="a-row"><span class="lbl">' + esc(S('cluster_conso_colors')) + '<small>' + esc(S('cluster_conso_colors_desc')) + '</small></span>' + sw(c.on, 'ccOn') + '</div>';
+      if (!c.on) return h + '</div>';
+      const manual = !c.auto;
+      h += '<div class="a-row cc-mode"><span class="lbl">' + esc(S('cluster_conso_tiers')) + '</span><div class="ov-seg mw-seg">' +
+        [['auto', 'cluster_conso_auto'], ['manual', 'cluster_conso_manual']].map(([v, k]) => '<button' + ((v === 'auto') === !!c.auto ? ' class="on"' : '') + ' data-a="ccMode" data-v="' + v + '">' + esc(S(k)) + '</button>').join('') + '</div></div>' +
+        '<div class="cc-bar' + (manual ? ' edit' : '') + '" style="--l:' + pc(sl.low) + ';--h:' + pc(sl.high) + ';--c0:' + c.colors[0] + ';--c1:' + c.colors[1] + ';--c2:' + c.colors[2] + '">' +
+        '<div class="cc-track"></div><b class="cc-v" data-cc="l">' + esc(ccTxt(sl.low)) + '</b><b class="cc-v" data-cc="h">' + esc(ccTxt(sl.high)) + '</b>' +
+        (manual ? '<input type="range" class="cc-h" min="0" max="400" step="5" value="' + sl.low + '" data-c="ccLow" aria-label="' + esc(S('cluster_conso_mid')) + '">' +
+          '<input type="range" class="cc-h" min="0" max="400" step="5" value="' + sl.high + '" data-c="ccHigh" aria-label="' + esc(S('cluster_conso_high')) + '">'
+          : '<i class="cc-k" data-cc="kl"></i><i class="cc-k" data-cc="kh"></i>') +
+        '<span class="cc-min">0</span><span class="cc-max">' + esc((clMiles() ? '64' : '40') + ' ' + u) + '</span></div>' +
+        '<div class="cc-sw">' + ['cluster_conso_low', 'cluster_conso_mid', 'cluster_conso_high'].map((k, i) =>
+          '<label class="cc-c"><span class="cc-dot" style="background:' + c.colors[i] + '"><input type="color" data-c="ccColor" data-x="' + i + '" value="' + c.colors[i] + '" aria-label="' + esc(S(k)) + '"></span>' + esc(S(k)) + '</label>').join('') + '</div>' +
+        '<div class="a-desc">' + esc(manual ? S('cluster_conso_note_manual') : auto ? S('cluster_conso_note_auto', ccTxt(sl.low), ccTxt(sl.high), u) : S('cluster_conso_note_wait')) + '</div>';
+      return h + '</div>';
     }
     /** Clic central du joystick (#295) : appui court et long, et les blocs que vise la remise à zéro. */
     clPressPanel(c) {
@@ -3739,6 +3804,11 @@
         row('s-keepac', S('settings_keep_ac'), S('settings_keep_ac_desc'), sw(s.keepAcOff, 'keepAc')) +
         (k.replaceHvac ? row('s-hide-hvac-startup', S('settings_hide_hvac_startup'), S('settings_hide_hvac_startup_desc'), sw(s.hideHvacStartup, 'hideHvacStartup')) +
           (s.hideHvacStartup ? row('s-replace-hvac', S('settings_replace_hvac_panel'), S('settings_replace_hvac_panel_desc'), sw(s.replaceHvac, 'replaceHvac')) : '') : '') + '</div>';
+      // Décalage de la consigne (2026-12-18) : −10 à +10 °C, 0 = désactivé ; la température voulue reste affichée partout.
+      top += '<div class="a-sec" data-hl="s-setpoffset"><div class="a-h">' + esc(S('settings_setpoint_offset')) + '</div><div class="a-row set-clock"><span class="lbl">' + esc(S('settings_setpoint_offset_desc')) + '</span>' +
+        '<button class="mw-step big" data-a="setpOffset" data-v="-1" data-rep aria-label="' + esc(S('settings_setpoint_offset_minus')) + '">' + MW.minus + '</button><b' + (s.setpOffset ? '' : ' class="off"') + '>' +
+        esc(s.setpOffset ? S('settings_setpoint_offset_value', (s.setpOffset > 0 ? '+' : '\u2212') + Math.abs(s.setpOffset)) : S('settings_setpoint_offset_off')) + '</b>' +
+        '<button class="mw-step big" data-a="setpOffset" data-v="1" data-rep aria-label="' + esc(S('settings_setpoint_offset_plus')) + '">' + MW.plus + '</button></div></div>';
       // Relancer la détection du téléphone branché (#251) : démarrage et réveil, désactivé par défaut.
       top += '<div class="a-sec" data-hl="s-projkick"><div class="a-h">' + esc(S('settings_projection_title')) + '</div>' + row('s-projkick', S('settings_projection_kick'), S('settings_projection_kick_desc'), sw(s.projKick, 'projKick')) + '</div>';
       // Applications en plein écran (#248) : juste sous la carte Android Auto · CarPlay.
@@ -5002,8 +5072,8 @@
       // Le choix du camping n'est jamais retenu ; ses réglages, si.
       const camping = now && p.camping && !p.dog && !p.surv, surv = now && p.surv, dog = now && p.dog && !surv;
       const g = p.cfg[surv ? 'watch' : dog ? 'dog' : 'warm'];
-      // MG4Control demande la vidéo : surveillance selon son réglage, chien seulement en Avancés (KeeperModeConfig.records).
-      const record = surv ? g.record : dog ? g.adv && g.record : false;
+      // MG4Control demande la vidéo : surveillance selon son réglage, chien et pré-climatisation (2026-12-18) en Avancés (KeeperModeConfig.records).
+      const record = surv ? g.record : g.adv && g.record;
       const survClim = surv && g.adv && g.on;
       pcStart({ ...p, camping, surv, dog, lock: g.lock, soc: g.soc, screen: dog ? 'normal' : g.screen, record, deter: g.deter, survClim, adv: g.adv && (!surv || survClim), clim: JSON.parse(JSON.stringify(g.clim)) });
       p.camping = false;
@@ -5045,7 +5115,7 @@
       if (adv && !camp) left += '<div class="pcp-adv" data-hl="preclim-adv">' + step(S('preclim_cfg_lock'), S('preclim_value_seconds', g.lock), 'pcCfgLock', g.lock <= 10, g.lock >= 60) +
         step(S('preclim_camp_soc'), S('preclim_value_percent', g.soc), 'pcCfgSoc', g.soc <= 10, g.soc >= 40) +
         (pm !== 'dog' ? seg(S('preclim_cfg_screen'), [['normal', S('preclim_screen_normal')], ['dim', S('preclim_screen_dim')], ['off', S('preclim_screen_off')]], g.screen, 'pcCfgScreen') : '') +
-        (pm === 'dog' && p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.record ? '1' : '0', 'pcCfgRec') : '') + '</div>';
+        (pm !== 'watch' && p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.record ? '1' : '0', 'pcCfgRec') : '') + '</div>';
       const warn = (key, red) => '<div class="pcp-warn' + (red ? ' red' : '') + '">' + MW.warning + '<span>' + esc(S(key)) + '</span></div>';
       const cam = p.cam, filmera = surv && cam === 'ok' && p.cfg.watch.record, camName = this.camName();
       const camLine = filmera ? '<div class="pcp-cam"><i></i>' + esc(S('preclim_surv_cam_on', camName)) + ' · ' + esc(S('preclim_surv_cam_usb_ok', appLang() === 'fr' ? '41 Go' : '41 GB')) + '</div>' : '';
@@ -5097,7 +5167,7 @@
         '<button class="pcp-gear" data-a="pcGear" data-hl="preclim-gear" aria-label="' + esc(S('preclim_settings_open')) + '" title="' + esc(S('preclim_settings_open')) + '">' + MW.gear + '</button><button class="ov-x" data-a="pcClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
         '<div class="pcp-body' + (adv ? ' adv' : '') + '"><div class="ov-pan pcp-left">' + (camp || surv || dog ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
         '<div class="pcp-foot"><span>' + esc(planTxt) + '</span>' + modes + '<button class="mw-b sm" data-a="pcClose"><span>' + esc(S('preclim_cancel')) + '</span></button>' +
-        '<button class="mw-b sm ' + (blocked ? 'off' : surv ? 'd' : 'p') + '" data-a="pcGo"' + (blocked ? ' disabled' : '') + '><span>' + esc(S('preclim_start')) + '</span></button></div></div></div>';
+        '<button class="mw-b sm ' + (blocked ? 'off' : 'p') + '" data-a="pcGo"' + (blocked ? ' disabled' : '') + '><span>' + esc(S('preclim_start')) + '</span></button></div></div></div>';
     }
     /** Sens de l'air de la clim avancée : visage, pieds, pare-brise ; grisé en AUTO, où la voiture le choisit (#314). */
     pcAirRow(mask, auto) {
@@ -5661,7 +5731,8 @@
             } else {
               panel = top + '<div class="mw-t">' + esc(S('cluster_layout_gauge')) + '</div>' + pos +
                 cap('cluster_layout_thickness') + opt('clLayThickness', L.thickness || 'normal', ['thin', 'normal', 'thick'].map((x) => [x, S('cluster_layout_thickness_' + x)])) +
-                color('cluster_layout_color_consumption', 'consumptionColor', CL.warn) + color('cluster_layout_color_regen', 'regenColor', CL.accent) +
+                (c.type === 'consumption' && ccCfg().on ? cap('cluster_layout_color_consumption') + '<div class="mw-hint" data-hl="cl-conso-note">' + esc(S('cluster_layout_color_by_consumption')) + '</div>'
+                  : color('cluster_layout_color_consumption', 'consumptionColor', CL.warn)) + color('cluster_layout_color_regen', 'regenColor', CL.accent) +
                 (c.type === 'consumption' ? swRow('cluster_layout_average_cursor', L.averageCursor ?? (c.style === 'discreet'), 'clLayAverage') +
                   swRow('cluster_layout_consumption_kw', !!L.consKw, 'clLayConsKw') + (L.consKw ? cap('cluster_layout_power_unit') + hpOpt('clLayHp', L.powerUnit) : '')
                   : cap('cluster_layout_power_unit') + hpOpt('clLayHp', L.powerUnit) + swRow('cluster_layout_power_consumption', L.powerCons !== false, 'clLayPowerCons'));
@@ -5678,8 +5749,10 @@
                   '<button class="b' + (b.icon ? '' : ' hid') + '" data-a="clLayIconDef">' + esc(S('color_default')) + '</button></div>' : '') +
                 cap('cluster_layout_size') + opt('clLayBSize', b.size || 'M', ['S', 'M', 'L'].map((v) => [v, v])) +
                 // Couleur de la valeur (2026-11-22) : pas pour une pastille, qui a la couleur de son mode.
-                (clStyleOf(b) !== 'pill' ? color('cluster_layout_value_color', 'color', b.info === 'TRIP_REGEN' ? L.regenColor || CL.accent : CL.text, true) +
-                  '<div class="mw-hint">' + esc(S('cluster_layout_value_color_note')) + '</div>' : '') +
+                // Couleurs par tranches actives (2026-12-20) : une note à la place de la couleur fixe d'une case Consommation en direct.
+                (clStyleOf(b) === 'pill' ? '' : b.info === 'LIVE_CONSUMPTION' && ccCfg().on ? cap('cluster_layout_value_color') + '<div class="mw-hint" data-hl="cl-conso-note">' + esc(S('cluster_layout_color_by_consumption')) + '</div>'
+                  : color('cluster_layout_value_color', 'color', b.info === 'TRIP_REGEN' ? L.regenColor || CL.accent : CL.text, true) +
+                  '<div class="mw-hint">' + esc(S('cluster_layout_value_color_note')) + '</div>') +
                 (units.length ? cap('cluster_layout_unit') + opt('clLayBUnit', b.unit || units[0][0], units) : '') +
                 (b.info === 'TRIP_ENERGY' || b.info === 'TRIP_COST' ? cap('cluster_layout_energy_calc') + opt('clLayBNet', tripNet(b) ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]]) +
                   '<div class="mw-hint">' + esc(S('cluster_layout_energy_note')) + '</div>' +
@@ -5707,7 +5780,7 @@
         case 'clTabPick': {
           const have = clList(this.clEditCfg(), d.tab);
           // La page d'origine d'abord, une seule fois par onglet, puis les modules pas encore là.
-          const items = (have.includes(CL_NATIVE) ? '' : '<button class="mw-choice" data-a="clTabPicked" data-v="' + CL_NATIVE + '" data-hl="cl-native"><b>' + esc(S('cluster_native_page')) + '</b><small>' + esc(S('cluster_native_page_desc')) + '</small></button>') +
+          const items = (have.includes(CL_NATIVE) ? '' : '<button class="mw-choice" data-a="clTabPicked" data-v="' + CL_NATIVE + '" data-hl="cl-native"><b>' + esc(clNativeName(d.tab)) + '</b><small>' + esc(S('cluster_native_page_desc')) + '</small></button>') +
             state.clLib.filter((m) => !have.includes(m.id)).map((m) => '<button class="mw-choice" data-a="clTabPicked" data-v="' + m.id + '"><b>' + esc(m.name) +
             '</b><small>' + esc(clTypeName(m.type)) + '</small></button>').join('');
           return win(1040, head(MW.list, S('cluster_tab_pick_title')) + '<div class="mw-grid long">' + items + '</div><div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + '</div>', 'set-dialog', 'cl-tab-pick');
@@ -6832,6 +6905,7 @@
             this.ui.dialog[id === 'kiZoom' ? 'zoom' : 'dim'] = +t.value; pcFramePaint(this.app, this.ui.dialog);
           }
           if (id === 'pkBri' && this.ui.overlay) this.ui.overlay.left = popupDelay();
+          if (id === 'ccLow' || id === 'ccHigh') ccBarLive(t);
         } else if (t.getAttribute('data-c') === 'eName' && this.ui.edit) {
           this.ui.edit.name = t.value;
         } else if (t.getAttribute('data-c') === 'rName' && this.ui.rEdit) {
@@ -7464,6 +7538,10 @@
         case 'clTabDel': return this.clEditList(el.dataset.x, (l) => l.filter((_, j) => j !== +v));
         case 'tyUnit': s.tyreUnit = v; return commit();
         case 'clockOffset': s.clockOffset = clamp((s.clockOffset || 0) + +v, -60, 60); return commit();
+        case 'setpOffset': s.setpOffset = clamp((s.setpOffset || 0) + +v, -10, 10); return commit();
+        case 'ccOn': { const c = ccCfg(); c.on = !c.on; return commit(); }
+        case 'ccMode': ccCfg().auto = v === 'auto'; return commit();
+        case 'mlPage': s.mg4linkPage = s.mg4linkPage === false; clMirror(); return commit();
         case 'volDisplay': s.volDisplay = v; return commit();
         case 'tyBg': case 'tyClose': return this.closeOverlay();
         case 'hideApps': s.hideApps = !s.hideApps; return r();
@@ -7813,6 +7891,12 @@
         case 'climTemp': acAfterTemp(c.clim.ac); c.clim.temp = +t.value; return commit();
         case 'climFan': setClimAuto(false); c.clim.fan = +t.value; return commit();
         case 'flColorCode': state.floating.color = parseColor(t.value) ?? state.floating.color; return commit();
+        case 'ccColor': { const col = parseColor(t.value); if (col) ccCfg().colors[+t.dataset.x] = col; return commit(); }
+        case 'ccLow': case 'ccHigh': {
+          const c = ccCfg(), x = +t.value;
+          Object.assign(c, id === 'ccLow' ? ccClamp(Math.min(x, c.high - 5), c.high) : ccClamp(c.low, Math.max(x, c.low + 5)));
+          return commit();
+        }
         case 'clLayColor': {
           const color = parseColor(t.value);
           if (u.clLay && color) { if (t.dataset.x === 'slot') u.clLay.L.slots[u.clLay.sel].color = color; else u.clLay.L[t.dataset.x] = color; }
@@ -8274,6 +8358,7 @@
           return this.act('clModOpen', 'mi');
         }
         case 'clockOffset': u.screen = 'settings'; u.tabs.set = 1; if (!state.settings.clockOffset) state.settings.clockOffset = 5; return commit();
+        case 'setpointOffset': u.screen = 'settings'; u.tabs.set = 2; if (!state.settings.setpOffset) state.settings.setpOffset = 5; commit(); this.highlight('s-setpoffset'); return true;
         case 'volumePill': u.screen = 'settings'; u.tabs.set = 1; state.settings.volDisplay = 'mg4'; commit(); runAction('VOLUME_UP'); return true;
         case 'volumeSound':
           u.screen = 'settings'; u.tabs.set = 1; state.settings.volDisplay = 'mg4'; car().navPrompt = true; commit(); runAction('VOLUME_DOWN');
@@ -8320,6 +8405,21 @@
           pcQuiet();
           this.demo('clusterLibrary'); if (!caps().cluster) return true;
           this.act('clTabAdd', 'nav'); this.highlight('cl-native'); return true;
+        }
+        // MG4Link (#327) : installé dans une version qui sait s'effacer ; la page de l'onglet s'ajoute d'office.
+        case 'mg4link': {
+          pcQuiet();
+          car().mg4Link = 'compatible'; state.settings.mg4linkPage = true;
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          ['navMods', 'mediaMods'].forEach((f) => { const cfg = this.clEditCfg(); if (cfg[f]) cfg[f] = cfg[f].filter((id) => id !== CL_NATIVE); });
+          clMirror(); commit(); return this.highlight('cl-mg4link-chip');
+        }
+        // Couleurs de la consommation en direct : l'option ouverte dans les réglages communs, en Automatique.
+        case 'consoColors': {
+          pcQuiet();
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          const c = ccCfg(); c.on = true; c.auto = true; u.clAdv = true;
+          commit(); return this.highlight('s-conso-colors');
         }
         // Mes automatisations : puissance batterie, question à trois branches.
         case 'batteryPower': {
@@ -8680,6 +8780,17 @@
     const p = max > min ? ((val - min) / (max - min)) * 100 : 0;
     return '<input type="range" class="a-slider ' + (cls || '') + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + val + '" data-c="' + id + '" style="--p:' + p + '%"' + (disabled ? ' disabled' : '') + '>';
   }
+  /** Barre des couleurs de la consommation : les poignées gardent 5 Wh/km d'écart, les tranches et les chiffres suivent. */
+  function ccBarLive(t) {
+    const bar = t.closest('.cc-bar'); if (!bar) return;
+    const lo = bar.querySelector('[data-c=ccLow]'), hi = bar.querySelector('[data-c=ccHigh]');
+    // La barre va de 0 à 400 Wh/km, les seuils de 50 à 400 (ConsumptionColors.MIN / MAX).
+    if (+lo.value < 50) lo.value = 50;
+    if (t === lo && +lo.value > +hi.value - 5) lo.value = +hi.value - 5;
+    if (t === hi && +hi.value < +lo.value + 5) hi.value = +lo.value + 5;
+    bar.style.setProperty('--l', (+lo.value / 4).toFixed(2) + '%'); bar.style.setProperty('--h', (+hi.value / 4).toFixed(2) + '%');
+    bar.querySelector('[data-cc=l]').textContent = ccTxt(+lo.value); bar.querySelector('[data-cc=h]').textContent = ccTxt(+hi.value);
+  }
   /** Libellé affiché à côté d'un curseur pendant le glissement. */
   function outText(id, v) {
     if (String(id).startsWith('sndVol')) return S('sound_row_volume', v);
@@ -8985,6 +9096,9 @@
       '<label class="dock-f"><span>MG4Dash</span><select data-d="mg4Dash">' +
       '<option value="absent">' + L('Non installé', 'Not installed') + '</option><option value="outdated">' + L('Ancienne version', 'Older version') + '</option>' +
       '<option value="compatible">' + L('Version compatible', 'Compatible version') + '</option></select></label>' +
+      '<label class="dock-f"><span>MG4Link</span><select data-d="mg4Link">' +
+      '<option value="absent">' + L('Non installé', 'Not installed') + '</option><option value="outdated">' + L('Avant 2.3.1-beta16', 'Before 2.3.1-beta16') + '</option>' +
+      '<option value="compatible">' + L('2.3.1-beta16 ou plus récent', '2.3.1-beta16 or later') + '</option></select></label>' +
       '<label class="dock-f"><span>' + L('Sièges et volant chauffants', 'Heated seats and wheel') + '</span><select data-d="heatEq">' +
       '<option value="none">' + L('Aucun', 'None') + '</option><option value="onoff">' + L('Sièges On/Off et volant', 'On/Off seats and wheel') + '</option>' +
       '<option value="full">' + L('Sièges 3 niveaux et volant', '3-level seats and wheel') + '</option><option value="seats">' + L('Sièges 3 niveaux seuls', '3-level seats only') + '</option></select></label>' +
@@ -9002,6 +9116,7 @@
     const q = (s) => el.querySelector(s);
     q('[data-d=fw]').addEventListener('change', (e) => setFirmware(e.target.value));
     q('[data-d=mg4Dash]').addEventListener('change', (e) => { car().mg4Dash = e.target.value; commit(); });
+    q('[data-d=mg4Link]').addEventListener('change', (e) => { car().mg4Link = e.target.value; clMirror(); commit(); });
     q('[data-d=heatEq]').addEventListener('change', (e) => {
       const c = car();
       c.heatEq[caps().a9 ? 'a9' : 'old'] = e.target.value;
@@ -9028,7 +9143,7 @@
     q('[data-d=graphHistory]').addEventListener('input', (e) => { car().graphHistoryKm = +e.target.value; commit(); });
     q('[data-d=frontApp]').addEventListener('change', (e) => {
       car().projection = ['Android Auto', 'CarPlay'].includes(e.target.value) ? e.target.value : null;
-      visitApp(e.target.value); commit();
+      visitApp(e.target.value); clMirror(); commit();
     });
     // Batterie : franchir le seuil en roulant déclenche le profil, une fois par épisode.
     q('[data-d=soc]').addEventListener('input', (e) => { car().soc = +e.target.value; batteryAutomation(null); commit(); });
@@ -9112,6 +9227,7 @@
       q('[data-d=fw]').value = state.fw;
       q('[data-hvac-panel]').hidden = !caps().replaceHvac;
       q('[data-d=mg4Dash]').value = c.mg4Dash;
+      q('[data-d=mg4Link]').value = c.mg4Link || 'absent';
       q('[data-d=heatEq]').value = c.heatEq[k.a9 ? 'a9' : 'old'];
       q('[data-d=heatEq]').disabled = !k.known;
       // Des sièges sans niveaux : famille A9 seulement. SWI173 n'a jamais de volant chauffant.
@@ -9327,20 +9443,22 @@
     // Graduations en Wh/km, libellées dans l'unité choisie : l'anneau, lui, ne change pas.
     CG_TICKS.cons.forEach((w) => { h += clGrad(cx, cy, 80, 135 + 270 * consFraction(w), clTick(w, g.unit)); });
     h += clArc(cx, cy, 80, 135, 270, CL.track, thickness);
-    if (st) h += clArc(cx, cy, 80, 135, 270 * g.part, st.regen ? g.regen : g.conso, thickness);
+    const v = g.value != null ? g.value : st ? st.value : 0;
+    // Couleurs de la consommation en direct (2026-12-20) : en roulant, l'anneau et le grand chiffre prennent celle de la tranche.
+    const tier = st && st.unit === 'WH_PER_KM' ? ccColor(v, ccPalette()) : null;
+    if (st) h += clArc(cx, cy, 80, 135, 270 * g.part, st.regen ? g.regen : tier || g.conso, thickness);
     if (g.averageCursor && g.avgWh > 0) {
       const angle = (135 + 270 * consFraction(g.avgWh * (g.mi ? MI_KM : 1))) * Math.PI / 180;
       const radius = 80 - thickness / 2 - 7;
       h += '<circle cx="' + (cx + radius * Math.cos(angle)).toFixed(1) + '" cy="' + (cy + radius * Math.sin(angle)).toFixed(1) + '" r="3.5" fill="' + CL.text + '"/>';
     }
-    const v = g.value != null ? g.value : st ? st.value : 0;
     let big = ['–', ''];
     if (st && st.unit === 'WH_PER_KM') big = clCons(v, g.unit, g.mi);
     // En roulant, la récupération s'écrit en consommation négative (issue #158) ; sous 5 km/h, les kW.
     else if (st && st.unit === 'KW_REGEN') { const w = regenWhPerKm(-v, g.kmh); big = w != null ? clCons(w, g.unit, g.mi) : ['↓' + clKw(g.hp ? v * CH_KW : v), hpWord(g, S('cluster_regen_kw'))]; }
     else if (st) big = [clKw(g.hp ? v * CH_KW : v), hpWord(g, S('cluster_stopped_kw'))];
     const recup = !!st && st.unit === 'KW_REGEN';
-    h += clTxt(big[0], cx, cy + 16, big[0].length > 3 ? 46 : 54, recup ? g.regen : CL.text, 500);
+    h += clTxt(big[0], cx, cy + 16, big[0].length > 3 ? 46 : 54, recup ? g.regen : tier || CL.text, 500);
     h += clTxt(big[1], cx, cy + 40, 13, recup ? g.regen : CL.text2);
     // Les kW sous l'unité, en roulant (issue #229), en chevaux si choisi.
     if (g.consKw && g.kw != null && st && (st.unit === 'WH_PER_KM' || st.unit === 'KW_REGEN'))
@@ -9377,7 +9495,7 @@
     const v = g.value != null ? g.value : st && st.value;
     if (st && v != null) {
       if (st.unit === 'KW_REGEN') h += clBar(66 - 36 * regenFraction(v), 66, g.regen, thickness);
-      else if (st.unit === 'WH_PER_KM') h += clBar(72, X(v * f), avg != null && v > avg ? g.conso : CL.eco, thickness);
+      else if (st.unit === 'WH_PER_KM') h += clBar(72, X(v * f), ccColor(v, ccPalette()) || (avg != null && v > avg ? g.conso : CL.eco), thickness);
     }
     CG_TICKS.cons.forEach((w) => { h += clNotch(X(w), CG_TICKS.dConsLab.includes(w) ? clTick(w, g.unit) : null, false); });
     h += clTxt(S('cluster_regen'), 48, 152, 11, g.regen, null, 'middle', 0) + clTxt((g.unit === 'kwh' ? 'kWh/100 ' : 'Wh/') + (g.mi ? 'mi' : 'km'), 230, 168, 11, CL.discret, null, 'end', 0);
@@ -9664,10 +9782,13 @@ const CL_INFO_ICON = {"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-
         case 'ODOMETER': value = [Math.round(c.odo / factor).toLocaleString(clLoc()), dist]; break;
         // Signée, comme dans l'application : négative en récupération.
         case 'POWER': value = d.kw == null ? ['–', null] : b.unit === 'hp' ? [String(Math.round(d.kw * CH_KW)), hpU] : [(d.kw <= -0.05 ? '-' : '') + clKw(d.kw), 'kW']; break;
-        // Consommation en direct (2026-12-14) : le calcul de la jauge ; « – » sous 5 km/h, négative et colorée en récupération.
-        case 'LIVE_CONSUMPTION': { const v = d.kmh ?? c.speed; if (d.kw == null || v < 5) break;
+        // Consommation en direct (2026-12-14) : le calcul de la jauge ; négative et colorée en récupération. Sous 5 km/h
+        // (2026-12-20) : la puissance en kW, signée, en blanc ; en roulant, la couleur de sa tranche si l'option est active.
+        case 'LIVE_CONSUMPTION': { const v = d.kmh ?? c.speed; if (d.kw == null) break;
+          if (v < 5) { const t = clKw(d.kw); value = [(d.kw < 0 && /[1-9]/.test(t) ? '-' : '') + t, 'kW']; break; }
           const wh = d.kw * 1000 / v * factor, x = b.unit === 'wh' ? String(Math.round(Math.abs(wh))) : Math.abs(wh) / 10 < 99.95 ? cl1(Math.abs(wh) / 10) : String(Math.round(Math.abs(wh) / 10));
-          const neg = wh < 0 && /[1-9]/.test(x); value = [(neg ? '-' : '') + x, (b.unit === 'wh' ? 'Wh/' : 'kWh/100 ') + dist]; if (neg) col = L.regenColor || CL.accent; break; }
+          const neg = wh < 0 && /[1-9]/.test(x); value = [(neg ? '-' : '') + x, (b.unit === 'wh' ? 'Wh/' : 'kWh/100 ') + dist];
+          col = neg ? L.regenColor || CL.accent : ccColor(d.kw * 1000 / v, ccPalette()); break; }
         case 'SOC': value = [String(Math.round(c.soc)), '%']; break;
         case 'RANGE': value = [String(Math.round(rangeKm(c.soc) / factor)), dist]; break;
         case 'SPEED': value = [String(Math.round((d.kmh ?? c.speed) / factor)), mi ? 'mph' : 'km/h']; break;
@@ -9677,7 +9798,9 @@ const CL_INFO_ICON = {"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-
         default: if (CL_SIG[b.info]) value = CL_SIG[b.info][1](c); else if (TYRE_SIG[b.info]) value = tyreValue(b.info);
       }
       // Couleur de la valeur (2026-11-22) : le chiffre seul, jamais sur « – » ; elle remplace celle de la récupération.
-      return { style: st, info: b.info, icon: b.icon, size: b.size, label, value, col: b.color && !pill && value[0] !== '–' ? b.color : col, pill };
+      // Consommation en direct avec les couleurs par tranches (2026-12-20) : la couleur fixe est ignorée.
+      const fixed = b.color && !(b.info === 'LIVE_CONSUMPTION' && ccCfg().on) ? b.color : null;
+      return { style: st, info: b.info, icon: b.icon, size: b.size, label, value, col: fixed && !pill && value[0] !== '–' ? fixed : col, pill };
     });
   }
   /** Valeur, unité et libellé d'une case du centre (ClusterLayouts.centerText) : plus grands si elle est haute et large. */
@@ -9975,7 +10098,8 @@ const CL_INFO_ICON = {"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-
       if (s.clusterShown === CL_NATIVE && !car().charge && !state.pc) {
         // Page d'origine : MG4Control ne dessine rien, l'affichage de la voiture reparaît dessous.
         svg.innerHTML = '<rect width="260" height="260" fill="#0b1220"/><path d="M-10 200 L120 120 L270 150 M60 270 L120 120 L150 -10 M200 270 L170 150" stroke="#26324a" stroke-width="14" fill="none"/>' +
-          '<path d="M120 120 L170 150 L200 270" stroke="#3b82f6" stroke-width="6" fill="none"/><path d="M130 214 l10 -24 l10 24 l-10 -6z" fill="#fff"/>' + clBannerSvg();
+          '<path d="M120 120 L170 150 L200 270" stroke="#3b82f6" stroke-width="6" fill="none"/><path d="M130 214 l10 -24 l10 24 l-10 -6z" fill="#fff"/>' +
+          (mlSession() ? '<rect x="80" y="18" width="100" height="26" rx="13" fill="#000" fill-opacity=".55"/>' + clTxt('MG4Link', 130, 36, 13, '#cfe0ff', 500, 'middle') : '') + clBannerSvg();
         return;
       }
       svg.innerHTML = clusterSvg(Object.assign({ id: 'clw', mod, style: s.clusterStyle, unit: s.clusterUnit, avgUnit, graph: clDef(s.clusterShown),

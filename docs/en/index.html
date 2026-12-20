@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="../assets/css/sim.css?v=197f1989">
+  <link rel="stylesheet" href="../assets/css/sim.css?v=184ffc3f">
   <link rel="stylesheet" href="../assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,13 +138,14 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.2</span>
-        <b><span data-l="en">22 new things in this release</span></b>
+        <b><span data-l="en">25 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
         <a href="#f-quickcustom" data-feature="f-quickcustom"><span data-l="en">⚡ Your custom shortcuts in Quick settings</span></a>
         <a href="#f-themetoggle" data-feature="f-themetoggle"><span data-l="en">🌓 Light / dark theme in one press</span></a>
         <a href="#f-lowhigh" data-feature="f-lowhigh"><span data-l="en">🌡️ LOW and HIGH, and the right temperature range</span></a>
+        <a href="#f-setpoffset" data-feature="f-setpoffset"><span data-l="en">🔥 A shifted setpoint for cars that heat less</span></a>
         <a href="#f-keeper-advanced" data-feature="f-keeper-advanced"><span data-l="en">🎛️ Car keeper: “Advanced” for each mode</span></a>
         <a href="#f-surv-climate" data-feature="f-surv-climate"><span data-l="en">❄️ Climate during surveillance</span></a>
         <a href="#f-keeper-events" data-feature="f-keeper-events"><span data-l="en">📹 Camera events on screen</span></a>
@@ -152,9 +153,11 @@
         <a href="#f-keeper-energy" data-feature="f-keeper-energy"><span data-l="en">🔋 Car keeper consumption and summary</span></a>
         <a href="#f-cluster-infos" data-feature="f-cluster-infos"><span data-l="en">🔢 Up to 10 pieces of information in one module</span></a>
         <a href="#f-live-consumption" data-feature="f-live-consumption"><span data-l="en">📈 Live consumption</span></a>
+        <a href="#f-consocolors" data-feature="f-consocolors"><span data-l="en">🎨 Consumption in colour</span></a>
         <a href="#f-tripcost" data-feature="f-tripcost"><span data-l="en">💶 The trip cost</span></a>
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="en">🕹️ Joystick centre press on modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="en">🗺️ The car's own page among your modules</span></a>
+        <a href="#f-mg4link" data-feature="f-mg4link"><span data-l="en">🧭 MG4Link makes room for your modules</span></a>
         <a href="#f-battery-power" data-feature="f-battery-power"><span data-l="en">⚡ Battery power in automations</span></a>
         <a href="#f-confirm-block" data-feature="f-confirm-block"><span data-l="en">❓ A question with three branches</span></a>
         <a href="#f-webhook-ask" data-feature="f-webhook-ask"><span data-l="en">🌐 Webhook: a value asked when sent</span></a>
@@ -669,6 +672,13 @@
         <p data-l="en">Wherever the set temperature appears: HVAC pop-up, Dashboard, temperature bubble, pre-conditioning and Car keeper, driver display. On SWI69 and SWI132, the range now follows the car model, like the car's own climate app: LOW, 16 to 30, HIGH in Europe, the UK and Australia among others, LOW, 18 to 32, HIGH elsewhere; LOW and HIGH are sent to the car the way that app does. The other firmwares keep the limits the car gives.</p>
       </details>
     </div>
+    <div class="pt is-new" id="f-setpoffset" data-hl-key="s-setpoffset" data-demo="setpointOffset">
+      <h3><span data-l="en">Set temperature offset</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">For cars that heat less than the temperature asked for: MG4Control sends the setpoint shifted, from −10 to +10 °C, and still shows you the temperature you want.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">On some firmwares (RXX), the gap is constant: 27 °C has to be asked to get 20. Settings › Advanced, one degree at a time; 0 = off (default). With +5, 20 °C is shown and 25 °C goes to the car. The setting is shared by all profiles and included in the settings backup. Everything follows: Dashboard, HVAC pop-up, profiles, pre-conditioning and Car keeper, automations, API and ABRP; LOW and HIGH stay the car's real limits. The car's own climate screen shows the value sent.</p>
+      </details>
+    </div>
     <div class="pt" id="f-tyres" data-hl-key="tyre-popup" data-demo="tyres">
       <h3><span data-l="en">Tyre pressure pop-up</span></h3>
       <p data-l="en">A shortcut, or a bubble, opens the four tyres around the car: pressure, temperature and status sent by the car, with the unit of your choice (bar, PSI, kPa), in the pop-up or in Settings › Interface, next to the distance unit: available even without the driver display module.</p>
@@ -912,7 +922,7 @@
       <h3><span data-l="en">“Advanced”: settings for each mode</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
       <p data-l="en">In the launch window, the “Advanced” button, remembered for each mode, adds the settings of the mode shown; the gear opens Shortcuts › Car keeper.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">Pre-conditioning: lock delay, minimum battery, screen while waiting, and the full climate (AUTO or manual, AUTO air volume, air direction, A/C, ECO, rear defrost, recirculation). Dog mode: delay, minimum battery, video recording (if the camera app can be controlled) and the same climate; the screen stays on. Surveillance: delay, minimum battery, screen, deterrent alert, video recording, and the climate, off or on. Camping: the message, air direction, options and recirculation move under Advanced. Each mode keeps its own settings, starting from your current ones; delay and battery also apply with Advanced closed. With Advanced, the middle of the window scrolls. These settings have left the Car keeper page.</p>
+        <p data-l="en">Pre-conditioning: lock delay, minimum battery, screen while waiting, video recording (if the camera app can be controlled: from “Start”, “At a set time” included), and the full climate (AUTO or manual, AUTO air volume, air direction, A/C, ECO, rear defrost, recirculation). Dog mode: delay, minimum battery, video recording (if the camera app can be controlled) and the same climate; the screen stays on. Surveillance: delay, minimum battery, screen, deterrent alert, video recording, and the climate, off or on. Camping: the message, air direction, options and recirculation move under Advanced. Each mode keeps its own settings, starting from your current ones; delay and battery also apply with Advanced closed. With Advanced, the middle of the window scrolls. These settings have left the Car keeper page.</p>
       </details>
     </div>
     <div class="pt" id="f-camping" data-hl-key="preclim-camp-tile" data-demo="camping">
@@ -1444,9 +1454,16 @@
     </div>
     <div class="pt is-new" id="f-cluster-native" data-hl-key="cl-native" data-demo="clusterNative">
       <h3><span data-l="en">The car's own page among your modules</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
-      <p data-l="en">Add “Original page” to the Navigation or Music list like a module: when its turn comes, the car's own display (navigation, music) shows again.</p>
+      <p data-l="en">Add “Navigation” or “Music” to its tab's list like a module: when its turn comes, the car's own page shows again, or MG4Link's when it runs.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">Once per tab, dashed in the list; MG4Control draws nothing in its place. The joystick (Down / Up) moves between your modules and the car's page.</p>
+        <p data-l="en">Once per tab, dashed in the list, under the tab's name; MG4Control draws nothing in its place. The joystick (Down / Up) moves between your modules and that page.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-mg4link" data-hl-key="cl-mg4link-chip" data-demo="mg4link">
+      <h3><span data-l="en">MG4Link makes room for your modules</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">With MG4Link 2.3.1-beta16 or later, its map or music page no longer covers your modules, and it becomes one of its tab's modules during Android Auto (#327).</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">MG4Link, like MG4Control, puts a window over the driver display: the last one opened came out on top. While a module or the Car keeper card shows on Navigation or Music, MG4Control asks MG4Link to hide that tab's page. A request lasts 60 s: it is renewed every 25 s, and at once when MG4Link comes to the foreground or an Android Auto session starts. As soon as MG4Control shows nothing (the tab's page, Garage mode, module off), MG4Link takes the place back. During an Android Auto session with MG4Link, the “Navigation” or “Music” page is added last to its tab's modules, unless you have already placed it yourself (you then choose its place): the joystick takes you to MG4Link. In Settings › Interface › Driver display, it shows as a greyed dashed chip, with a line under each tab; a switch in the common settings, on by default and shown only when MG4Link is installed, removes it. MG4Link shares the package name of the stock Android Auto app: MG4Control recognises it by a permission only it declares. In the mockup, pick MG4Link in the virtual vehicle, then Android Auto in the foreground. Not seen in a car yet.</p>
       </details>
     </div>
     <div class="pt" id="f-cluster-graph" data-hl-key="s-cluster-library" data-demo="clusterGraph">
@@ -1474,7 +1491,14 @@
       <h3><span data-l="en">Live consumption</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
       <p data-l="en">The current consumption in a driver display slot, with or without a gauge, or in an information bubble.</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">“Live power” and “Live consumption” are at the top of a slot's list of information. The consumption shows in kWh/100 km or Wh/km, in kilometres or miles, at the same pace as the gauge. When regenerating, it turns negative and takes the regeneration colour; below 5 km/h, where it no longer means anything, it shows “—”. An information bubble offers it too, with the same choice of unit.</p>
+        <p data-l="en">“Live power” and “Live consumption” are at the top of a slot's list of information. The consumption shows in kWh/100 km or Wh/km, in kilometres or miles, at the same pace as the gauge. When regenerating, it turns negative and takes the regeneration colour; below 5 km/h, where it no longer means anything, it gives way to the power in kW, in white on the driver display. An information bubble offers it too, with the same choice of unit.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-consocolors" data-hl-key="s-conso-colors" data-demo="consoColors">
+      <h3><span data-l="en">Consumption in colour</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">Live consumption and the driver display's consumption gauge turn green, orange or red depending on whether you use little, some or a lot.</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">Settings › Interface › Driver display, in the common settings; off by default. Automatic (default) works out the thresholds from the last 100 km or so kept for the Graph module: the most frugal third is “low”, the hungriest third “high”, and the thresholds follow the season and your driving; under 5 km of history, the Manual thresholds apply until then. Manual: drag the bar's two handles (15 and 22 kWh/100 km by default). Tap a colour to change it. On the Consumption gauge, the ring and its big figure (dynamic style) or the bar (discreet style) take the colour; the Power gauge is not affected. Regeneration keeps its colour, and kW at a stop stay white. While the option is on, a module's editor no longer offers a fixed colour for a Live consumption slot or the Consumption gauge: a note points to this setting. The thresholds used are written to the log when they change.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-tripcost" data-hl-key="cl-layout" data-demo="tripCost">
@@ -2067,8 +2091,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=78b45dd1"></script>
-<script src="../assets/js/sim.js?v=79eee31c"></script>
+<script src="../assets/js/strings.js?v=a53cdb78"></script>
+<script src="../assets/js/sim.js?v=42a32247"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

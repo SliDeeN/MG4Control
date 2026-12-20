@@ -111,6 +111,9 @@ ventilation, le centre pour AUTO. Il demande le service d'accessibilité.
 - **Garder l'A/C coupé** : la voiture le rallume à chaque changement de température ; cette option le
   recoupe aussitôt.
 - **A/C selon la température extérieure** : deux règles, une pour le chaud et une pour le froid.
+- **Décalage de la consigne** : si votre voiture chauffe moins que demandé, MG4Control envoie une
+  consigne augmentée ou diminuée de 10 °C au plus et vous montre toujours celle que vous voulez
+  (*Réglages* › *Réglages avancés*).
 - **À la place du panneau d'origine** : la touche clim de la voiture peut ouvrir cette fenêtre
   (SWI133, SWI68, SWI165).
 - **Feux de route automatiques** et **luminosité de l'écran**.
@@ -330,10 +333,16 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 - **Style Dynamique ou Discret** : une jauge et un chiffre qui comptent, ou une barre fine sans
   chiffre qui défile.
 - **Couleurs, icônes, tailles et unités au choix**, kilomètres ou miles, kW ou chevaux.
+- **La consommation en couleurs** : vert, orange ou rouge selon votre consommation, avec des seuils
+  réglés automatiquement d'après vos trajets ou à la main ; pour les informations et pour la jauge de
+  consommation. Sous 5 km/h, la consommation en direct affiche les kW à la place, en blanc.
 - **Compteurs de trajet** depuis le départ, depuis l'allumage ou depuis la dernière charge, avec le
   **coût du trajet**, calculé sur le prix moyen de vos charges.
 - **Le clic central du joystick** : remettre les compteurs à zéro, ou changer la distance du graphique.
-- **La page d'origine** peut rester parmi vos modules.
+- **La page de l'onglet** (Navigation ou Musique) peut rester parmi vos modules : celle de la voiture,
+  ou celle de MG4Link quand il tourne.
+- **Avec MG4Link** (2.3.1-beta16 ou plus récent) : pendant une session Android Auto, il laisse l'écran
+  conducteur à vos modules, et sa page vient en dernier quand vous changez de module au joystick.
 - **Pendant une charge**, un module affiche le temps restant, la puissance et l'énergie reçue.
 - **Pendant un Garde-voiture**, il montre le décompte, le temps restant et la consigne.
 - **Sans toucher au joystick** : « Module suivant » et « Module précédent » existent aussi pour les

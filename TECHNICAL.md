@@ -526,7 +526,9 @@ left and the setpoint, or the surveillance in progress with its climate off or i
 
 **Settings per mode — *Advanced*** (2.7.2, `KeeperModes`): in the launch window, an *Advanced* button,
 remembered for each mode, adds the settings of the mode shown, and a gear opens *Shortcuts → Car keeper*.
-Pre-conditioning: lock delay (10–60 s), minimum battery (10–40 %), screen while waiting, and the full
+Pre-conditioning: lock delay (10–60 s), minimum battery (10–40 %), screen while waiting, video recording
+(when the camera app can be controlled, off by default: the camera films from *Start*, *At a set time*
+included, until the end of the programme or the app's 120-minute limit) and the full
 camping climate (AUTO or manual, AUTO air volume, air direction, A/C, ECO, rear defrost, recirculation),
 applied only with *Advanced* on. Dog mode: delay, minimum battery, video recording (when the camera app
 can be controlled) and the same climate. Surveillance: delay, minimum battery, screen, deterrent alert, video
@@ -534,7 +536,9 @@ recording and a **Climate** choice, *Off* (the default) or *On* with the same cl
 settings and the camera status are then on the left, the climate on the right. Camping keeps its settings, its message, air direction, options and recirculation
 moving under *Advanced*. Each mode keeps its own values (`PreClimateSettings.keeper`, keys
 `keeper_<mode>_…`), first read from the former global settings; delay and battery apply even with
-*Advanced* closed.
+*Advanced* closed. The *Start* button is blue in every mode, surveillance included (painted in place:
+`setBackgroundResource` with the resource the view already holds was ignored, and the button stayed
+red after a surveillance); it is grey only for a surveillance that cannot start.
 
 Climate during surveillance: `KeeperModeConfig.climateOn` (key `keeper_watch_climate_on`) only counts with
 *Advanced* on. At the start it becomes `PreClimateRequest.survClimate`, and the program reads `climateOff`: while
@@ -566,8 +570,8 @@ the page's switch belongs to the chosen profile. They hide in
 reverse, in Garage mode and while Car keeper is running.
 
 - **Information bubbles** (#236): instead of a title, a bubble can show a value read from the car —
-  battery, range, outside temperature, speed, battery power, **live consumption** (same calculation, unit and "—" below
-  5 km/h as on the driver display), climate setpoint, drive mode, regeneration, profile,
+  battery, range, outside temperature, speed, battery power, **live consumption** (same calculation and unit
+  as on the driver display, the power in kW below 5 km/h), climate setpoint, drive mode, regeneration, profile,
   volume, time, **altitude** (#254), **odometer** (#268), each tyre's pressure and temperature,
   time since READY as a stopwatch ("12:34", then "1:02:03"), the five **trip counters** (average,
   distance, energy used, energy recovered, trip cost, with their unit, gross / net energy and period — see the
@@ -780,7 +784,12 @@ T-Box's `fused` provider, then GPS. Garage mode suspends every rule.
 - Save up to **10 custom profiles** (5 before 2.6.9)
 - Instant one-tap profile application
 - Automatic default profile application **on vehicle startup**, at **READY**, or both
-- **Bluetooth pairing**: a profile can be tied to a device and applied when it connects
+- **Bluetooth pairing**: a profile can be tied to a device and applied when it connects. At service
+  start, the paired devices are asked whether they are already connected (hidden
+  `BluetoothDevice.isConnected()`, open to a platform-signed app) and those found are added: after an
+  update, a crash or a late start, the *Phone connected* condition, the Bluetooth profile at READY and
+  the Android Auto log line no longer miss a phone connected before (nothing removed, skipped in Garage
+  mode; log line `[BT] déjà connectés au démarrage`)
 - **Automatic backup into the vehicle's storage**: it survives uninstalling the app, and on
   reinstall a window lists the profiles found and offers to restore them
 - Trigger precedence: manual → temperature → Bluetooth → default profile
@@ -910,9 +919,30 @@ there, and the card does not appear in the settings.
   100 km). A banner on the module confirms; *Centre press hint* (common settings, off by default) shows
   for 3 s at the bottom of the module what both presses do. The press is claimed only on the Navigation
   and Music tabs, when the module has an action; otherwise an advanced shortcut on that key runs
-- **Original page** (`@native`): an entry of the tab lists, not a module, once per tab and dashed; when
-  its turn comes MG4Control draws nothing and the car's own navigation or music page shows. The joystick
-  moves between your modules and it
+- **The tab's page** (`@native`): an entry of the tab lists, not a module, once per tab and dashed,
+  named after its tab (*Navigation*, *Music*); when its turn comes MG4Control draws nothing and the car's
+  own navigation or music page shows, or MG4Link's when it runs. The joystick moves between your modules
+  and it
+- **MG4Link** (#327, `MG4LinkYield`, `MG4LinkPage`): MG4Link's extra map and music page are windows over
+  the cluster, like our modules, and the last one opened ends up on top. MG4Link (2.3.1-beta16 or later)
+  hides them on request: while a module or the Car keeper card shows on Navigation or Media,
+  MG4Control sends `com.allgo.app.androidauto.CLUSTER_YIELD` (package `com.allgo.app.androidauto`,
+  extras `hidden` = true and `page` = `navigation` or `media`) for that page only. A request lasts 60 s
+  on MG4Link's side; it is repeated every 25 s, and at once when MG4Link comes to the foreground
+  (`getRunningTasks`, read each tick only while a page is requested) or an Android Auto session starts
+  (`ProjectionReader`) — MG4Link only listens while its Android Auto service runs, so a request sent
+  before was lost. Changing tab gives the old page back; showing nothing (the tab's page, Garage mode,
+  module off, window removed, service stopped) gives the place back at once with `hidden` = false.
+  Only what MG4Control draws asks MG4Link to step aside; logged once per change. MG4Link shares the
+  stock app's package name: it is recognised by the permission
+  `com.allgo.app.androidauto.permission.PROJECTION_TILE`, which only it declares, and its `versionName`
+  says whether it can step aside. During an Android Auto session with it (read every 15 s while the
+  driver display runs, `ProjectionReader.appareilActif`), the tab's page is added last to the
+  Navigation and Music lists unless the user already placed it (`ClusterModules.withTabPage`, applied
+  in `ClusterModuleSettings.modulesFor`), so the joystick can reach MG4Link. Settings show that
+  automatic entry as a greyed dashed chip, with a line under each tab, and a switch in the common
+  settings (*Add the tab's page during MG4Link*, key `cluster_mg4link_page`, on by default, hidden
+  without MG4Link). MG4Link's version and the page being added are logged
 - **Graph module** (#217): 10 to 50 points (50 by default, each at least 200 m) over the last 20, 50
   or 100 km, the latest on the right, as bars or a rounded line (monotone smoothing, never beyond the
   minimum or maximum): consumption (the module's unit, blue below zero), regeneration, average speed,
@@ -935,6 +965,21 @@ there, and the card does not appear in the settings.
   short regeneration zone on the left, then the scale; an "avg" triangle marks the trip average,
   and the bar is green below it, orange above. Same scales as the dynamic style, same information
   slots; the bar follows over two seconds, without jitter, whatever the refresh rate
+- **Live consumption colours** (2.7.2, `ConsumptionColors`, `ConsumptionColorSetting`): an option of
+  the common settings, off by default. *Live consumption* slots and the **Consumption** gauge turn
+  green, orange or red for a low, medium or high consumption (two thresholds in Wh/km, bounds 50–400,
+  at least 5 apart). *Automatic* (default) takes the thirds of the Graph module's history
+  (`ClusterHistory`, about 100 km in 200 m slices, net consumption above zero): the most frugal third is
+  low, the hungriest high; under 25 slices (5 km), the manual thresholds apply. *Manual*: two handles
+  on a coloured bar (`ConsumptionBarView`, 0 to 40 kWh/100 km, 15 and 22 by default). Each colour can be
+  changed (`#4CC38A`, `#F0A030`, `#E5534B` by default). On the gauge: the ring and its big figure
+  (dynamic style) or the bar (discreet style, instead of green below the trip average); in miles, the
+  Wh/mi shown are converted back to Wh/km to find the range. Never when regenerating (the
+  regeneration colour) nor below 5 km/h (kW, in white); the Power gauge is not affected. While the
+  option is on, a fixed colour on a *Live consumption* slot is ignored (it comes back when the option
+  is turned off), and the module editor replaces *Value colour* on such a slot and *Consumption colour*
+  on the Consumption gauge with a note pointing to the setting. The palette is read once per slow
+  tick and the thresholds are logged when they change
 - **Advanced customisation** (#229): a pop-up with an animated preview on the left; tap a slot or
   the gauge to set it, long-press it to move it. Selecting the middle area sets the module (name,
   centre, style, consumption unit) and its centre; a slot only shows its own settings. **The gauge**
@@ -946,7 +991,7 @@ there, and the card does not appear in the settings.
   its own icon in *Icon + value* (each piece of information has its default symbol; *Choose…* opens
   the bubbles' catalogue, *Default* goes back), and its own unit (the average in Wh/km, kWh/100 km or km/kWh; the power in kW or horsepower). **Live consumption**
   (`ClusterInfo.LIVE_CONSUMPTION`): the gauge's calculation and refresh rate, in kWh/100 km (default) or Wh/km, negative
-  and in the regeneration colour when regenerating, "—" below 5 km/h — a slot doesn't switch to kW as the gauge does. Labels
+  and in the regeneration colour when regenerating; below 5 km/h, the power in kW, signed, in white (no range colour). Labels
   are always in capitals, with a short word for long names (TRIP AVG, OUT TEMP, TRIP DIST…, #268).
   **Value colour**: nine swatches, a custom colour or Default (white, the regeneration colour for
   energy recovered and for a negative live consumption) — only the figure takes it, never "—", not for a badge. **Energy used**:
@@ -1064,7 +1109,13 @@ Screen organised into **four tabs**:
   driver display** (see above)
 - **Advanced**: **Garage mode** (see below), **when the profile applies** (see
   [Applying a Profile](#applying-a-profile)), return to the default profile each time the car
-  enters READY (option, off by default; no effect when the profile applies at start-up only), **what AUTO controls**, **keep the A/C off**, **phone
+  enters READY (option, off by default; no effect when the profile applies at start-up only), **what AUTO controls**, **keep the A/C off**,
+  **set temperature offset** (2.7.2, `SetpointOffset`: −10 to +10 °C, 0 = off by default, shared by all
+  profiles and in the settings backup — for firmwares (RXX) that heat less than asked by a constant
+  gap; applied once in `MG4Hardware`, where the setpoint is read and written: the car's value minus the
+  offset is shown, bounds shifted too, LOW and HIGH staying the car's real limits, and the wanted
+  temperature plus the offset is sent; every screen, profiles, pre-conditioning and Car keeper,
+  automations, the API and ABRP follow; the car's own climate screen shows the value sent), **phone
   re-detection for Android Auto / CarPlay** (see the shortcuts), **full-screen apps** (see below),
   **hide the stock HVAC panel at start-up** and, once on, **open the MG4Control HVAC pop-up instead
   of the stock panel** (SWI133, SWI68, SWI165, off by default: the stock panel opened by the physical
@@ -1408,6 +1459,9 @@ MG4Control/
 │   │   │   ├── SmoothCurve.kt         # Monotone smoothing of the graph line
 │   │   │   ├── TripPeriod.kt          # Trip counters: since READY, start-up or last charge
 │   │   │   ├── ClockOffset.kt         # Displayed clock offset (#311)
+│   │   │   ├── ConsumptionColors.kt   # Driver display: low / medium / high consumption thresholds and colours
+│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link, repeat, versions (#327)
+│   │   │   ├── SetpointOffset.kt      # Set temperature offset sent to the car
 │   │   │   ├── VolumeDisplay.kt       # Volume display: pill or none, display time (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / -: which sound is being played
 │   │   │   ├── TyrePressure.kt        # Tyres: units, status codes, display
@@ -1553,6 +1607,7 @@ MG4Control/
 │   │   │   ├── widget/TyreCarView.kt  # The car seen from above (tyre pop-up and module)
 │   │   │   ├── RuleLaunchers.kt       # My automations: what starts an on-demand rule
 │   │   │   ├── widget/ClusterGaugeView.kt # Driver display module (ring, arc or discreet bar; charge)
+│   │   │   ├── widget/ConsumptionBarView.kt # Consumption colours: the two-handle bar
 │   │   │   ├── widget/ChargeCurveView.kt # Charging pop-up curve
 │   │   │   ├── widget/ChargeLimitSliderView.kt # Battery bar, charge-limit slider
 │   │   │   ├── widget/SegmentSwitch.kt # "No | Yes" segmented switch
@@ -1596,6 +1651,9 @@ MG4Control/
 │   │   │   ├── RemovedShortcuts.kt    # Frees the wheel buttons that used "Next module", message at launch
 │   │   │   ├── DistanceSetting.kt     # General distance unit: Auto / km / miles
 │   │   │   ├── ClockOffsetSetting.kt  # Displayed clock offset, stored in minutes
+│   │   │   ├── ConsumptionColorSetting.kt # Consumption colours: on/off, Automatic / Manual, thresholds, colours
+│   │   │   ├── MG4LinkPage.kt         # MG4Link: installed version, Android Auto session, the tab's page switch
+│   │   │   ├── SetpointOffsetSetting.kt # Set temperature offset, in degrees
 │   │   │   ├── VolumeDisplaySetting.kt # Volume display: choice and display time
 │   │   │   ├── ClimateAutoScope.kt    # What AUTO controls: recirculation left to the car or kept
 │   │   │   ├── ChargePopupSettings.kt # Charging pop-up: on or off
@@ -2634,7 +2692,9 @@ le temps restant et la consigne, ou la surveillance en cours avec sa clim coupé
 **Réglages par mode — *Avancés*** (2.7.2, `KeeperModes`) : dans la fenêtre de lancement, un bouton
 *Avancés*, retenu pour chaque mode, ajoute les réglages du mode montré, et une roue dentée ouvre
 *Raccourcis → Garde-voiture*. Pré-climatisation : délai de verrouillage (10–60 s), batterie minimum
-(10–40 %), écran pendant l'attente, et toute la clim du camping (AUTO ou manuel, débit en AUTO, sens de
+(10–40 %), écran pendant l'attente, enregistrement vidéo (si l'application caméra se pilote, coupé par
+défaut : la caméra filme dès *Démarrer*, *À une heure* compris, jusqu'à la fin du programme ou la limite
+de 120 minutes de l'application) et toute la clim du camping (AUTO ou manuel, débit en AUTO, sens de
 l'air, A/C, ECO, dégivrage arrière, recirculation), appliquée seulement *Avancés* coché. Mode chien :
 délai, batterie minimum, enregistrement vidéo (si l'application caméra se pilote) et la même clim.
 Surveillance : délai, batterie minimum, écran, alerte dissuasive, enregistrement vidéo et un choix
@@ -2642,7 +2702,10 @@ Surveillance : délai, batterie minimum, écran, alerte dissuasive, enregistreme
 et l'état de la caméra sont alors à gauche, la clim à droite. Le camping
 garde ses réglages, son message, le sens de l'air, les options et la recirculation passant sous
 *Avancés*. Chaque mode garde ses valeurs (`PreClimateSettings.keeper`, clés `keeper_<mode>_…`), lues
-d'abord dans les anciens réglages communs ; délai et batterie valent même *Avancés* fermé.
+d'abord dans les anciens réglages communs ; délai et batterie valent même *Avancés* fermé. Le bouton
+*Démarrer* est bleu dans tous les modes, surveillance comprise (peint sur place : `setBackgroundResource`
+avec la ressource que la vue porte déjà était ignoré, et le bouton restait rouge après une surveillance) ;
+il n'est gris que pour une surveillance qui ne peut pas démarrer.
 
 Clim pendant la surveillance : `KeeperModeConfig.climateOn` (clé `keeper_watch_climate_on`) ne compte
 qu'*Avancés* coché. Au départ, il devient `PreClimateRequest.survClimate`, et le programme lit `climateOff` :
@@ -2677,7 +2740,7 @@ en marche arrière, en Mode Garage et pendant le Garde-voiture.
 
 - **Bulles d'information** (#236) : au lieu d'un titre, une bulle peut afficher une valeur lue sur
   la voiture — batterie, autonomie, température extérieure, vitesse, puissance de la batterie, **consommation en
-  direct** (même calcul, mêmes unités et « — » sous 5 km/h que sur l'écran conducteur), consigne de clim, mode de
+  direct** (même calcul et mêmes unités que sur l'écran conducteur, la puissance en kW sous 5 km/h), consigne de clim, mode de
   conduite, régénération, profil, volume, heure, **altitude** (#254), **compteur kilométrique**
   (#268), pression et température de chaque pneu, temps depuis READY en chronomètre (« 12:34 », puis
   « 1:02:03 »), les cinq **compteurs de trajet** (moyenne, distance, énergie consommée, énergie
@@ -2906,7 +2969,12 @@ suspend toutes les règles.
 - Sauvegarde jusqu'à **10 profils** personnalisés (5 avant la 2.6.9)
 - Application instantanée d'un profil en un clic
 - Application automatique du profil par défaut **au démarrage du véhicule**, au **READY**, ou les deux
-- **Association Bluetooth** : un profil peut être lié à un appareil et s'applique à sa connexion
+- **Association Bluetooth** : un profil peut être lié à un appareil et s'applique à sa connexion. Au
+  démarrage du service, les appareils appairés sont interrogés (`BluetoothDevice.isConnected()`, cachée,
+  ouverte à une application signée plateforme) et ceux déjà connectés sont ajoutés : après une mise à
+  jour, un plantage ou un démarrage tardif, la condition *Téléphone connecté*, le profil Bluetooth au
+  READY et la ligne Android Auto du journal ne ratent plus un téléphone connecté avant (rien n'est
+  retiré, rien en mode Garage ; ligne de journal `[BT] déjà connectés au démarrage`)
 - **Sauvegarde automatique dans la mémoire du véhicule** : elle survit à la désinstallation de
   l'application, et à la réinstallation une fenêtre liste les profils retrouvés et propose de les
   restaurer
@@ -3044,9 +3112,32 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   module confirme ; *Aide du clic central* (réglages communs, désactivée par défaut) montre 3 s en bas du
   module ce que font les deux appuis. Le clic n'est pris que sur les onglets Navigation et Musique,
   quand le module a une action ; sinon, un raccourci avancé posé sur cette touche part
-- **Page d'origine** (`@native`) : une entrée des listes d'onglet, pas un module, une fois par onglet et
-  en pointillés ; à son tour, MG4Control ne dessine rien et la page navigation ou musique de la voiture
-  s'affiche. Le joystick passe de vos modules à elle
+- **Page de l'onglet** (`@native`) : une entrée des listes d'onglet, pas un module, une fois par onglet
+  et en pointillés, nommée d'après son onglet (*Navigation*, *Musique*) ; à son tour, MG4Control ne
+  dessine rien et la page navigation ou musique de la voiture s'affiche, ou celle de MG4Link quand il
+  tourne. Le joystick passe de vos modules à elle
+- **MG4Link** (#327, `MG4LinkYield`, `MG4LinkPage`) : la carte et la page musique de MG4Link sont des
+  fenêtres posées sur le combiné, comme nos modules, et la dernière ouverte passe devant. MG4Link
+  (2.3.1-beta16 ou plus récent) les masque à la demande : tant qu'un module ou la carte du Garde-voiture
+  s'affiche sur Navigation ou Musique, MG4Control envoie `com.allgo.app.androidauto.CLUSTER_YIELD`
+  (paquet `com.allgo.app.androidauto`, extras `hidden` = true et `page` = `navigation` ou `media`) pour
+  cette page seulement. Une demande vaut 60 s côté MG4Link ; elle est répétée toutes les 25 s, et tout
+  de suite quand MG4Link passe au premier plan (`getRunningTasks`, lu à chaque relevé seulement quand
+  une page est demandée) ou qu'une session Android Auto commence (`ProjectionReader`) — MG4Link n'écoute
+  que pendant que son service Android Auto tourne, une demande envoyée avant était perdue. Changer
+  d'onglet rend l'ancienne page ; ne plus rien afficher (page de l'onglet, mode Garage, module coupé,
+  fenêtre retirée, service arrêté) rend la place aussitôt, avec `hidden` = false. Seul ce que dessine
+  MG4Control demande à MG4Link de s'effacer ; journalisé une fois par changement. MG4Link porte le nom de
+  paquet de l'application d'origine : on le reconnaît à la permission
+  `com.allgo.app.androidauto.permission.PROJECTION_TILE`, qu'il est seul à déclarer, et son
+  `versionName` dit s'il sait s'effacer. Pendant une session Android Auto avec lui (relue toutes les
+  15 s tant que l'écran conducteur tourne, `ProjectionReader.appareilActif`), la page de l'onglet
+  s'ajoute en dernier aux listes Navigation et Musique si l'utilisateur ne l'y a pas déjà placée
+  (`ClusterModules.withTabPage`, appliqué dans `ClusterModuleSettings.modulesFor`) : le joystick y amène
+  MG4Link. Les Réglages montrent cette entrée automatique en puce pointillée grisée, avec une ligne sous
+  chaque onglet, et un interrupteur des réglages communs (*Ajouter la page de l'onglet pendant MG4Link*,
+  clé `cluster_mg4link_page`, activé par défaut, masqué sans MG4Link). La version de MG4Link et la page
+  ajoutée sont journalisées
 - **Module Graphique** (#217) : 10 à 50 points (50 par défaut, chacun d'au moins 200 m) sur les
   derniers 20, 50 ou 100 km, le plus récent à droite, en barres ou en courbe arrondie (lissage
   monotone, jamais au-delà du minimum ou du maximum) : consommation (unité du module, en bleu sous
@@ -3071,6 +3162,22 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   « moy. » marque la moyenne du trajet, et la barre est verte en dessous, orange au-dessus. Mêmes
   échelles que le style dynamique, mêmes cases d'information ; la barre suit en deux
   secondes, sans trembler, quelle que soit l'actualisation
+- **Couleurs de la consommation en direct** (2.7.2, `ConsumptionColors`, `ConsumptionColorSetting`) :
+  une option des réglages communs, désactivée par défaut. Les cases *Consommation en direct* et la jauge
+  **Consommation** passent au vert, à l'orange ou au rouge pour une consommation faible, moyenne ou
+  élevée (deux seuils en Wh/km, bornes 50–400, écart de 5 au moins). *Automatique* (par défaut) prend les
+  tiers de l'historique du module Graphique (`ClusterHistory`, environ 100 km en tranches de 200 m,
+  consommation nette au-dessus de zéro) : le tiers le plus sobre est faible, le plus gourmand élevé ;
+  sous 25 tranches (5 km), les seuils manuels s'appliquent. *Manuel* : deux poignées sur une barre
+  colorée (`ConsumptionBarView`, de 0 à 40 kWh/100 km, 15 et 22 par défaut). Chaque couleur se change
+  (`#4CC38A`, `#F0A030`, `#E5534B` par défaut). Sur la jauge : l'anneau et son grand chiffre (style
+  dynamique) ou la barre (style discret, au lieu du vert sous la moyenne du trajet) ; en miles, les
+  Wh/mi affichés sont ramenés en Wh/km pour trouver la tranche. Jamais en récupération (la couleur de
+  la récupération) ni sous 5 km/h (des kW, en blanc) ; la jauge Puissance n'est pas concernée. Option
+  active, la couleur fixe d'une case *Consommation en direct* est ignorée (elle revient quand l'option
+  est coupée), et l'éditeur de module remplace *Couleur de la valeur* sur une telle case et *Couleur de
+  la consommation* sur la jauge Consommation par une note qui renvoie au réglage. La palette est lue
+  une fois par relevé lent et les seuils sont journalisés quand ils changent
 - **Personnalisation avancée** (#229) : un popup avec un aperçu animé à gauche ; on touche une
   case ou la jauge pour la régler, on la presse longuement pour la déplacer. La zone du milieu règle
   le module (nom, centre, style, unité de consommation) et son centre ; une case ne montre que ses
@@ -3083,8 +3190,8 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   est libre, son icône en *Icône + valeur* (chaque information a son symbole par défaut ; *Choisir…*
   ouvre le catalogue des bulles, *Par défaut* y revient), et son unité (la moyenne en Wh/km, kWh/100 km ou km/kWh ; la puissance en kW ou en
   chevaux). **Consommation en direct** (`ClusterInfo.LIVE_CONSUMPTION`) : le calcul et le rythme de la jauge, en
-  kWh/100 km (par défaut) ou en Wh/km, négative et dans la couleur de la récupération quand la voiture récupère, « — »
-  sous 5 km/h — une case ne passe pas en kW comme la jauge. Les libellés sont toujours en capitales, avec un mot court pour les noms longs (MOY.
+  kWh/100 km (par défaut) ou en Wh/km, négative et dans la couleur de la récupération quand la voiture récupère ; sous
+  5 km/h, la puissance en kW, signée, en blanc (sans couleur de tranche). Les libellés sont toujours en capitales, avec un mot court pour les noms longs (MOY.
   TRAJET, TEMP. EXT., DIST. TRAJET…, #268). **Couleur de la valeur** : neuf pastilles, une couleur
   personnalisée ou Par défaut (blanc, la couleur de la récupération pour l'énergie récupérée et pour une consommation en direct négative) — seul
   le chiffre la prend, jamais « — », pas pour une pastille. **Énergie consommée** : *Brute* (par
@@ -3207,7 +3314,14 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
   applications** (#261), **module sur l'écran conducteur** (cf. ci-dessus)
 - **Réglages avancés** : **Mode Garage** (cf. ci-dessous), **moment d'application du profil** (cf.
   [Application d'un profil](#application-dun-profil)), retour au profil par défaut à chaque
-  passage en READY (option, décochée ; sans effet si le profil s'applique au démarrage seul), **ce que règle AUTO**, **garder l'A/C coupé**, **nouvelle
+  passage en READY (option, décochée ; sans effet si le profil s'applique au démarrage seul), **ce que règle AUTO**, **garder l'A/C coupé**,
+  **décalage de la consigne de température** (2.7.2, `SetpointOffset` : de −10 à +10 °C, 0 = désactivé
+  par défaut, commun à tous les profils et dans la sauvegarde des réglages — pour les firmwares (RXX)
+  qui chauffent moins que demandé, d'un écart constant ; appliqué une seule fois dans `MG4Hardware`, là
+  où la consigne est lue et écrite : la valeur de la voiture moins le décalage s'affiche, bornes
+  décalées aussi, LOW et HIGH restant les vraies limites de la voiture, et la température voulue plus
+  le décalage est envoyée ; tous les écrans, profils, pré-climatisation et Garde-voiture,
+  automatisations, l'API et ABRP suivent ; l'écran de clim de la voiture affiche la valeur envoyée), **nouvelle
   détection du téléphone pour Android Auto / CarPlay** (cf. raccourcis), **applications en plein
   écran** (cf. ci-dessous), **masquer le panneau clim d'origine au démarrage** puis, une fois
   activé, **ouvrir le pop-up HVAC de MG4Control au lieu du panneau d'origine** (SWI133, SWI68,
@@ -3564,6 +3678,9 @@ MG4Control/
 │   │   │   ├── SmoothCurve.kt         # Lissage monotone de la courbe du graphique
 │   │   │   ├── TripPeriod.kt          # Compteurs de trajet : depuis READY, le démarrage ou la dernière charge
 │   │   │   ├── ClockOffset.kt         # Décalage de l'heure affichée (#311)
+│   │   │   ├── ConsumptionColors.kt   # Écran conducteur : seuils et couleurs de la consommation faible / moyenne / élevée
+│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link, relance, versions (#327)
+│   │   │   ├── SetpointOffset.kt      # Décalage de la consigne de température envoyée à la voiture
 │   │   │   ├── VolumeDisplay.kt       # Affichage du volume : pastille ou rien, durée (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / - : quel son est en cours
 │   │   │   ├── TyrePressure.kt        # Pneus : unités, codes d'état, affichage
@@ -3709,6 +3826,7 @@ MG4Control/
 │   │   │   ├── widget/TyreCarView.kt  # La voiture vue de dessus (pop-up et module des pneus)
 │   │   │   ├── RuleLaunchers.kt       # Mes automatisations : ce qui lance une règle à la demande
 │   │   │   ├── widget/ClusterGaugeView.kt # Module de l'écran conducteur (anneau, arc ou barre discrète ; charge)
+│   │   │   ├── widget/ConsumptionBarView.kt # Couleurs de la consommation : la barre à deux poignées
 │   │   │   ├── widget/ChargeCurveView.kt # Courbe du pop-up de charge
 │   │   │   ├── widget/ChargeLimitSliderView.kt # Barre de batterie, curseur de la limite de charge
 │   │   │   ├── widget/SegmentSwitch.kt # Interrupteur « Non | Oui » en segments
@@ -3752,6 +3870,9 @@ MG4Control/
 │   │   │   ├── RemovedShortcuts.kt    # Libère les boutons du volant qui portaient « Module suivant », message au lancement
 │   │   │   ├── DistanceSetting.kt     # Unité de distance générale : Auto / km / miles
 │   │   │   ├── ClockOffsetSetting.kt  # Décalage de l'heure affichée, en minutes
+│   │   │   ├── ConsumptionColorSetting.kt # Couleurs de la consommation : activation, Automatique / Manuel, seuils, couleurs
+│   │   │   ├── MG4LinkPage.kt         # MG4Link : version installée, session Android Auto, interrupteur de la page de l'onglet
+│   │   │   ├── SetpointOffsetSetting.kt # Décalage de la consigne, en degrés
 │   │   │   ├── VolumeDisplaySetting.kt # Affichage du volume : choix et durée
 │   │   │   ├── ClimateAutoScope.kt    # Ce que règle AUTO : recirculation laissée à la voiture ou gardée
 │   │   │   ├── ChargePopupSettings.kt # Pop-up de charge : activé ou non

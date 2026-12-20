@@ -2322,3 +2322,34 @@
 .mw-choice.cp { height: 56px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; text-align: left; }
 .mw-choice.cp b { font-size: calc(15px * var(--ts, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mw-choice.cp .ico { width: 24px; height: 24px; color: var(--dash-accent); }
+/* ── Couleurs de la consommation en direct (2026-12-20) : barre à deux poignées, trois couleurs ── */
+.cc-box { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--dash-border); }
+.cc-mode .lbl { flex: none; }
+.cc-mode .ov-seg { flex: 1; margin-left: 16px; }
+.cc-bar { position: relative; height: 72px; margin: 0 6px; }
+.cc-track { position: absolute; left: 0; right: 0; top: 34px; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--c0) 0 var(--l), var(--c1) var(--l) var(--h), var(--c2) var(--h) 100%); }
+.cc-v { position: absolute; top: 4px; transform: translateX(-50%); font-size: calc(17px * var(--ts, 1)); font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.cc-bar.edit .cc-v { color: var(--text-primary); }
+.cc-v[data-cc=l], .cc-k[data-cc=kl] { left: var(--l); }
+.cc-v[data-cc=h], .cc-k[data-cc=kh] { left: var(--h); }
+.cc-k { position: absolute; top: 28px; width: 5px; height: 24px; margin-left: -2.5px; border-radius: 3px; background: var(--text-secondary); }
+.cc-h { position: absolute; left: -4px; width: calc(100% + 8px); top: 26px; height: 28px; margin: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; }
+.cc-h:focus { outline: none; }
+.cc-h::-webkit-slider-runnable-track { background: none; height: 28px; }
+.cc-h::-moz-range-track { background: none; }
+.cc-h::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 8px; height: 28px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); cursor: ew-resize; }
+.cc-h::-moz-range-thumb { pointer-events: auto; width: 8px; height: 28px; border: 0; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); cursor: ew-resize; }
+.cc-h:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--dash-accent); }
+.cc-min, .cc-max { position: absolute; top: 54px; font-size: calc(13px * var(--ts, 1)); color: var(--dash-text-lo); }
+.cc-min { left: 0; }
+.cc-max { right: 0; }
+.cc-sw { display: flex; gap: 12px; }
+.cc-c { flex: 1; display: flex; align-items: center; gap: 12px; font-size: calc(17px * var(--ts, 1)); color: var(--text-secondary); cursor: pointer; }
+.cc-dot { position: relative; width: 36px; height: 36px; border-radius: 9px; flex: none; }
+.cc-dot:focus-within { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
+.cc-dot input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+/* Page de l'onglet ajoutée d'office pendant MG4Link (#327) : grisée, sans commande. */
+.clt-chip.auto { padding-right: 14px; }
+.clt-chip.auto i { background: var(--dash-border); }
+.clt-chip.auto b { color: var(--text-secondary); font-weight: 400; }

@@ -111,6 +111,8 @@ for AUTO. It needs the accessibility service.
 - **Keep the A/C off**: the car turns it back on whenever the temperature changes; this option turns
   it off again right away.
 - **A/C by outside temperature**: two rules, one for hot weather and one for cold.
+- **Set temperature offset**: if your car heats less than asked, MG4Control sends a set temperature
+  raised or lowered by up to 10 °C and still shows the one you want (*Settings* › *Advanced settings*).
 - **Instead of the original panel**: the car's climate button can open this window (SWI133, SWI68,
   SWI165).
 - **Automatic high beams** and **screen brightness**.
@@ -325,10 +327,16 @@ Tap an area of the preview to set it up, press and hold to move it.
 - **Dynamic or Discreet style**: a gauge and a counting number, or a thin bar with no scrolling
   number.
 - **Colours, icons, sizes and units of your choice**, kilometres or miles, kW or horsepower.
+- **Consumption in colour**: green, orange or red depending on your consumption, with thresholds set
+  automatically from your trips or by hand; for the information and for the consumption gauge. Below
+  5 km/h, live consumption shows the kW instead, in white.
 - **Trip counters** since departure, since switch-on or since the last charge, **trip cost** included,
   from the average price of your charges.
 - **The joystick's centre click**: reset the counters, or change the graph's distance.
-- **The original page** can stay among your modules.
+- **The tab's page** (Navigation or Music) can stay among your modules: the car's own, or MG4Link's
+  while it runs.
+- **With MG4Link** (2.3.1-beta16 or later): during an Android Auto session, it leaves the driver display
+  to your modules, and its page comes last when you change modules with the joystick.
 - **While charging**, a module shows the time left, the power and the energy received.
 - **While Car keeper runs**, it shows the countdown, the time left and the set temperature.
 - **Without touching the joystick**: “Next module” and “Previous module” also exist for floating
