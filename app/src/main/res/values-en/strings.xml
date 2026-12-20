@@ -2457,7 +2457,7 @@
     <string name="settings_cluster_press_hint">Centre press hint</string>
     <string name="settings_cluster_press_hint_desc">Shows for 3 s, at the bottom of the module, what the short and long centre presses do: when the module appears and each time the joystick changes module.</string>
     <string name="cluster_conso_colors">Live consumption colours</string>
-    <string name="cluster_conso_colors_desc">The driver display’s “Live consumption” slots take a colour depending on whether consumption is low, medium or high. Below 5 km/h, they show the power in kW, in white.</string>
+    <string name="cluster_conso_colors_desc">The driver display’s “Live consumption” slots and consumption gauge take a colour depending on whether consumption is low, medium or high. Below 5 km/h, they show the power in kW, without this colour.</string>
     <string name="cluster_conso_tiers">Ranges</string>
     <string name="cluster_conso_auto">Automatic</string>
     <string name="cluster_conso_manual">Manual</string>

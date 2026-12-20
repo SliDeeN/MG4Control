@@ -2371,7 +2371,7 @@
     <string name="settings_cluster_press_hint">Подсказка нажатия центра</string>
     <string name="settings_cluster_press_hint_desc">Показывает на 3 с внизу модуля, что делают короткое и долгое нажатия центра: при появлении модуля и при каждой смене модуля джойстиком.</string>
     <string name="cluster_conso_colors">Цвета текущего расхода</string>
-    <string name="cluster_conso_colors_desc">Поля «Текущий расход» на экране водителя окрашиваются в зависимости от того, низкий расход, средний или высокий. Ниже 5 км/ч они показывают мощность в кВт, белым.</string>
+    <string name="cluster_conso_colors_desc">Поля «Текущий расход» и шкала расхода на экране водителя окрашиваются в зависимости от того, низкий расход, средний или высокий. Ниже 5 км/ч они показывают мощность в кВт, без этого цвета.</string>
     <string name="cluster_conso_tiers">Диапазоны</string>
     <string name="cluster_conso_auto">Автоматически</string>
     <string name="cluster_conso_manual">Вручную</string>

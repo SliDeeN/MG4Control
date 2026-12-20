@@ -179,6 +179,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val graphe: Graphe? = null,
         /** Aide des touches du clic central, en bas (issue #295, réglage commun) ; `null` = aucune. */
         val aide: String? = null,
+        /** Couleurs de la consommation en direct (2026-12-20) : la jauge de consommation aussi ; `null` = désactivées. */
+        val couleursConso: com.mg4.control.model.ConsumptionColors.Palette? = null,
     )
 
     /** Ce que dessine le module « Graphique » ([ClusterGraphs.build]). */
@@ -768,7 +770,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         }
         arc(canvas, cx, cy, RAYON_A, 135f, 270f, cPiste)
         val e = etat
-        if (e != null) arc(canvas, cx, cy, RAYON_A, 135f, 270f * partAffichee, couleur(e.level))
+        val tranche = couleurTranche()
+        if (e != null) arc(canvas, cx, cy, RAYON_A, 135f, 270f * partAffichee, tranche ?: couleur(e.level))
         // Moyenne du trajet (issue #229) : un point clair à l'intérieur de l'anneau, à sa place.
         if (curseurMoyenne) c.moyenneWhKm?.takeIf { it > 0f }?.let { moy ->
             val a = Math.toRadians((135f + 270f * ClusterGauge.consumptionFraction(moy * c.distance.factor)).toDouble())
@@ -790,7 +793,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             GaugeUnit.KW -> puissanceTexte(c, v) to motPuissance(c)
         }
         val recup = e?.unit == GaugeUnit.KW_REGEN
-        grandChiffre(canvas, chiffre, cx, cy + 16f, if (recup) cRecup else cTexte)
+        grandChiffre(canvas, chiffre, cx, cy + 16f, tranche ?: if (recup) cRecup else cTexte)
         petit(canvas, unite, cx, cy + 40f, 13f, if (recup) cRecup else cTexte2)
         // Les kW sous l'unité (issue #229), en roulant : à l'arrêt, le chiffre est déjà en kW.
         if (kwSousConso && (e?.unit == GaugeUnit.WH_PER_KM || e?.unit == GaugeUnit.KW_REGEN)) c.kw?.let { kw ->
@@ -961,7 +964,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             GaugeUnit.KW_REGEN -> barreDiscrete(canvas,
                 RECUP_D - (RECUP_D - BARRE_G) * ClusterGauge.discreetRegenFraction(v), RECUP_D, cRecup)
             GaugeUnit.WH_PER_KM -> barreDiscrete(canvas, CONSO_G, xConso(v),
-                if (moy != null && v > moy) couleur(GaugeLevel.CONSUMPTION) else cVert)
+                couleurTranche() ?: if (moy != null && v > moy) couleur(GaugeLevel.CONSUMPTION) else cVert)
             else -> Unit
         }
         ClusterGauge.DISCREET_CONSUMPTION_TICKS_WH.forEach { wh ->
@@ -1600,6 +1603,19 @@ class ClusterGaugeView(context: Context) : View(context) {
     /** Moyenne du trajet dans son unité (réglée à part), ou un tiret tant qu'elle n'a pas de sens. */
     private fun moyenne(wh: Float?, unite: AverageUnit, distance: DistanceUnit): Pair<String, String?> =
         wh?.let { ClusterGauge.formatAverage(it, unite, locale, distance) }?.let { it to unite.labelFor(distance) } ?: ("–" to null)
+
+    /**
+     * Couleur de la tranche (faible, moyenne, élevée) de la consommation montrée par la jauge de
+     * consommation, anneau ou barre discrète (2026-12-20) ; `null` hors réglage, en récupération,
+     * en kW, ou sur la jauge de puissance. La valeur affichée est par unité de distance de l'écran.
+     */
+    internal fun couleurTranche(): Int? {
+        val c = contenu ?: return null
+        val e = etat ?: return null
+        if (c.module != ClusterModule.CONSUMPTION || e.unit != GaugeUnit.WH_PER_KM) return null
+        val v = valeurAffichee?.takeIf { uniteAffichee == GaugeUnit.WH_PER_KM } ?: e.value
+        return com.mg4.control.model.ConsumptionColors.color(v / c.distance.factor, c.couleursConso)
+    }
 
     private fun couleur(niveau: GaugeLevel): Int = when (niveau) {
         GaugeLevel.CONSUMPTION -> cConso

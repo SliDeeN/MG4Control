@@ -2469,7 +2469,7 @@
     <string name="settings_cluster_press_hint">Ajuda do toque central</string>
     <string name="settings_cluster_press_hint_desc">Mostra durante 3 s, no fundo do módulo, o que fazem o toque curto e o toque longo no centro: quando o módulo aparece e a cada mudança de módulo com o joystick.</string>
     <string name="cluster_conso_colors">Cores do consumo em direto</string>
-    <string name="cluster_conso_colors_desc">As caixas «Consumo em direto» do ecrã do condutor ganham uma cor consoante o consumo seja baixo, médio ou elevado. Abaixo de 5 km/h, mostram a potência em kW, a branco.</string>
+    <string name="cluster_conso_colors_desc">As caixas «Consumo em direto» e o indicador de consumo do ecrã do condutor ganham uma cor consoante o consumo seja baixo, médio ou elevado. Abaixo de 5 km/h, mostram a potência em kW, sem essa cor.</string>
     <string name="cluster_conso_tiers">Escalões</string>
     <string name="cluster_conso_auto">Automático</string>
     <string name="cluster_conso_manual">Manual</string>

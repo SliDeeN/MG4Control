@@ -2371,7 +2371,7 @@
     <string name="settings_cluster_press_hint">Підказка натискання центру</string>
     <string name="settings_cluster_press_hint_desc">Показує на 3 с унизу модуля, що роблять коротке й довге натискання центру: під час появи модуля й щоразу, коли джойстик змінює модуль.</string>
     <string name="cluster_conso_colors">Кольори поточної витрати</string>
-    <string name="cluster_conso_colors_desc">Поля «Поточна витрата» на екрані водія забарвлюються залежно від того, низька витрата, середня чи висока. Нижче 5 км/год вони показують потужність у кВт, білим.</string>
+    <string name="cluster_conso_colors_desc">Поля «Поточна витрата» та шкала витрати на екрані водія забарвлюються залежно від того, низька витрата, середня чи висока. Нижче 5 км/год вони показують потужність у кВт, без цього кольору.</string>
     <string name="cluster_conso_tiers">Діапазони</string>
     <string name="cluster_conso_auto">Автоматично</string>
     <string name="cluster_conso_manual">Вручну</string>

@@ -839,6 +839,8 @@ internal object ClusterModuleOverlay {
                 AppLogger.i(TAG, if (preClim != null) "pré-climatisation : sa fiche remplace le module"
                     else "pré-climatisation : la fiche se retire")
             }
+            // Couleurs de la consommation (2026-12-20) : relues une fois par relevé, pour les cases et la jauge.
+            val couleurs = if (module != null) paletteConso(ctx, lent) else null
             val blocs = if (preClim == null && module != null) blocs(ctx, def?.id, disposition, kmh, maintenant, lent) else emptyList()
             val jaugeRemise = remiseDe(def?.id, com.mg4.control.model.ClusterPressTargets.GAUGE, com.mg4.control.model.TripPeriod.READY)
                 ?.let { (totauxReady() - it).toTrip(kwLisse) }
@@ -872,6 +874,7 @@ internal object ClusterModuleOverlay {
                         com.mg4.control.util.ClusterHistoryStore.bins(ctx), ctx.resources.configuration.locales[0]) else null,
                     aide = if (def != null && SystemClock.elapsedRealtime() < aideJusqua && ClusterModuleSettings.pressHint(ctx))
                         aide(LocaleHelper.applyLocale(ctx), def) else null,
+                    couleursConso = couleurs,
                 )
             }
             // Issue #327 : MG4Link s'efface de l'onglet où notre contenu s'affiche (illisible : la navigation).
@@ -1007,7 +1010,7 @@ internal object ClusterModuleOverlay {
             minutesPeriode = { p -> TripMeter.totals(p).minutes },
             totaux = { p -> if (p == com.mg4.control.model.TripPeriod.READY) totauxReady() else TripMeter.totals(p) },
             remise = { slot, p -> remiseDe(defId, slot.toString(), p) },
-            couleursConso = paletteConso(ctx, lent),
+            couleursConso = palette,
         )
         return runCatching {
             ClusterBlocks.build(lieu, d, lecture, ClusterModuleSettings.distanceUnit(ctx), m, langue(ctx))

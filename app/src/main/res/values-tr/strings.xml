@@ -2457,7 +2457,7 @@
     <string name="settings_cluster_press_hint">Orta tuş ipucu</string>
     <string name="settings_cluster_press_hint_desc">Modül göründüğünde ve joystick ile her modül değiştiğinde, orta tuşa kısa ve uzun basışın ne yaptığını modülün altında 3 sn gösterir.</string>
     <string name="cluster_conso_colors">Anlık tüketim renkleri</string>
-    <string name="cluster_conso_colors_desc">Sürücü ekranındaki «Anlık tüketim» kutuları tüketimin düşük, orta veya yüksek olmasına göre renk alır. 5 km/s altında gücü kW olarak, beyaz gösterir.</string>
+    <string name="cluster_conso_colors_desc">Sürücü ekranındaki «Anlık tüketim» kutuları ve tüketim göstergesi, tüketimin düşük, orta veya yüksek olmasına göre renk alır. 5 km/s altında gücü kW olarak, bu renk olmadan gösterir.</string>
     <string name="cluster_conso_tiers">Aralıklar</string>
     <string name="cluster_conso_auto">Otomatik</string>
     <string name="cluster_conso_manual">Manuel</string>

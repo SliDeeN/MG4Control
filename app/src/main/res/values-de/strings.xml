@@ -2457,7 +2457,7 @@
     <string name="settings_cluster_press_hint">Hinweis zur mittleren Taste</string>
     <string name="settings_cluster_press_hint_desc">Zeigt 3 s lang unten im Modul, was kurzes und langes Drücken der mittleren Taste bewirkt: wenn das Modul erscheint und bei jedem Modulwechsel mit dem Joystick.</string>
     <string name="cluster_conso_colors">Farben des Momentanverbrauchs</string>
-    <string name="cluster_conso_colors_desc">Die Felder „Momentanverbrauch“ des Fahrerdisplays werden farbig, je nachdem ob der Verbrauch niedrig, mittel oder hoch ist. Unter 5 km/h zeigen sie die Leistung in kW, in Weiß.</string>
+    <string name="cluster_conso_colors_desc">Die Felder „Momentanverbrauch“ und die Verbrauchsanzeige des Fahrerdisplays werden farbig, je nachdem ob der Verbrauch niedrig, mittel oder hoch ist. Unter 5 km/h zeigen sie die Leistung in kW, ohne diese Farbe.</string>
     <string name="cluster_conso_tiers">Bereiche</string>
     <string name="cluster_conso_auto">Automatisch</string>
     <string name="cluster_conso_manual">Manuell</string>

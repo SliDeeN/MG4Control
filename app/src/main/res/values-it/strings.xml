@@ -2469,7 +2469,7 @@
     <string name="settings_cluster_press_hint">Aiuto della pressione centrale</string>
     <string name="settings_cluster_press_hint_desc">Mostra per 3 s, in fondo al modulo, cosa fanno la pressione breve e quella lunga al centro: quando il modulo appare e a ogni cambio di modulo con il joystick.</string>
     <string name="cluster_conso_colors">Colori del consumo in tempo reale</string>
-    <string name="cluster_conso_colors_desc">Le caselle «Consumo in tempo reale» del display del conducente prendono un colore a seconda che il consumo sia basso, medio o alto. Sotto i 5 km/h mostrano la potenza in kW, in bianco.</string>
+    <string name="cluster_conso_colors_desc">Le caselle «Consumo in tempo reale» e l’indicatore del consumo del display del conducente prendono un colore a seconda che il consumo sia basso, medio o alto. Sotto i 5 km/h mostrano la potenza in kW, senza questo colore.</string>
     <string name="cluster_conso_tiers">Fasce</string>
     <string name="cluster_conso_auto">Automatico</string>
     <string name="cluster_conso_manual">Manuale</string>

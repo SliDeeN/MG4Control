@@ -2458,7 +2458,7 @@
     <string name="settings_cluster_press_hint">Hjelp for midtknappen</string>
     <string name="settings_cluster_press_hint_desc">Viser i 3 s nederst i modulen hva kort og langt trykk på midten gjør: når modulen vises og hver gang joysticken bytter modul.</string>
     <string name="cluster_conso_colors">Farger for «Forbruk nå»</string>
-    <string name="cluster_conso_colors_desc">Feltene «Forbruk nå» på førerskjermen får en farge etter om forbruket er lavt, middels eller høyt. Under 5 km/t viser de effekten i kW, i hvitt.</string>
+    <string name="cluster_conso_colors_desc">Feltene «Forbruk nå» og forbruksmåleren på førerskjermen får en farge etter om forbruket er lavt, middels eller høyt. Under 5 km/t viser de effekten i kW, uten denne fargen.</string>
     <string name="cluster_conso_tiers">Trinn</string>
     <string name="cluster_conso_auto">Automatisk</string>
     <string name="cluster_conso_manual">Manuelt</string>

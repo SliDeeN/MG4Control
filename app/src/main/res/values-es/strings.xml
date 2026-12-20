@@ -2469,7 +2469,7 @@
     <string name="settings_cluster_press_hint">Ayuda de la pulsación central</string>
     <string name="settings_cluster_press_hint_desc">Muestra 3 s, al pie del módulo, qué hacen la pulsación corta y la larga del centro: cuando aparece el módulo y en cada cambio de módulo con el joystick.</string>
     <string name="cluster_conso_colors">Colores del consumo en directo</string>
-    <string name="cluster_conso_colors_desc">Las casillas «Consumo en directo» de la pantalla del conductor toman un color según el consumo sea bajo, medio o alto. Por debajo de 5 km/h, muestran la potencia en kW, en blanco.</string>
+    <string name="cluster_conso_colors_desc">Las casillas «Consumo en directo» y el indicador de consumo de la pantalla del conductor toman un color según el consumo sea bajo, medio o alto. Por debajo de 5 km/h, muestran la potencia en kW, sin ese color.</string>
     <string name="cluster_conso_tiers">Tramos</string>
     <string name="cluster_conso_auto">Automático</string>
     <string name="cluster_conso_manual">Manual</string>
