@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Ekle</string>
     <string name="cluster_tab_pick_title">Sekmeye modül ekle</string>
     <string name="cluster_tab_pick_empty">Tüm modülleriniz zaten bu sekmede. «Modüllerim» içinde bir tane oluşturun.</string>
-    <string name="cluster_native_page">Orijinal sayfa</string>
-    <string name="cluster_native_page_desc">Aracın kendi ekranı</string>
+    <string name="cluster_native_page_desc">Aracın kendi sayfası veya etkinken MG4Link’in sayfası</string>
     <string name="cluster_tab_move_up">Öne al</string>
     <string name="cluster_tab_move_down">Geri al</string>
     <string name="cluster_tab_remove">Kaldır</string>
@@ -2468,6 +2467,10 @@
     <string name="cluster_conso_note_auto">Son km’lerinizden hesaplandı: orta %1$s, yüksek %2$s %3$s ve üstü.</string>
     <string name="cluster_conso_note_wait">Hesaplama için henüz yeterli yol yok (5 km): o zamana kadar Manuel modun eşikleri geçerli.</string>
     <string name="cluster_conso_note_manual">Eşikleri ayarlamak için imleçleri kaydırın. Değiştirmek için bir renge dokunun.</string>
+    <string name="cluster_mg4link_page">MG4Link sırasında sekmenin sayfasını ekle</string>
+    <string name="cluster_mg4link_page_desc">MG4Link (2.3.1-beta16 veya daha yenisi) ile bir Android Auto oturumu sırasında Navigasyon veya Müzik sayfası, siz önceden yerleştirmediyseniz kendi sekmesinin modüllerine en sona eklenir: orada MG4Link görünür. Diğer modüllerde MG4Control ondan çekilmesini ister.</string>
+    <string name="cluster_tab_mg4link_nav">MG4Link ile bir Android Auto oturumu sırasında Navigasyon sayfası, listede yoksa en sona eklenir.</string>
+    <string name="cluster_tab_mg4link_media">MG4Link ile bir Android Auto oturumu sırasında Müzik sayfası, listede yoksa en sona eklenir.</string>
     <string name="keeper_summary_title_preclim">Ön iklimlendirme bitti</string>
     <string name="keeper_summary_title_dog">Köpek modu bitti</string>
     <string name="keeper_summary_title_surv">Gözetim bitti</string>

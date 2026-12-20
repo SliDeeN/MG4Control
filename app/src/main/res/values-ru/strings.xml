@@ -1123,8 +1123,7 @@
     <string name="cluster_tab_add">+ Добавить</string>
     <string name="cluster_tab_pick_title">Добавить модуль на вкладку</string>
     <string name="cluster_tab_pick_empty">Все ваши модули уже на этой вкладке. Создайте новый в «Мои модули».</string>
-    <string name="cluster_native_page">Исходная страница</string>
-    <string name="cluster_native_page_desc">Собственное отображение автомобиля</string>
+    <string name="cluster_native_page_desc">Страница самого автомобиля или MG4Link, когда он активен</string>
     <string name="cluster_tab_move_up">Переместить вперёд</string>
     <string name="cluster_tab_move_down">Переместить назад</string>
     <string name="cluster_tab_remove">Убрать</string>
@@ -2382,6 +2381,10 @@
     <string name="cluster_conso_note_auto">Рассчитано по последним км: средний от %1$s, высокий от %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Пока недостаточно пробега для расчёта (5 км): до тех пор действуют пороги режима «Вручную».</string>
     <string name="cluster_conso_note_manual">Перетащите ползунки, чтобы задать пороги. Нажмите на цвет, чтобы изменить его.</string>
+    <string name="cluster_mg4link_page">Добавлять страницу вкладки во время MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Во время сеанса Android Auto с MG4Link (2.3.1-beta16 или новее) страница «Навигация» или «Музыка» добавляется последней в модули своей вкладки, если вы ещё не разместили её сами: на ней виден MG4Link. На остальных модулях MG4Control просит его уступить место.</string>
+    <string name="cluster_tab_mg4link_nav">Во время сеанса Android Auto с MG4Link страница «Навигация» добавляется последней, если её ещё нет в списке.</string>
+    <string name="cluster_tab_mg4link_media">Во время сеанса Android Auto с MG4Link страница «Музыка» добавляется последней, если её ещё нет в списке.</string>
     <string name="keeper_summary_title_preclim">Предварительная климатизация завершена</string>
     <string name="keeper_summary_title_dog">Режим «Собака» завершён</string>
     <string name="keeper_summary_title_surv">Наблюдение завершено</string>

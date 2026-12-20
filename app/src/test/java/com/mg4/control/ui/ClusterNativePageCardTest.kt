@@ -59,8 +59,10 @@ class ClusterNativePageCardTest {
         c.get().supportFragmentManager.beginTransaction().add(android.R.id.content, f).commitNow()
         shadowOf(Looper.getMainLooper()).idle()
         val onglets = f.requireView().findViewById<LinearLayout>(R.id.cluster_tabs)
-        val page = ctx.getString(R.string.cluster_native_page)
-        assertEquals("une fois, sur Navigation", 1, textes(onglets).count { it == page })
+        // La page d'origine s'appelle comme l'onglet (2026-12-20) : titre de la colonne + sa puce.
+        assertEquals("sur Navigation", 2, textes(onglets.getChildAt(0)).count { it == "Navigation" })
+        assertEquals("pas sur Musique", 1, textes(onglets.getChildAt(1)).count { it == "Musique" })
+        val page = "Musique"
 
         // Musique : « + Ajouter » propose la page d'origine en tête.
         val ajouter = tous(onglets).filterIsInstance<TextView>().filter { it.text.toString() == ctx.getString(R.string.cluster_tab_add) }
@@ -72,7 +74,7 @@ class ClusterNativePageCardTest {
         ShadowDialog.getLatestDialog().dismiss()
         ajouter[0].performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(textes(ShadowDialog.getLatestDialog().findViewById<View>(android.R.id.content)).none { it.startsWith(page) })
+        assertTrue(textes(ShadowDialog.getLatestDialog().findViewById<View>(android.R.id.content)).none { it.startsWith("Navigation") })
         ShadowDialog.getLatestDialog().dismiss()
 
         val dossier = java.io.File(System.getenv("CAPTURE_DIR") ?: return).also { it.mkdirs() }

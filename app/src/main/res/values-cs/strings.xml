@@ -1123,8 +1123,7 @@
     <string name="cluster_tab_add">+ Přidat</string>
     <string name="cluster_tab_pick_title">Přidat modul na kartu</string>
     <string name="cluster_tab_pick_empty">Všechny vaše moduly už jsou na této kartě. Vytvořte nový v „Moje moduly“.</string>
-    <string name="cluster_native_page">Původní stránka</string>
-    <string name="cluster_native_page_desc">Vlastní zobrazení vozu</string>
+    <string name="cluster_native_page_desc">Stránka vozu, nebo stránka MG4Link, když je aktivní</string>
     <string name="cluster_tab_move_up">Posunout dopředu</string>
     <string name="cluster_tab_move_down">Posunout dozadu</string>
     <string name="cluster_tab_remove">Odebrat</string>
@@ -2382,6 +2381,10 @@
     <string name="cluster_conso_note_auto">Vypočteno z posledních km: střední od %1$s, vysoká od %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Zatím málo ujeté cesty pro výpočet (5 km): do té doby platí prahy režimu Ručně.</string>
     <string name="cluster_conso_note_manual">Posunutím jezdců nastavte prahy. Klepnutím na barvu ji změníte.</string>
+    <string name="cluster_mg4link_page">Přidat stránku karty během MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Během relace Android Auto s MG4Link (2.3.1-beta16 nebo novější) se stránka Navigace nebo Hudba přidá na konec modulů své karty, pokud jste ji už neumístili: zobrazuje se na ní MG4Link. Na ostatních modulech ho MG4Control žádá, aby ustoupil.</string>
+    <string name="cluster_tab_mg4link_nav">Během relace Android Auto s MG4Link se stránka Navigace přidá na konec, pokud ještě není v seznamu.</string>
+    <string name="cluster_tab_mg4link_media">Během relace Android Auto s MG4Link se stránka Hudba přidá na konec, pokud ještě není v seznamu.</string>
     <string name="keeper_summary_title_preclim">Předklimatizace skončila</string>
     <string name="keeper_summary_title_dog">Režim psa skončil</string>
     <string name="keeper_summary_title_surv">Dohled skončil</string>

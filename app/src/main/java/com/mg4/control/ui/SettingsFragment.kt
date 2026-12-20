@@ -670,7 +670,8 @@ class SettingsFragment : Fragment() {
                 ids.forEachIndexed { i, id ->
                     // Page d'origine (2026-12-05) : sa puce en pointillés, avec l'icône de l'onglet.
                     val origine = id == ClusterModuleDefs.NATIVE_ID
-                    val m = if (origine) ClusterModuleDefs.NATIVE.copy(name = getString(R.string.cluster_native_page))
+                    // Appelée comme l'onglet (2026-12-20) : MG4Link s'il tourne, sinon la page de la voiture.
+                    val m = if (origine) ClusterModuleDefs.NATIVE.copy(name = nomOnglet(t))
                         else biblio.first { it.id == id }
                     val puce = LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -718,6 +719,42 @@ class SettingsFragment : Fragment() {
                     puce.addView(petit("✕", R.string.cluster_tab_remove) { ecrire(ids.filterIndexed { j, _ -> j != i }, "« ${m.name} » retiré") })
                     rangee.addView(puce)
                 }
+                // Page de l'onglet ajoutée d'office pendant MG4Link (2026-12-20) : en dernier, en pointillés, ni
+                // déplacée ni retirée — seulement si l'utilisateur ne l'a pas déjà placée lui-même.
+                val avecMG4Link = com.mg4.control.util.MG4LinkPage.version(ctx) != null && com.mg4.control.util.MG4LinkPage.isOn(ctx) &&
+                    ClusterModuleDefs.NATIVE_ID !in ids
+                if (avecMG4Link) rangee.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(2), requireContext().getColor(R.color.dash_border), dp(8).toFloat(), dp(5).toFloat())
+                    }
+                    setPadding(dp(6), dp(4), dp(12), dp(4))
+                    minimumHeight = dp(52)
+                    addView(TextView(ctx).apply {
+                        text = "${ids.size + 1}"
+                        gravity = Gravity.CENTER
+                        setTextColor(requireContext().getColor(R.color.text_secondary))
+                        textSize = 15f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(requireContext().getColor(R.color.dash_border))
+                        }
+                    }, LinearLayout.LayoutParams(dp(30), dp(30)))
+                    addView(android.widget.ImageView(ctx).apply {
+                        setImageResource(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map)
+                        imageTintList = ColorStateList.valueOf(requireContext().getColor(R.color.text_secondary))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(dp(22), dp(22)).also { it.marginStart = dp(10) })
+                    addView(TextView(ctx).apply {
+                        text = nomOnglet(t)
+                        setTextColor(requireContext().getColor(R.color.text_secondary))
+                        textSize = 18f
+                        setPadding(dp(6), 0, 0, 0)
+                    })
+                })
                 rangee.addView(MaterialButton(ctx).apply {
                     text = getString(R.string.cluster_tab_add)
                     isAllCaps = false
@@ -738,7 +775,7 @@ class SettingsFragment : Fragment() {
                         }
                         AppDialog.choisir(ctx, titre = getString(R.string.cluster_tab_pick_title),
                             choix = dispo.map {
-                                if (ClusterModuleDefs.isNative(it)) AppDialog.Choix(getString(R.string.cluster_native_page),
+                                if (ClusterModuleDefs.isNative(it)) AppDialog.Choix(nomOnglet(t),
                                     icone = ctx.getDrawable(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map),
                                     sousLibelle = getString(R.string.cluster_native_page_desc))
                                 else AppDialog.Choix("${it.name} · ${nomType(ClusterModuleDefs.module(it))}")
@@ -762,6 +799,12 @@ class SettingsFragment : Fragment() {
                     setTextColor(requireContext().getColor(R.color.dash_text_lo))
                     textSize = 16f
                     setPadding(0, dp(6), 0, 0)
+                })
+                if (avecMG4Link) colonne.addView(TextView(ctx).apply {
+                    text = getString(if (t == ClusterTab.MEDIA) R.string.cluster_tab_mg4link_media else R.string.cluster_tab_mg4link_nav)
+                    setTextColor(requireContext().getColor(R.color.dash_text_lo))
+                    textSize = 16f
+                    setPadding(0, dp(4), 0, 0)
                 })
                 conteneurOnglets.addView(colonne, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .also { if (rang > 0) it.marginStart = dp(12) })
@@ -940,6 +983,19 @@ class SettingsFragment : Fragment() {
             }
         }
         brancherCouleursConso(view, langue) { peindre(it.first, it.second) }
+        // Page MG4Link dans les modules (2026-12-20) : seulement avec MG4Link installé.
+        view.findViewById<View>(R.id.group_cluster_mg4link).visibility =
+            if (com.mg4.control.util.MG4LinkPage.version(requireContext()) != null) View.VISIBLE else View.GONE
+        view.findViewById<Switch>(R.id.switch_cluster_mg4link).apply {
+            isChecked = com.mg4.control.util.MG4LinkPage.isOn(requireContext())
+            setOnCheckedChangeListener { _, coche ->
+                com.mg4.control.util.MG4LinkPage.setOn(requireContext(), coche)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Page MG4Link dans les modules → ${if (coche) "oui" else "non"}")
+                com.mg4.control.util.MG4LinkPage.relire()
+                ClusterModuleOverlay.relire()
+                construireOnglets(reglagesChoisis())
+            }
+        }
         sliderAnimation.addOnChangeListener { _, v, fromUser ->
             if (fromUser) tvClusterAnimation.text = texteActualisation(ClusterModuleSettings.animationFromSlider(v))
         }

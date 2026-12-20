@@ -53,6 +53,14 @@ object ClusterModuleDefs {
 
     fun isNative(d: ClusterModuleDef?): Boolean = d?.id == NATIVE_ID
 
+    /**
+     * Pendant une session Android Auto avec MG4Link (2026-12-20, sa décision) : la page d'origine — appelée
+     * comme l'onglet, Navigation ou Musique — s'ajoute en dernier à [liste] si elle n'y est pas déjà ; placée
+     * par l'utilisateur, sa place est gardée. Elle laisse la place à MG4Link (sa carte, sa page musique).
+     */
+    fun withTabPage(liste: List<ClusterModuleDef>, tab: ClusterTab, mg4link: Boolean): List<ClusterModuleDef> =
+        if (mg4link && (tab == ClusterTab.NAVIGATION || tab == ClusterTab.MEDIA) && liste.none(::isNative)) liste + NATIVE else liste
+
     /** Ce qu'il faut dessiner pour [d] : son type, ou `null` pour la page d'origine (et sans module). */
     fun drawn(d: ClusterModuleDef?): ClusterModule? = d?.takeUnless(::isNative)?.let(::module)
 

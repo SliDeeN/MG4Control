@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Aggiungi</string>
     <string name="cluster_tab_pick_title">Aggiungi un modulo alla scheda</string>
     <string name="cluster_tab_pick_empty">Tutti i tuoi moduli sono già su questa scheda. Creane uno in «I miei moduli».</string>
-    <string name="cluster_native_page">Pagina originale</string>
-    <string name="cluster_native_page_desc">La schermata dell’auto</string>
+    <string name="cluster_native_page_desc">La pagina dell’auto, o quella di MG4Link quando è attivo</string>
     <string name="cluster_tab_move_up">Avanti</string>
     <string name="cluster_tab_move_down">Indietro</string>
     <string name="cluster_tab_remove">Rimuovi</string>
@@ -2480,6 +2479,10 @@
     <string name="cluster_conso_note_auto">Calcolate sugli ultimi km: medio da %1$s, alto da %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Strada ancora insufficiente per il calcolo (5 km): nel frattempo valgono le soglie della modalità Manuale.</string>
     <string name="cluster_conso_note_manual">Trascina i cursori per regolare le soglie. Tocca un colore per cambiarlo.</string>
+    <string name="cluster_mg4link_page">Aggiungi la pagina della scheda durante MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Durante una sessione Android Auto con MG4Link (2.3.1-beta16 o successivo), la pagina Navigazione o Musica si aggiunge per ultima ai moduli della sua scheda, se non l’hai già inserita: vi si vede MG4Link. Sugli altri moduli, MG4Control gli chiede di farsi da parte.</string>
+    <string name="cluster_tab_mg4link_nav">Durante una sessione Android Auto con MG4Link, la pagina Navigazione si aggiunge per ultima se non è già nell’elenco.</string>
+    <string name="cluster_tab_mg4link_media">Durante una sessione Android Auto con MG4Link, la pagina Musica si aggiunge per ultima se non è già nell’elenco.</string>
     <string name="keeper_summary_title_preclim">Preclimatizzazione terminata</string>
     <string name="keeper_summary_title_dog">Modalità cane terminata</string>
     <string name="keeper_summary_title_surv">Sorveglianza terminata</string>

@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Añadir</string>
     <string name="cluster_tab_pick_title">Añadir un módulo a la pestaña</string>
     <string name="cluster_tab_pick_empty">Todos tus módulos ya están en esta pestaña. Crea uno en «Mis módulos».</string>
-    <string name="cluster_native_page">Página original</string>
-    <string name="cluster_native_page_desc">La pantalla del propio coche</string>
+    <string name="cluster_native_page_desc">La página del propio coche, o la de MG4Link cuando está activo</string>
     <string name="cluster_tab_move_up">Adelantar</string>
     <string name="cluster_tab_move_down">Retrasar</string>
     <string name="cluster_tab_remove">Quitar</string>
@@ -2480,6 +2479,10 @@
     <string name="cluster_conso_note_auto">Calculados con sus últimos km: medio desde %1$s, alto desde %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Aún no hay suficiente recorrido para el cálculo (5 km): mientras tanto se aplican los umbrales del modo Manual.</string>
     <string name="cluster_conso_note_manual">Deslice los cursores para ajustar los umbrales. Toque un color para cambiarlo.</string>
+    <string name="cluster_mg4link_page">Añadir la página de la pestaña durante MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Durante una sesión de Android Auto con MG4Link (2.3.1-beta16 o posterior), la página Navegación o Música se añade al final de los módulos de su pestaña, si aún no la ha colocado: en ella se ve MG4Link. En los demás módulos, MG4Control le pide que se retire.</string>
+    <string name="cluster_tab_mg4link_nav">Durante una sesión de Android Auto con MG4Link, la página Navegación se añade al final si aún no está en la lista.</string>
+    <string name="cluster_tab_mg4link_media">Durante una sesión de Android Auto con MG4Link, la página Música se añade al final si aún no está en la lista.</string>
     <string name="keeper_summary_title_preclim">Preclimatización terminada</string>
     <string name="keeper_summary_title_dog">Modo perro terminado</string>
     <string name="keeper_summary_title_surv">Vigilancia terminada</string>

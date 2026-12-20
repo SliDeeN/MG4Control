@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Dodaj</string>
     <string name="cluster_tab_pick_title">Dodaj moduł do karty</string>
     <string name="cluster_tab_pick_empty">Wszystkie Twoje moduły są już na tej karcie. Utwórz nowy w „Moje moduły”.</string>
-    <string name="cluster_native_page">Strona oryginalna</string>
-    <string name="cluster_native_page_desc">Ekran samego samochodu</string>
+    <string name="cluster_native_page_desc">Strona samochodu albo strona MG4Link, gdy jest aktywny</string>
     <string name="cluster_tab_move_up">Do przodu</string>
     <string name="cluster_tab_move_down">Do tyłu</string>
     <string name="cluster_tab_remove">Usuń</string>
@@ -2494,6 +2493,10 @@
     <string name="cluster_conso_note_auto">Obliczone z ostatnich km: średnie od %1$s, wysokie od %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Za mało jazdy do obliczeń (5 km): do tego czasu obowiązują progi trybu Ręcznie.</string>
     <string name="cluster_conso_note_manual">Przeciągnij suwaki, aby ustawić progi. Dotknij koloru, aby go zmienić.</string>
+    <string name="cluster_mg4link_page">Dodaj stronę karty podczas MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Podczas sesji Android Auto z MG4Link (2.3.1-beta16 lub nowszy) strona Nawigacja lub Muzyka dodaje się na końcu modułów swojej karty, jeśli nie umieszczono jej wcześniej: widać na niej MG4Link. Na pozostałych modułach MG4Control prosi go, by ustąpił.</string>
+    <string name="cluster_tab_mg4link_nav">Podczas sesji Android Auto z MG4Link strona Nawigacja dodaje się na końcu, jeśli nie ma jej jeszcze na liście.</string>
+    <string name="cluster_tab_mg4link_media">Podczas sesji Android Auto z MG4Link strona Muzyka dodaje się na końcu, jeśli nie ma jej jeszcze na liście.</string>
     <string name="keeper_summary_title_preclim">Klimatyzacja wstępna zakończona</string>
     <string name="keeper_summary_title_dog">Tryb psa zakończony</string>
     <string name="keeper_summary_title_surv">Nadzór zakończony</string>

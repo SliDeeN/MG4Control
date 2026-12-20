@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Hinzufügen</string>
     <string name="cluster_tab_pick_title">Modul zum Tab hinzufügen</string>
     <string name="cluster_tab_pick_empty">Alle deine Module sind schon auf diesem Tab. Erstelle eins unter „Meine Module“.</string>
-    <string name="cluster_native_page">Originalseite</string>
-    <string name="cluster_native_page_desc">Die Anzeige des Fahrzeugs</string>
+    <string name="cluster_native_page_desc">Die Seite des Fahrzeugs, oder die von MG4Link, wenn es aktiv ist</string>
     <string name="cluster_tab_move_up">Nach vorn</string>
     <string name="cluster_tab_move_down">Nach hinten</string>
     <string name="cluster_tab_remove">Entfernen</string>
@@ -2468,6 +2467,10 @@
     <string name="cluster_conso_note_auto">Aus Ihren letzten km berechnet: mittel ab %1$s, hoch ab %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Noch nicht genug Strecke für die Berechnung (5 km): bis dahin gelten die Schwellen von „Manuell“.</string>
     <string name="cluster_conso_note_manual">Ziehen Sie die Regler, um die Schwellen einzustellen. Tippen Sie auf eine Farbe, um sie zu ändern.</string>
+    <string name="cluster_mg4link_page">Seite des Reiters während MG4Link hinzufügen</string>
+    <string name="cluster_mg4link_page_desc">Während einer Android-Auto-Sitzung mit MG4Link (2.3.1-beta16 oder neuer) kommt die Seite Navigation oder Musik als Letztes zu den Modulen ihres Reiters hinzu, sofern Sie sie nicht schon platziert haben: Dort ist MG4Link zu sehen. Bei den anderen Modulen bittet MG4Control es, Platz zu machen.</string>
+    <string name="cluster_tab_mg4link_nav">Während einer Android-Auto-Sitzung mit MG4Link kommt die Seite Navigation als Letztes hinzu, wenn sie noch nicht in der Liste ist.</string>
+    <string name="cluster_tab_mg4link_media">Während einer Android-Auto-Sitzung mit MG4Link kommt die Seite Musik als Letztes hinzu, wenn sie noch nicht in der Liste ist.</string>
     <string name="keeper_summary_title_preclim">Vorklimatisierung beendet</string>
     <string name="keeper_summary_title_dog">Hundemodus beendet</string>
     <string name="keeper_summary_title_surv">Überwachung beendet</string>

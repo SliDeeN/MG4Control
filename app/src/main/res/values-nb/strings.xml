@@ -1221,8 +1221,7 @@
     <string name="cluster_tab_add">+ Legg til</string>
     <string name="cluster_tab_pick_title">Legg til en modul i fanen</string>
     <string name="cluster_tab_pick_empty">Alle modulene dine er allerede på denne fanen. Lag en i «Mine moduler».</string>
-    <string name="cluster_native_page">Originalsiden</string>
-    <string name="cluster_native_page_desc">Bilens egen visning</string>
+    <string name="cluster_native_page_desc">Bilens egen side, eller MG4Links når den er aktiv</string>
     <string name="cluster_tab_move_up">Flytt fram</string>
     <string name="cluster_tab_move_down">Flytt bak</string>
     <string name="cluster_tab_remove">Fjern</string>
@@ -2469,6 +2468,10 @@
     <string name="cluster_conso_note_auto">Beregnet fra de siste km: middels fra %1$s, høyt fra %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Ikke nok kjøring ennå til beregningen (5 km): tersklene fra Manuelt gjelder inntil videre.</string>
     <string name="cluster_conso_note_manual">Dra glidebryterne for å stille tersklene. Trykk på en farge for å endre den.</string>
+    <string name="cluster_mg4link_page">Legg til fanens side under MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Under en Android Auto-økt med MG4Link (2.3.1-beta16 eller nyere) legges siden Navigering eller Musikk til sist i fanens moduler, hvis du ikke allerede har plassert den: der vises MG4Link. På de andre modulene ber MG4Control den om å vike.</string>
+    <string name="cluster_tab_mg4link_nav">Under en Android Auto-økt med MG4Link legges siden Navigering til sist hvis den ikke allerede er i listen.</string>
+    <string name="cluster_tab_mg4link_media">Under en Android Auto-økt med MG4Link legges siden Musikk til sist hvis den ikke allerede er i listen.</string>
     <string name="keeper_summary_title_preclim">Forhåndsklimatisering avsluttet</string>
     <string name="keeper_summary_title_dog">Hundemodus avsluttet</string>
     <string name="keeper_summary_title_surv">Overvåking avsluttet</string>

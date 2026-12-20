@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Adicionar</string>
     <string name="cluster_tab_pick_title">Adicionar um módulo ao separador</string>
     <string name="cluster_tab_pick_empty">Todos os seus módulos já estão neste separador. Crie um em «Os meus módulos».</string>
-    <string name="cluster_native_page">Página original</string>
-    <string name="cluster_native_page_desc">O ecrã do próprio carro</string>
+    <string name="cluster_native_page_desc">A página do próprio carro, ou a do MG4Link quando está ativo</string>
     <string name="cluster_tab_move_up">Avançar</string>
     <string name="cluster_tab_move_down">Recuar</string>
     <string name="cluster_tab_remove">Retirar</string>
@@ -2480,6 +2479,10 @@
     <string name="cluster_conso_note_auto">Calculados com os seus últimos km: médio a partir de %1$s, elevado a partir de %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Ainda não há percurso suficiente para o cálculo (5 km): entretanto aplicam-se os limiares do modo Manual.</string>
     <string name="cluster_conso_note_manual">Arraste os cursores para ajustar os limiares. Toque numa cor para a mudar.</string>
+    <string name="cluster_mg4link_page">Adicionar a página do separador durante o MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Durante uma sessão do Android Auto com o MG4Link (2.3.1-beta16 ou mais recente), a página Navegação ou Música é adicionada no fim dos módulos do seu separador, se ainda não a tiver colocado: nela vê-se o MG4Link. Nos outros módulos, o MG4Control pede-lhe que se afaste.</string>
+    <string name="cluster_tab_mg4link_nav">Durante uma sessão do Android Auto com o MG4Link, a página Navegação é adicionada no fim se ainda não estiver na lista.</string>
+    <string name="cluster_tab_mg4link_media">Durante uma sessão do Android Auto com o MG4Link, a página Música é adicionada no fim se ainda não estiver na lista.</string>
     <string name="keeper_summary_title_preclim">Pré-climatização terminada</string>
     <string name="keeper_summary_title_dog">Modo cão terminado</string>
     <string name="keeper_summary_title_surv">Vigilância terminada</string>

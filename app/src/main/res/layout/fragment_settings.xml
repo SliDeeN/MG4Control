@@ -2297,6 +2297,47 @@
 
                             </LinearLayout>
 
+                            <!-- Page MG4Link dans les modules (2026-12-20, maquette validée) : seulement avec MG4Link installé. -->
+                            <LinearLayout
+                                android:id="@+id/group_cluster_mg4link"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="52dp"
+                                    android:layout_marginTop="14dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/cluster_mg4link_page"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="19sp" />
+
+                                    <com.mg4.control.ui.widget.SegmentSwitch
+                                        android:id="@+id/switch_cluster_mg4link"
+                                        android:layout_marginHorizontal="8dp"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content" />
+
+                                </LinearLayout>
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/cluster_mg4link_page_desc"
+                                    android:textColor="@color/dash_text_lo"
+                                    android:textSize="18sp" />
+
+                            </LinearLayout>
+
                         </LinearLayout>
 
 

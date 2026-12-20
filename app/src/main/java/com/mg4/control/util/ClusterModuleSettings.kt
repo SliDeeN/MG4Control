@@ -142,9 +142,9 @@ object ClusterModuleSettings {
         return liste[i]
     }
 
-    /** Modules de [tab] pour le profil que suit le combiné, dans l'ordre. */
+    /** Modules de [tab] pour le profil que suit le combiné, dans l'ordre ; la page de l'onglet en dernier pendant une session MG4Link (2026-12-20). */
     fun modulesFor(ctx: Context, tab: ClusterTab): List<ClusterModuleDef> =
-        ClusterModuleDefs.listFor(ClusterProfiles.effective(ctx), tab, library(ctx))
+        ClusterModuleDefs.withTabPage(ClusterModuleDefs.listFor(ClusterProfiles.effective(ctx), tab, library(ctx)), tab, MG4LinkPage.visible(ctx))
 
     /** Rang du module montré, par profil et par onglet ; perdu au redémarrage de l'écran. */
     val rotation = ClusterRotation()

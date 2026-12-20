@@ -1123,8 +1123,7 @@
     <string name="cluster_tab_add">+ Додати</string>
     <string name="cluster_tab_pick_title">Додати модуль на вкладку</string>
     <string name="cluster_tab_pick_empty">Усі ваші модулі вже на цій вкладці. Створіть новий у «Мої модулі».</string>
-    <string name="cluster_native_page">Початкова сторінка</string>
-    <string name="cluster_native_page_desc">Власне відображення автомобіля</string>
+    <string name="cluster_native_page_desc">Сторінка самого автомобіля або MG4Link, коли він активний</string>
     <string name="cluster_tab_move_up">Перемістити вперед</string>
     <string name="cluster_tab_move_down">Перемістити назад</string>
     <string name="cluster_tab_remove">Прибрати</string>
@@ -2382,6 +2381,10 @@
     <string name="cluster_conso_note_auto">Розраховано за останніми км: середня від %1$s, висока від %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Поки недостатньо пробігу для розрахунку (5 км): доти діють пороги режиму «Вручну».</string>
     <string name="cluster_conso_note_manual">Перетягніть повзунки, щоб задати пороги. Натисніть на колір, щоб змінити його.</string>
+    <string name="cluster_mg4link_page">Додавати сторінку вкладки під час MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Під час сеансу Android Auto з MG4Link (2.3.1-beta16 або новіший) сторінка «Навігація» або «Музика» додається останньою до модулів своєї вкладки, якщо ви ще не розмістили її самі: на ній видно MG4Link. На інших модулях MG4Control просить його поступитися місцем.</string>
+    <string name="cluster_tab_mg4link_nav">Під час сеансу Android Auto з MG4Link сторінка «Навігація» додається останньою, якщо її ще немає у списку.</string>
+    <string name="cluster_tab_mg4link_media">Під час сеансу Android Auto з MG4Link сторінка «Музика» додається останньою, якщо її ще немає у списку.</string>
     <string name="keeper_summary_title_preclim">Попереднє кондиціонування завершено</string>
     <string name="keeper_summary_title_dog">Режим «Собака» завершено</string>
     <string name="keeper_summary_title_surv">Спостереження завершено</string>

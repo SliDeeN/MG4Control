@@ -1220,8 +1220,7 @@
     <string name="cluster_tab_add">+ Add</string>
     <string name="cluster_tab_pick_title">Add a module to the tab</string>
     <string name="cluster_tab_pick_empty">All your modules are already on this tab. Create one in “My modules”.</string>
-    <string name="cluster_native_page">Original page</string>
-    <string name="cluster_native_page_desc">The car’s own display</string>
+    <string name="cluster_native_page_desc">The car’s own page, or MG4Link’s when it is active</string>
     <string name="cluster_tab_move_up">Move forward</string>
     <string name="cluster_tab_move_down">Move back</string>
     <string name="cluster_tab_remove">Remove</string>
@@ -2468,6 +2467,10 @@
     <string name="cluster_conso_note_auto">Worked out from your last km: medium from %1$s, high from %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Not enough driving yet for the calculation (5 km): the Manual thresholds apply until then.</string>
     <string name="cluster_conso_note_manual">Drag the handles to set the thresholds. Tap a colour to change it.</string>
+    <string name="cluster_mg4link_page">Add the tab’s page during MG4Link</string>
+    <string name="cluster_mg4link_page_desc">During an Android Auto session with MG4Link (2.3.1-beta16 or later), the Navigation or Music page is added last to its tab’s modules, unless you have already placed it: it shows MG4Link. On the other modules, MG4Control asks it to step aside.</string>
+    <string name="cluster_tab_mg4link_nav">During an Android Auto session with MG4Link, the Navigation page is added last if it is not already in the list.</string>
+    <string name="cluster_tab_mg4link_media">During an Android Auto session with MG4Link, the Music page is added last if it is not already in the list.</string>
     <string name="keeper_summary_title_preclim">Pre-conditioning ended</string>
     <string name="keeper_summary_title_dog">Dog mode ended</string>
     <string name="keeper_summary_title_surv">Surveillance ended</string>

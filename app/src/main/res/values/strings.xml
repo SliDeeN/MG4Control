@@ -1239,8 +1239,7 @@
     <string name="cluster_tab_add">+ Ajouter</string>
     <string name="cluster_tab_pick_title">Ajouter un module à l’onglet</string>
     <string name="cluster_tab_pick_empty">Tous vos modules sont déjà sur cet onglet. Créez-en un dans « Mes modules ».</string>
-    <string name="cluster_native_page">Page d’origine</string>
-    <string name="cluster_native_page_desc">L’affichage de la voiture</string>
+    <string name="cluster_native_page_desc">La page de la voiture, ou celle de MG4Link quand il est actif</string>
     <string name="cluster_tab_move_up">Avancer</string>
     <string name="cluster_tab_move_down">Reculer</string>
     <string name="cluster_tab_remove">Retirer</string>
@@ -2507,6 +2506,10 @@
     <string name="cluster_conso_note_auto">Calculées sur vos derniers km : moyenne dès %1$s, élevée dès %2$s %3$s.</string>
     <string name="cluster_conso_note_wait">Pas encore assez de route pour le calcul (5 km) : les seuils du mode Manuel s’appliquent en attendant.</string>
     <string name="cluster_conso_note_manual">Glissez les curseurs pour régler les seuils. Touchez une couleur pour la changer.</string>
+    <string name="cluster_mg4link_page">Ajouter la page de l’onglet pendant MG4Link</string>
+    <string name="cluster_mg4link_page_desc">Pendant une session Android Auto avec MG4Link (2.3.1-beta16 ou plus récent), la page Navigation ou Musique s’ajoute en dernier aux modules de son onglet, si vous ne l’avez pas déjà placée : on y voit MG4Link. Sur les autres modules, MG4Control lui demande de s’effacer.</string>
+    <string name="cluster_tab_mg4link_nav">Pendant une session Android Auto avec MG4Link, la page Navigation s’ajoute en dernier si elle n’est pas déjà dans la liste.</string>
+    <string name="cluster_tab_mg4link_media">Pendant une session Android Auto avec MG4Link, la page Musique s’ajoute en dernier si elle n’est pas déjà dans la liste.</string>
     <string name="keeper_summary_title_preclim">Fin de la pré-climatisation</string>
     <string name="keeper_summary_title_dog">Fin du mode chien</string>
     <string name="keeper_summary_title_surv">Fin de la surveillance</string>

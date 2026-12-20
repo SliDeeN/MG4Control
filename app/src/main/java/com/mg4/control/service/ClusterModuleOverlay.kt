@@ -491,7 +491,7 @@ internal object ClusterModuleOverlay {
 
     /** Nom d'un module pour le journal ; la page d'origine n'en a pas. */
     private fun nomJournal(d: com.mg4.control.model.ClusterModuleDef) =
-        if (com.mg4.control.model.ClusterModuleDefs.isNative(d)) "page d'origine" else d.name
+        if (com.mg4.control.model.ClusterModuleDefs.isNative(d)) "page de l'onglet (MG4Link ou voiture)" else d.name
 
     /** L'onglet choisi à cet instant ; illisible, celui du dernier relevé. Fil du lecteur. */
     private fun ongletActuel(): ClusterTab? {
@@ -637,6 +637,7 @@ internal object ClusterModuleOverlay {
      * moyenne, la récupération et la charge en cours sont gardées.
      */
     private fun demarrerReleves(reprise: Boolean = false) {
+        appContext?.let { com.mg4.control.util.MG4LinkPage.demarrer(it) }
         lecteur.post {
             enMarche = true
             if (!reprise) { trajet.reset(); remisesReady.clear() }
@@ -657,6 +658,7 @@ internal object ClusterModuleOverlay {
     }
 
     private fun arreterReleves() {
+        com.mg4.control.util.MG4LinkPage.arreter()
         lecteur.post {
             // Plus de fenêtre : MG4Link reprend sa place tout de suite, sans attendre la fin des 60 s.
             appContext?.let { cederAMG4Link(it, null, SystemClock.elapsedRealtime()) }
@@ -878,7 +880,9 @@ internal object ClusterModuleOverlay {
                 )
             }
             // Issue #327 : MG4Link s'efface de l'onglet où notre contenu s'affiche (illisible : la navigation).
-            cederAMG4Link(ctx, contenu?.let { MG4LinkYield.page(ClusterTab.fromValue(onglet) ?: ClusterTab.NAVIGATION) }, maintenant)
+            // Seul ce que MG4Control dessine fait cacher MG4Link ; la page de l'onglet lui laisse la place (2026-12-20).
+            cederAMG4Link(ctx, MG4LinkYield.demande(ClusterTab.fromValue(onglet) ?: ClusterTab.NAVIGATION, def, contenu != null), maintenant)
+            surveillerMG4Link(ctx)
             main.post {
                 val v = vue ?: return@post
                 if (contenu == null) {
@@ -897,6 +901,46 @@ internal object ClusterModuleOverlay {
 
     /** La page que MG4Link nous a cédée ; fil du lecteur. */
     private var cedeParMG4Link = MG4LinkYield.Etat()
+    /** MG4Link était-il au premier plan au dernier relevé (2026-12-20) ; fil du lecteur. */
+    private var mg4linkDevant = false
+
+    /**
+     * MG4Link vient d'arriver (session Android Auto, [com.mg4.control.hardware.ProjectionReader]) :
+     * la demande déjà faite repart tout de suite — celle d'avant son démarrage s'est perdue.
+     */
+    fun relancerMG4Link(origine: String) {
+        lecteur.post {
+            if (!enMarche) return@post
+            appContext?.let { relancer(it, origine) }
+        }
+    }
+
+    private fun relancer(ctx: Context, origine: String) {
+        val (suite, envois) = MG4LinkYield.relance(cedeParMG4Link, SystemClock.elapsedRealtime())
+        if (envois.isEmpty()) return
+        cedeParMG4Link = suite
+        envois.forEach { envoyerMG4Link(ctx, it) }
+        AppLogger.i(TAG, "MG4Link : demande renvoyée sur « ${suite.page} » ($origine)")
+    }
+
+    /** Au premier plan, MG4Link vient de démarrer : on le voit à chaque relevé, tant qu'une page lui est demandée. */
+    private fun surveillerMG4Link(ctx: Context) {
+        if (cedeParMG4Link.page == null) { mg4linkDevant = false; return }
+        @Suppress("DEPRECATION")
+        val devant = runCatching {
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .getRunningTasks(1).firstOrNull()?.topActivity?.packageName == MG4LinkYield.PACKAGE
+        }.getOrDefault(false)
+        if (devant && !mg4linkDevant) relancer(ctx, "MG4Link au premier plan")
+        mg4linkDevant = devant
+    }
+
+    private fun envoyerMG4Link(ctx: Context, e: MG4LinkYield.Envoi) {
+        runCatching {
+            ctx.sendBroadcast(android.content.Intent(MG4LinkYield.ACTION).setPackage(MG4LinkYield.PACKAGE)
+                .putExtra("hidden", e.hidden).putExtra("page", e.page))
+        }.onFailure { AppLogger.w(TAG, "MG4Link : envoi impossible (${it.javaClass.simpleName})") }
+    }
 
     /**
      * Demande à MG4Link de s'effacer de la page [page] (`null` : rendre celle qu'il nous a cédée),
@@ -908,10 +952,7 @@ internal object ClusterModuleOverlay {
         val nouvelle = suite.page != cedeParMG4Link.page
         cedeParMG4Link = suite
         envois.forEach { e ->
-            runCatching {
-                ctx.sendBroadcast(android.content.Intent(MG4LinkYield.ACTION).setPackage(MG4LinkYield.PACKAGE)
-                    .putExtra("hidden", e.hidden).putExtra("page", e.page))
-            }.onFailure { AppLogger.w(TAG, "MG4Link : envoi impossible (${it.javaClass.simpleName})") }
+            envoyerMG4Link(ctx, e)
             // Un mot par changement, pas à chaque répétition.
             if (nouvelle) AppLogger.i(TAG, "MG4Link : " + (if (e.hidden) "s'efface" else "reprend sa place") + " sur « ${e.page} »")
         }
