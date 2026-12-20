@@ -2456,6 +2456,17 @@
     <string name="cluster_hint_reset">Sıfırla</string>
     <string name="settings_cluster_press_hint">Orta tuş ipucu</string>
     <string name="settings_cluster_press_hint_desc">Modül göründüğünde ve joystick ile her modül değiştiğinde, orta tuşa kısa ve uzun basışın ne yaptığını modülün altında 3 sn gösterir.</string>
+    <string name="cluster_conso_colors">Anlık tüketim renkleri</string>
+    <string name="cluster_conso_colors_desc">Sürücü ekranındaki «Anlık tüketim» kutuları tüketimin düşük, orta veya yüksek olmasına göre renk alır. 5 km/s altında gücü kW olarak, beyaz gösterir.</string>
+    <string name="cluster_conso_tiers">Aralıklar</string>
+    <string name="cluster_conso_auto">Otomatik</string>
+    <string name="cluster_conso_manual">Manuel</string>
+    <string name="cluster_conso_low">Düşük</string>
+    <string name="cluster_conso_mid">Orta</string>
+    <string name="cluster_conso_high">Yüksek</string>
+    <string name="cluster_conso_note_auto">Son km’lerinizden hesaplandı: orta %1$s, yüksek %2$s %3$s ve üstü.</string>
+    <string name="cluster_conso_note_wait">Hesaplama için henüz yeterli yol yok (5 km): o zamana kadar Manuel modun eşikleri geçerli.</string>
+    <string name="cluster_conso_note_manual">Eşikleri ayarlamak için imleçleri kaydırın. Değiştirmek için bir renge dokunun.</string>
     <string name="keeper_summary_title_preclim">Ön iklimlendirme bitti</string>
     <string name="keeper_summary_title_dog">Köpek modu bitti</string>
     <string name="keeper_summary_title_surv">Gözetim bitti</string>

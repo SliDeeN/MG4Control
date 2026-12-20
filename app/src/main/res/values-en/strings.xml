@@ -2456,6 +2456,17 @@
     <string name="cluster_hint_reset">Reset</string>
     <string name="settings_cluster_press_hint">Centre press hint</string>
     <string name="settings_cluster_press_hint_desc">Shows for 3 s, at the bottom of the module, what the short and long centre presses do: when the module appears and each time the joystick changes module.</string>
+    <string name="cluster_conso_colors">Live consumption colours</string>
+    <string name="cluster_conso_colors_desc">The driver display’s “Live consumption” slots take a colour depending on whether consumption is low, medium or high. Below 5 km/h, they show the power in kW, in white.</string>
+    <string name="cluster_conso_tiers">Ranges</string>
+    <string name="cluster_conso_auto">Automatic</string>
+    <string name="cluster_conso_manual">Manual</string>
+    <string name="cluster_conso_low">Low</string>
+    <string name="cluster_conso_mid">Medium</string>
+    <string name="cluster_conso_high">High</string>
+    <string name="cluster_conso_note_auto">Worked out from your last km: medium from %1$s, high from %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Not enough driving yet for the calculation (5 km): the Manual thresholds apply until then.</string>
+    <string name="cluster_conso_note_manual">Drag the handles to set the thresholds. Tap a colour to change it.</string>
     <string name="keeper_summary_title_preclim">Pre-conditioning ended</string>
     <string name="keeper_summary_title_dog">Dog mode ended</string>
     <string name="keeper_summary_title_surv">Surveillance ended</string>

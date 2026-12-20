@@ -310,6 +310,12 @@ internal object ClusterModuleOverlay {
      * un relevé tout de suite. Ils sont relus à chaque relevé, mais à une seconde d'actualisation,
      * le changement pouvait tarder jusqu'au suivant.
      */
+    /** Le réglage des couleurs de la consommation vient de changer : relues tout de suite. */
+    fun relireCouleurs() {
+        lecteur.post { paletteLue = false }
+        relire()
+    }
+
     fun relire() {
         lecteur.post {
             if (!enMarche) return@post
@@ -908,6 +914,31 @@ internal object ClusterModuleOverlay {
         }
     }
 
+    // ── Couleurs de la consommation en direct (2026-12-20) ───────────────────
+
+    private var palette: com.mg4.control.model.ConsumptionColors.Palette? = null
+    private var paletteLue = false
+
+    /**
+     * Couleurs des cases « Consommation en direct » : relues avec les valeurs lentes (réglage,
+     * seuils automatiques sur l'historique du graphique). Un mot au journal quand elles changent.
+     * Fil du lecteur.
+     */
+    private fun paletteConso(ctx: Context, lent: Boolean): com.mg4.control.model.ConsumptionColors.Palette? {
+        if (paletteLue && !lent) return palette
+        paletteLue = true
+        val bins = com.mg4.control.util.ClusterHistoryStore.bins(ctx)
+        val p = com.mg4.control.util.ConsumptionColorSetting.palette(ctx, bins)
+        if (p?.seuils != palette?.seuils) {
+            AppLogger.i(TAG, "couleurs de la consommation : " + (p?.let {
+                (if (com.mg4.control.util.ConsumptionColorSetting.isAuto(ctx) && com.mg4.control.model.ConsumptionColors.auto(bins) != null)
+                    "automatiques (${bins.size} tranches)" else "réglées") + " — moyenne dès ${it.seuils.low} Wh/km, élevée dès ${it.seuils.high} Wh/km"
+            } ?: "désactivées"))
+        }
+        palette = p
+        return p
+    }
+
     /** Les quatre pressions dans l'unité choisie, et leur état, pour le module « Pneus ». */
     private fun pneus(ctx: Context): com.mg4.control.model.TyrePressure.Display? = runCatching {
         val p = com.mg4.control.hardware.TyreProbe.pneusRecents()
@@ -976,6 +1007,7 @@ internal object ClusterModuleOverlay {
             minutesPeriode = { p -> TripMeter.totals(p).minutes },
             totaux = { p -> if (p == com.mg4.control.model.TripPeriod.READY) totauxReady() else TripMeter.totals(p) },
             remise = { slot, p -> remiseDe(defId, slot.toString(), p) },
+            couleursConso = paletteConso(ctx, lent),
         )
         return runCatching {
             ClusterBlocks.build(lieu, d, lecture, ClusterModuleSettings.distanceUnit(ctx), m, langue(ctx))

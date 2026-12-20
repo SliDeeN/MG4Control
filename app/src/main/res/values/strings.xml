@@ -2495,6 +2495,17 @@
     <string name="cluster_hint_reset">Zéro</string>
     <string name="settings_cluster_press_hint">Aide du clic central</string>
     <string name="settings_cluster_press_hint_desc">Montre 3 s, en bas du module, ce que font l’appui court et l’appui long du clic central : quand le module apparaît et à chaque changement de module au joystick.</string>
+    <string name="cluster_conso_colors">Couleurs de la consommation en direct</string>
+    <string name="cluster_conso_colors_desc">Les cases « Consommation en direct » de l’écran conducteur prennent une couleur selon que la consommation est faible, moyenne ou élevée. Sous 5 km/h, elles affichent la puissance en kW, en blanc.</string>
+    <string name="cluster_conso_tiers">Tranches</string>
+    <string name="cluster_conso_auto">Automatique</string>
+    <string name="cluster_conso_manual">Manuel</string>
+    <string name="cluster_conso_low">Faible</string>
+    <string name="cluster_conso_mid">Moyenne</string>
+    <string name="cluster_conso_high">Élevée</string>
+    <string name="cluster_conso_note_auto">Calculées sur vos derniers km : moyenne dès %1$s, élevée dès %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Pas encore assez de route pour le calcul (5 km) : les seuils du mode Manuel s’appliquent en attendant.</string>
+    <string name="cluster_conso_note_manual">Glissez les curseurs pour régler les seuils. Touchez une couleur pour la changer.</string>
     <string name="keeper_summary_title_preclim">Fin de la pré-climatisation</string>
     <string name="keeper_summary_title_dog">Fin du mode chien</string>
     <string name="keeper_summary_title_surv">Fin de la surveillance</string>

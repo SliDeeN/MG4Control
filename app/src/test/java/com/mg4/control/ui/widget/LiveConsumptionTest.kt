@@ -64,10 +64,13 @@ class LiveConsumptionTest {
     }
 
     @Test
-    fun `un tiret à l arrêt ou sans relevé`() {
+    fun `des kW sous 5 km par h, un tiret sans relevé`() {
+        // 2026-12-20 : sous 5 km/h, la puissance (des « kWh/h »), comme la jauge ; quelle que soit l'unité de la case.
+        assertEquals("1,4" to "kW", lu(conso, 1.4f, 0f))
+        assertEquals("1,4" to "kW", lu(conso.copy(unit = "wh_km"), 1.4f, 4.9f))
+        assertEquals("-8,0" to "kW", lu(conso, -8f, 4.9f))
+        assertEquals("0,0" to "kW", lu(conso, -0.01f, 0f))
         val rien = BubbleInfo.UNKNOWN to null
-        assertEquals(rien, lu(conso, 1.4f, 0f))
-        assertEquals(rien, lu(conso, -8f, 4.9f))
         assertEquals(rien, lu(conso, null, 80f))
         assertEquals(rien, lu(conso, 12f, null))
     }
@@ -96,10 +99,11 @@ class LiveConsumptionTest {
         assertEquals(50f, l.add(50f, 60_000L)!!, 0f)
     }
 
-    private fun blocs(langue: String, kw: Float, kmh: Float, d: ClusterLayout): List<ClusterGaugeView.Bloc?> {
+    private fun blocs(langue: String, kw: Float, kmh: Float, d: ClusterLayout,
+                      pal: com.mg4.control.model.ConsumptionColors.Palette? = null): List<ClusterGaugeView.Bloc?> {
         LocaleHelper.setLanguage(app, langue)
         val loc = LocaleHelper.applyLocale(app)
-        val lu = ClusterBlocks.Lecture(ClusterInfo.Trip(168f, 47.5f, 8.6f, 900f, kw), kmh, null, null, null)
+        val lu = ClusterBlocks.Lecture(ClusterInfo.Trip(168f, 47.5f, 8.6f, 900f, kw), kmh, null, null, null, couleursConso = pal)
         return ClusterBlocks.build(loc, d, lu, DistanceUnit.KM, AndroidRuleWords(loc), loc.resources.configuration.locales[0])
     }
 
@@ -108,8 +112,20 @@ class LiveConsumptionTest {
         val d = ClusterLayout(slots = listOf(conso, conso.copy(color = 0xFF00FF00.toInt())), regenColor = 0xFF112233.toInt())
         assertEquals(listOf(null, 0xFF00FF00.toInt()), blocs("fr", 18f, 100f, d).take(2).map { it?.couleur })
         assertEquals(listOf(0xFF112233.toInt(), 0xFF00FF00.toInt()), blocs("fr", -25f, 60f, d).take(2).map { it?.couleur })
-        // À l'arrêt, le tiret n'a pas la couleur de la récupération.
+        // À l'arrêt, des kW en blanc, même en récupération.
         assertEquals(null, blocs("fr", -2f, 0f, d)[0]?.couleur)
+    }
+
+    @Test
+    fun `couleurs de la consommation - faible, moyenne, elevee, jamais en kW ni sur une couleur choisie`() {
+        val pal = com.mg4.control.model.ConsumptionColors.Palette(com.mg4.control.model.ConsumptionColors.Seuils(150, 220), listOf(1, 2, 3))
+        val d = ClusterLayout(slots = listOf(conso, conso.copy(color = 0xFF00FF00.toInt())), regenColor = 0xFF112233.toInt())
+        fun c(kw: Float, kmh: Float) = blocs("fr", kw, kmh, d, pal).take(2).map { it?.couleur }
+        assertEquals(listOf(1, 0xFF00FF00.toInt()), c(12.4f, 100f))
+        assertEquals(listOf(2, 0xFF00FF00.toInt()), c(17.8f, 100f))
+        assertEquals(listOf(3, 0xFF00FF00.toInt()), c(26.3f, 100f))
+        assertEquals(listOf(0xFF112233.toInt(), 0xFF00FF00.toInt()), c(-25f, 60f))
+        assertEquals(listOf(null, 0xFF00FF00.toInt()), c(30f, 0f))
     }
 
     @Test
@@ -133,5 +149,28 @@ class LiveConsumptionTest {
                 c.drawBitmap(i, x * 265f, y * 265f, null)
             }
         File(dossier, "conso_direct.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun `capture des couleurs when asked`() {
+        val dossier = File(System.getenv("CAPTURE_DIR") ?: return).also { it.mkdirs() }
+        val pal = com.mg4.control.model.ConsumptionColors.Palette(com.mg4.control.model.ConsumptionColors.Seuils(150, 220),
+            com.mg4.control.model.ConsumptionColors.DEFAULT_COLORS)
+        val infos = ClusterLayout(slots = listOf(ClusterBlock(ClusterInfo.TRIP_AVERAGE), ClusterBlock(RuleSignal.SPEED.name), null, null,
+            ClusterBlock(ClusterInfo.POWER, wide = true), null, conso.copy(wide = true), null, null, null), noGauge = true)
+        val etats = listOf(1.2f to 0f, 12.4f to 100f, 17.8f to 100f, 26.3f to 100f, -8.5f to 100f)
+        val b = Bitmap.createBitmap(2 * 265 * etats.size, 530, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b); c.drawColor(0xFF404040.toInt()); c.scale(2f, 2f)
+        for ((x, e) in etats.withIndex()) {
+            val bl = blocs("fr", e.first, e.second, infos, pal)
+            val vue = ClusterGaugeView(LocaleHelper.applyLocale(app))
+            val s = View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY)
+            vue.measure(s, s); vue.layout(0, 0, 260, 260)
+            vue.montrer(ClusterGaugeView.Contenu(module = ClusterModule.INFOS, kw = e.first, kmh = e.second, pastille = null, moyenneWhKm = 168f,
+                recupWh = 900f, disposition = infos, blocs = bl), 0L)
+            val i = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888); Canvas(i).also { it.drawColor(0xFF000000.toInt()); vue.draw(it) }
+            c.drawBitmap(i, x * 265f, 0f, null)
+        }
+        File(dossier, "conso_couleurs_4_cases.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

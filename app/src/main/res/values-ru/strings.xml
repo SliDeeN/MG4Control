@@ -2370,6 +2370,17 @@
     <string name="cluster_hint_reset">Сброс</string>
     <string name="settings_cluster_press_hint">Подсказка нажатия центра</string>
     <string name="settings_cluster_press_hint_desc">Показывает на 3 с внизу модуля, что делают короткое и долгое нажатия центра: при появлении модуля и при каждой смене модуля джойстиком.</string>
+    <string name="cluster_conso_colors">Цвета текущего расхода</string>
+    <string name="cluster_conso_colors_desc">Поля «Текущий расход» на экране водителя окрашиваются в зависимости от того, низкий расход, средний или высокий. Ниже 5 км/ч они показывают мощность в кВт, белым.</string>
+    <string name="cluster_conso_tiers">Диапазоны</string>
+    <string name="cluster_conso_auto">Автоматически</string>
+    <string name="cluster_conso_manual">Вручную</string>
+    <string name="cluster_conso_low">Низкий</string>
+    <string name="cluster_conso_mid">Средний</string>
+    <string name="cluster_conso_high">Высокий</string>
+    <string name="cluster_conso_note_auto">Рассчитано по последним км: средний от %1$s, высокий от %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Пока недостаточно пробега для расчёта (5 км): до тех пор действуют пороги режима «Вручную».</string>
+    <string name="cluster_conso_note_manual">Перетащите ползунки, чтобы задать пороги. Нажмите на цвет, чтобы изменить его.</string>
     <string name="keeper_summary_title_preclim">Предварительная климатизация завершена</string>
     <string name="keeper_summary_title_dog">Режим «Собака» завершён</string>
     <string name="keeper_summary_title_surv">Наблюдение завершено</string>

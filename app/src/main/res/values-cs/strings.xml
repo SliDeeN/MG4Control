@@ -2370,6 +2370,17 @@
     <string name="cluster_hint_reset">Nula</string>
     <string name="settings_cluster_press_hint">Nápověda středového tlačítka</string>
     <string name="settings_cluster_press_hint_desc">Na 3 s ukáže dole v modulu, co dělá krátký a dlouhý stisk středu: když se modul objeví a při každé změně modulu joystickem.</string>
+    <string name="cluster_conso_colors">Barvy okamžité spotřeby</string>
+    <string name="cluster_conso_colors_desc">Pole „Okamžitá spotřeba“ na displeji řidiče se zbarví podle toho, zda je spotřeba nízká, střední nebo vysoká. Pod 5 km/h ukazují výkon v kW, bíle.</string>
+    <string name="cluster_conso_tiers">Pásma</string>
+    <string name="cluster_conso_auto">Automaticky</string>
+    <string name="cluster_conso_manual">Ručně</string>
+    <string name="cluster_conso_low">Nízká</string>
+    <string name="cluster_conso_mid">Střední</string>
+    <string name="cluster_conso_high">Vysoká</string>
+    <string name="cluster_conso_note_auto">Vypočteno z posledních km: střední od %1$s, vysoká od %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Zatím málo ujeté cesty pro výpočet (5 km): do té doby platí prahy režimu Ručně.</string>
+    <string name="cluster_conso_note_manual">Posunutím jezdců nastavte prahy. Klepnutím na barvu ji změníte.</string>
     <string name="keeper_summary_title_preclim">Předklimatizace skončila</string>
     <string name="keeper_summary_title_dog">Režim psa skončil</string>
     <string name="keeper_summary_title_surv">Dohled skončil</string>

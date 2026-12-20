@@ -2468,6 +2468,17 @@
     <string name="cluster_hint_reset">Cero</string>
     <string name="settings_cluster_press_hint">Ayuda de la pulsación central</string>
     <string name="settings_cluster_press_hint_desc">Muestra 3 s, al pie del módulo, qué hacen la pulsación corta y la larga del centro: cuando aparece el módulo y en cada cambio de módulo con el joystick.</string>
+    <string name="cluster_conso_colors">Colores del consumo en directo</string>
+    <string name="cluster_conso_colors_desc">Las casillas «Consumo en directo» de la pantalla del conductor toman un color según el consumo sea bajo, medio o alto. Por debajo de 5 km/h, muestran la potencia en kW, en blanco.</string>
+    <string name="cluster_conso_tiers">Tramos</string>
+    <string name="cluster_conso_auto">Automático</string>
+    <string name="cluster_conso_manual">Manual</string>
+    <string name="cluster_conso_low">Bajo</string>
+    <string name="cluster_conso_mid">Medio</string>
+    <string name="cluster_conso_high">Alto</string>
+    <string name="cluster_conso_note_auto">Calculados con sus últimos km: medio desde %1$s, alto desde %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Aún no hay suficiente recorrido para el cálculo (5 km): mientras tanto se aplican los umbrales del modo Manual.</string>
+    <string name="cluster_conso_note_manual">Deslice los cursores para ajustar los umbrales. Toque un color para cambiarlo.</string>
     <string name="keeper_summary_title_preclim">Preclimatización terminada</string>
     <string name="keeper_summary_title_dog">Modo perro terminado</string>
     <string name="keeper_summary_title_surv">Vigilancia terminada</string>

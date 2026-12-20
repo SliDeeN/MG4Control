@@ -46,6 +46,8 @@ object ClusterBlocks {
         val totaux: (TripPeriod) -> TripTotals? = { null },
         /** Remise à zéro de la case [slot] sur la période [p] (issue #295, 2026-12-04) ; `null` = aucune. */
         val remise: (slot: Int, p: TripPeriod) -> TripTotals? = { _, _ -> null },
+        /** Couleurs de la consommation en direct (2026-12-20) ; `null` = désactivées. */
+        val couleursConso: com.mg4.control.model.ConsumptionColors.Palette? = null,
     ) {
         /** Le trajet de la période choisie par la case [b] : celui du module pour READY, sa remise à zéro déduite. */
         fun trajetDe(slot: Int, b: ClusterBlock): ClusterInfo.Trip {
@@ -156,7 +158,11 @@ object ClusterBlocks {
         return when (b.info) {
             ClusterInfo.LIVE_CONSUMPTION -> {
                 val v = ClusterInfo.liveConsumption(b, lu.trajet.powerKw, lu.vitesseKmh, general, locale)
-                fait(v, couleur = recup.takeIf { v.first.startsWith("-") })
+                // Faible / moyenne / élevée (2026-12-20) : en roulant seulement ; les kW de l'arrêt restent blancs.
+                val enKw = v.second == "kW"
+                val tranche = if (enKw) null else com.mg4.control.model.ConsumptionColors.color(
+                    lu.trajet.powerKw?.let { ClusterGauge.whPerKm(it, lu.vitesseKmh) }, lu.couleursConso)
+                fait(v, couleur = recup.takeIf { !enKw && v.first.startsWith("-") } ?: tranche)
             }
             RuleSignal.PROFILE.name -> {
                 val nom = lu.profilNom?.trim()?.takeIf { it.isNotEmpty() }

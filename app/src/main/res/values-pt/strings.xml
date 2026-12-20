@@ -2468,6 +2468,17 @@
     <string name="cluster_hint_reset">Zero</string>
     <string name="settings_cluster_press_hint">Ajuda do toque central</string>
     <string name="settings_cluster_press_hint_desc">Mostra durante 3 s, no fundo do módulo, o que fazem o toque curto e o toque longo no centro: quando o módulo aparece e a cada mudança de módulo com o joystick.</string>
+    <string name="cluster_conso_colors">Cores do consumo em direto</string>
+    <string name="cluster_conso_colors_desc">As caixas «Consumo em direto» do ecrã do condutor ganham uma cor consoante o consumo seja baixo, médio ou elevado. Abaixo de 5 km/h, mostram a potência em kW, a branco.</string>
+    <string name="cluster_conso_tiers">Escalões</string>
+    <string name="cluster_conso_auto">Automático</string>
+    <string name="cluster_conso_manual">Manual</string>
+    <string name="cluster_conso_low">Baixo</string>
+    <string name="cluster_conso_mid">Médio</string>
+    <string name="cluster_conso_high">Elevado</string>
+    <string name="cluster_conso_note_auto">Calculados com os seus últimos km: médio a partir de %1$s, elevado a partir de %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Ainda não há percurso suficiente para o cálculo (5 km): entretanto aplicam-se os limiares do modo Manual.</string>
+    <string name="cluster_conso_note_manual">Arraste os cursores para ajustar os limiares. Toque numa cor para a mudar.</string>
     <string name="keeper_summary_title_preclim">Pré-climatização terminada</string>
     <string name="keeper_summary_title_dog">Modo cão terminado</string>
     <string name="keeper_summary_title_surv">Vigilância terminada</string>

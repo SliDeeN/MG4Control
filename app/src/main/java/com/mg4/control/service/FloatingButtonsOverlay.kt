@@ -767,7 +767,7 @@ object FloatingButtonsOverlay {
             val unite = com.mg4.control.ui.widget.ClusterBlocks.unite(ctx, v.second)
             return (if (unite.isNullOrEmpty() || v.first == BubbleInfo.UNKNOWN) v.first else "${v.first} $unite") to null
         }
-        // Consommation en direct (2026-12-14) : le calcul de la jauge de l'écran conducteur ; « — » sous 5 km/h.
+        // Consommation en direct (2026-12-14) : le calcul de la jauge de l’écran conducteur ; des kW sous 5 km/h (2026-12-20).
         if (cle == com.mg4.control.model.ClusterInfo.LIVE_CONSUMPTION) {
             val kw = puissanceDirecte.add(runCatching { com.mg4.control.hardware.EnergyReader.dischargeKw() }.getOrNull(),
                 android.os.SystemClock.elapsedRealtime())

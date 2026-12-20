@@ -939,6 +939,7 @@ class SettingsFragment : Fragment() {
                 ClusterModuleOverlay.relire()
             }
         }
+        brancherCouleursConso(view, langue) { peindre(it.first, it.second) }
         sliderAnimation.addOnChangeListener { _, v, fromUser ->
             if (fromUser) tvClusterAnimation.text = texteActualisation(ClusterModuleSettings.animationFromSlider(v))
         }
@@ -1304,6 +1305,80 @@ class SettingsFragment : Fragment() {
     }
 
     // ── Sauvegarde des réglages (issue #269, 2026-11-23) ──────────────────────────
+
+    /**
+     * Couleurs de la consommation en direct (2026-12-20, maquette B) : interrupteur, Automatique /
+     * Manuel, barre à deux curseurs (glissables en manuel), trois couleurs à toucher, et une ligne
+     * qui dit d'où viennent les seuils. [peindre] : le style des boutons de choix de la carte.
+     */
+    private fun brancherCouleursConso(view: View, langue: java.util.Locale, peindre: (Pair<MaterialButton, Boolean>) -> Unit) {
+        val ctx = requireContext()
+        val reglage = com.mg4.control.util.ConsumptionColorSetting
+        val groupe = view.findViewById<View>(R.id.group_cluster_conso_colors)
+        val barre = view.findViewById<com.mg4.control.ui.widget.ConsumptionBarView>(R.id.bar_cluster_conso)
+        val note = view.findViewById<TextView>(R.id.tv_cluster_conso_note)
+        val auto = view.findViewById<MaterialButton>(R.id.btn_cluster_conso_auto)
+        val manuel = view.findViewById<MaterialButton>(R.id.btn_cluster_conso_manual)
+        val pastilles = listOf(R.id.sw_cluster_conso_color_0, R.id.sw_cluster_conso_color_1, R.id.sw_cluster_conso_color_2).map { view.findViewById<View>(it) }
+        val boutons = listOf(R.id.btn_cluster_conso_color_0, R.id.btn_cluster_conso_color_1, R.id.btn_cluster_conso_color_2).map { view.findViewById<View>(it) }
+        val noms = listOf(R.string.cluster_conso_low, R.string.cluster_conso_mid, R.string.cluster_conso_high)
+        barre.locale = langue
+
+        fun maj() {
+            groupe.visibility = if (reglage.isOn(ctx)) View.VISIBLE else View.GONE
+            val estAuto = reglage.isAuto(ctx)
+            peindre(auto to estAuto); peindre(manuel to !estAuto)
+            val calcul = if (estAuto) com.mg4.control.model.ConsumptionColors.auto(com.mg4.control.util.ClusterHistoryStore.bins(ctx)) else null
+            barre.unite = ClusterModuleSettings.distanceUnit(ctx)
+            barre.couleurs = reglage.colors(ctx)
+            barre.seuils = calcul ?: reglage.manual(ctx)
+            barre.modifiable = !estAuto
+            barre.couleurs.forEachIndexed { i, c ->
+                pastilles[i].background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(c); cornerRadius = 8f * resources.displayMetrics.density
+                }
+                boutons[i].contentDescription = getString(noms[i])
+            }
+            note.text = when {
+                !estAuto -> getString(R.string.cluster_conso_note_manual)
+                calcul == null -> getString(R.string.cluster_conso_note_wait)
+                else -> getString(R.string.cluster_conso_note_auto, barre.texte(calcul.low), barre.texte(calcul.high), "kWh/100 ${barre.unite.short}")
+            }
+        }
+
+        view.findViewById<Switch>(R.id.switch_cluster_conso_colors).apply {
+            isChecked = reglage.isOn(ctx)
+            setOnCheckedChangeListener { _, coche ->
+                reglage.setOn(ctx, coche)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation → ${if (coche) "activées" else "désactivées"}")
+                maj(); ClusterModuleOverlay.relireCouleurs()
+            }
+        }
+        auto.setOnClickListener {
+            reglage.setAuto(ctx, true)
+            AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation : tranches automatiques")
+            maj(); ClusterModuleOverlay.relireCouleurs()
+        }
+        manuel.setOnClickListener {
+            reglage.setAuto(ctx, false)
+            AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation : tranches manuelles")
+            maj(); ClusterModuleOverlay.relireCouleurs()
+        }
+        barre.fin = { s ->
+            reglage.setManual(ctx, s.low, s.high)
+            AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation : moyenne dès ${s.low} Wh/km, élevée dès ${s.high} Wh/km")
+            ClusterModuleOverlay.relireCouleurs()
+        }
+        boutons.forEachIndexed { i, b ->
+            b.setOnClickListener {
+                CouleurDialog.ouvrir(ctx, reglage.colors(ctx)[i]) { c ->
+                    reglage.setColor(ctx, i, c)
+                    maj(); ClusterModuleOverlay.relireCouleurs()
+                }
+            }
+        }
+        maj()
+    }
 
     private fun brancherSauvegarde(view: View) {
         majDernierExport(view)

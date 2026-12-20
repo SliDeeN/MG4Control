@@ -436,10 +436,14 @@ object ClusterInfo {
 
     /**
      * « Consommation en direct » : la puissance [kw] rapportée à la vitesse [kmh], comme la jauge —
-     * négative en récupération. Un tiret sous [ClusterGauge.STOP_KMH], où la division n'a pas de sens :
-     * la jauge y passe en kW, mais une case ne change pas d'unité toute seule.
+     * négative en récupération. Sous [ClusterGauge.STOP_KMH], où la division n'a pas de sens, la
+     * puissance elle-même, en kW (des « kWh/h », 2026-12-20), comme la jauge ; un tiret sans relevé.
      */
     fun liveConsumption(b: ClusterBlock, kw: Float?, kmh: Float?, general: DistanceUnit, locale: Locale): Pair<String, String?> {
+        if (kw != null && kmh != null && kmh < ClusterGauge.STOP_KMH) {
+            val texte = ClusterGauge.formatKw(kw, locale)
+            return (if (kw < 0f && texte.any { it in '1'..'9' }) "-$texte" else texte) to "kW"
+        }
         val wh = kw?.let { ClusterGauge.whPerKm(it, kmh) ?: ClusterGauge.regenWhPerKm(it, kmh) } ?: return BubbleInfo.UNKNOWN to null
         val d = distance(b, general)
         val u = if (unit(b) == AverageUnit.WH_PER_KM.key) ConsumptionUnit.WH_PER_KM else ConsumptionUnit.KWH_PER_100KM

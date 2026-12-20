@@ -2456,6 +2456,17 @@
     <string name="cluster_hint_reset">Null</string>
     <string name="settings_cluster_press_hint">Hinweis zur mittleren Taste</string>
     <string name="settings_cluster_press_hint_desc">Zeigt 3 s lang unten im Modul, was kurzes und langes Drücken der mittleren Taste bewirkt: wenn das Modul erscheint und bei jedem Modulwechsel mit dem Joystick.</string>
+    <string name="cluster_conso_colors">Farben des Momentanverbrauchs</string>
+    <string name="cluster_conso_colors_desc">Die Felder „Momentanverbrauch“ des Fahrerdisplays werden farbig, je nachdem ob der Verbrauch niedrig, mittel oder hoch ist. Unter 5 km/h zeigen sie die Leistung in kW, in Weiß.</string>
+    <string name="cluster_conso_tiers">Bereiche</string>
+    <string name="cluster_conso_auto">Automatisch</string>
+    <string name="cluster_conso_manual">Manuell</string>
+    <string name="cluster_conso_low">Niedrig</string>
+    <string name="cluster_conso_mid">Mittel</string>
+    <string name="cluster_conso_high">Hoch</string>
+    <string name="cluster_conso_note_auto">Aus Ihren letzten km berechnet: mittel ab %1$s, hoch ab %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Noch nicht genug Strecke für die Berechnung (5 km): bis dahin gelten die Schwellen von „Manuell“.</string>
+    <string name="cluster_conso_note_manual">Ziehen Sie die Regler, um die Schwellen einzustellen. Tippen Sie auf eine Farbe, um sie zu ändern.</string>
     <string name="keeper_summary_title_preclim">Vorklimatisierung beendet</string>
     <string name="keeper_summary_title_dog">Hundemodus beendet</string>
     <string name="keeper_summary_title_surv">Überwachung beendet</string>

@@ -2482,6 +2482,17 @@
     <string name="cluster_hint_reset">Zeruj</string>
     <string name="settings_cluster_press_hint">Podpowiedź środkowego przycisku</string>
     <string name="settings_cluster_press_hint_desc">Pokazuje przez 3 s na dole modułu, co robi krótkie i długie naciśnięcie środka: gdy moduł się pojawia i przy każdej zmianie modułu joystickiem.</string>
+    <string name="cluster_conso_colors">Kolory zużycia chwilowego</string>
+    <string name="cluster_conso_colors_desc">Pola „Zużycie chwilowe” wyświetlacza kierowcy zmieniają kolor w zależności od tego, czy zużycie jest niskie, średnie czy wysokie. Poniżej 5 km/h pokazują moc w kW, na biało.</string>
+    <string name="cluster_conso_tiers">Zakresy</string>
+    <string name="cluster_conso_auto">Automatycznie</string>
+    <string name="cluster_conso_manual">Ręcznie</string>
+    <string name="cluster_conso_low">Niskie</string>
+    <string name="cluster_conso_mid">Średnie</string>
+    <string name="cluster_conso_high">Wysokie</string>
+    <string name="cluster_conso_note_auto">Obliczone z ostatnich km: średnie od %1$s, wysokie od %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Za mało jazdy do obliczeń (5 km): do tego czasu obowiązują progi trybu Ręcznie.</string>
+    <string name="cluster_conso_note_manual">Przeciągnij suwaki, aby ustawić progi. Dotknij koloru, aby go zmienić.</string>
     <string name="keeper_summary_title_preclim">Klimatyzacja wstępna zakończona</string>
     <string name="keeper_summary_title_dog">Tryb psa zakończony</string>
     <string name="keeper_summary_title_surv">Nadzór zakończony</string>

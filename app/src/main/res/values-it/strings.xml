@@ -2468,6 +2468,17 @@
     <string name="cluster_hint_reset">Azzera</string>
     <string name="settings_cluster_press_hint">Aiuto della pressione centrale</string>
     <string name="settings_cluster_press_hint_desc">Mostra per 3 s, in fondo al modulo, cosa fanno la pressione breve e quella lunga al centro: quando il modulo appare e a ogni cambio di modulo con il joystick.</string>
+    <string name="cluster_conso_colors">Colori del consumo in tempo reale</string>
+    <string name="cluster_conso_colors_desc">Le caselle «Consumo in tempo reale» del display del conducente prendono un colore a seconda che il consumo sia basso, medio o alto. Sotto i 5 km/h mostrano la potenza in kW, in bianco.</string>
+    <string name="cluster_conso_tiers">Fasce</string>
+    <string name="cluster_conso_auto">Automatico</string>
+    <string name="cluster_conso_manual">Manuale</string>
+    <string name="cluster_conso_low">Basso</string>
+    <string name="cluster_conso_mid">Medio</string>
+    <string name="cluster_conso_high">Alto</string>
+    <string name="cluster_conso_note_auto">Calcolate sugli ultimi km: medio da %1$s, alto da %2$s %3$s.</string>
+    <string name="cluster_conso_note_wait">Strada ancora insufficiente per il calcolo (5 km): nel frattempo valgono le soglie della modalità Manuale.</string>
+    <string name="cluster_conso_note_manual">Trascina i cursori per regolare le soglie. Tocca un colore per cambiarlo.</string>
     <string name="keeper_summary_title_preclim">Preclimatizzazione terminata</string>
     <string name="keeper_summary_title_dog">Modalità cane terminata</string>
     <string name="keeper_summary_title_surv">Sorveglianza terminata</string>
