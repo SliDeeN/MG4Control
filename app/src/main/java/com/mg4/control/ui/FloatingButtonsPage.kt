@@ -75,6 +75,9 @@ class FloatingButtonsPage {
     private var pucesCopie: List<Pair<String, MaterialButton>> = emptyList()
     private var copieVers: Set<String> = emptySet()
 
+    /** Les barres flottantes du profil réglé (issue #328). */
+    private var barres: FloatingBarsSection? = null
+
     private val rafraichir = Runnable { fragment?.context?.let { FloatingButtonsOverlay.refresh(it) } }
 
     /**
@@ -118,6 +121,7 @@ class FloatingButtonsPage {
         view.findViewById<MaterialButton>(R.id.btn_floating_reset).setOnClickListener {
             FloatingButtonSettings.resetPositions(ctx)
             FloatingButtonsOverlay.refresh(ctx)
+            barres?.majPlaces()
             Toast.makeText(ctx, R.string.floating_reset_done, Toast.LENGTH_SHORT).show()
         }
         view.findViewById<MaterialButton>(R.id.btn_floating_add).setOnClickListener { ajouter() }
@@ -136,9 +140,15 @@ class FloatingButtonsPage {
         view.findViewById<MaterialButton>(R.id.btn_floating_copy_cancel).setOnClickListener { fermerCopie() }
         view.findViewById<MaterialButton>(R.id.btn_floating_copy_go).setOnClickListener { copier() }
         brancherEdition()
+        barres = FloatingBarsSection(view.findViewById(R.id.floating_bars), ::choisirAction) {
+            majPuce(ctx)
+            racine.removeCallbacks(rafraichir)
+            racine.postDelayed(rafraichir, RAFRAICHIR_MS)
+        }
         construirePuces()
         peindreEtat(FloatingButtonSettings.isEnabled(ctx))
         peindreListe()
+        barres?.peindre()
     }
 
     /**
@@ -149,6 +159,7 @@ class FloatingButtonsPage {
         if (v == visible) return
         visible = v
         FloatingProfiles.editingId = if (v) profilRegle else null
+        FloatingButtonsOverlay.surPlace = if (v) { { barres?.majPlaces() } } else null
         val ctx = fragment?.context ?: return
         if (!v) FloatingProfiles.flush(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
@@ -162,22 +173,30 @@ class FloatingButtonsPage {
     /** Le nom de chaque raccourci, dans la langue de l'appli : le service ne connaît pas les libellés. */
     private fun relibeller(ctx: Context) {
         val listeLue = FloatingButtonSettings.buttons(ctx)
-        // Un raccourci perso garde son nom à lui (renommé depuis : le nouveau).
-        val relibelles = listeLue.map { b ->
-            val nom = when (b.action) {
-                ShortcutAction.CUSTOM.name -> CustomShortcutSettings.get(ctx, b.customId)?.name
-                ShortcutAction.RUN_RULE.name -> RuleChooser.nom(ctx, b.customId)
-                ShortcutAction.OPEN_CUSTOM_APP.name -> b.customId?.let { pkg ->
-                    runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
-                }
-                else -> libelle(b.action)
-            }
-            nom?.let { b.copy(actionLabel = it) } ?: b
-        }
+        val relibelles = listeLue.map { relibelle(ctx, it) }
         if (relibelles != listeLue) {
             FloatingButtonSettings.save(ctx, relibelles)
             FloatingButtonsOverlay.refresh(ctx)
         }
+        val barresLues = FloatingButtonSettings.bars(ctx)
+        val barresRelibellees = barresLues.map { b -> b.copy(items = b.items?.map { relibelle(ctx, it) }) }
+        if (barresRelibellees != barresLues) {
+            FloatingButtonSettings.saveBars(ctx, barresRelibellees)
+            FloatingButtonsOverlay.refresh(ctx)
+        }
+    }
+
+    /** [b] avec le nom de son raccourci dans la langue en cours ; un raccourci perso garde le sien. */
+    private fun relibelle(ctx: Context, b: FloatingButton): FloatingButton {
+        val nom = when (b.action) {
+            ShortcutAction.CUSTOM.name -> CustomShortcutSettings.get(ctx, b.customId)?.name
+            ShortcutAction.RUN_RULE.name -> RuleChooser.nom(ctx, b.customId)
+            ShortcutAction.OPEN_CUSTOM_APP.name -> b.customId?.let { pkg ->
+                runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+            }
+            else -> libelle(b.action)
+        }
+        return nom?.let { b.copy(actionLabel = it) } ?: b
     }
 
     // ── Profils ──────────────────────────────────────────────────────────────
@@ -194,14 +213,21 @@ class FloatingButtonsPage {
         racine.findViewById<View>(R.id.row_floating_profiles).visibility = if (profils.isEmpty()) View.GONE else View.VISIBLE
         racine.findViewById<View>(R.id.btn_floating_copy).visibility = if (profils.size >= 2) View.VISIBLE else View.GONE
         puces = ProfileChips.construire(racine.findViewById(R.id.grid_floating_profiles), profils,
-            texte = { p -> textePuce(ctx, p, FloatingProfiles.buttonsOf(p).size) }) { id -> choisirProfil(id) }
+            texte = { p -> textePuce(ctx, p) }) { id -> choisirProfil(id) }
         puces.forEach { (id, btn) -> ProfileChips.peindre(btn, id == profilRegle) }
     }
 
     /** Le nom, « en cours » pour le profil que suit l'écran conducteur, et le nombre de bulles (2/6). */
-    private fun textePuce(ctx: Context, p: DrivingProfile, nombre: Int): CharSequence = ProfileChips.texte(p.name,
+    private fun textePuce(ctx: Context, p: DrivingProfile): CharSequence = ProfileChips.texte(p.name,
         listOfNotNull(ctx.getString(R.string.settings_cluster_profile_current).takeIf { p.id == enCours },
-            "$nombre/${FloatingButtons.MAX}").joinToString(" · "))
+            "${FloatingProfiles.buttonsOf(p).size}/${FloatingButtons.MAX}",
+            FloatingProfiles.barsOf(p).size.takeIf { it > 0 }?.let { ctx.getString(R.string.floating_bars_count, it) }).joinToString(" · "))
+
+    /** La puce du profil réglé suit ses bulles et ses barres. */
+    private fun majPuce(ctx: Context) {
+        val p = profils.firstOrNull { it.id == profilRegle } ?: return
+        puces.firstOrNull { it.first == p.id }?.second?.text = textePuce(ctx, p)
+    }
 
     private fun choisirProfil(id: String) {
         val ctx = fragment?.context ?: return
@@ -225,6 +251,7 @@ class FloatingButtonsPage {
         majInterrupteur = false
         peindreEtat(on)
         peindreListe()
+        barres?.peindre()
     }
 
     /**
@@ -244,7 +271,7 @@ class FloatingButtonsPage {
     private fun ouvrirCopie() {
         val ctx = fragment?.context ?: return
         val source = profils.firstOrNull { it.id == profilRegle } ?: return
-        if (FloatingButtonSettings.buttons(ctx).isEmpty()) {
+        if (FloatingButtonSettings.buttons(ctx).isEmpty() && FloatingButtonSettings.bars(ctx).isEmpty()) {
             Toast.makeText(ctx, R.string.floating_copy_empty, Toast.LENGTH_SHORT).show()
             return
         }
@@ -333,9 +360,7 @@ class FloatingButtonsPage {
         val f = fragment ?: return
         val ctx = f.requireContext()
         val liste = FloatingButtonSettings.buttons(ctx)
-        profils.firstOrNull { it.id == profilRegle }?.let { p ->
-            puces.firstOrNull { it.first == p.id }?.second?.text = textePuce(ctx, p, liste.size)
-        }
+        majPuce(ctx)
         val boite = racine.findViewById<LinearLayout>(R.id.floating_list)
         boite.removeAllViews()
         racine.findViewById<View>(R.id.floating_empty).visibility = if (liste.isEmpty()) View.VISIBLE else View.GONE
@@ -467,11 +492,11 @@ class FloatingButtonsPage {
             val b = bouton(choisi)?.takeIf { FloatingButtons.inTopBar(it) } ?: return@setOnClickListener
             val ctx = fragment?.context ?: return@setOnClickListener
             val (x, y) = FloatingButtons.defaultPosition(FloatingButtonSettings.buttons(ctx).indexOfFirst { it.id == b.id }.coerceAtLeast(0))
-            modifier(b.copy(topBar = null, x = x, y = y))
+            modifier(b.copy(topBar = null, x = x, y = y, places = null))
         }
         racine.findViewById<View>(R.id.btn_floating_loc_bar).setOnClickListener {
             val b = bouton(choisi)?.takeIf { !FloatingButtons.inTopBar(it) } ?: return@setOnClickListener
-            modifier(b.copy(topBar = true, x = FloatingButtons.TOP_AUTO, textSp = FloatingButtons.textFor(b.copy(topBar = true))))
+            modifier(b.copy(topBar = true, places = null, x = FloatingButtons.TOP_AUTO, textSp = FloatingButtons.textFor(b.copy(topBar = true))))
         }
         val taille = racine.findViewById<Slider>(R.id.slider_floating_size)
         taille.addOnChangeListener { s, valeur, parUtilisateur ->
@@ -664,44 +689,8 @@ class FloatingButtonsPage {
         else -> com.mg4.control.model.AverageUnit.entries.firstOrNull { it.key == k }?.labelFor(d) ?: k
     }
 
-    /** Une rangée comme « Affichage » : libellé de 170 dp, boutons de 64 dp de même largeur. */
-    private fun rangeeTrajet(boite: LinearLayout, titre: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
-        val ctx = boite.context
-        val d = ctx.resources.displayMetrics.density
-        val r = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .also { it.topMargin = (10 * d).toInt() }
-        }
-        r.addView(TextView(ctx).apply {
-            text = ctx.getString(titre)
-            setTextColor(ctx.getColor(R.color.text_secondary))
-            textSize = 19f
-            layoutParams = LinearLayout.LayoutParams((170 * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
-        })
-        options.forEachIndexed { i, (texte, choisie, action) ->
-            val btn = MaterialButton(ctx).apply {
-                text = texte
-                isAllCaps = false
-                textSize = 18f
-                maxLines = 2
-                insetTop = 0
-                insetBottom = 0
-                cornerRadius = (14 * d).toInt()
-                strokeWidth = d.toInt().coerceAtLeast(1)
-                strokeColor = ColorStateList.valueOf(ctx.getColor(R.color.dash_border))
-                backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.dash_btn))
-                setTextColor(ctx.getColor(R.color.text_primary))
-                layoutParams = LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f)
-                    .also { if (i < options.size - 1) it.marginEnd = (4 * d).toInt() }
-                setOnClickListener { action() }
-            }
-            ProfileChips.peindre(btn, choisie)
-            r.addView(btn)
-        }
-        boite.addView(r)
-    }
+    private fun rangeeTrajet(boite: LinearLayout, titre: Int, options: List<Triple<String, Boolean, () -> Unit>>) =
+        rangeeChoix(boite, titre, options)
 
     /** Ligne « Icône » : l'icône montrée, Choisir… et Par défaut (si une autre a été choisie). */
     private fun peindreIcone(b: FloatingButton) {
@@ -904,4 +893,43 @@ class FloatingButtonsPage {
         /** Délai avant de reposer les bulles à l'écran après un changement. */
         const val RAFRAICHIR_MS = 400L
     }
+}
+
+/** Une rangée comme « Affichage » : libellé de 170 dp, boutons de 64 dp de même largeur. */
+internal fun rangeeChoix(boite: LinearLayout, titre: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
+    val ctx = boite.context
+    val d = ctx.resources.displayMetrics.density
+    val r = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .also { it.topMargin = (10 * d).toInt() }
+    }
+    r.addView(TextView(ctx).apply {
+        text = ctx.getString(titre)
+        setTextColor(ctx.getColor(R.color.text_secondary))
+        textSize = 19f
+        layoutParams = LinearLayout.LayoutParams((170 * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+    })
+    options.forEachIndexed { i, (texte, choisie, action) ->
+        val btn = MaterialButton(ctx).apply {
+            text = texte
+            isAllCaps = false
+            textSize = 18f
+            maxLines = 2
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = (14 * d).toInt()
+            strokeWidth = d.toInt().coerceAtLeast(1)
+            strokeColor = ColorStateList.valueOf(ctx.getColor(R.color.dash_border))
+            backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.dash_btn))
+            setTextColor(ctx.getColor(R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f)
+                .also { if (i < options.size - 1) it.marginEnd = (4 * d).toInt() }
+            setOnClickListener { action() }
+        }
+        ProfileChips.peindre(btn, choisie)
+        r.addView(btn)
+    }
+    boite.addView(r)
 }

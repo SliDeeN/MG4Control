@@ -1,0 +1,150 @@
+package com.mg4.control.model
+
+import com.google.gson.Gson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Issue #328 (2026-12-22) : barres flottantes à plusieurs icônes, et place retenue par application. */
+class FloatingBarTest {
+
+    private fun icone(id: String) = FloatingButton(id = id, action = "HVAC_POPUP", iconContent = true)
+    private fun barre(n: Int, vertical: Boolean? = null, taille: Int? = null, ecart: Int? = null) =
+        FloatingBar(id = "b", items = (1..n).map { icone("i$it") }, vertical = vertical, sizeDp = taille, gapDp = ecart)
+
+    private val aa = "com.allgo.aa"
+    private val launcher = "com.saic.launcher"
+
+    // ── Place par application ──
+
+    @Test
+    fun `sans place retenue, la derniere place sert partout`() {
+        assertEquals(FloatingPlace(0.3f, 0.1f), FloatingPlaces.of(0.3f, 0.1f, null, aa))
+        assertEquals(FloatingPlace(0.3f, 0.1f), FloatingPlaces.of(0.3f, 0.1f, mapOf(launcher to FloatingPlace(0f, 0f)), null))
+    }
+
+    @Test
+    fun `chaque application garde la sienne, les autres prennent la derniere`() {
+        var places = FloatingPlaces.moved(null, aa, FloatingPlace(0.9f, 0.1f))
+        places = FloatingPlaces.moved(places, launcher, FloatingPlace(0.1f, 0.1f))
+        assertEquals(FloatingPlace(0.9f, 0.1f), FloatingPlaces.of(0.1f, 0.1f, places, aa))
+        assertEquals(FloatingPlace(0.1f, 0.1f), FloatingPlaces.of(0.1f, 0.1f, places, launcher))
+        assertEquals(FloatingPlace(0.1f, 0.1f), FloatingPlaces.of(0.1f, 0.1f, places, "com.waze"))
+    }
+
+    @Test
+    fun `application inconnue au lacher, rien de retenu`() {
+        assertNull(FloatingPlaces.moved(null, null, FloatingPlace(0.5f, 0.5f)))
+    }
+
+    @Test
+    fun `rien a surveiller tant que toutes les places sont les memes`() {
+        assertFalse(FloatingPlaces.varies(0.5f, 0.5f, null))
+        assertFalse(FloatingPlaces.varies(0.5f, 0.5f, mapOf(aa to FloatingPlace(0.5f, 0.5f))))
+        assertTrue(FloatingPlaces.varies(0.5f, 0.5f, mapOf(aa to FloatingPlace(0.9f, 0.1f))))
+    }
+
+    // ── Taille et place à l'écran ──
+
+    @Test
+    fun `reglages par defaut et bornes`() {
+        assertEquals(60, FloatingBars.size(barre(1)))
+        assertEquals(32, FloatingBars.gap(barre(1)))
+        assertEquals(44, FloatingBars.size(barre(1, taille = 10)))
+        assertEquals(96, FloatingBars.size(barre(1, taille = 200)))
+        assertEquals(12, FloatingBars.gap(barre(1, ecart = 0)))
+        assertEquals(64, FloatingBars.gap(barre(1, ecart = 99)))
+    }
+
+    @Test
+    fun `longueur, icones possibles et refus quand ca ne rentre pas`() {
+        // 4 × 60 + 3 × 32 + 2 × 14
+        assertEquals(364, FloatingBars.lengthDp(barre(4)))
+        assertEquals(88, FloatingBars.thicknessDp(barre(4)))
+        val l = 1820; val h = 684
+        for (b in listOf(barre(4), barre(4, vertical = true), barre(4, taille = 96, ecart = 64))) {
+            val n = FloatingBars.maxIcons(b, l, h)
+            assertTrue(FloatingBars.fits(b.copy(items = (1..n).map { icone("$it") }), l, h))
+            assertFalse(FloatingBars.fits(b.copy(items = (1..n + 1).map { icone("$it") }), l, h))
+        }
+        // En vertical, la hauteur commande.
+        assertEquals(7, FloatingBars.maxIcons(barre(1, vertical = true), l, h))
+    }
+
+    // ── Toucher ──
+
+    @Test
+    fun `l ecart entre deux icones ne declenche rien`() {
+        val b = barre(3)
+        assertNull(FloatingBars.hit(b, 10f, 40f))
+        assertEquals(0, FloatingBars.hit(b, 14f, 40f))
+        assertEquals(0, FloatingBars.hit(b, 73f, 40f))
+        assertNull(FloatingBars.hit(b, 90f, 40f))
+        assertEquals(1, FloatingBars.hit(b, 106f, 40f))
+        assertEquals(2, FloatingBars.hit(b, 220f, 40f))
+        assertNull(FloatingBars.hit(b, 262f, 40f))
+        assertNull(FloatingBars.hit(b, 40f, 5f))
+        // En vertical, les deux axes sont échangés.
+        assertEquals(1, FloatingBars.hit(b.copy(vertical = true), 40f, 106f))
+        assertNull(FloatingBars.hit(b.copy(vertical = true), 40f, 90f))
+    }
+
+    // ── Icônes ──
+
+    @Test
+    fun `deplacer et retirer une icone`() {
+        val b = barre(3)
+        assertEquals(listOf("i2", "i1", "i3"), FloatingBars.move(b, 1, -1).items!!.map { it.id })
+        assertEquals(listOf("i1", "i3", "i2"), FloatingBars.move(b, 1, 1).items!!.map { it.id })
+        assertEquals(b, FloatingBars.move(b, 0, -1))
+        assertEquals(b, FloatingBars.move(b, 2, 1))
+        assertEquals(listOf("i1", "i3"), FloatingBars.without(b, 1)!!.items!!.map { it.id })
+        assertNull("une barre garde au moins une icône", FloatingBars.without(barre(1), 0))
+    }
+
+    @Test
+    fun `l allure de la barre se lit comme celle d une bulle`() {
+        val b = barre(2).copy(color = 0xFF00FF00.toInt(), opacity = 40, fill = BubbleLook.FILL_BLACK, border = false, dimIdle = true)
+        val a = FloatingBars.look(b)
+        assertEquals(0xFF00FF00.toInt(), a.color)
+        assertEquals(40, BubbleLook.opacity(a))
+        assertEquals(BubbleLook.FILL_BLACK, BubbleLook.fill(a))
+        assertFalse(BubbleLook.border(a))
+        assertTrue(BubbleLook.dims(a))
+    }
+
+    // ── Profils ──
+
+    private fun profil(floating: FloatingSet? = null) =
+        DrivingProfile(id = "p", name = "p", driveMode = DriveMode.NORMAL, regenLevel = RegenLevel.MEDIUM, floating = floating)
+
+    @Test
+    fun `un jeu d avant la fonction se relit sans barre ni place`() {
+        val json = """{"buttons":[{"id":"a","action":"HVAC_POPUP","actionLabel":"","size":50,"textSp":16,"x":0.3,"y":0.5}]}"""
+        val p = profil(Gson().fromJson(json, FloatingSet::class.java))
+        assertTrue(FloatingSets.barsOf(p).isEmpty())
+        assertNull(FloatingSets.buttonsOf(p).single().places)
+    }
+
+    @Test
+    fun `les barres survivent a l enregistrement, sans limite de nombre, et gardent les bulles`() {
+        val huit = (1..8).map { barre(3).copy(id = "b$it", places = mapOf(aa to FloatingPlace(0.12f, 0.9f))) }
+        val p = FloatingSets.withBars(FloatingSets.withButtons(profil(), listOf(icone("seule"))), huit)
+        val relu = Gson().fromJson(Gson().toJson(p), DrivingProfile::class.java)
+        assertEquals(huit, FloatingSets.barsOf(relu))
+        assertEquals("seule", FloatingSets.buttonsOf(relu).single().id)
+    }
+
+    @Test
+    fun `copiees vers un autre profil, barres et icones ont des identifiants neufs`() {
+        var n = 0
+        val source = barre(2)
+        val copie = FloatingSets.copyOfBars(listOf(source)) { "neuf${n++}" }.single()
+        assertNotEquals(source.id, copie.id)
+        assertTrue(copie.items!!.none { c -> source.items!!.any { it.id == c.id } })
+        assertEquals(source.items!!.map { it.action }, copie.items!!.map { it.action })
+    }
+}

@@ -69,6 +69,7 @@ object ProfileApplier {
         AppLogger.i(TAG, "  Écran conducteur : module " +
             "${if (com.mg4.control.model.ClusterConfigs.of(profile).enabled == true) "activé" else "coupé"} · " +
             "boutons flottants : ${com.mg4.control.model.FloatingSets.buttonsOf(profile).size}" +
+            com.mg4.control.model.FloatingSets.barsOf(profile).size.let { if (it > 0) " + $it barre(s)" else "" } +
             if (com.mg4.control.model.FloatingSets.enabledOf(profile)) "" else " (masqués)")
         // Boutons flottants du profil, sur tous les firmwares : reposés s'ils changent.
         MG4Hardware.appContext()?.let { com.mg4.control.service.FloatingButtonsOverlay.suivreProfil(it) }

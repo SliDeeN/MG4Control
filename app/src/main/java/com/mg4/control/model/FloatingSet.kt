@@ -13,6 +13,8 @@ data class FloatingSet(
     /** « Afficher les boutons flottants » ; `null` = affichés, le défaut d'avant. */
     val enabled: Boolean? = null,
     val buttons: List<FloatingButton>? = null,
+    /** Barres flottantes (issue #328, 2026-12-22) ; `null` = aucune. */
+    val bars: List<FloatingBar>? = null,
 )
 
 object FloatingSets {
@@ -25,6 +27,16 @@ object FloatingSets {
 
     fun withButtons(profile: DrivingProfile, buttons: List<FloatingButton>): DrivingProfile =
         profile.copy(floating = (profile.floating ?: FloatingSet()).copy(buttons = buttons.take(FloatingButtons.MAX)))
+
+    /** Barres de [profile], sans limite de nombre. */
+    fun barsOf(profile: DrivingProfile): List<FloatingBar> = profile.floating?.bars.orEmpty().filterNotNull()
+
+    fun withBars(profile: DrivingProfile, bars: List<FloatingBar>): DrivingProfile =
+        profile.copy(floating = (profile.floating ?: FloatingSet()).copy(bars = bars.takeIf { it.isNotEmpty() }))
+
+    /** [bars] pour un autre profil : identifiants neufs, pour les barres et leurs icônes. */
+    fun copyOfBars(bars: List<FloatingBar>, newId: () -> String): List<FloatingBar> =
+        bars.map { b -> b.copy(id = newId(), items = b.items?.let { copyOf(it, newId) }) }
 
     fun withEnabled(profile: DrivingProfile, enabled: Boolean): DrivingProfile =
         profile.copy(floating = (profile.floating ?: FloatingSet()).copy(enabled = enabled))

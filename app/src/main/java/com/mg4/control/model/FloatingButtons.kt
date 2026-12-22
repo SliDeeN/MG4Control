@@ -85,6 +85,11 @@ data class FloatingButton(
     val period: String? = null,
     /** « Durée depuis READY » avec ses secondes (issue #329, 2026-12-22) ; `null` = oui, comme avant. */
     val seconds: Boolean? = null,
+    /**
+     * Place retenue par application (issue #328, 2026-12-22), voir [FloatingPlaces] ; [x] et [y] restent
+     * la dernière place utilisée. `null` = la même partout, comme avant. Jamais dans la barre du haut.
+     */
+    val places: Map<String, FloatingPlace>? = null,
 )
 
 object FloatingButtons {

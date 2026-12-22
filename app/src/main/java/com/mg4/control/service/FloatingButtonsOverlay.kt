@@ -27,10 +27,14 @@ import com.mg4.control.model.BubbleIcon
 import com.mg4.control.model.BubbleInfo
 import com.mg4.control.model.BubbleLook
 import com.mg4.control.model.RuleSignal
+import com.mg4.control.model.FloatingBar
+import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtonStyle
 import com.mg4.control.model.FloatingButtons
 import com.mg4.control.model.FloatingKind
+import com.mg4.control.model.FloatingPlace
+import com.mg4.control.model.FloatingPlaces
 import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.util.FloatingButtonSettings
 import com.mg4.control.util.GarageMode
@@ -76,6 +80,12 @@ import kotlin.math.roundToInt
  * à la pose ni au recalage, qui faisait dépendre la place de l'ordre de pose et était enregistré.
  * L'origine de la fenêtre est commune à toutes les bulles de la barre ([decalageBarre]) et n'est
  * suivie qu'une fois mesurée deux fois de suite ([FloatingButtons.confirmTopOffset]).
+ *
+ * Barres et place par application (issue #328, 2026-12-22) : une barre ([FloatingBarView]) est une
+ * seule fenêtre à plusieurs icônes ; un toucher entre deux icônes ne lance rien, un appui long
+ * n'importe où la déplace. Au lâcher, la place d'une bulle ou d'une barre est retenue pour
+ * l'application au premier plan ([FloatingPlaces]) ; celle-ci n'est surveillée que si une place en
+ * dépend. Sans effet sur les bulles de la barre du haut.
  */
 object FloatingButtonsOverlay {
 
@@ -108,12 +118,19 @@ object FloatingButtonsOverlay {
     @Volatile private var app: Context? = null
     private var fenetres: WindowManager? = null
     private val bulles = LinkedHashMap<String, Bulle>()
+    private val barres = LinkedHashMap<String, Barre>()
     @Volatile private var marcheArriere = false
     /** Une application choisie (issue #261) est au premier plan : bulles masquées. */
     @Volatile private var appliMasquante = false
     /** Tour de surveillance de l'application au premier plan ; 0 = aucune. */
     @Volatile private var appliTour = 0
+    private var numeroTour = 0
     private var dernierPremierPlan: String? = null
+    private var derniereTaille: Point? = null
+    /** Application au premier plan, pour la place des bulles et des barres (fil principal). */
+    private var appliDevant: String? = null
+    /** La page de réglage, prévenue quand une place vient d'être retenue. */
+    var surPlace: (() -> Unit)? = null
     /** Tour de surveillance du rapport en cours ; 0 = aucune. Un nouveau tour fait taire l'ancien. */
     @Volatile private var rapportTour = 0
     private var dernierRapport: Int? = null
@@ -122,16 +139,38 @@ object FloatingButtonsOverlay {
     /** Bascules posées (id de la bulle, action), pour le fil de lecture. Écrit sur le fil principal. */
     @Volatile private var bascules: List<Pair<String, ShortcutAction>> = emptyList()
 
-    private class Bulle(val vue: TextView, val params: WindowManager.LayoutParams, var bouton: FloatingButton) {
+    /** Ce qu'une bulle et une barre ont en commun : une fenêtre, une place, un repos atténué. */
+    private abstract class Flottante(val params: WindowManager.LayoutParams) {
+        abstract val vue: View
+        /** Les réglages d'apparence ([BubbleLook]). */
+        abstract val allure: FloatingButton
+        /** Dernière place utilisée ; `null` : barre du haut, sa place ne suit pas l'application. */
+        abstract val derniere: FloatingPlace?
+        abstract val places: Map<String, FloatingPlace>?
+        var enDeplacement = false
+        /** Atténuation au repos à venir, ou `null` ([reveiller]). */
+        var attenuer: Runnable? = null
+        /** Place appliquée, et la taille d'écran du moment. */
+        var place: FloatingPlace? = null
+        var taille: Point? = null
+    }
+
+    private class Barre(override val vue: FloatingBarView, params: WindowManager.LayoutParams, var barre: FloatingBar) : Flottante(params) {
+        override val allure = FloatingBars.look(barre)
+        override val derniere get() = FloatingPlace(barre.x, barre.y)
+        override val places get() = barre.places
+    }
+
+    private class Bulle(override val vue: TextView, params: WindowManager.LayoutParams, var bouton: FloatingButton) : Flottante(params) {
+        override val allure get() = bouton
+        override val derniere get() = if (FloatingButtons.inTopBar(bouton)) null else FloatingPlace(bouton.x, bouton.y)
+        override val places get() = if (FloatingButtons.inTopBar(bouton)) null else bouton.places
         /** Bascule : état lu, `null` tant qu'il est inconnu (ou pour une autre action). */
         var etat: Boolean? = null
         /** Fin de l'affichage d'une valeur en cours, ou `null`. */
         var eclair: Runnable? = null
-        var enDeplacement = false
         /** Barre du haut : bord gauche de la fenêtre sur l'écran réel (le rail, quand il est affiché). */
         var decalage = 0
-        /** Atténuation au repos à venir, ou `null` ([reveiller]). */
-        var attenuer: Runnable? = null
         /** Bulle d'information : le dernier texte affiché (libellé et valeur), ou `null`. */
         var infoTexte: CharSequence? = null
     }
@@ -170,10 +209,11 @@ object FloatingButtonsOverlay {
         main.post {
             val ctx = app ?: return@post
             val nouvelles = aPoser(ctx)
-            val change = nouvelles != bulles.values.map { it.bouton }
+            val nouvellesBarres = barresAPoser(ctx)
+            val change = nouvelles != bulles.values.map { it.bouton } || nouvellesBarres != barres.values.map { it.barre }
             AppLogger.i(TAG, "profil appliqué : bulles du profil ${com.mg4.control.util.FloatingProfiles.target(ctx)?.name}" +
                 (com.mg4.control.util.FloatingProfiles.editingId?.let { " (page des boutons ouverte sur $it)" } ?: "") +
-                " → ${nouvelles.size} bulle(s), ${if (change) "reposées" else "inchangées"}")
+                " → ${nouvelles.size} bulle(s), ${nouvellesBarres.size} barre(s), ${if (change) "reposées" else "inchangées"}")
             if (change) reconstruire()
         }
     }
@@ -183,15 +223,23 @@ object FloatingButtonsOverlay {
      * hors Garde-voiture (2026-10-31, sa demande) : retirées du décompte à la fin du programme, sans
      * réglage, même écran de suivi masqué. [PreClimate] rappelle [refresh] au départ et à la fin.
      */
-    private fun aPoser(ctx: Context): List<FloatingButton> =
-        if (FloatingButtonSettings.isEnabled(ctx) && !GarageMode.isOn(ctx) && !PreClimate.actif())
-            FloatingButtonSettings.buttons(ctx) else emptyList()
+    private fun aPoser(ctx: Context): List<FloatingButton> = if (affichees(ctx)) FloatingButtonSettings.buttons(ctx) else emptyList()
+
+    /** Barres à poser, aux mêmes conditions. */
+    private fun barresAPoser(ctx: Context): List<FloatingBar> = if (affichees(ctx))
+        FloatingButtonSettings.bars(ctx).filter { !it.items.isNullOrEmpty() } else emptyList()
+
+    private fun affichees(ctx: Context): Boolean =
+        FloatingButtonSettings.isEnabled(ctx) && !GarageMode.isOn(ctx) && !PreClimate.actif()
+
+    private fun flottantes(): List<Flottante> = bulles.values + barres.values
 
     private fun reconstruire() {
         val ctx = app ?: return
         retirerTout()
         val boutons = aPoser(ctx)
-        if (boutons.isEmpty()) {
+        val nouvellesBarres = barresAPoser(ctx)
+        if (boutons.isEmpty() && nouvellesBarres.isEmpty()) {
             appliTour = 0
             appliMasquante = false
             rapportTour = 0
@@ -203,20 +251,15 @@ object FloatingButtonsOverlay {
         }
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         fenetres = wm
+        // Lue tout de suite si une place en dépend : la bulle est posée au bon endroit du premier coup.
+        if (boutons.any { !it.places.isNullOrEmpty() } || nouvellesBarres.any { !it.places.isNullOrEmpty() })
+            premierPlan(ctx)?.let { appliDevant = it }
         boutons.forEach { poser(ctx, wm, it) }
+        nouvellesBarres.forEach { poserBarre(ctx, wm, it) }
         if (bulles.values.any { dansLaBarre(it) }) main.postDelayed(recalage, RECALAGE_MS)
         val surveiller = FloatingButtonSettings.hideInReverse(ctx)
         if (!surveiller) marcheArriere = false
-        // Issue #261 : la liste est relue à chaque reconstruction (réglage changé).
-        val choisies = FloatingButtonSettings.hideApps(ctx)
-        if (BubbleHideApps.surveiller(FloatingButtonSettings.isHideInAppsOn(ctx), choisies)) {
-            val tour = appliTour + 1
-            appliTour = tour
-            lecteur.post { dernierPremierPlan = null; lirePremierPlan(ctx, tour, choisies) }
-        } else {
-            appliTour = 0
-            appliMasquante = false
-        }
+        surveillerApplis(ctx)
         appliquerVisibilite()
         if (surveiller) {
             val tour = rapportTour + 1
@@ -226,7 +269,7 @@ object FloatingButtonsOverlay {
             rapportTour = 0
         }
         // Une bulle d'information se colore selon SA valeur (oui / non), pas selon son action.
-        bascules = boutons.filter { !BubbleInfo.isInfo(it) }.mapNotNull { b ->
+        bascules = (boutons + nouvellesBarres.flatMap { it.items.orEmpty() }).filter { !BubbleInfo.isInfo(it) }.mapNotNull { b ->
             action(b)?.takeIf { FloatingButtonStyle.kind(it) == FloatingKind.TOGGLE }?.let { b.id to it }
         }
         mots = com.mg4.control.ui.AndroidRuleWords(ctx)
@@ -245,7 +288,7 @@ object FloatingButtonsOverlay {
         } else {
             etatTour = 0
         }
-        AppLogger.i(TAG, "${bulles.size} bouton(s) posé(s)" + if (surveiller) ", masqués en marche arrière" else "")
+        AppLogger.i(TAG, "${bulles.size} bouton(s) et ${barres.size} barre(s) posé(s)" + if (surveiller) ", masqués en marche arrière" else "")
     }
 
     private fun action(b: FloatingButton): ShortcutAction? = ShortcutAction.entries.firstOrNull { it.name == b.action }
@@ -275,7 +318,11 @@ object FloatingButtonsOverlay {
                 clim
             }
         }
-        main.post { lus.forEach { (id, etat) -> bulles[id]?.let { teinter(it, etat) } } }
+        main.post {
+            lus.forEach { (id, etat) ->
+                bulles[id]?.let { teinter(it, etat) } ?: barres.values.firstOrNull { it.vue.porte(id) }?.vue?.etat(id, etat)
+            }
+        }
     }
 
     /** Nouvel état d'une bascule : seul le fond change, ni la taille ni le titre. */
@@ -302,10 +349,7 @@ object FloatingButtonsOverlay {
         }
         val a = action(bulle.bouton) ?: return
         when (FloatingButtonStyle.kind(a)) {
-            FloatingKind.TOGGLE -> {
-                lecteur.postDelayed({ relire(listOf(id to a)) }, FloatingButtonStyle.READBACK_MS)
-                lecteur.postDelayed({ relire(listOf(id to a)) }, FloatingButtonStyle.READBACK_LATE_MS)
-            }
+            FloatingKind.TOGGLE -> relireBientot(id, a)
             FloatingKind.VALUE -> {
                 // Deux lectures : la seconde corrige la première si la voiture n'avait pas encore suivi.
                 listOf(FloatingButtonStyle.READBACK_MS, VALEUR_RELUE_MS).forEach { delai ->
@@ -317,6 +361,12 @@ object FloatingButtonsOverlay {
             }
             FloatingKind.NONE -> {}
         }
+    }
+
+    /** Bascule relue deux fois après un appui : certaines commandes mettent du temps à se refléter. */
+    private fun relireBientot(id: String, a: ShortcutAction) {
+        lecteur.postDelayed({ relire(listOf(id to a)) }, FloatingButtonStyle.READBACK_MS)
+        lecteur.postDelayed({ relire(listOf(id to a)) }, FloatingButtonStyle.READBACK_LATE_MS)
     }
 
     /** La valeur, en bleu, à la place du titre pendant [FloatingButtonStyle.FLASH_MS]. */
@@ -338,15 +388,26 @@ object FloatingButtonsOverlay {
 
     private fun retirerTout() {
         val wm = fenetres
-        bulles.values.forEach { b -> b.eclair?.let(main::removeCallbacks); b.attenuer?.let(main::removeCallbacks) }
-        bulles.values.forEach { b -> runCatching { wm?.removeViewImmediate(b.vue) } }
+        bulles.values.forEach { b -> b.eclair?.let(main::removeCallbacks) }
+        flottantes().forEach { f ->
+            f.attenuer?.let(main::removeCallbacks)
+            runCatching { wm?.removeViewImmediate(f.vue) }
+        }
         bulles.clear()
+        barres.clear()
         main.removeCallbacks(recalage)
     }
 
     /** Taille de l'écran disponible pour les fenêtres (sans la barre d'état ni le rail). */
     @Suppress("DEPRECATION")
     private fun ecran(wm: WindowManager): Point = Point().also { wm.defaultDisplay.getSize(it) }
+
+    /** Écran disponible en ce moment, en dp : ce qu'une barre flottante ne doit pas dépasser. */
+    fun zoneDp(ctx: Context): Point {
+        val t = ecran(ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+        val d = ctx.resources.displayMetrics.density
+        return Point((t.x / d).toInt(), (t.y / d).toInt())
+    }
 
     /** Types essayés pour un bouton de la barre du haut, dans l'ordre (voir l'en-tête). */
     private val TYPES_BARRE = intArrayOf(2017, 2010)
@@ -436,8 +497,23 @@ object FloatingButtonsOverlay {
         vue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val taille = ecran(wm)
         if (FloatingButtons.inTopBar(b) && poserEnHaut(ctx, wm, b, vue)) return
-        val (x, y) = FloatingButtons.topLeft(b.x, b.y, vue.measuredWidth, vue.measuredHeight, taille.x, taille.y)
-        val params = WindowManager.LayoutParams(
+        val place = FloatingPlaces.of(b.x, b.y, b.places.takeIf { !FloatingButtons.inTopBar(b) }, appliDevant)
+        val params = fenetre(vue, place, taille, "MG4Control bouton flottant")
+        val bulle = Bulle(vue, params, b).also { it.place = place; it.taille = taille }
+        vue.setOnTouchListener(toucher(ctx, bulle))
+        try {
+            wm.addView(vue, params)
+            bulles[b.id] = bulle
+            reveiller(bulle)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "bouton « ${vue.text} » non posé : ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+
+    /** Fenêtre d'une bulle ou d'une barre déjà mesurée, centrée en [place] et gardée dans l'écran. */
+    private fun fenetre(vue: View, place: FloatingPlace, taille: Point, titre: String): WindowManager.LayoutParams {
+        val (x, y) = FloatingButtons.topLeft(place.x, place.y, vue.measuredWidth, vue.measuredHeight, taille.x, taille.y)
+        return WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -447,16 +523,173 @@ object FloatingButtonsOverlay {
             gravity = Gravity.TOP or Gravity.START
             this.x = x
             this.y = y
-            title = "MG4Control bouton flottant"
+            title = titre
         }
-        val bulle = Bulle(vue, params, b)
-        vue.setOnTouchListener(toucher(ctx, bulle))
+    }
+
+    // ── Barres flottantes (issue #328, 2026-12-22) ───────────────────────────
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun poserBarre(ctx: Context, wm: WindowManager, b: FloatingBar) {
+        val vue = FloatingBarView(ctx, b)
+        vue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val taille = ecran(wm)
+        val place = FloatingPlaces.of(b.x, b.y, b.places, appliDevant)
+        val params = fenetre(vue, place, taille, "MG4Control barre flottante")
+        val barre = Barre(vue, params, b).also { it.place = place; it.taille = taille }
+        vue.setOnTouchListener(toucherBarre(ctx, barre))
         try {
             wm.addView(vue, params)
-            bulles[b.id] = bulle
-            reveiller(bulle)
+            barres[b.id] = barre
+            reveiller(barre)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "bouton « ${vue.text} » non posé : ${e.javaClass.simpleName} ${e.message}")
+            AppLogger.e(TAG, "barre de ${b.items.orEmpty().size} icône(s) non posée : ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+
+    /**
+     * Appui court sur une icône = son raccourci, entre deux icônes = rien ; appui long n'importe où =
+     * déplacer la barre ; glissé précoce = rien. L'icône retenue est celle touchée au départ.
+     */
+    private fun toucherBarre(ctx: Context, barre: Barre): View.OnTouchListener {
+        val seuil = ViewConfiguration.get(ctx).scaledTouchSlop
+        var departX = 0f
+        var departY = 0f
+        var fenetreX = 0
+        var fenetreY = 0
+        var rang: Int? = null
+        var annule = false
+        fun icone(): View? = rang?.let { barre.vue.getChildAt(it) }
+        val appuiLong = Runnable {
+            barre.enDeplacement = true
+            icone()?.let { it.animate().cancel(); it.scaleX = 1f; it.scaleY = 1f }
+            barre.vue.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            barre.vue.enDeplacement = true
+        }
+        fun lacher() {
+            barre.enDeplacement = false
+            barre.vue.enDeplacement = false
+            enregistrerPlace(ctx, barre)
+        }
+        return View.OnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    departX = ev.rawX
+                    departY = ev.rawY
+                    fenetreX = barre.params.x
+                    fenetreY = barre.params.y
+                    rang = barre.vue.rangEn(ev.x, ev.y)
+                    annule = false
+                    nette(barre)
+                    icone()?.animate()?.scaleX(ENFONCEE)?.scaleY(ENFONCEE)?.setDuration(ENFONCE_MS)?.start()
+                    main.postDelayed(appuiLong, APPUI_LONG_MS)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - departX
+                    val dy = ev.rawY - departY
+                    if (barre.enDeplacement) {
+                        val wm = fenetres ?: return@OnTouchListener true
+                        glisser(wm, barre, fenetreX + dx, fenetreY + dy)
+                    } else if (!annule && hypot(dx, dy) > seuil) {
+                        annule = true
+                        main.removeCallbacks(appuiLong)
+                        icone()?.let(::relacher)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    main.removeCallbacks(appuiLong)
+                    if (barre.enDeplacement) lacher()
+                    else {
+                        icone()?.let(::relacher)
+                        val i = rang
+                        if (i != null && !annule && ev.actionMasked == MotionEvent.ACTION_UP) lancerIcone(ctx, barre, i)
+                    }
+                    reveiller(barre)
+                }
+            }
+            true
+        }
+    }
+
+    private fun lancerIcone(ctx: Context, barre: Barre, rang: Int) {
+        val b = barre.barre.items?.getOrNull(rang) ?: return
+        val vue = barre.vue.getChildAt(rang)
+        fenetres?.let { wm ->
+            FloatingHalo.jouer(ctx, wm, barre.params.x + vue.left, barre.params.y + vue.top, vue.width, vue.height, ecran(wm),
+                FloatingButtonSettings.colorOf(ctx, barre.allure))
+        }
+        declencher(ctx, b)
+        action(b)?.takeIf { FloatingButtonStyle.kind(it) == FloatingKind.TOGGLE }?.let { relireBientot(b.id, it) }
+    }
+
+    /** Bulle ou barre sous le doigt : au plus près de ([x], [y]) px, entière dans l'écran. */
+    private fun glisser(wm: WindowManager, f: Flottante, x: Float, y: Float) {
+        val taille = ecran(wm)
+        f.params.x = x.roundToInt().coerceIn(0, (taille.x - f.vue.width).coerceAtLeast(0))
+        f.params.y = y.roundToInt().coerceIn(0, (taille.y - f.vue.height).coerceAtLeast(0))
+        runCatching { wm.updateViewLayout(f.vue, f.params) }
+    }
+
+    /** Atténuée au repos : nette dès le toucher. */
+    private fun nette(f: Flottante) {
+        f.attenuer?.let(main::removeCallbacks)
+        f.attenuer = null
+        f.vue.animate().cancel()
+        f.vue.alpha = 1f
+    }
+
+    // ── Place par application (issue #328) ───────────────────────────────────
+
+    /** Paquet de l'application au premier plan ; `null` si illisible. */
+    private fun premierPlan(ctx: Context): String? = runCatching {
+        @Suppress("DEPRECATION")
+        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+            .getRunningTasks(1).firstOrNull()?.topActivity?.packageName
+    }.getOrNull()
+
+    /**
+     * Surveille l'application au premier plan si quelque chose en dépend : des applications où se
+     * masquer (issue #261), ou une place qui change de l'une à l'autre. Sinon, aucune relecture.
+     */
+    private fun surveillerApplis(ctx: Context) {
+        val choisies = FloatingButtonSettings.hideApps(ctx)
+        val masquage = BubbleHideApps.surveiller(FloatingButtonSettings.isHideInAppsOn(ctx), choisies)
+        if (!masquage) appliMasquante = false
+        val suivre = flottantes().any { f -> f.derniere?.let { FloatingPlaces.varies(it.x, it.y, f.places) } == true }
+        if (masquage || suivre) {
+            val tour = ++numeroTour
+            appliTour = tour
+            lecteur.post {
+                dernierPremierPlan = null
+                derniereTaille = null
+                lirePremierPlan(ctx, tour, if (masquage) choisies else emptySet())
+            }
+        } else {
+            appliTour = 0
+        }
+    }
+
+    /**
+     * Chaque bulle et chaque barre à sa place dans l'application au premier plan. Une place retenue
+     * est aussi recalculée si l'écran disponible a changé (menu affiché ou caché) entre-temps.
+     */
+    private fun replacer() {
+        val wm = fenetres ?: return
+        val taille = ecran(wm)
+        flottantes().forEach { f ->
+            val derniere = f.derniere ?: return@forEach
+            if (f.enDeplacement) return@forEach
+            val place = FloatingPlaces.of(derniere.x, derniere.y, f.places, appliDevant)
+            if (place == f.place && (f.places.isNullOrEmpty() || f.taille == taille)) return@forEach
+            f.place = place
+            f.taille = taille
+            val l = f.vue.width.takeIf { it > 0 } ?: f.vue.measuredWidth
+            val h = f.vue.height.takeIf { it > 0 } ?: f.vue.measuredHeight
+            val (x, y) = FloatingButtons.topLeft(place.x, place.y, l, h, taille.x, taille.y)
+            if (x == f.params.x && y == f.params.y) return@forEach
+            f.params.x = x
+            f.params.y = y
+            runCatching { wm.updateViewLayout(f.vue, f.params) }
         }
     }
 
@@ -546,10 +779,7 @@ object FloatingButtonsOverlay {
                     deplacement = false
                     annule = false
                     // Atténuée au repos : nette dès le toucher, et l'action part quand même (issue #230).
-                    bulle.attenuer?.let(main::removeCallbacks)
-                    bulle.attenuer = null
-                    bulle.vue.animate().cancel()
-                    bulle.vue.alpha = 1f
+                    nette(bulle)
                     bulle.vue.animate().scaleX(ENFONCEE).scaleY(ENFONCEE).setDuration(ENFONCE_MS).start()
                     main.postDelayed(appuiLong, APPUI_LONG_MS)
                 }
@@ -558,16 +788,12 @@ object FloatingButtonsOverlay {
                     val dy = ev.rawY - departY
                     if (deplacement) {
                         val wm = fenetres ?: return@OnTouchListener true
-                        val taille = ecran(wm)
                         if (dansLaBarre(bulle)) {
                             // De gauche à droite seulement, en sautant la languette et les voisins.
                             bulle.params.x = placeHaut(ctx, fenetreX + bulle.decalage + dx, bulle.vue.width,
                                 ecranReel(wm).x, bulle.decalage, bulle.bouton.id)
-                        } else {
-                            bulle.params.x = (fenetreX + dx).roundToInt().coerceIn(0, (taille.x - bulle.vue.width).coerceAtLeast(0))
-                            bulle.params.y = (fenetreY + dy).roundToInt().coerceIn(0, (taille.y - bulle.vue.height).coerceAtLeast(0))
-                        }
-                        runCatching { wm.updateViewLayout(bulle.vue, bulle.params) }
+                            runCatching { wm.updateViewLayout(bulle.vue, bulle.params) }
+                        } else glisser(wm, bulle, fenetreX + dx, fenetreY + dy)
                     } else if (!annule && hypot(dx, dy) > seuil) {
                         annule = true
                         main.removeCallbacks(appuiLong)
@@ -635,18 +861,44 @@ object FloatingButtonsOverlay {
     private fun dansLaBarre(bulle: Bulle): Boolean =
         FloatingButtons.inTopBar(bulle.bouton) && bulle.params.type != WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 
-    private fun enregistrerPlace(ctx: Context, bulle: Bulle) {
+    /**
+     * Place d'une bulle ou d'une barre lâchée : la dernière utilisée, et celle de l'application au
+     * premier plan (issue #328) — relue ici, la surveillance pouvant avoir une seconde de retard.
+     */
+    private fun enregistrerPlace(ctx: Context, f: Flottante) {
         val wm = fenetres ?: return
         val taille = ecran(wm)
-        val (cx, cy) = FloatingButtons.centre(bulle.params.x, bulle.params.y, bulle.vue.width, bulle.vue.height, taille.x, taille.y)
-        // Dans la barre, seule la place de gauche à droite compte, sur l'écran réel.
-        bulle.bouton = if (dansLaBarre(bulle)) {
-            val largeurEcran = ecranReel(wm).x.coerceAtLeast(1)
-            bulle.bouton.copy(x = ((bulle.params.x + bulle.decalage + bulle.vue.width / 2f) / largeurEcran).coerceIn(0f, 1f))
-        } else bulle.bouton.copy(x = cx, y = cy)
-        FloatingButtonSettings.update(ctx, bulle.bouton)
-        AppLogger.i(TAG, "« ${bulle.vue.text} » déplacé en (${"%.2f".format(java.util.Locale.US, cx)}, " +
-            "${"%.2f".format(java.util.Locale.US, cy)})")
+        val (cx, cy) = FloatingButtons.centre(f.params.x, f.params.y, f.vue.width, f.vue.height, taille.x, taille.y)
+        val place = FloatingPlace(cx, cy)
+        val nom = if (f is Bulle) "« ${f.vue.text} »" else "barre"
+        val ou = "(${"%.2f".format(java.util.Locale.US, cx)}, ${"%.2f".format(java.util.Locale.US, cy)})"
+        if (f is Bulle && f.derniere == null) {
+            // Dans la barre, seule la place de gauche à droite compte, sur l'écran réel.
+            f.bouton = if (dansLaBarre(f)) {
+                val largeurEcran = ecranReel(wm).x.coerceAtLeast(1)
+                f.bouton.copy(x = ((f.params.x + f.decalage + f.vue.width / 2f) / largeurEcran).coerceIn(0f, 1f))
+            } else f.bouton.copy(x = cx, y = cy)
+            FloatingButtonSettings.update(ctx, f.bouton)
+            AppLogger.i(TAG, "$nom déplacé en $ou")
+            return
+        }
+        val appli = premierPlan(ctx) ?: appliDevant
+        appliDevant = appli
+        f.place = place
+        f.taille = taille
+        when (f) {
+            is Bulle -> {
+                f.bouton = f.bouton.copy(x = cx, y = cy, places = FloatingPlaces.moved(f.places, appli, place))
+                FloatingButtonSettings.update(ctx, f.bouton)
+            }
+            is Barre -> {
+                f.barre = f.barre.copy(x = cx, y = cy, places = FloatingPlaces.moved(f.places, appli, place))
+                FloatingButtonSettings.updateBar(ctx, f.barre)
+            }
+        }
+        AppLogger.i(TAG, "$nom déplacé en $ou, retenu pour $appli")
+        if (appliTour == 0) surveillerApplis(ctx)
+        surPlace?.invoke()
     }
 
     /** Le raccourci, par le chemin des raccourcis avancés ; clé de bascule propre à la bulle. */
@@ -857,11 +1109,11 @@ object FloatingButtonsOverlay {
      * après [BubbleLook.DIM_AFTER_MS] sans toucher si elle est réglée ainsi. Le toucher qui la réveille
      * lance aussi son action (choix du 2026-11-09).
      */
-    private fun reveiller(bulle: Bulle) {
+    private fun reveiller(bulle: Flottante) {
         bulle.attenuer?.let(main::removeCallbacks)
         bulle.attenuer = null
         bulle.vue.alpha = 1f
-        if (!BubbleLook.dims(bulle.bouton)) return
+        if (!BubbleLook.dims(bulle.allure)) return
         val r = Runnable {
             bulle.attenuer = null
             if (!bulle.enDeplacement) bulle.vue.animate().alpha(BubbleLook.DIM_ALPHA).setDuration(ATTENUATION_MS).start()
@@ -871,22 +1123,20 @@ object FloatingButtonsOverlay {
     }
 
     private fun appliquerVisibilite() {
-        bulles.values.forEach { it.vue.visibility = if (marcheArriere || appliMasquante) View.GONE else View.VISIBLE }
+        flottantes().forEach { it.vue.visibility = if (marcheArriere || appliMasquante) View.GONE else View.VISIBLE }
     }
 
     /**
-     * Application au premier plan relue chaque seconde (fil mg4-float), tant que l'option de
-     * l'issue #261 est active avec une liste : les bulles suivent sur le fil principal.
+     * Application au premier plan relue chaque seconde (fil mg4-float), tant qu'elle compte
+     * ([surveillerApplis]) : masquage (issue #261) et place (issue #328) suivent sur le fil principal.
      */
     private fun lirePremierPlan(ctx: Context, tour: Int, choisies: Set<String>) {
         if (appliTour != tour) return
-        @Suppress("DEPRECATION")
-        val devant = runCatching {
-            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
-                .getRunningTasks(1).firstOrNull()?.topActivity?.packageName
-        }.getOrNull()
-        if (devant != dernierPremierPlan) {
+        val devant = premierPlan(ctx)
+        val taille = fenetres?.let(::ecran)
+        if (devant != dernierPremierPlan || taille != derniereTaille) {
             dernierPremierPlan = devant
+            derniereTaille = taille
             val masquer = BubbleHideApps.masquer(true, choisies, devant)
             main.post {
                 if (appliTour == tour && appliMasquante != masquer) {
@@ -894,6 +1144,8 @@ object FloatingButtonsOverlay {
                     AppLogger.i(TAG, if (masquer) "$devant au premier plan → boutons masqués" else "boutons réaffichés ($devant au premier plan)")
                     appliquerVisibilite()
                 }
+                // Illisible : chacun reste où il est.
+                if (appliTour == tour && devant != null) { appliDevant = devant; replacer() }
             }
         }
         lecteur.postDelayed({ lirePremierPlan(ctx, tour, choisies) }, BubbleHideApps.SONDE_MS)

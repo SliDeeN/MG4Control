@@ -2504,6 +2504,16 @@
 
                         </LinearLayout>
 
+                        <!-- Barres flottantes (issue #328, 2026-12-22) : remplies par FloatingBarsSection. -->
+                        <LinearLayout
+                            android:id="@+id/floating_bars"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:paddingTop="16dp" />
+
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -2597,6 +2607,14 @@
                                 android:insetTop="0dp" android:insetBottom="0dp" android:textAllCaps="false" android:textColor="@color/text_primary" android:textSize="18sp" app:backgroundTint="@color/dash_btn" app:strokeWidth="1dp" app:strokeColor="@color/dash_border" app:cornerRadius="14dp" />
 
                         </LinearLayout>
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="210dp"
+                            android:text="@string/floating_places_note"
+                            android:textColor="@color/dash_text_lo"
+                            android:textSize="17sp" />
 
                     </LinearLayout>
 

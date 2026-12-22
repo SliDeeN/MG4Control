@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.DrivingProfile
+import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
 import com.mg4.control.model.FloatingSet
@@ -40,6 +41,8 @@ object FloatingProfiles {
 
     /** Bulles enregistrées, pas encore écrites dans leur profil (par identifiant de profil). */
     private val enAttente = ConcurrentHashMap<String, List<FloatingButton>>()
+    /** Barres enregistrées, pas encore écrites (issue #328). */
+    private val barresEnAttente = ConcurrentHashMap<String, List<FloatingBar>>()
     private val ecrivain: Handler by lazy { Handler(HandlerThread("mg4-float-save").also { it.start() }.looper) }
     @Volatile private var appli: Context? = null
     private val ecrire = Runnable { flush() }
@@ -58,16 +61,38 @@ object FloatingProfiles {
     fun buttonsOf(profile: DrivingProfile): List<FloatingButton> =
         enAttente[profile.id] ?: FloatingSets.buttonsOf(profile)
 
+    /** Barres du profil visé, ou `null` sans aucun profil. */
+    fun bars(ctx: Context): List<FloatingBar>? = target(ctx)?.let(::barsOf)
+
+    /** Barres de [profile], celles pas encore écrites comprises. */
+    fun barsOf(profile: DrivingProfile): List<FloatingBar> = barresEnAttente[profile.id] ?: FloatingSets.barsOf(profile)
+
+    /** Tout ce que [profile] peut lancer : ses bulles et les icônes de ses barres. */
+    fun allButtonsOf(profile: DrivingProfile): List<FloatingButton> =
+        buttonsOf(profile) + barsOf(profile).flatMap { it.items.orEmpty() }
+
     fun isEnabled(ctx: Context): Boolean? = target(ctx)?.let(FloatingSets::enabledOf)
 
     /** [list] pour le profil visé, écrite un instant plus tard. `false` sans aucun profil. */
     fun save(ctx: Context, list: List<FloatingButton>): Boolean {
         val id = target(ctx)?.id ?: return false
-        appli = ctx.applicationContext
         enAttente[id] = list.take(FloatingButtons.MAX)
+        ecrireBientot(ctx)
+        return true
+    }
+
+    /** [list] pour le profil visé, écrite un instant plus tard. `false` sans aucun profil. */
+    fun saveBars(ctx: Context, list: List<FloatingBar>): Boolean {
+        val id = target(ctx)?.id ?: return false
+        barresEnAttente[id] = list
+        ecrireBientot(ctx)
+        return true
+    }
+
+    private fun ecrireBientot(ctx: Context) {
+        appli = ctx.applicationContext
         ecrivain.removeCallbacks(ecrire)
         ecrivain.postDelayed(ecrire, ECRITURE_MS)
-        return true
     }
 
     /** « Afficher les boutons flottants » du profil visé, écrit tout de suite. `false` sans aucun profil. */
@@ -81,15 +106,20 @@ object FloatingProfiles {
     /** Écrit tout de suite ce qui attend. */
     fun flush(ctx: Context? = appli) {
         val c = ctx ?: return
-        if (enAttente.isEmpty()) return
+        if (enAttente.isEmpty() && barresEnAttente.isEmpty()) return
         val lot = HashMap(enAttente)
-        ProfileManager(c).updateAll { p -> lot[p.id]?.let { FloatingSets.withButtons(p, it) } ?: p }
+        val lotBarres = HashMap(barresEnAttente)
+        ProfileManager(c).updateAll { p ->
+            val q = lot[p.id]?.let { FloatingSets.withButtons(p, it) } ?: p
+            lotBarres[p.id]?.let { FloatingSets.withBars(q, it) } ?: q
+        }
         // Ne retire que ce qui a été écrit : un changement arrivé entre-temps reste à écrire.
         lot.forEach { (id, liste) -> enAttente.remove(id, liste) }
+        lotBarres.forEach { (id, liste) -> barresEnAttente.remove(id, liste) }
     }
 
     /**
-     * Les bulles de [fromId] remplacent celles de [toIds] (identifiants neufs). Retourne le nombre
+     * Les bulles et les barres de [fromId] remplacent celles de [toIds] (identifiants neufs). Retourne le nombre
      * de profils modifiés.
      */
     fun copyTo(ctx: Context, fromId: String, toIds: Collection<String>): Int {
@@ -97,11 +127,13 @@ object FloatingProfiles {
         val pm = ProfileManager(ctx)
         val source = pm.getById(fromId) ?: return 0
         val bulles = FloatingSets.buttonsOf(source)
+        val barres = FloatingSets.barsOf(source)
+        val neuf = { UUID.randomUUID().toString() }
         var copies = 0
         pm.updateAll { p ->
             if (p.id != fromId && p.id in toIds) {
                 copies++
-                FloatingSets.withButtons(p, FloatingSets.copyOf(bulles) { UUID.randomUUID().toString() })
+                FloatingSets.withBars(FloatingSets.withButtons(p, FloatingSets.copyOf(bulles, neuf)), FloatingSets.copyOfBars(barres, neuf))
             } else p
         }
         return copies

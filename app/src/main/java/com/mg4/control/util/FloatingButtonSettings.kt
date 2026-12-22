@@ -4,6 +4,8 @@ import com.mg4.control.model.BubbleColors
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.mg4.control.model.FloatingBar
+import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
 import java.util.UUID
@@ -26,6 +28,8 @@ object FloatingButtonSettings {
     private const val KEY_COLOR = "floating_color"
     private const val KEY_HIDE_REVERSE = "floating_hide_reverse"
     private const val KEY_BUTTONS = "floating_buttons"
+    /** Barres communes (issue #328) : seulement tant qu'il n'existe aucun profil. */
+    private const val KEY_BARS = "floating_bars"
     /**
      * Zone clim pendant Android Auto / CarPlay (2026-10-24). DÉSACTIVÉE par défaut depuis le
      * 2026-10-30 (sa demande) : seul un « ON » mis par l'utilisateur l'active.
@@ -37,6 +41,7 @@ object FloatingButtonSettings {
 
     private val gson = Gson()
     private val type = object : TypeToken<List<FloatingButton>>() {}.type
+    private val typeBarres = object : TypeToken<List<FloatingBar>>() {}.type
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -107,11 +112,51 @@ object FloatingButtonSettings {
 
     /**
      * Toutes les bulles reprennent leur place d'origine, en colonne sur la droite ; celles de la
-     * barre du haut, la première place libre de la barre, choisie à la pose.
+     * barre du haut, la première place libre de la barre, choisie à la pose. Les barres flottantes
+     * aussi, et les places retenues par application sont oubliées (issue #328).
      */
-    fun resetPositions(ctx: Context) = save(ctx, buttons(ctx).mapIndexed { i, b ->
-        if (FloatingButtons.inTopBar(b)) return@mapIndexed b.copy(x = FloatingButtons.TOP_AUTO)
-        val (x, y) = FloatingButtons.defaultPosition(i)
-        b.copy(x = x, y = y)
-    })
+    fun resetPositions(ctx: Context) {
+        save(ctx, buttons(ctx).mapIndexed { i, b ->
+            if (FloatingButtons.inTopBar(b)) return@mapIndexed b.copy(x = FloatingButtons.TOP_AUTO)
+            val (x, y) = FloatingButtons.defaultPosition(i)
+            b.copy(x = x, y = y, places = null)
+        })
+        val barres = bars(ctx)
+        if (barres.isNotEmpty()) saveBars(ctx, barres.mapIndexed { i, b ->
+            val p = FloatingBars.defaultPosition(i, FloatingBars.vertical(b))
+            b.copy(x = p.x, y = p.y, places = null)
+        })
+    }
+
+    // ── Barres flottantes (issue #328, 2026-12-22) ───────────────────────────
+
+    fun bars(ctx: Context): List<FloatingBar> = FloatingProfiles.bars(ctx) ?: legacyBars(ctx)
+
+    /** Les barres communes, sans aucun profil. */
+    fun legacyBars(ctx: Context): List<FloatingBar> = try {
+        prefs(ctx).getString(KEY_BARS, null)?.let { gson.fromJson<List<FloatingBar>>(it, typeBarres) }?.filterNotNull().orEmpty()
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    fun saveBars(ctx: Context, list: List<FloatingBar>) {
+        if (!FloatingProfiles.saveBars(ctx, list)) prefs(ctx).edit().putString(KEY_BARS, gson.toJson(list)).apply()
+    }
+
+    /** Une icône de barre pour [action]. */
+    fun barIcon(action: String): FloatingButton =
+        FloatingButton(id = UUID.randomUUID().toString(), action = action, iconContent = true)
+
+    /** Nouvelle barre, avec une première icône pour [action]. */
+    fun addBar(ctx: Context, action: String): FloatingBar {
+        val liste = bars(ctx)
+        val p = FloatingBars.defaultPosition(liste.size, vertical = false)
+        val b = FloatingBar(id = UUID.randomUUID().toString(), items = listOf(barIcon(action)), x = p.x, y = p.y)
+        saveBars(ctx, liste + b)
+        return b
+    }
+
+    fun updateBar(ctx: Context, b: FloatingBar) = saveBars(ctx, bars(ctx).map { if (it.id == b.id) b else it })
+
+    fun removeBar(ctx: Context, id: String) = saveBars(ctx, bars(ctx).filter { it.id != id })
 }

@@ -412,8 +412,9 @@ class ShortcutsFragment : Fragment() {
         // Les boutons flottants aussi, de tous les profils (2026-11-04) : une bulle « Cycle de
         // régénération » ne faisait pas apparaître la page qui règle ce cycle.
         val bulles = ProfileManager(ctx).getAll()
-            .flatMap { com.mg4.control.util.FloatingProfiles.buttonsOf(it) } +
-            com.mg4.control.util.FloatingButtonSettings.legacyButtons(ctx)
+            .flatMap { com.mg4.control.util.FloatingProfiles.allButtonsOf(it) } +
+            com.mg4.control.util.FloatingButtonSettings.legacyButtons(ctx) +
+            com.mg4.control.util.FloatingButtonSettings.legacyBars(ctx).flatMap { it.items.orEmpty() }
         if (bulles.any { it.action == action.name }) return true
         // Et Mes automatisations : une action « raccourci » qui lance cette fonction.
         fun lance(l: List<com.mg4.control.model.RuleAction>?): Boolean = l.orEmpty().any {
