@@ -16,7 +16,6 @@ import com.mg4.control.R
 import com.mg4.control.model.BubbleLook
 import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingBars
-import com.mg4.control.model.FloatingPlace
 import com.mg4.control.service.FloatingBarView
 import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.util.FloatingButtonSettings
@@ -36,16 +35,15 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 import java.io.File
 
-/** Issue #328 (2026-12-22) : le réglage des barres flottantes. */
+/** Issue #328 : réglages d'une barre flottante, onglets Contenu et Taille. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "fr-w1920dp-h720dp-night-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class FloatingBarsSectionTest {
+class FloatingBarEditorTest {
 
     private val app: Context get() = ApplicationProvider.getApplicationContext()
     private lateinit var boite: LinearLayout
-    private lateinit var section: FloatingBarsSection
-    private var changements = 0
+    private lateinit var editeur: FloatingBarEditor
     private var prochaine = ShortcutAction.QUICK_SETTINGS to "Pop-up Réglages rapides"
 
     @Before fun vider() {
@@ -60,7 +58,18 @@ class FloatingBarsSectionTest {
         val a = Robolectric.buildActivity(FragmentActivity::class.java).also { it.get().setTheme(R.style.Theme_MG4Control) }.setup().get()
         val c = android.view.ContextThemeWrapper(LocaleHelper.applyLocale(a), R.style.Theme_MG4Control)
         boite = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 14, 14, 14) }
-        section = FloatingBarsSection(boite, { _, _, choix -> choix(prochaine.first, prochaine.second, null) }) { changements++ }
+        editeur = FloatingBarEditor(FloatingRows(c), { _, _, _, choix -> choix(prochaine.first, prochaine.second, null) },
+            { FloatingButtonSettings.bars(app).firstOrNull() }) { repeindre, b ->
+            FloatingButtonSettings.updateBar(app, b)
+            if (repeindre) peindre()
+        }
+    }
+
+    private fun peindre() {
+        boite.removeAllViews()
+        val b = FloatingButtonSettings.bars(app).first()
+        editeur.contenu(boite, b)
+        editeur.taille(boite, b)
     }
 
     private fun tous(v: View, out: MutableList<View> = mutableListOf()): List<View> {
@@ -99,19 +108,9 @@ class FloatingBarsSectionTest {
     }
 
     @Test
-    fun `sans barre, la nouvelle commence par son raccourci`() {
-        section.peindre()
-        assertTrue("Sens" !in textes())
-        toucher("+ Nouvelle barre")
-        assertEquals(listOf("QUICK_SETTINGS"), seule().items!!.map { it.action })
-        assertTrue("Barre 1\nicônes : 1" in textes())
-        assertEquals(1, changements)
-    }
-
-    @Test
     fun `ajouter, deplacer et retirer une icone`() {
         barre(ShortcutAction.OPEN_APP to "Ouvrir MG4Control")
-        section.peindre()
+        peindre()
         toucherDesc(R.string.floating_bar_icon_remove)
         assertEquals(app.getString(R.string.floating_bar_last), ShadowToast.getTextOfLatestToast())
         assertEquals(1, seule().items!!.size)
@@ -128,13 +127,13 @@ class FloatingBarsSectionTest {
     fun `ce qui ne tient pas dans l ecran est refuse`() {
         val b = quatre()
         FloatingButtonSettings.updateBar(app, b.copy(items = (0 until 9).map { b.items!![it % 4].copy(id = "i$it") }))
-        section.peindre()
+        peindre()
         toucher("Vertical")
         assertNull(seule().vertical)
         assertEquals(app.getString(R.string.floating_bar_no_room), ShadowToast.getTextOfLatestToast())
 
         FloatingButtonSettings.updateBar(app, seule().copy(items = seule().items!!.take(6)))
-        section.peindre()
+        peindre()
         toucher("Vertical")
         assertEquals(true, seule().vertical)
         // Le curseur s'arrête à la plus grande taille qui tient.
@@ -147,33 +146,11 @@ class FloatingBarsSectionTest {
     }
 
     @Test
-    fun `un reglage garde la place retenue entre-temps`() {
-        val b = quatre()
-        section.peindre()
-        FloatingButtonSettings.updateBar(app, b.copy(x = 0.2f, y = 0.1f, places = mapOf(app.packageName to FloatingPlace(0.2f, 0.1f))))
-        section.majPlaces()
-        assertTrue(textes().any { it.startsWith("Places retenues : ") })
-        toucher("Noir")
-        assertEquals(BubbleLook.FILL_BLACK, seule().fill)
-        assertEquals(0.2f, seule().x)
-        assertEquals(1, seule().places!!.size)
-    }
-
-    @Test
-    fun `captures`() {
-        for (langue in listOf("fr", "en", "de", "ru")) {
-            vider(); ouvrir(langue)
-            val b = quatre()
-            FloatingButtonSettings.updateBar(app, b.copy(x = 0.2f, y = 0.1f, places = mapOf(app.packageName to FloatingPlace(0.2f, 0.1f))))
-            barre(ShortcutAction.HVAC_POPUP to "Pop-up HVAC", ShortcutAction.VOLUME_UP to "Volume +", ShortcutAction.VOLUME_DOWN to "Volume −").let {
-                FloatingButtonSettings.updateBar(app, it.copy(vertical = true)) }
-            section.peindre()
-            image(boite, "barres_$langue", 1100)
-        }
+    fun `la barre telle qu elle s affiche, avec le style commun ou le sien`() {
         val b = quatre()
         image(FloatingBarView(boite.context, b), "barre_horizontale", 0)
-        image(FloatingBarView(boite.context, b.copy(vertical = true, fill = BubbleLook.FILL_BLACK, opacity = 100, border = false))
-            .also { it.etat(b.items!![1].id, true) }, "barre_verticale", 0)
+        val noire = b.copy(vertical = true, fill = BubbleLook.FILL_BLACK, opacity = 100, border = false)
+        image(FloatingBarView(boite.context, noire).also { it.etat(b.items!![1].id, true) }, "barre_verticale", 0)
         shadowOf(Looper.getMainLooper()).idle()
     }
 }

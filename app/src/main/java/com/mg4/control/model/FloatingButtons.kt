@@ -90,6 +90,8 @@ data class FloatingButton(
      * la dernière place utilisée. `null` = la même partout, comme avant.
      */
     val places: Map<String, FloatingPlace>? = null,
+    /** Son propre style (`true`) ou le style commun (`false`) ; `null` = jamais choisi ([BubbleStyles.isOwn]). */
+    val ownStyle: Boolean? = null,
 )
 
 object FloatingButtons {
@@ -224,6 +226,9 @@ object FloatingButtons {
         val t = typed.trim().take(TITLE_MAX)
         return t.takeIf { it.isNotEmpty() && it != actionLabel }
     }
+
+    /** Place d'une copie : décalée de son original, vers le bas ou vers le haut selon la place. */
+    fun besides(y: Float, step: Float): Float = if (y + step <= 0.93f) y + step else (y - step).coerceAtLeast(0.07f)
 
     /** Place d'une nouvelle bulle : en colonne sur la droite, sous les précédentes. */
     fun defaultPosition(index: Int): Pair<Float, Float> = 0.92f to (0.22f + 0.13f * index).coerceAtMost(0.9f)

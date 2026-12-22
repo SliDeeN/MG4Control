@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vues construites par le code. -->
+<resources>
+    <!-- Page « Boutons flottants » (FloatingButtonsPage). -->
+    <item name="grid_floating_profiles" type="id" />
+    <item name="switch_floating" type="id" />
+    <item name="switch_floating_reverse" type="id" />
+    <item name="floating_list" type="id" />
+    <item name="floating_edit" type="id" />
+    <item name="floating_title_field" type="id" />
+</resources>

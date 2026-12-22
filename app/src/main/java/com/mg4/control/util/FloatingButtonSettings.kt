@@ -1,6 +1,8 @@
 package com.mg4.control.util
 
 import com.mg4.control.model.BubbleColors
+import com.mg4.control.model.BubbleStyle
+import com.mg4.control.model.BubbleStyles
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -26,6 +28,8 @@ object FloatingButtonSettings {
     private const val PREFS = "mg4_settings"
     private const val KEY_ENABLED = "floating_enabled"
     private const val KEY_COLOR = "floating_color"
+    /** Le reste du style commun, en JSON (2026-12-22) ; sa couleur garde sa clé d'avant, [KEY_COLOR]. */
+    private const val KEY_STYLE = "floating_style"
     private const val KEY_HIDE_REVERSE = "floating_hide_reverse"
     private const val KEY_BUTTONS = "floating_buttons"
     /** Barres communes (issue #328) : seulement tant qu'il n'existe aucun profil. */
@@ -50,20 +54,32 @@ object FloatingButtonSettings {
         if (!FloatingProfiles.setEnabled(ctx, on)) prefs(ctx).edit().putBoolean(KEY_ENABLED, on).apply()
     }
 
-    /**
-     * Couleur générale des bulles (2026-11-04), pour tous les profils ; chaque bulle peut avoir la
-     * sienne ([FloatingButton.color]). Sans réglage : le bleu de la refonte.
-     */
-    fun defaultColor(ctx: Context): Int =
-        if (prefs(ctx).contains(KEY_COLOR)) prefs(ctx).getInt(KEY_COLOR, BubbleColors.DEFAULT) else BubbleColors.DEFAULT
+    /** Dernier style lu, avec son texte : relu à chaque repeinte d'une bulle. */
+    @Volatile private var styleLu: Pair<String?, BubbleStyle> = null to BubbleStyle()
 
-    /** [c] = null : retour au bleu de la refonte. */
-    fun setDefaultColor(ctx: Context, c: Int?) {
-        prefs(ctx).edit().apply { if (c == null) remove(KEY_COLOR) else putInt(KEY_COLOR, c) }.apply()
+    /** Style commun, pour tous les profils ([BubbleStyles]) ; sans réglage, l'allure d'origine. */
+    fun commonStyle(ctx: Context): BubbleStyle {
+        val p = prefs(ctx)
+        val json = p.getString(KEY_STYLE, null)
+        if (styleLu.first != json) styleLu = json to
+            (runCatching { gson.fromJson(json, BubbleStyle::class.java) }.getOrNull() ?: BubbleStyle())
+        return styleLu.second.copy(color = if (p.contains(KEY_COLOR)) p.getInt(KEY_COLOR, BubbleColors.DEFAULT) else null)
     }
 
-    /** La couleur d'une bulle : la sienne, sinon la générale. */
-    fun colorOf(ctx: Context, b: FloatingButton): Int = b.color ?: defaultColor(ctx)
+    fun setCommonStyle(ctx: Context, s: BubbleStyle) {
+        val c = s.color
+        prefs(ctx).edit().apply {
+            if (c == null) remove(KEY_COLOR) else putInt(KEY_COLOR, c)
+            putString(KEY_STYLE, gson.toJson(s.copy(color = null)))
+        }.apply()
+    }
+
+    /** [b] avec les réglages qui s'appliquent à elle : les siens ou le style commun, couleur comprise. */
+    fun styled(ctx: Context, b: FloatingButton): FloatingButton =
+        BubbleStyles.resolve(b, commonStyle(ctx)).let { if (it.color == null) it.copy(color = BubbleColors.DEFAULT) else it }
+
+    /** La couleur d'une bulle : la sienne, sinon la commune. */
+    fun colorOf(ctx: Context, b: FloatingButton): Int = styled(ctx, b).color ?: BubbleColors.DEFAULT
 
     fun hideInReverse(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_HIDE_REVERSE, true)
     fun setHideInReverse(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_HIDE_REVERSE, on).apply()
@@ -107,6 +123,20 @@ object FloatingButtonSettings {
     }
 
     fun update(ctx: Context, b: FloatingButton) = save(ctx, buttons(ctx).map { if (it.id == b.id) b else it })
+
+    /** Copie de [id], juste après lui dans la liste et décalée à l'écran ; `null` si la liste est pleine. */
+    fun duplicate(ctx: Context, id: String): FloatingButton? {
+        val list = buttons(ctx)
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0 || list.size >= FloatingButtons.MAX) return null
+        val b = list[i]
+        val copie = b.copy(id = UUID.randomUUID().toString(), places = null).let {
+            if (FloatingButtons.inTopBar(b)) it.copy(x = FloatingButtons.TOP_AUTO)
+            else it.copy(y = FloatingButtons.besides(b.y, 0.13f))
+        }
+        save(ctx, list.take(i + 1) + copie + list.drop(i + 1))
+        return copie
+    }
 
     fun remove(ctx: Context, id: String) = save(ctx, buttons(ctx).filter { it.id != id })
 
@@ -153,6 +183,18 @@ object FloatingButtonSettings {
         val b = FloatingBar(id = UUID.randomUUID().toString(), items = listOf(barIcon(action)), x = p.x, y = p.y)
         saveBars(ctx, liste + b)
         return b
+    }
+
+    fun duplicateBar(ctx: Context, id: String): FloatingBar? {
+        val list = bars(ctx)
+        val i = list.indexOfFirst { it.id == id }
+        val b = list.getOrNull(i) ?: return null
+        val copie = b.copy(id = UUID.randomUUID().toString(), places = null, topBar = null,
+            items = b.items?.map { it.copy(id = UUID.randomUUID().toString()) }).let {
+            if (FloatingBars.vertical(b)) it.copy(x = FloatingButtons.besides(b.x, 0.08f)) else it.copy(y = FloatingButtons.besides(b.y, 0.15f))
+        }
+        saveBars(ctx, list.take(i + 1) + copie + list.drop(i + 1))
+        return copie
     }
 
     fun updateBar(ctx: Context, b: FloatingBar) = saveBars(ctx, bars(ctx).map { if (it.id == b.id) b else it })

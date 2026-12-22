@@ -69,6 +69,8 @@ data class FloatingBar(
     val fill: String? = null,
     val border: Boolean? = null,
     val dimIdle: Boolean? = null,
+    /** Voir [FloatingButton.ownStyle]. */
+    val ownStyle: Boolean? = null,
 )
 
 object FloatingBars {
@@ -138,7 +140,7 @@ object FloatingBars {
 
     /** Les réglages d'apparence de la barre, sous la forme que lit [BubbleLook]. */
     fun look(b: FloatingBar): FloatingButton = FloatingButton(id = b.id, action = "", color = b.color,
-        opacity = b.opacity, fill = b.fill, border = b.border, dimIdle = b.dimIdle)
+        opacity = b.opacity, fill = b.fill, border = b.border, dimIdle = b.dimIdle, ownStyle = b.ownStyle)
 
     /** Place d'origine de la barre de rang [index] : en bas au centre, ou à gauche si elle est verticale. */
     fun defaultPosition(index: Int, vertical: Boolean): FloatingPlace =

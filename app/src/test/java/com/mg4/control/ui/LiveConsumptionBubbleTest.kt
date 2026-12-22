@@ -2,14 +2,11 @@ package com.mg4.control.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentActivity
 import com.mg4.control.R
 import com.mg4.control.model.BubbleInfo
 import com.mg4.control.model.ClusterInfo
@@ -21,7 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -34,32 +30,19 @@ class LiveConsumptionBubbleTest {
 
     private val bulle = FloatingButton(id = "t", action = "ONE_PEDAL", actionLabel = "1 Pédale", info = ClusterInfo.LIVE_CONSUMPTION)
 
-    private fun textes(v: View): List<String> = if (v is ViewGroup) (0 until v.childCount).flatMap { textes(v.getChildAt(it)) }
-        else listOfNotNull((v as? TextView)?.text?.toString())
-
-    /** Les rangées du réglage de la bulle [b], sans le reste de la page. */
-    private fun rangees(b: FloatingButton): LinearLayout {
-        val a = Robolectric.buildActivity(FragmentActivity::class.java).also { it.get().setTheme(R.style.Theme_MG4Control) }.setup().get()
-        val f = Fragment()
-        a.supportFragmentManager.beginTransaction().add(f, "t").commitNow()
-        val boite = LinearLayout(a).apply { id = R.id.floating_info_trip_rows; orientation = LinearLayout.VERTICAL }
-        val page = FloatingButtonsPage()
-        fun poser(nom: String, v: Any) = FloatingButtonsPage::class.java.getDeclaredField(nom).apply { isAccessible = true }.set(page, v)
-        poser("fragment", f); poser("racine", LinearLayout(a).apply { addView(boite) })
-        FloatingButtonsPage::class.java.getDeclaredMethod("peindreTrajet", FloatingButton::class.java, Boolean::class.javaPrimitiveType)
-            .apply { isAccessible = true }.invoke(page, b, true)
-        shadowOf(Looper.getMainLooper()).idle()
-        return boite
+    /** La ligne « Détails » du bouton [b] ; `null` = rien à régler. */
+    private fun details(b: FloatingButton): List<String>? {
+        val ctx = ContextThemeWrapper(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>(), R.style.Theme_MG4Control)
+        return FloatingButtonEditor(FloatingRows(ctx), { _, _, _, _ -> }) { _, _ -> }.details(b)?.map { (it as TextView).text.toString() }
     }
 
     @Test
-    fun `une rangée d unité, sans période`() {
-        val boite = rangees(bulle)
-        assertEquals(View.VISIBLE, boite.visibility)
-        assertEquals(listOf("Unité", "kWh/100 km", "Wh/km"), textes(boite))
-        // Les compteurs de trajet gardent les deux.
-        assertEquals(2, rangees(bulle.copy(info = ClusterInfo.TRIP_AVERAGE)).childCount)
-        assertEquals(View.GONE, rangees(bulle.copy(info = "SOC")).visibility)
+    fun `une unité, sans période`() {
+        assertEquals(listOf("kWh/100 km  ▾"), details(bulle))
+        // Les compteurs de trajet ont les deux.
+        assertEquals(2, details(bulle.copy(info = ClusterInfo.TRIP_AVERAGE))!!.size)
+        assertEquals(3, details(bulle.copy(info = ClusterInfo.TRIP_ENERGY))!!.size)
+        org.junit.Assert.assertNull(details(bulle.copy(info = "SOC")))
     }
 
     @Test

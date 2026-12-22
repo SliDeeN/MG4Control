@@ -40,6 +40,8 @@ internal class CouleurRangee(
     private val ctx: Context,
     conteneur: ViewGroup,
     private val defaut: () -> Int,
+    /** Les pastilles seules : le code se tape dans « Personnalisée… » (page des boutons flottants). */
+    private val compacte: Boolean = false,
     private val surChoix: (Int?) -> Unit,
 ) {
     private fun dp(v: Float) = OverlayKit.dp(ctx, v)
@@ -99,7 +101,7 @@ internal class CouleurRangee(
             setOnClickListener { courante = null; peindre(null); surChoix(null) }
         }
         ligne.addView(parDefaut, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56f)).also { it.marginStart = dp(12f) })
-        conteneur.addView(ligne, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        if (!compacte) conteneur.addView(ligne, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .also { it.topMargin = dp(10f) })
     }
 

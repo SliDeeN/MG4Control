@@ -8,8 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentActivity
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.button.MaterialButton
 import com.mg4.control.R
@@ -147,21 +145,11 @@ class AverageSpeedUiTest {
 
     @Test
     fun `le réglage de la bulle`() {
-        val a = Robolectric.buildActivity(FragmentActivity::class.java).also { it.get().setTheme(R.style.Theme_MG4Control) }.setup().get()
-        val f = Fragment()
-        a.supportFragmentManager.beginTransaction().add(f, "t").commitNow()
-        val boite = LinearLayout(a).apply { id = R.id.floating_info_trip_rows; orientation = LinearLayout.VERTICAL }
-        val page = FloatingButtonsPage()
-        fun poser(nom: String, v: Any) = FloatingButtonsPage::class.java.getDeclaredField(nom).apply { isAccessible = true }.set(page, v)
-        poser("fragment", f); poser("racine", LinearLayout(a).apply { addView(boite) })
-        fun textes(info: String): List<String> {
-            FloatingButtonsPage::class.java.getDeclaredMethod("peindreTrajet", FloatingButton::class.java, Boolean::class.javaPrimitiveType)
-                .apply { isAccessible = true }.invoke(page, FloatingButton(id = "t", action = "ONE_PEDAL", info = info), true)
-            shadowOf(Looper.getMainLooper()).idle()
-            return tous(boite).filterIsInstance<TextView>().map { it.text.toString() }
-        }
-        assertEquals(listOf("Secondes", "Oui", "Non", "Période"), textes(duree).take(4))
-        image(boite, "duree_bulle", 1100)
-        assertEquals("Période", textes(ClusterInfo.TRIP_SPEED).first())
+        val editeur = FloatingButtonEditor(FloatingRows(android.view.ContextThemeWrapper(LocaleHelper.applyLocale(app), R.style.Theme_MG4Control)),
+            { _, _, _, _ -> }) { _, _ -> }
+        fun textes(info: String, seconds: Boolean? = null) = editeur.details(FloatingButton(id = "t", action = "ONE_PEDAL", info = info, seconds = seconds))!!
+            .map { (it as TextView).text.toString() }
+        assertEquals(listOf("Depuis READY  ▾", "Secondes"), textes(duree))
+        assertEquals("Depuis READY  ▾", textes(ClusterInfo.TRIP_SPEED).first())
     }
 }

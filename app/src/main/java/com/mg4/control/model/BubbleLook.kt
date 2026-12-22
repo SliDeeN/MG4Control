@@ -4,8 +4,8 @@ import kotlin.math.roundToInt
 
 /**
  * Apparence d'un bouton flottant (issue #230, 2026-11-09, maquette validée) : opacité du fond, fond
- * sombre / teinté / clair, bordure, atténuation au repos — réglées bulle par bulle, copiables d'une
- * bulle à l'autre. Sans réglage, une bulle garde l'allure d'avant (fond sombre à 90 %, bordure).
+ * sombre / teinté / clair, bordure, atténuation au repos — les siennes ou celles du style commun
+ * ([BubbleStyles], 2026-12-22). Sans réglage, une bulle garde l'allure d'avant (fond sombre à 90 %, bordure).
  *
  * Calculs sans `android.graphics.Color` : testables hors voiture. Couleurs en ARGB.
  */
@@ -82,13 +82,4 @@ object BubbleLook {
 
     /** Orange du déplacement : inchangé. */
     const val MOVING_BORDER = 0xFFF59E0B.toInt()
-
-    /** Les réglages d'apparence de [from] (largeur comprise) recopiés sur [to] — ni titre, ni action, ni couleur. */
-    fun copy(from: FloatingButton, to: FloatingButton): FloatingButton =
-        to.copy(opacity = from.opacity, fill = from.fill, border = from.border, dimIdle = from.dimIdle, widthDp = from.widthDp)
-
-    /** Résumé de la liste : opacité · fond · options, dans la langue de l'appli. */
-    fun summary(b: FloatingButton, fillName: (String) -> String, noBorder: String, dimmed: String): String =
-        listOfNotNull("${opacity(b)} %", fillName(fill(b)), width(b)?.let { "$it dp" }, noBorder.takeIf { !border(b) }, dimmed.takeIf { dims(b) })
-            .joinToString(" · ")
 }

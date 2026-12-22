@@ -171,7 +171,7 @@ object FloatingButtonsOverlay {
     private class Barre(override val vue: FloatingBarView, params: WindowManager.LayoutParams, var barre: FloatingBar) : Flottante(params) {
         override val id get() = barre.id
         override val nom get() = "barre de ${barre.items.orEmpty().size} icône(s)"
-        override val allure = FloatingBars.look(barre)
+        override val allure get() = FloatingBars.look(barre)
         override val derniere get() = FloatingPlaces.last(barre)
         override val places get() = barre.places
     }
@@ -1218,7 +1218,8 @@ object FloatingButtonsOverlay {
     private fun habiller(vue: TextView, b: FloatingButton, deplacement: Boolean, etat: Boolean?) {
         val densite = vue.resources.displayMetrics.density
         val hauteur = (FloatingButtons.heightDp(b.size) * densite).roundToInt()
-        val p = BubbleLook.paint(b, FloatingButtonSettings.colorOf(vue.context, b), etat, deplacement)
+        val style = FloatingButtonSettings.styled(vue.context, b)
+        val p = BubbleLook.paint(style, style.color ?: com.mg4.control.model.BubbleColors.DEFAULT, etat, deplacement)
         vue.setTextColor(p.text)
         // Icône : un symbole prend la couleur du texte ; l'icône d'une appli garde ses couleurs.
         if (teinteIcone[vue] != false) vue.compoundDrawables[0]?.setTint(p.text)
@@ -1239,7 +1240,7 @@ object FloatingButtonsOverlay {
         bulle.attenuer?.let(main::removeCallbacks)
         bulle.attenuer = null
         bulle.vue.alpha = 1f
-        if (!BubbleLook.dims(bulle.allure)) return
+        if (!BubbleLook.dims(FloatingButtonSettings.styled(bulle.vue.context, bulle.allure))) return
         val r = Runnable {
             bulle.attenuer = null
             if (!bulle.enDeplacement) bulle.vue.animate().alpha(BubbleLook.DIM_ALPHA).setDuration(ATTENUATION_MS).start()

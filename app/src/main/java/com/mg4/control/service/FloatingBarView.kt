@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 class FloatingBarView(ctx: Context, val barre: FloatingBar) : FrameLayout(ctx) {
 
     private val d = resources.displayMetrics.density
-    private val allure = FloatingBars.look(barre)
+    private val allure = FloatingButtonSettings.styled(ctx, FloatingBars.look(barre))
     private val etats = HashMap<String, Boolean?>()
     /** Icône d'une application : ses couleurs d'origine, pas de teinte. */
     private val teintes = ArrayList<Boolean>()

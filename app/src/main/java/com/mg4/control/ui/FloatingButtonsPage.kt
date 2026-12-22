@@ -1,26 +1,26 @@
 package com.mg4.control.ui
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.slider.Slider
 import com.mg4.control.R
+import com.mg4.control.model.BubbleColors
 import com.mg4.control.model.BubbleIcon
 import com.mg4.control.model.BubbleInfo
 import com.mg4.control.model.BubbleLook
+import com.mg4.control.model.BubbleStyle
+import com.mg4.control.model.BubbleStyles
 import com.mg4.control.model.ClusterConfigs
 import com.mg4.control.model.DrivingProfile
+import com.mg4.control.model.FloatingBar
+import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
 import com.mg4.control.profile.ActiveProfile
@@ -28,39 +28,49 @@ import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.FloatingButtonsOverlay
 import com.mg4.control.service.OverlayKit
 import com.mg4.control.shortcut.ShortcutAction
+import com.mg4.control.ui.widget.SegmentSwitch
 import com.mg4.control.util.CustomShortcutSettings
 import com.mg4.control.util.FloatingButtonSettings
 import com.mg4.control.util.FloatingProfiles
 
 /**
- * Page « Boutons flottants » de l'onglet Raccourcis (2026-10-23, maquette v2) : la liste, l'ajout
- * (le raccourci d'abord, le titre suit), l'édition d'une bulle — titre (par défaut le nom du
- * raccourci, ↺ pour y revenir), raccourci, taille de la bulle (curseur à trois repères aimantés)
- * et du texte — et les options. Chaque changement est enregistré ; les bulles à l'écran suivent
- * après un court délai, pour ne pas les reposer à chaque lettre tapée. Pas d'aperçu dans
- * l'édition (retiré le 2026-10-24) : la vraie bulle, à l'écran, en tient lieu.
+ * Ouvre la liste des raccourcis : l'action en cours, son élément (raccourci perso, application…),
+ * ce que fait « Rien » (`null` = pas proposé), et le choix (action, nom, élément).
+ */
+internal typealias ChoixAction = (String?, String?, (() -> Unit)?, (ShortcutAction, String, String?) -> Unit) -> Unit
+
+/**
+ * Page « Boutons flottants » de l'onglet Raccourcis, à deux colonnes depuis le 2026-12-22 (maquette
+ * validée) : à gauche la liste des boutons et des barres du profil réglé, en aperçu, puis « Style
+ * commun » et « Options » ; à droite les réglages de ce qui est choisi — pour un élément, trois onglets,
+ * les mêmes pour un bouton ([FloatingButtonEditor]) et une barre ([FloatingBarEditor]) : Contenu,
+ * Taille, Style. Chaque changement est enregistré ; les bulles à l'écran suivent après un court délai,
+ * pour ne pas les reposer à chaque lettre tapée.
  *
- * Par profil depuis le 2026-10-24 (proposition B) : « Boutons de : » choisit le profil réglé, un
- * à la fois — à l'ouverture, celui que suit l'écran conducteur. Tant que la page est à l'écran
- * ([surPageVisible]), les bulles montrées sont les siennes, pour les placer ; « Copier ces boutons
- * vers… » les donne à d'autres profils, dont les bulles sont remplacées.
+ * Par profil depuis le 2026-10-24 : les puces du haut choisissent le profil réglé — à l'ouverture,
+ * celui que suit l'écran conducteur. Tant que la page est à l'écran ([surPageVisible]), les bulles
+ * montrées sont les siennes, pour les placer. Le style commun, lui, vaut pour tous les profils.
  */
 class FloatingButtonsPage {
 
     private var fragment: Fragment? = null
-    private lateinit var racine: View
+    private lateinit var rows: FloatingRows
+    private lateinit var racine: LinearLayout
+    private lateinit var grilleProfils: LinearLayout
+    private lateinit var interrupteur: SegmentSwitch
+    private lateinit var noteMasques: TextView
+    private lateinit var colonne: LinearLayout
+    private lateinit var panneau: LinearLayout
+    private lateinit var editeurBouton: FloatingButtonEditor
+    private lateinit var editeurBarre: FloatingBarEditor
     private lateinit var actions: List<Pair<String, ShortcutAction>>
     private var choisirApp: ((String?, (String, String) -> Unit) -> Unit)? = null
+
+    /** Ce que règle le panneau : l'identifiant d'un bouton ou d'une barre, [STYLE], [OPTIONS] ou rien. */
     private var choisi: String? = null
-    /** Couleur de la bulle modifiée, dans son panneau (2026-11-04). */
-    private var couleurBulle: CouleurRangee? = null
-    /** Le panneau d'édition, déplacé dans la carte de la bulle modifiée (issue #213), et sa place d'origine. */
-    private var panneau: View? = null
-    private var panneauParent: ViewGroup? = null
-    private var panneauRang = 0
-    /** Lignes de la liste, par bulle : repeintes sur place pendant l'édition. */
-    private val lignes = HashMap<String, View>()
-    private var majTitre = false
+    private var onglet = 0
+    /** Aperçus de la colonne, repeints sur place pendant une frappe ou un curseur. */
+    private val apercus = HashMap<String, FrameLayout>()
 
     /** Profil dont la page règle les bulles ; `null` sans aucun profil (bulles communes). */
     private var profilRegle: String? = null
@@ -72,11 +82,8 @@ class FloatingButtonsPage {
     /** Profil que suit l'écran conducteur : sa puce dit « en cours ». */
     private var enCours: String? = null
     private var puces: List<Pair<String, MaterialButton>> = emptyList()
-    private var pucesCopie: List<Pair<String, MaterialButton>> = emptyList()
+    private var copieOuverte = false
     private var copieVers: Set<String> = emptySet()
-
-    /** Les barres flottantes du profil réglé (issue #328). */
-    private var barres: FloatingBarsSection? = null
 
     private val rafraichir = Runnable { fragment?.context?.let { FloatingButtonsOverlay.refresh(it) } }
 
@@ -87,68 +94,65 @@ class FloatingButtonsPage {
     fun bind(f: Fragment, view: View, actions: List<Pair<String, ShortcutAction>>,
              choisirApp: (deja: String?, surChoix: (paquet: String, nom: String) -> Unit) -> Unit) {
         fragment = f
-        racine = view
         this.actions = actions
         this.choisirApp = choisirApp
         val ctx = f.requireContext()
+        rows = FloatingRows(ctx)
         // Page encore cachée : les bulles lues et écrites sont celles du profil à l'écran.
         profilRegle = FloatingProfiles.target(ctx)?.id
         relibeller(ctx)
-        panneau = view.findViewById<View>(R.id.floating_edit).also { p ->
-            panneauParent = p.parent as? ViewGroup
-            panneauRang = panneauParent?.indexOfChild(p) ?: 0
+        editeurBouton = FloatingButtonEditor(rows, ::choisirAction) { repeindre, change ->
+            bouton(choisi)?.let { b -> FloatingButtonSettings.update(ctx, change(b)); change(repeindre) }
         }
-        // « Fermer » et « Bouton n » : remplacés par la ligne de la bulle elle-même (issue #213).
-        view.findViewById<View>(R.id.btn_floating_close).visibility = View.GONE
-        view.findViewById<View>(R.id.floating_edit_heading).visibility = View.GONE
+        editeurBarre = FloatingBarEditor(rows, ::choisirAction, { barre(choisi) }) { repeindre, b ->
+            FloatingButtonSettings.updateBar(ctx, b)
+            change(repeindre)
+        }
+        construire(view.findViewById(R.id.floating_page))
+        construirePuces()
+        peindreProfil(ctx)
+    }
 
-        view.findViewById<Switch>(R.id.switch_floating).apply {
-            isChecked = FloatingButtonSettings.isEnabled(ctx)
+    private fun construire(boite: LinearLayout) {
+        val ctx = rows.ctx
+        racine = boite
+        boite.removeAllViews()
+        grilleProfils = LinearLayout(ctx).apply {
+            id = R.id.grid_floating_profiles
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        interrupteur = SegmentSwitch(ctx).apply {
+            id = R.id.switch_floating
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnCheckedChangeListener { _, on ->
-                peindreEtat(on)
+                noteMasques.visibility = if (on) View.GONE else View.VISIBLE
                 if (majInterrupteur) return@setOnCheckedChangeListener
                 FloatingButtonSettings.setEnabled(ctx, on)
                 FloatingButtonsOverlay.refresh(ctx)
             }
         }
-        view.findViewById<Switch>(R.id.switch_floating_reverse).apply {
-            isChecked = FloatingButtonSettings.hideInReverse(ctx)
-            setOnCheckedChangeListener { _, on ->
-                FloatingButtonSettings.setHideInReverse(ctx, on)
-                FloatingButtonsOverlay.refresh(ctx)
-            }
+        boite.addView(rows.rangee(grilleProfils, TextView(ctx).apply {
+            setText(R.string.floating_shown)
+            textSize = 19f
+            setTextColor(ctx.getColor(R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .also { it.marginStart = rows.dp(16f); it.marginEnd = rows.dp(12f) }
+        }, interrupteur))
+        noteMasques = rows.note(ctx.getString(R.string.floating_state_off)).also { boite.addView(it, rows.dessus(4f)) }
+        colonne = LinearLayout(ctx).apply { id = R.id.floating_list; orientation = LinearLayout.VERTICAL }
+        panneau = LinearLayout(ctx).apply {
+            id = R.id.floating_edit
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_sound_slot)
+            setPadding(rows.dp(14f), rows.dp(10f), rows.dp(14f), rows.dp(12f))
         }
-        view.findViewById<MaterialButton>(R.id.btn_floating_reset).setOnClickListener {
-            FloatingButtonSettings.resetPositions(ctx)
-            FloatingButtonsOverlay.refresh(ctx)
-            barres?.majPlaces()
-            Toast.makeText(ctx, R.string.floating_reset_done, Toast.LENGTH_SHORT).show()
-        }
-        view.findViewById<MaterialButton>(R.id.btn_floating_add).setOnClickListener { ajouter() }
-        // Couleur générale des bulles (2026-11-04) : pastilles, personnalisée, code, par défaut.
-        CouleurRangee(ctx, view.findViewById(R.id.floating_color_row), defaut = { com.mg4.control.model.BubbleColors.DEFAULT }) { c ->
-            FloatingButtonSettings.setDefaultColor(ctx, c)
-            FloatingButtonsOverlay.refresh(ctx)
-            majLignes()
-        }.peindre(if (FloatingButtonSettings.defaultColor(ctx) == com.mg4.control.model.BubbleColors.DEFAULT) null
-            else FloatingButtonSettings.defaultColor(ctx))
-        couleurBulle = CouleurRangee(ctx, view.findViewById(R.id.floating_edit_color),
-            defaut = { FloatingButtonSettings.defaultColor(ctx) }) { c ->
-            bouton(choisi)?.let { modifier(it.copy(color = c), repeindreChamps = false) }
-        }
-        view.findViewById<MaterialButton>(R.id.btn_floating_copy).setOnClickListener { ouvrirCopie() }
-        view.findViewById<MaterialButton>(R.id.btn_floating_copy_cancel).setOnClickListener { fermerCopie() }
-        view.findViewById<MaterialButton>(R.id.btn_floating_copy_go).setOnClickListener { copier() }
-        brancherEdition()
-        barres = FloatingBarsSection(view.findViewById(R.id.floating_bars), ::choisirAction) {
-            majPuce(ctx)
-            racine.removeCallbacks(rafraichir)
-            racine.postDelayed(rafraichir, RAFRAICHIR_MS)
-        }
-        construirePuces()
-        peindreEtat(FloatingButtonSettings.isEnabled(ctx))
-        peindreListe()
-        barres?.peindre()
+        boite.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
+            addView(colonne, LinearLayout.LayoutParams(rows.dp(COLONNE_DP), LinearLayout.LayoutParams.WRAP_CONTENT).also { it.marginEnd = rows.dp(12f) })
+            addView(panneau, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }, rows.dessus(10f))
     }
 
     /**
@@ -159,7 +163,8 @@ class FloatingButtonsPage {
         if (v == visible) return
         visible = v
         FloatingProfiles.editingId = if (v) profilRegle else null
-        FloatingButtonsOverlay.surPlace = if (v) ::surPlaceRetenue else null
+        // Une bulle ou une barre déplacée : ce que la page dit de sa place suit.
+        FloatingButtonsOverlay.surPlace = if (v) ::peindrePanneau else null
         val ctx = fragment?.context ?: return
         if (!v) FloatingProfiles.flush(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
@@ -168,13 +173,6 @@ class FloatingButtonsPage {
             construirePuces()
             peindreProfil(ctx)
         }
-    }
-
-    /** Une bulle ou une barre vient d'être déplacée : ce que la page dit de sa place suit. */
-    private fun surPlaceRetenue() {
-        barres?.majPlaces()
-        majLignes()
-        bouton(choisi)?.let { peindreEdition(it, false) }
     }
 
     /** Le nom de chaque raccourci, dans la langue de l'appli : le service ne connaît pas les libellés. */
@@ -206,6 +204,8 @@ class FloatingButtonsPage {
         return nom?.let { b.copy(actionLabel = it) } ?: b
     }
 
+    private fun libelle(action: String): String? = actions.firstOrNull { it.second.name == action }?.first
+
     // ── Profils ──────────────────────────────────────────────────────────────
 
     private fun construirePuces() {
@@ -217,10 +217,7 @@ class FloatingButtonsPage {
             profilRegle = enCours
             if (visible) FloatingProfiles.editingId = profilRegle
         }
-        racine.findViewById<View>(R.id.row_floating_profiles).visibility = if (profils.isEmpty()) View.GONE else View.VISIBLE
-        racine.findViewById<View>(R.id.btn_floating_copy).visibility = if (profils.size >= 2) View.VISIBLE else View.GONE
-        puces = ProfileChips.construire(racine.findViewById(R.id.grid_floating_profiles), profils,
-            texte = { p -> textePuce(ctx, p) }) { id -> choisirProfil(id) }
+        puces = ProfileChips.construire(grilleProfils, profils, texte = { p -> textePuce(ctx, p) }) { id -> choisirProfil(id) }
         puces.forEach { (id, btn) -> ProfileChips.peindre(btn, id == profilRegle) }
     }
 
@@ -242,678 +239,371 @@ class FloatingButtonsPage {
         FloatingProfiles.flush(ctx)
         profilRegle = id
         if (visible) FloatingProfiles.editingId = id
-        fermerCopie()
-        fermerEdition()
+        copieOuverte = false
+        // Le style commun et les options restent ouverts ; un bouton, lui, est d'un seul profil.
+        if (choisi != STYLE && choisi != OPTIONS) choisi = null
         relibeller(ctx)
         puces.forEach { (pid, btn) -> ProfileChips.peindre(btn, pid == profilRegle) }
         peindreProfil(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
     }
 
-    /** L'interrupteur et la liste du profil réglé. */
+    /** L'interrupteur, la liste et le panneau du profil réglé. */
     private fun peindreProfil(ctx: Context) {
         majInterrupteur = true
-        val on = FloatingButtonSettings.isEnabled(ctx)
-        racine.findViewById<Switch>(R.id.switch_floating).isChecked = on
+        interrupteur.isChecked = FloatingButtonSettings.isEnabled(ctx)
+        noteMasques.visibility = if (interrupteur.isChecked) View.GONE else View.VISIBLE
         majInterrupteur = false
-        peindreEtat(on)
-        peindreListe()
-        barres?.peindre()
+        peindre()
     }
 
-    /**
-     * Titre et phrase de l'interrupteur (maquette C du 2026-11-03) : nommé avec le profil réglé
-     * — l'interrupteur est le sien —, et ce que fait l'état en cours.
-     */
-    private fun peindreEtat(on: Boolean) {
-        val ctx = fragment?.context ?: return
-        val profil = profils.firstOrNull { it.id == profilRegle }
-        racine.findViewById<TextView>(R.id.floating_switch_title).text =
-            profil?.let { ctx.getString(R.string.floating_switch_title_profile, it.name) } ?: ctx.getString(R.string.floating_switch_title)
-        racine.findViewById<TextView>(R.id.floating_switch_desc).setText(if (on) R.string.floating_state_on else R.string.floating_state_off)
+    // ── Colonne ──────────────────────────────────────────────────────────────
+
+    private fun bouton(id: String?): FloatingButton? = id?.let { i -> FloatingButtonSettings.buttons(rows.ctx).firstOrNull { it.id == i } }
+    private fun barre(id: String?): FloatingBar? = id?.let { i -> FloatingButtonSettings.bars(rows.ctx).firstOrNull { it.id == i } }
+
+    private fun peindre() {
+        peindreColonne()
+        peindrePanneau()
     }
 
-    // ── Copie vers d'autres profils ──────────────────────────────────────────
+    /** Un réglage vient de changer : l'aperçu tout de suite, le panneau si demandé, l'écran un peu après. */
+    private fun change(repeindre: Boolean) {
+        if (repeindre) peindre() else choisi?.let { id -> apercus[id]?.let { peindreApercu(it, id) } }
+        racine.removeCallbacks(rafraichir)
+        racine.postDelayed(rafraichir, RAFRAICHIR_MS)
+    }
 
-    private fun ouvrirCopie() {
-        val ctx = fragment?.context ?: return
-        val source = profils.firstOrNull { it.id == profilRegle } ?: return
-        if (FloatingButtonSettings.buttons(ctx).isEmpty() && FloatingButtonSettings.bars(ctx).isEmpty()) {
-            Toast.makeText(ctx, R.string.floating_copy_empty, Toast.LENGTH_SHORT).show()
-            return
+    private fun choisir(id: String?) {
+        if (id != choisi) editeurBarre.rang = 0
+        choisi = id
+        copieOuverte = false
+        peindre()
+    }
+
+    private fun peindreColonne() {
+        val ctx = rows.ctx
+        val boutons = FloatingButtonSettings.buttons(ctx)
+        val barres = FloatingButtonSettings.bars(ctx)
+        val ids = boutons.map { it.id } + barres.map { it.id }
+        if (choisi != STYLE && choisi != OPTIONS && choisi !in ids) choisi = ids.firstOrNull()
+        majPuce(ctx)
+        colonne.removeAllViews()
+        apercus.clear()
+        ids.forEachIndexed { i, id ->
+            val case = FrameLayout(ctx).apply {
+                val on = id == choisi
+                OverlayKit.fond(this, ctx.getColor(if (on) R.color.dash_accent_dim else R.color.dash_btn),
+                    ctx.getColor(if (on) R.color.dash_accent else R.color.dash_border), rows.dp(if (on) 2f else 1f), rayon = rows.dp(14f).toFloat())
+                setPadding(rows.dp(12f), 0, rows.dp(12f), 0)
+                setOnClickListener { choisir(id) }
+            }
+            apercus[id] = case
+            peindreApercu(case, id)
+            colonne.addView(case, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rows.dp(64f)).also { if (i > 0) it.topMargin = rows.dp(8f) })
         }
-        FloatingProfiles.flush(ctx)
-        copieVers = emptySet()
-        racine.findViewById<TextView>(R.id.tv_floating_copy_info).text = ctx.getString(R.string.floating_copy_info, source.name)
-        pucesCopie = ProfileChips.construire(racine.findViewById(R.id.grid_floating_copy), profils.filter { it.id != source.id },
-            texte = { p -> ProfileChips.texte(p.name, null) }) { id ->
-            copieVers = if (id in copieVers) copieVers - id else copieVers + id
-            pucesCopie.forEach { (pid, btn) -> ProfileChips.peindre(btn, pid in copieVers) }
-        }
-        pucesCopie.forEach { (_, btn) -> ProfileChips.peindre(btn, false) }
-        racine.findViewById<View>(R.id.floating_copy_panel).visibility = View.VISIBLE
+        colonne.addView(rows.rangee(
+            rows.large(rows.bouton(ctx.getString(R.string.floating_add_button), null) { ajouterBouton() }, 1f),
+            rows.large(rows.bouton(ctx.getString(R.string.floating_add_bar), null) { ajouterBarre() }, 1f, 0f)),
+            rows.dessus(if (ids.isEmpty()) 0f else 8f))
+        colonne.addView(View(ctx).apply { setBackgroundColor(ctx.getColor(R.color.dash_border)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rows.dp(1f)).also { it.topMargin = rows.dp(12f); it.bottomMargin = rows.dp(4f) })
+        for ((id, nom) in listOf(STYLE to R.string.floating_style_common, OPTIONS to R.string.floating_options))
+            colonne.addView(rows.bouton(ctx.getString(nom), choisi == id) { choisir(id) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rows.dp(64f)).also { it.topMargin = rows.dp(8f) })
     }
 
-    private fun fermerCopie() {
-        copieVers = emptySet()
-        racine.findViewById<View>(R.id.floating_copy_panel).visibility = View.GONE
+    /** Le bouton ou la barre en petit, avec son vrai style ; de taille fixe, pour garder la liste alignée. */
+    private fun peindreApercu(case: FrameLayout, id: String) {
+        val ctx = rows.ctx
+        case.removeAllViews()
+        val place = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL)
+        bouton(id)?.let { b ->
+            val petit = b.copy(size = 0, textSp = 15, widthDp = null, topBar = null)
+            val titre = FloatingButtons.title(b, editeurBouton.nomParDefaut(b))
+            case.contentDescription = titre
+            val vue = TextView(ctx).also { v ->
+                FloatingButtonsOverlay.peindre(v, petit,
+                    if (BubbleInfo.isInfo(b)) FloatingButtonsOverlay.texteInfo(ctx, petit, BubbleInfo.UNKNOWN) else titre, deplacement = false)
+                v.maxWidth = rows.dp(COLONNE_DP - 24f)
+            }
+            // Une valeur ou une icône seule ne dit pas ce qu'elle est : son nom à côté.
+            val muet = if (BubbleInfo.isInfo(b)) BubbleInfo.style(b) != BubbleInfo.STYLE_LABEL else !BubbleIcon.showsTitle(b)
+            if (!muet) case.addView(vue, place)
+            else case.addView(rows.rangee(vue, TextView(ctx).apply {
+                text = titre
+                textSize = 16f
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(ctx.getColor(R.color.text_secondary))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = rows.dp(10f) }
+            }), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+        }
+        barre(id)?.let { b ->
+            val style = FloatingButtonSettings.styled(ctx, FloatingBars.look(b))
+            val p = BubbleLook.paint(style, style.color ?: BubbleColors.DEFAULT, null)
+            case.contentDescription = nomBarre(id)
+            case.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                OverlayKit.fond(this, p.background, p.border ?: android.graphics.Color.TRANSPARENT, if (p.border != null) rows.dp(2f) else 0, rayon = rows.dp(22f).toFloat())
+                setPadding(rows.dp(14f), 0, rows.dp(14f), 0)
+                val icones = FloatingBars.items(b)
+                icones.take(APERCU_ICONES).forEachIndexed { i, x ->
+                    val ic = BubbleIcons.forBar(ctx, x)
+                    addView(ImageView(ctx).apply {
+                        setImageDrawable(ic.drawable)
+                        if (ic.tint) imageTintList = android.content.res.ColorStateList.valueOf(p.text)
+                    }, LinearLayout.LayoutParams(rows.dp(28f), rows.dp(28f)).also { if (i > 0) it.marginStart = rows.dp(12f) })
+                }
+                if (icones.size > APERCU_ICONES) addView(TextView(ctx).apply {
+                    text = "+${icones.size - APERCU_ICONES}"
+                    textSize = 15f
+                    setTextColor(p.text)
+                    setPadding(rows.dp(10f), 0, 0, 0)
+                })
+            }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, rows.dp(44f), Gravity.CENTER_VERTICAL))
+        }
     }
 
-    private fun copier() {
-        val ctx = fragment?.context ?: return
-        val source = profilRegle ?: return
-        if (copieVers.isEmpty()) {
-            Toast.makeText(ctx, R.string.floating_copy_choose, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val noms = profils.filter { it.id in copieVers }.joinToString { it.name }
-        FloatingProfiles.copyTo(ctx, source, copieVers)
-        Toast.makeText(ctx, ctx.getString(R.string.floating_copy_done, noms), Toast.LENGTH_SHORT).show()
-        fermerCopie()
-        // Les puces disent combien de bulles a chaque profil.
-        construirePuces()
-    }
+    private fun nomBarre(id: String): String =
+        rows.ctx.getString(R.string.floating_bar_name, FloatingButtonSettings.bars(rows.ctx).indexOfFirst { it.id == id } + 1)
 
-    private fun libelle(action: String): String? = actions.firstOrNull { it.second.name == action }?.first
-
-    private fun bouton(id: String?): FloatingButton? =
-        id?.let { i -> fragment?.context?.let { FloatingButtonSettings.buttons(it).firstOrNull { b -> b.id == i } } }
-
-    /** Le raccourci d'abord : le titre en découle, rien à taper. */
-    private fun ajouter() {
-        val f = fragment ?: return
-        val ctx = f.requireContext()
-        if (FloatingButtonSettings.buttons(ctx).size >= FloatingButtons.MAX) {
-            Toast.makeText(ctx, R.string.floating_full, Toast.LENGTH_SHORT).show()
-            return
-        }
-        choisirAction(null) { action, nom, perso ->
+    /** Le raccourci d'abord : le titre et l'icône en découlent, rien à taper. */
+    private fun ajouterBouton() {
+        val ctx = rows.ctx
+        if (FloatingButtonSettings.buttons(ctx).size >= FloatingButtons.MAX) return dire(R.string.floating_full)
+        choisirAction(null, null, null) { action, nom, perso ->
             val b = FloatingButtonSettings.add(ctx, action.name) ?: return@choisirAction
             FloatingButtonSettings.update(ctx, b.copy(actionLabel = nom, customId = perso))
-            choisi = b.id
-            FloatingButtonsOverlay.refresh(ctx)
-            peindreListe()
-            ouvrirEdition()
+            ajoute(b.id)
         }
     }
 
-    /**
-     * Le raccourci d'une bulle. Raccourci perso (issue #172) : on choisit ensuite lequel — ou on le
-     * crée — et son nom devient celui de la bulle ([surChoix] reçoit son identifiant).
-     */
-    private fun choisirAction(actuelle: String?, dejaPerso: String? = null, surChoix: (ShortcutAction, String, String?) -> Unit) {
+    private fun ajouterBarre() = choisirAction(null, null, null) { action, nom, perso ->
+        val b = FloatingButtonSettings.addBar(rows.ctx, action.name)
+        FloatingButtonSettings.updateBar(rows.ctx, b.copy(items = listOf(editeurBarre.icone(action, nom, perso))))
+        ajoute(b.id)
+    }
+
+    private fun ajoute(id: String) {
+        onglet = 0
+        choisir(id)
+        FloatingButtonsOverlay.refresh(rows.ctx)
+    }
+
+    private fun dire(message: Int) = Toast.makeText(rows.ctx, message, Toast.LENGTH_SHORT).show()
+
+    /** La liste des raccourcis. Raccourci perso, automatisation ou application : on choisit ensuite lequel. */
+    private fun choisirAction(actuelle: String?, dejaPerso: String?, surRien: (() -> Unit)?, surChoix: (ShortcutAction, String, String?) -> Unit) {
         val ctx = fragment?.context ?: return
         AppDialog.choisir(ctx, ctx.getString(R.string.floating_choose_action),
             actions.map { (nom, a) -> AppDialog.Choix(nom, icone = ctx.getDrawable(ShortcutIcons.of(a)), teinte = true) },
             annuler = ctx.getString(android.R.string.cancel),
-            choisi = actions.indexOfFirst { it.second.name == actuelle }, compact = true) { rang ->
+            choisi = actions.indexOfFirst { it.second.name == actuelle }, compact = true,
+            aucun = surRien?.let { ctx.getString(R.string.floating_tap_none) }, onAucun = { surRien?.invoke() }) { rang ->
             val (nom, action) = actions[rang]
-            if (action == ShortcutAction.OPEN_CUSTOM_APP) {
+            when (action) {
                 // L'appli lancée : son paquet est gardé comme l'id d'un raccourci perso, son nom sert de titre.
-                choisirApp?.invoke(dejaPerso) { paquet, nomAppli -> surChoix(action, nomAppli, paquet) }
-            } else if (action == ShortcutAction.CUSTOM) {
-                CustomShortcutDialog.choisir(ctx, dejaPerso) { c -> surChoix(action, c.name, c.id) }
-            } else if (action == ShortcutAction.RUN_RULE) {
-                RuleChooser.choisir(ctx, dejaPerso) { r -> surChoix(action, r.name, r.id) }
-            } else {
-                surChoix(action, nom, null)
+                ShortcutAction.OPEN_CUSTOM_APP -> choisirApp?.invoke(dejaPerso) { paquet, nomAppli -> surChoix(action, nomAppli, paquet) }
+                ShortcutAction.CUSTOM -> CustomShortcutDialog.choisir(ctx, dejaPerso) { c -> surChoix(action, c.name, c.id) }
+                ShortcutAction.RUN_RULE -> RuleChooser.choisir(ctx, dejaPerso) { r -> surChoix(action, r.name, r.id) }
+                else -> surChoix(action, nom, null)
             }
         }
     }
 
-    // ── Liste ────────────────────────────────────────────────────────────────
+    // ── Panneau ──────────────────────────────────────────────────────────────
 
-    private fun peindreListe() {
-        val f = fragment ?: return
-        val ctx = f.requireContext()
-        val liste = FloatingButtonSettings.buttons(ctx)
-        majPuce(ctx)
-        val boite = racine.findViewById<LinearLayout>(R.id.floating_list)
-        boite.removeAllViews()
-        racine.findViewById<View>(R.id.floating_empty).visibility = if (liste.isEmpty()) View.VISIBLE else View.GONE
-        racine.findViewById<View>(R.id.btn_floating_add).visibility =
-            if (liste.size >= FloatingButtons.MAX) View.GONE else View.VISIBLE
-        rangerPanneau()
-        lignes.clear()
-        val gonfleur = LayoutInflater.from(ctx)
-        liste.forEach { b ->
-            val ligne = gonfleur.inflate(R.layout.item_floating_button, boite, false)
-            lignes[b.id] = ligne
-            peindreLigne(ctx, ligne, b)
-            val ouverte = b.id == choisi
-            ligne.findViewById<MaterialButton>(R.id.btn_floating_row_edit).apply {
-                setText(if (ouverte) R.string.floating_close else R.string.floating_edit)
-                setOnClickListener { if (ouverte) fermerEdition() else { choisi = b.id; ouvrirEdition() } }
-            }
-            ligne.findViewById<View>(R.id.btn_floating_row_delete).apply {
-                visibility = if (ouverte) View.GONE else View.VISIBLE
-                setOnClickListener {
-                    FloatingButtonSettings.remove(ctx, b.id)
-                    FloatingButtonsOverlay.refresh(ctx)
-                    peindreListe()
+    private fun peindrePanneau() {
+        panneau.removeAllViews()
+        val b = bouton(choisi)
+        val r = barre(choisi)
+        when {
+            choisi == STYLE -> panneauStyle()
+            choisi == OPTIONS -> panneauOptions()
+            b != null -> {
+                entete(FloatingButtons.title(b, editeurBouton.nomParDefaut(b)))
+                when (onglet) {
+                    0 -> editeurBouton.contenu(panneau, b)
+                    1 -> editeurBouton.taille(panneau, b)
+                    else -> ongletStyle(BubbleStyles.isOwn(b), { bouton(choisi)?.let(BubbleStyles::of) ?: BubbleStyle() }) { s ->
+                        bouton(choisi)?.let { x -> FloatingButtonSettings.update(rows.ctx, appliquer(s, { BubbleStyles.common(x) }, { BubbleStyles.own(x, it) })) }
+                    }
                 }
             }
-            if (!ouverte) { boite.addView(ligne); return@forEach }
-            // Bulle modifiée (issue #213) : sa ligne et le panneau d'édition dans une même carte,
-            // à sa place dans la liste — et non plus tout en bas de la page.
-            val carte = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                val marge = OverlayKit.dp(ctx, 6f)
-                setPadding(marge, marge, marge, marge)
-                OverlayKit.fond(this, ctx.getColor(R.color.dash_accent_dim), ctx.getColor(R.color.dash_accent),
-                    OverlayKit.dp(ctx, 2f), OverlayKit.dp(ctx, 16f).toFloat())
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT).also { it.topMargin = OverlayKit.dp(ctx, 8f) }
+            r != null -> {
+                entete(nomBarre(r.id))
+                when (onglet) {
+                    0 -> { editeurBarre.contenu(panneau, r); panneau.addView(rows.note(places(r)), rows.dessus(10f)) }
+                    1 -> editeurBarre.taille(panneau, r)
+                    else -> ongletStyle(BubbleStyles.isOwn(r), { barre(choisi)?.let(BubbleStyles::of) ?: BubbleStyle() }) { s ->
+                        barre(choisi)?.let { x -> FloatingButtonSettings.updateBar(rows.ctx, appliquer(s, { BubbleStyles.common(x) }, { BubbleStyles.own(x, it) })) }
+                    }
+                }
             }
-            (ligne.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = 0
-            carte.addView(ligne)
-            panneau?.let { p ->
-                (p.parent as? ViewGroup)?.removeView(p)
-                carte.addView(p)
-                p.visibility = View.VISIBLE
-            }
-            boite.addView(carte)
-        }
-    }
-
-    /** L'aperçu de la bulle et sa ligne : le résumé, ou « Modifier « titre » » pour la bulle ouverte. */
-    private fun peindreLigne(ctx: Context, ligne: View, b: FloatingButton) {
-        val info = BubbleInfo.isInfo(b)
-        val nom = b.actionLabel.ifEmpty { ctx.getString(R.string.floating_unknown_action) }
-        val titre = FloatingButtons.title(b, if (info) nomInfo(b.info) else nom)
-        val puce = b.copy(size = 0, textSp = 14)
-        FloatingButtonsOverlay.peindre(ligne.findViewById(R.id.floating_row_chip), puce,
-            if (info) FloatingButtonsOverlay.texteInfo(ctx, puce, BubbleInfo.UNKNOWN) else titre, deplacement = false)
-        // Bulle d'information : « Information · action (ou affichage seul) » à la place du nom de l'action ;
-        // bulle-icône : « Icône · action ».
-        val quoi = when {
-            info -> listOf(ctx.getString(R.string.floating_content_info) + " : " + nomInfo(b.info),
-                if (BubbleInfo.tapRuns(b)) nom else ctx.getString(R.string.floating_tap_none_short)).joinToString(" · ")
-            BubbleIcon.isIcon(b) -> ctx.getString(R.string.floating_content_icon) + " · " + nom
-            else -> nom
-        }
-        ligne.findViewById<TextView>(R.id.floating_row_info).text =
-            if (b.id == choisi) ctx.getString(R.string.floating_edit_heading_name, titre)
-            else ctx.getString(R.string.floating_summary, quoi,
-                if (FloatingButtons.inTopBar(b)) ctx.getString(R.string.floating_loc_bar) else nomTaille(b.size),
-                FloatingButtons.textFor(b)) + (resumeApparence(ctx, b)?.let { " · $it" } ?: "")
-    }
-
-    /** Pendant l'édition, les lignes sont repeintes sur place : reconstruire la liste ferait perdre la saisie. */
-    private fun majLignes() {
-        val ctx = fragment?.context ?: return
-        FloatingButtonSettings.buttons(ctx).forEach { b -> lignes[b.id]?.let { peindreLigne(ctx, it, b) } }
-    }
-
-    /** Le panneau d'édition retourne, caché, à sa place d'origine (hors de la liste). */
-    private fun rangerPanneau() {
-        val p = panneau ?: return
-        val origine = panneauParent ?: return
-        if (p.parent !== origine) {
-            (p.parent as? ViewGroup)?.removeView(p)
-            origine.addView(p, panneauRang.coerceAtMost(origine.childCount))
-        }
-        p.visibility = View.GONE
-    }
-
-    private fun nomTaille(size: Int): String {
-        val ctx = fragment?.context ?: return ""
-        return when (FloatingButtons.presetIndex(size)) {
-            0 -> ctx.getString(R.string.floating_size_small)
-            1 -> ctx.getString(R.string.floating_size_medium)
-            2 -> ctx.getString(R.string.floating_size_large)
-            else -> ctx.getString(R.string.floating_size_value, size)
-        }
-    }
-
-    // ── Édition ──────────────────────────────────────────────────────────────
-
-    private fun brancherEdition() {
-        val titre = racine.findViewById<EditText>(R.id.edit_floating_title)
-        titre.filters = arrayOf(android.text.InputFilter.LengthFilter(FloatingButtons.TITLE_MAX))
-        titre.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (majTitre) return
-                val b = bouton(choisi) ?: return
-                // Bulle d'information : le titre est le libellé, par défaut le nom de la valeur.
-                val base = if (BubbleInfo.isInfo(b)) nomInfo(b.info) else b.actionLabel
-                modifier(b.copy(customTitle = FloatingButtons.customTitleFor(s?.toString().orEmpty(), base)),
-                    repeindreChamps = false)
-            }
-        })
-        racine.findViewById<View>(R.id.btn_floating_title_reset).setOnClickListener {
-            val b = bouton(choisi) ?: return@setOnClickListener
-            modifier(b.copy(customTitle = null))
-        }
-        racine.findViewById<View>(R.id.btn_floating_action).setOnClickListener {
-            val b = bouton(choisi) ?: return@setOnClickListener
-            choisirAction(b.action, b.customId) { action, nom, perso ->
-                modifier(b.copy(action = action.name, actionLabel = nom, customId = perso))
+            else -> {
+                panneau.addView(rows.titre(rows.ctx.getString(R.string.floating_empty_title)), rows.dessus(6f))
+                panneau.addView(rows.note(rows.ctx.getString(R.string.floating_empty)), rows.dessus(6f))
             }
         }
-        val taille = racine.findViewById<Slider>(R.id.slider_floating_size)
-        taille.addOnChangeListener { s, valeur, parUtilisateur ->
-            if (!parUtilisateur) return@addOnChangeListener
-            // Aimanté aux trois repères ; entre eux, la valeur telle quelle.
-            val calee = FloatingButtons.snapSize(valeur.toInt())
-            if (calee.toFloat() != valeur) s.value = calee.toFloat()
-            bouton(choisi)?.let { modifier(it.copy(size = calee)) }
-        }
-        listOf(R.id.tick_floating_small to 0, R.id.tick_floating_medium to 1, R.id.tick_floating_large to 2).forEach { (id, rang) ->
-            racine.findViewById<View>(id).setOnClickListener {
-                val b = bouton(choisi) ?: return@setOnClickListener
-                modifier(b.copy(size = FloatingButtons.SIZE_PRESETS[rang]))
-            }
-        }
-        racine.findViewById<Slider>(R.id.slider_floating_text).apply {
-            valueFrom = FloatingButtons.TEXT_MIN.toFloat()
-            valueTo = FloatingButtons.TEXT_MAX.toFloat()
-            addOnChangeListener { _, valeur, parUtilisateur ->
-                if (!parUtilisateur) return@addOnChangeListener
-                bouton(choisi)?.let { modifier(it.copy(textSp = FloatingButtons.clampText(valeur.toInt()))) }
-            }
-        }
-        // Texte en gras (2026-10-24) : l'interrupteur est remis à l'état du bouton par le code.
-        racine.findViewById<Switch>(R.id.switch_floating_bold).setOnCheckedChangeListener { _, on ->
-            if (majTitre) return@setOnCheckedChangeListener
-            bouton(choisi)?.let { modifier(it.copy(bold = if (on) true else null), repeindreChamps = false) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_close).setOnClickListener {
-            fermerEdition()
-            peindreListe()
-        }
-        brancherApparence()
-        brancherInfo()
     }
 
-    // ── Bulle d'information (issue #236, 2026-11-10) ───────────────────────────
+    private fun <T> appliquer(s: BubbleStyle?, commun: () -> T, propre: (BubbleStyle) -> T): T = if (s == null) commun() else propre(s)
 
-    /** Nom d'une information : « Heure », ou le nom de la valeur dans les automatisations. */
-    private fun nomInfo(cle: String?): String {
-        val ctx = fragment?.context ?: return cle.orEmpty()
-        return com.mg4.control.ui.widget.ClusterBlocks.nom(ctx, cle, AndroidRuleWords(ctx))
+    /** Le nom de l'élément, Dupliquer et Supprimer, puis ses trois onglets. */
+    private fun entete(nom: String) {
+        val ctx = rows.ctx
+        panneau.addView(rows.rangee(
+            rows.titre(nom).also { it.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also { p -> p.marginEnd = rows.dp(12f) } },
+            rows.ajuste(rows.bouton(ctx.getString(R.string.floating_duplicate), null) { dupliquer() }),
+            rows.ajuste(rows.bouton(ctx.getString(R.string.floating_delete), null) { supprimer() }, 0f)))
+        panneau.addView(rows.rangee(*listOf(R.string.floating_field_content, R.string.floating_tab_size, R.string.floating_tab_style).mapIndexed { i, id ->
+            rows.large(rows.bouton(ctx.getString(id), i == onglet) { onglet = i; peindrePanneau() }, 1f, if (i < 2) 4f else 0f)
+        }.toTypedArray()), rows.dessus(8f))
     }
 
-    /** Ce que la voiture sait lire : mêmes filtres que la liste des valeurs des automatisations. */
-    private fun infoLisible(s: com.mg4.control.model.RuleSignal): Boolean = InfoIcons.readable(s)
-
-    private fun choisirInfo(b: FloatingButton) {
-        val ctx = fragment?.context ?: return
-        val cles = BubbleInfo.choices(::infoLisible)
-        AppDialog.choisir(ctx, titre = ctx.getString(R.string.floating_info_pick_title),
-            choix = cles.map { AppDialog.Choix(nomInfo(it)) }, annuler = ctx.getString(R.string.profile_cancel),
-            choisi = cles.indexOf(b.info)) { rang ->
-            bouton(choisi)?.let { modifier(it.copy(info = cles[rang], iconContent = null,
-                icon = it.icon?.takeIf { i -> BubbleIcon.isIcon(it).not() && BubbleIcon.symbolName(i) != null })) }
-        }
+    private fun dupliquer() {
+        val id = choisi ?: return
+        val copie = if (barre(id) != null) FloatingButtonSettings.duplicateBar(rows.ctx, id)?.id else FloatingButtonSettings.duplicate(rows.ctx, id)?.id
+        if (copie == null) return dire(R.string.floating_full)
+        choisir(copie)
+        FloatingButtonsOverlay.refresh(rows.ctx)
     }
 
-    private fun brancherInfo() {
-        racine.findViewById<View>(R.id.btn_floating_content_title).setOnClickListener {
-            bouton(choisi)?.takeIf { BubbleIcon.content(it) != BubbleIcon.Content.TITLE }
-                ?.let { modifier(it.copy(info = null, infoStyle = null, iconContent = null, iconTitle = null, icon = null)) }
-        }
-        // « Icône » (2026-11-17) : l'icône par défaut tout de suite (l'appli lancée, sinon un symbole).
-        racine.findViewById<View>(R.id.btn_floating_content_icon).setOnClickListener {
-            bouton(choisi)?.takeIf { !BubbleIcon.isIcon(it) }
-                ?.let { modifier(it.copy(info = null, infoStyle = null, iconContent = true, icon = null)) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_icon_only).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(iconTitle = null)) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_icon_title).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(iconTitle = true)) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_icon_choose).setOnClickListener { bouton(choisi)?.let { choisirIcone(it) } }
-        racine.findViewById<View>(R.id.btn_floating_icon_default).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(icon = null)) }
-        }
-        // « Information » : la valeur se choisit tout de suite ; sans choix, la bulle reste un titre.
-        racine.findViewById<View>(R.id.btn_floating_content_info).setOnClickListener {
-            bouton(choisi)?.takeIf { !BubbleInfo.isInfo(it) }?.let { choisirInfo(it) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_info).setOnClickListener { bouton(choisi)?.let { choisirInfo(it) } }
-        listOf(R.id.btn_floating_style_value to BubbleInfo.STYLE_VALUE, R.id.btn_floating_style_label to BubbleInfo.STYLE_LABEL,
-            R.id.btn_floating_style_icon to BubbleInfo.STYLE_ICON).forEach { (id, style) ->
-            racine.findViewById<View>(id).setOnClickListener {
-                bouton(choisi)?.let { modifier(it.copy(infoStyle = style.takeIf { s -> s != BubbleInfo.STYLE_LABEL })) }
-            }
-        }
-        racine.findViewById<View>(R.id.btn_floating_tap_action).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(tapAction = null)) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_tap_none).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(tapAction = false)) }
-        }
-    }
-
-    /** Choisir l'icône : « Récentes » = les icônes choisies pour les autres bulles du profil. */
-    private fun choisirIcone(b: FloatingButton) {
-        val ctx = fragment?.context ?: return
-        val recentes = FloatingButtonSettings.buttons(ctx).filter { it.id != b.id }.mapNotNull { it.icon }
-        BubbleIcons.choisir(ctx, b, BubbleIcon.resolve(b, BubbleIcons.apps(ctx, b)), recentes) { ref ->
-            bouton(choisi)?.let { modifier(it.copy(icon = ref)) }
-        }
-    }
-
-    private fun peindreInfo(b: FloatingButton) {
-        val info = BubbleInfo.isInfo(b)
-        val icone = BubbleIcon.isIcon(b)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_content_title), !info && !icone)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_content_info), info)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_content_icon), icone)
-        racine.findViewById<View>(R.id.row_floating_icon_style).visibility = if (icone) View.VISIBLE else View.GONE
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_icon_only), !BubbleIcon.showsTitle(b))
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_icon_title), icone && BubbleIcon.showsTitle(b))
-        peindreIcone(b)
-        racine.findViewById<View>(R.id.row_floating_info).visibility = if (info) View.VISIBLE else View.GONE
-        racine.findViewById<View>(R.id.row_floating_info_style).visibility = if (info) View.VISIBLE else View.GONE
-        if (info) racine.findViewById<MaterialButton>(R.id.btn_floating_info).text = nomInfo(b.info)
-        val style = BubbleInfo.style(b)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_style_value), style == BubbleInfo.STYLE_VALUE)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_style_label), style == BubbleInfo.STYLE_LABEL)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_style_icon), style == BubbleInfo.STYLE_ICON)
-        peindreTrajet(b, info)
-        val agit = BubbleInfo.tapRuns(b)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_tap_action), agit)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_tap_none), !agit)
-        // Au toucher « Rien » : l'action ne sert à rien, sa ligne disparaît (elle est gardée).
-        racine.findViewById<View>(R.id.row_floating_action).visibility = if (agit) View.VISIBLE else View.GONE
+    private fun supprimer() {
+        val id = choisi ?: return
+        if (barre(id) != null) FloatingButtonSettings.removeBar(rows.ctx, id) else FloatingButtonSettings.remove(rows.ctx, id)
+        choisir(null)
+        FloatingButtonsOverlay.refresh(rows.ctx)
     }
 
     /**
-     * Compteurs de trajet dans une bulle (2026-11-22) : unité, calcul brut / net de l'énergie et
-     * période, comme pour une case de l'écran conducteur. Rangées refaites à chaque peinture.
+     * Style commun, ou le sien : « Personnalisé » part du style commun du moment, « Commun » oublie ses
+     * réglages. [ecrire] : le nouveau style de l'élément, `null` = le style commun.
      */
-    private fun peindreTrajet(b: FloatingButton, info: Boolean) {
-        val ctx = fragment?.context ?: return
-        val boite = racine.findViewById<LinearLayout>(R.id.floating_info_trip_rows)
-        boite.removeAllViews()
-        val cle = b.info
-        val trajet = info && cle in com.mg4.control.model.ClusterInfo.TRIP_KEYS
-        val periode = info && com.mg4.control.model.TripPeriod.applies(cle)
-        // Consommation en direct (2026-12-14) : son unité, sans période.
-        val direct = info && cle == com.mg4.control.model.ClusterInfo.LIVE_CONSUMPTION
-        boite.visibility = if (trajet || periode || direct) View.VISIBLE else View.GONE
-        if (!trajet && !periode && !direct) return
-        val bloc = com.mg4.control.model.ClusterBlock(cle, unit = b.unit, net = b.net)
-        val unites = com.mg4.control.model.ClusterInfo.units(cle)
-        if ((trajet || direct) && unites.isNotEmpty()) {
-            val u = com.mg4.control.model.ClusterInfo.unit(bloc)
-            val d = com.mg4.control.util.DistanceSetting.unit(ctx)
-            rangeeTrajet(boite, R.string.cluster_layout_unit, unites.map { k ->
-                Triple(nomUnite(k, d), u == k) { modifier(b.copy(unit = k)) }
-            })
-        }
-        if (cle == com.mg4.control.model.ClusterInfo.TRIP_ENERGY || cle == com.mg4.control.model.ClusterInfo.TRIP_COST) {
-            val nette = com.mg4.control.model.ClusterInfo.isNet(bloc)
-            rangeeTrajet(boite, R.string.cluster_layout_energy_calc, listOf(
-                Triple(ctx.getString(R.string.cluster_layout_energy_gross), !nette) { modifier(b.copy(net = com.mg4.control.model.ClusterInfo.withNet(bloc, false).net)) },
-                Triple(ctx.getString(R.string.cluster_layout_energy_net), nette) { modifier(b.copy(net = com.mg4.control.model.ClusterInfo.withNet(bloc, true).net)) },
-            ))
-            // D'où vient le prix du coût (2026-12-11).
-            if (cle == com.mg4.control.model.ClusterInfo.TRIP_COST) boite.addView(TextView(ctx).apply {
-                text = ctx.getString(R.string.cluster_cost_price_note)
-                setTextColor(ctx.getColor(R.color.text_secondary))
-                textSize = 15f
-                setPadding(0, (6 * ctx.resources.displayMetrics.density).toInt(), 0, 0)
-            })
-        }
-        if (!periode) return
-        // Durée depuis READY sans ses secondes (issue #329).
-        if (BubbleInfo.hasSeconds(cle)) rangeeTrajet(boite, R.string.cluster_layout_seconds, listOf(
-            Triple(ctx.getString(R.string.segment_yes), b.seconds != false) { modifier(b.copy(seconds = null)) },
-            Triple(ctx.getString(R.string.segment_no), b.seconds == false) { modifier(b.copy(seconds = false)) },
+    private fun ongletStyle(propre: Boolean, lire: () -> BubbleStyle, ecrire: (BubbleStyle?) -> Unit) {
+        val ctx = rows.ctx
+        rows.choix(panneau, R.string.floating_tab_style, listOf(
+            Triple(ctx.getString(R.string.floating_style_follow), !propre) { if (propre) { ecrire(null); change(true) } },
+            Triple(ctx.getString(R.string.floating_style_own), propre) { if (!propre) { ecrire(FloatingButtonSettings.commonStyle(ctx)); change(true) } },
         ))
-        val p = com.mg4.control.model.TripPeriod.of(b.period)
-        rangeeTrajet(boite, R.string.trip_period, com.mg4.control.model.TripPeriod.entries.map { q ->
-            val nom = when (q) {
-                com.mg4.control.model.TripPeriod.READY -> R.string.trip_period_ready
-                com.mg4.control.model.TripPeriod.BOOT -> R.string.trip_period_boot
-                com.mg4.control.model.TripPeriod.CHARGE -> R.string.trip_period_charge
+        // Un élément d'avant peut n'avoir pas de couleur à lui : celle du style commun, qu'il montre.
+        if (propre) rows.style(panneau, { lire().let { it.copy(color = it.color ?: FloatingButtonSettings.commonStyle(ctx).color) } },
+            { ecrire(it); change(false) }) { change(true) }
+        else {
+            panneau.addView(rows.note(ctx.getString(R.string.floating_style_follows)), rows.dessus(12f))
+            panneau.addView(rows.rangee(rows.ajuste(rows.bouton(ctx.getString(R.string.floating_style_edit), null) { choisir(STYLE) }, 0f)), rows.dessus(8f))
+        }
+    }
+
+    private fun panneauStyle() {
+        val ctx = rows.ctx
+        val tous = FloatingButtonSettings.buttons(ctx).map(BubbleStyles::isOwn) + FloatingButtonSettings.bars(ctx).map(BubbleStyles::isOwn)
+        panneau.addView(rows.titre(ctx.getString(R.string.floating_style_common)), rows.dessus(6f))
+        panneau.addView(rows.note(ctx.getString(R.string.floating_style_common_note, tous.count { !it }, tous.size)), rows.dessus(4f))
+        rows.style(panneau, { FloatingButtonSettings.commonStyle(ctx) }, {
+            FloatingButtonSettings.setCommonStyle(ctx, it)
+            apercus.forEach { (id, case) -> peindreApercu(case, id) }
+            change(false)
+        }) { change(true) }
+    }
+
+    /** Applications où la place de la barre est retenue. */
+    private fun places(b: FloatingBar): String {
+        val ctx = rows.ctx
+        val pm = ctx.packageManager
+        val noms = b.places.orEmpty().keys.map { p ->
+            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)
+        }.distinct()
+        return if (noms.isEmpty()) ctx.getString(R.string.floating_bar_places_none)
+            else ctx.getString(R.string.floating_bar_places, noms.joinToString(", "))
+    }
+
+    // ── Options ──────────────────────────────────────────────────────────────
+
+    private fun panneauOptions() {
+        val ctx = rows.ctx
+        fun phrase(id: Int) = TextView(ctx).apply {
+            setText(id)
+            textSize = 19f
+            setTextColor(ctx.getColor(R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also { it.marginEnd = rows.dp(12f) }
+        }
+        panneau.addView(rows.titre(ctx.getString(R.string.floating_options)), rows.dessus(6f))
+        panneau.addView(rows.rangee(phrase(R.string.floating_hide_reverse), SegmentSwitch(ctx).apply {
+            id = R.id.switch_floating_reverse
+            isChecked = FloatingButtonSettings.hideInReverse(ctx)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            setOnCheckedChangeListener { _, on ->
+                FloatingButtonSettings.setHideInReverse(ctx, on)
+                FloatingButtonsOverlay.refresh(ctx)
             }
-            Triple(ctx.getString(nom), p == q) { modifier(b.copy(period = com.mg4.control.model.TripPeriod.keyOf(q))) }
-        })
+        }), rows.dessus(10f))
+        panneau.addView(rows.rangee(phrase(R.string.floating_reset), rows.ajuste(rows.bouton(ctx.getString(R.string.floating_reset_btn), null) {
+            FloatingButtonSettings.resetPositions(ctx)
+            FloatingButtonsOverlay.refresh(ctx)
+            dire(R.string.floating_reset_done)
+        }, 0f)), rows.dessus(10f))
+        panneau.addView(rows.note(ctx.getString(R.string.floating_places_note)), rows.dessus(2f))
+        val source = profils.firstOrNull { it.id == profilRegle }
+        if (source != null && profils.size >= 2) panneauCopie(source)
+        panneau.addView(rows.note(ctx.getString(R.string.floating_state_on)), rows.dessus(14f))
+        panneau.addView(rows.note(ctx.getString(R.string.floating_profiles_info)), rows.dessus(6f))
     }
 
-    private fun nomUnite(k: String, d: com.mg4.control.model.DistanceUnit): String = when (k) {
-        com.mg4.control.model.ClusterInfo.UNIT_KWH -> "kWh"
-        com.mg4.control.model.ClusterInfo.UNIT_WH -> "Wh"
-        else -> com.mg4.control.model.AverageUnit.entries.firstOrNull { it.key == k }?.labelFor(d) ?: k
-    }
-
-    private fun rangeeTrajet(boite: LinearLayout, titre: Int, options: List<Triple<String, Boolean, () -> Unit>>) =
-        rangeeChoix(boite, titre, options)
-
-    /** Ligne « Icône » : l'icône montrée, Choisir… et Par défaut (si une autre a été choisie). */
-    private fun peindreIcone(b: FloatingButton) {
-        val ctx = fragment?.context ?: return
-        val montre = BubbleIcon.showsIcon(b)
-        racine.findViewById<View>(R.id.row_floating_icon).visibility = if (montre) View.VISIBLE else View.GONE
-        if (!montre) return
-        OverlayKit.fond(racine.findViewById(R.id.floating_icon_tile), ctx.getColor(R.color.dash_btn),
-            ctx.getColor(R.color.dash_border), AppDialog.dp(ctx, 1f), rayon = AppDialog.dp(ctx, 14f).toFloat())
-        val icone = BubbleIcons.forBubble(ctx, b)
-        racine.findViewById<android.widget.ImageView>(R.id.floating_icon_preview).apply {
-            setImageDrawable(icone?.drawable)
-            imageTintList = if (icone?.tint == true) ColorStateList.valueOf(ctx.getColor(R.color.text_primary)) else null
-        }
-        racine.findViewById<View>(R.id.btn_floating_icon_default).visibility = if (b.icon != null) View.VISIBLE else View.INVISIBLE
-    }
-
-    // ── Apparence (issue #230, 2026-11-09) ──────────────────────────────────────
-
-    private fun brancherApparence() {
-        racine.findViewById<Slider>(R.id.slider_floating_opacity).addOnChangeListener { _, valeur, parUtilisateur ->
-            if (!parUtilisateur) return@addOnChangeListener
-            bouton(choisi)?.let { modifier(it.copy(opacity = valeur.toInt()), repeindreChamps = false) }
-        }
-        listOf(R.id.btn_floating_fill_dark to BubbleLook.FILL_DARK, R.id.btn_floating_fill_tint to BubbleLook.FILL_TINT,
-            R.id.btn_floating_fill_light to BubbleLook.FILL_LIGHT, R.id.btn_floating_fill_black to BubbleLook.FILL_BLACK).forEach { (id, fond) ->
-            racine.findViewById<View>(id).setOnClickListener {
-                bouton(choisi)?.let { modifier(it.copy(fill = fond.takeIf { f -> f != BubbleLook.FILL_DARK }), repeindreChamps = false) }
-            }
-        }
-        // Largeur (issue #222) : automatique, ou fixe au curseur.
-        racine.findViewById<View>(R.id.btn_floating_width_auto).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(widthDp = null)) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_width_fixed).setOnClickListener {
-            bouton(choisi)?.let { if (it.widthDp == null) modifier(it.copy(widthDp = BubbleLook.WIDTH_DEFAULT)) }
-        }
-        racine.findViewById<Slider>(R.id.slider_floating_width).addOnChangeListener { _, valeur, parUtilisateur ->
-            if (!parUtilisateur) return@addOnChangeListener
-            bouton(choisi)?.let { modifier(it.copy(widthDp = valeur.toInt()), repeindreChamps = false) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_border_on).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(border = null), repeindreChamps = false) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_border_off).setOnClickListener {
-            bouton(choisi)?.let { modifier(it.copy(border = false), repeindreChamps = false) }
-        }
-        racine.findViewById<Switch>(R.id.switch_floating_dim).setOnCheckedChangeListener { _, on ->
-            if (majTitre) return@setOnCheckedChangeListener
-            bouton(choisi)?.let { modifier(it.copy(dimIdle = if (on) true else null), repeindreChamps = false) }
-        }
-        racine.findViewById<View>(R.id.btn_floating_look_copy).setOnClickListener { copierApparence() }
-        racine.findViewById<View>(R.id.btn_floating_look_all).setOnClickListener { appliquerATous() }
-    }
-
-    /** Les autres bulles, de ce profil d'abord puis des autres (nommés) : leurs quatre réglages recopiés. */
-    private fun copierApparence() {
-        val ctx = fragment?.context ?: return
-        val b = bouton(choisi) ?: return
-        val inconnue = ctx.getString(R.string.floating_unknown_action)
-        fun nom(o: FloatingButton) = FloatingButtons.title(o, o.actionLabel.ifEmpty { inconnue })
-        val ici = FloatingButtonSettings.buttons(ctx).filter { it.id != b.id }.map { nom(it) to it }
-        val ailleurs = profils.filter { it.id != profilRegle }.flatMap { p ->
-            FloatingProfiles.buttonsOf(p).map { ctx.getString(R.string.floating_look_from_profile_fmt, nom(it), p.name) to it }
-        }
-        val choix = ici + ailleurs
-        if (choix.isEmpty()) {
-            Toast.makeText(ctx, R.string.floating_look_copy_none, Toast.LENGTH_SHORT).show()
+    /** « Copier ces boutons vers… » : les profils choisis reçoivent les boutons et les barres d'ici. */
+    private fun panneauCopie(source: DrivingProfile) {
+        val ctx = rows.ctx
+        if (!copieOuverte) {
+            panneau.addView(rows.rangee(rows.ajuste(rows.bouton(ctx.getString(R.string.floating_copy), null) {
+                if (FloatingButtonSettings.buttons(ctx).isEmpty() && FloatingButtonSettings.bars(ctx).isEmpty()) return@bouton dire(R.string.floating_copy_empty)
+                copieVers = emptySet()
+                copieOuverte = true
+                peindrePanneau()
+            }, 0f)), rows.dessus(12f))
             return
         }
-        AppDialog.choisir(ctx, titre = ctx.getString(R.string.floating_look_copy_title),
-            choix = choix.map { AppDialog.Choix(it.first) }, annuler = ctx.getString(R.string.profile_cancel)) { rang ->
-            val source = choix[rang].second
-            modifier(BubbleLook.copy(source, b))
-            Toast.makeText(ctx, ctx.getString(R.string.floating_look_copied, nom(source)), Toast.LENGTH_SHORT).show()
+        panneau.addView(TextView(ctx).apply {
+            text = ctx.getString(R.string.floating_copy_info, source.name)
+            textSize = 19f
+            setTextColor(ctx.getColor(R.color.text_primary))
+        }, rows.dessus(14f))
+        val grille = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        var cibles: List<Pair<String, MaterialButton>> = emptyList()
+        cibles = ProfileChips.construire(grille, profils.filter { it.id != source.id }, texte = { p -> ProfileChips.texte(p.name, null) }) { id ->
+            copieVers = if (id in copieVers) copieVers - id else copieVers + id
+            cibles.forEach { (pid, btn) -> ProfileChips.peindre(btn, pid in copieVers) }
         }
+        cibles.forEach { (id, btn) -> ProfileChips.peindre(btn, id in copieVers) }
+        panneau.addView(grille, rows.dessus(8f))
+        panneau.addView(rows.rangee(
+            rows.ajuste(rows.bouton(ctx.getString(R.string.floating_copy_go), null) { copier(source) }),
+            rows.ajuste(rows.bouton(ctx.getString(android.R.string.cancel), null) { copieOuverte = false; peindrePanneau() }),
+            rows.note(ctx.getString(R.string.floating_copy_note)).also { it.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
+        ), rows.dessus(8f))
     }
 
-    /** L'apparence de la bulle ouverte, donnée à toutes les bulles du profil réglé. */
-    private fun appliquerATous() {
-        val ctx = fragment?.context ?: return
-        val b = bouton(choisi) ?: return
-        val liste = FloatingButtonSettings.buttons(ctx)
-        FloatingButtonSettings.save(ctx, liste.map { if (it.id == b.id) it else BubbleLook.copy(b, it) })
-        majLignes()
-        racine.removeCallbacks(rafraichir)
-        racine.postDelayed(rafraichir, RAFRAICHIR_MS)
-        Toast.makeText(ctx, ctx.getString(R.string.floating_look_applied, liste.size), Toast.LENGTH_SHORT).show()
-    }
-
-    private fun peindreApparence(ctx: Context, b: FloatingButton, repeindreChamps: Boolean) {
-        if (repeindreChamps) {
-            majTitre = true
-            racine.findViewById<Switch>(R.id.switch_floating_dim).isChecked = BubbleLook.dims(b)
-            majTitre = false
-            racine.findViewById<Slider>(R.id.slider_floating_opacity).value =
-                (BubbleLook.opacity(b) / BubbleLook.OPACITY_STEP * BubbleLook.OPACITY_STEP).toFloat()
-        }
-        racine.findViewById<TextView>(R.id.tv_floating_opacity).text = ctx.getString(R.string.floating_opacity_value, BubbleLook.opacity(b))
-        val fond = BubbleLook.fill(b)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_fill_dark), fond == BubbleLook.FILL_DARK)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_fill_tint), fond == BubbleLook.FILL_TINT)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_fill_light), fond == BubbleLook.FILL_LIGHT)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_fill_black), fond == BubbleLook.FILL_BLACK)
-        val largeur = BubbleLook.width(b)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_width_auto), largeur == null)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_width_fixed), largeur != null)
-        racine.findViewById<View>(R.id.row_floating_width_value).visibility = if (largeur != null) View.VISIBLE else View.GONE
-        if (largeur != null) {
-            if (repeindreChamps) racine.findViewById<Slider>(R.id.slider_floating_width).value = largeur.toFloat()
-            racine.findViewById<TextView>(R.id.tv_floating_width).text = ctx.getString(R.string.floating_width_value, largeur)
-        }
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_border_on), BubbleLook.border(b))
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_border_off), !BubbleLook.border(b))
-    }
-
-    /** « 35 % · teinté · sans bordure · atténuée », seulement si la bulle n'a plus l'allure d'avant. */
-    private fun resumeApparence(ctx: Context, b: FloatingButton): String? {
-        if (b.opacity == null && b.fill == null && b.border == null && b.dimIdle == null && b.widthDp == null) return null
-        return BubbleLook.summary(b, { f ->
-            ctx.getString(when (f) {
-                BubbleLook.FILL_TINT -> R.string.floating_fill_tint
-                BubbleLook.FILL_LIGHT -> R.string.floating_fill_light
-                BubbleLook.FILL_BLACK -> R.string.floating_fill_black
-                else -> R.string.floating_fill_dark
-            }).lowercase()
-        }, ctx.getString(R.string.floating_look_no_border), ctx.getString(R.string.floating_look_dimmed))
-    }
-
-    /** Enregistre [b], repeint l'édition (les champs, sauf pendant la frappe), puis les bulles. */
-    private fun modifier(b: FloatingButton, repeindreChamps: Boolean = true) {
-        val ctx = fragment?.context ?: return
-        FloatingButtonSettings.update(ctx, b)
-        peindreEdition(b, repeindreChamps)
-        majLignes()
-        racine.removeCallbacks(rafraichir)
-        racine.postDelayed(rafraichir, RAFRAICHIR_MS)
-    }
-
-    private fun ouvrirEdition() {
-        val b = bouton(choisi) ?: return
-        peindreListe()
-        peindreEdition(b, true)
-        // La carte ouverte peut sortir de l'écran (bas de la liste, bulle ajoutée) : on l'y amène.
-        val carte = panneau?.parent as? View ?: return
-        carte.post { carte.requestRectangleOnScreen(android.graphics.Rect(0, 0, carte.width, carte.height), false) }
-    }
-
-    private fun fermerEdition() {
-        choisi = null
-        rangerPanneau()
-        racine.removeCallbacks(rafraichir)
-        fragment?.context?.let { FloatingButtonsOverlay.refresh(it) }
-        peindreListe()
-    }
-
-    private fun peindreEdition(b: FloatingButton, repeindreChamps: Boolean) {
-        val ctx = fragment?.context ?: return
-        val nom = b.actionLabel.ifEmpty { ctx.getString(R.string.floating_unknown_action) }
-        racine.findViewById<MaterialButton>(R.id.btn_floating_action).text = nom
-        if (repeindreChamps) {
-            majTitre = true
-            racine.findViewById<EditText>(R.id.edit_floating_title).setText(
-                FloatingButtons.title(b, if (BubbleInfo.isInfo(b)) nomInfo(b.info) else nom))
-            racine.findViewById<Switch>(R.id.switch_floating_bold).isChecked = b.bold == true
-            couleurBulle?.peindre(b.color)
-            majTitre = false
-            racine.findViewById<Slider>(R.id.slider_floating_size).value = b.size.toFloat()
-            racine.findViewById<Slider>(R.id.slider_floating_text).value = FloatingButtons.clampText(b.textSp).toFloat()
-        }
-        racine.findViewById<TextView>(R.id.tv_floating_size).text = nomTaille(b.size)
-        racine.findViewById<TextView>(R.id.tv_floating_text).text = ctx.getString(R.string.floating_text_value, FloatingButtons.clampText(b.textSp))
-        // Posée quelque part dans la barre du haut : la taille réglée ne s'y voit pas, c'est dit.
-        val enHaut = FloatingButtons.inTopBar(b) || b.places.orEmpty().values.any { it.top == true }
-        racine.findViewById<View>(R.id.row_floating_size_bar).visibility = if (enHaut) View.VISIBLE else View.GONE
-        // Le titre suit-il le raccourci ? ↺ n'a de sens que s'il a été modifié.
-        racine.findViewById<View>(R.id.btn_floating_title_reset).alpha = if (b.customTitle == null) 0.4f else 1f
-        val repere = FloatingButtons.presetIndex(b.size)
-        listOf(R.id.tick_floating_small, R.id.tick_floating_medium, R.id.tick_floating_large).forEachIndexed { i, id ->
-            racine.findViewById<TextView>(id).setTextColor(ctx.getColor(if (i == repere) R.color.dash_accent else R.color.text_secondary))
-        }
-        racine.findViewById<MaterialButton>(R.id.btn_floating_action).strokeColor =
-            ColorStateList.valueOf(ctx.getColor(R.color.dash_border))
-        peindreApparence(ctx, b, repeindreChamps)
-        peindreInfo(b)
+    private fun copier(source: DrivingProfile) {
+        val ctx = rows.ctx
+        if (copieVers.isEmpty()) return dire(R.string.floating_copy_choose)
+        val noms = profils.filter { it.id in copieVers }.joinToString { it.name }
+        FloatingProfiles.copyTo(ctx, source.id, copieVers)
+        Toast.makeText(ctx, ctx.getString(R.string.floating_copy_done, noms), Toast.LENGTH_SHORT).show()
+        copieOuverte = false
+        // Les puces disent combien de bulles a chaque profil.
+        construirePuces()
+        peindrePanneau()
     }
 
     private companion object {
+        const val STYLE = "#style"
+        const val OPTIONS = "#options"
+        /** Largeur de la colonne de gauche. */
+        const val COLONNE_DP = 300f
+        /** Icônes montrées dans l'aperçu d'une barre ; les autres sont comptées. */
+        const val APERCU_ICONES = 5
         /** Délai avant de reposer les bulles à l'écran après un changement. */
         const val RAFRAICHIR_MS = 400L
     }
-}
-
-/** Une rangée comme « Affichage » : libellé de 170 dp, boutons de 64 dp de même largeur. */
-internal fun rangeeChoix(boite: LinearLayout, titre: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
-    val ctx = boite.context
-    val d = ctx.resources.displayMetrics.density
-    val r = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = android.view.Gravity.CENTER_VERTICAL
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            .also { it.topMargin = (10 * d).toInt() }
-    }
-    r.addView(TextView(ctx).apply {
-        text = ctx.getString(titre)
-        setTextColor(ctx.getColor(R.color.text_secondary))
-        textSize = 19f
-        layoutParams = LinearLayout.LayoutParams((170 * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
-    })
-    options.forEachIndexed { i, (texte, choisie, action) ->
-        val btn = MaterialButton(ctx).apply {
-            text = texte
-            isAllCaps = false
-            textSize = 18f
-            maxLines = 2
-            insetTop = 0
-            insetBottom = 0
-            cornerRadius = (14 * d).toInt()
-            strokeWidth = d.toInt().coerceAtLeast(1)
-            strokeColor = ColorStateList.valueOf(ctx.getColor(R.color.dash_border))
-            backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.dash_btn))
-            setTextColor(ctx.getColor(R.color.text_primary))
-            layoutParams = LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f)
-                .also { if (i < options.size - 1) it.marginEnd = (4 * d).toInt() }
-            setOnClickListener { action() }
-        }
-        ProfileChips.peindre(btn, choisie)
-        r.addView(btn)
-    }
-    boite.addView(r)
 }
