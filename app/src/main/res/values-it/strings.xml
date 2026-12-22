@@ -236,7 +236,8 @@
     <string name="update_manual_btn">Installazione manuale</string>
     <string name="update_later_btn">Più tardi</string>
     <string name="update_data_warn_title">Dati mobili</string>
-    <string name="update_data_warn_message">Il veicolo non sembra connesso al WiFi. Il download (~10 MB) utilizzerà i dati mobili del veicolo. Continuare?</string>
+    <string name="update_data_warn_message">Il veicolo non sembra connesso al WiFi. Il download%1$s utilizzerà i dati mobili del veicolo. Continuare?</string>
+    <string name="update_data_warn_size">(%1$s MB)</string>
     <string name="update_continue">Continua</string>
     <string name="update_cancel">Annulla</string>
     <string name="update_close">Chiudi</string>

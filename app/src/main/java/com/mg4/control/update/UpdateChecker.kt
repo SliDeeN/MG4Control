@@ -68,9 +68,14 @@ object UpdateChecker {
     private data class RawRelease(
         val tagName: String,
         val apkUrl: String,
+        val sizeBytes: Long,        // 0 = inconnue
         val releaseNotes: String,   // texte brut : la langue se choisit dans check()
         val source: String          // "GitHub" ou "GitLab" — pour les logs
     )
+
+    /** Un `.apk` d'une release : [label] pour reconnaître le flavor, [size] en octets (0 = inconnue). */
+    @VisibleForTesting
+    internal data class Apk(val label: String, val url: String, val size: Long)
 
     // -------------------------------------------------------------------------
     // Point d'entrée public
@@ -137,7 +142,8 @@ object UpdateChecker {
                     }
                     val info = UpdateInfo(
                         versionName, rel.tagName, rel.apkUrl,
-                        cleanNotes(rel.releaseNotes, LocaleHelper.getLanguage(context))
+                        cleanNotes(rel.releaseNotes, LocaleHelper.getLanguage(context)),
+                        rel.sizeBytes
                     )
                     withContext(Dispatchers.Main) { onUpdateAvailable(info) }
                 } else {
@@ -191,23 +197,14 @@ object UpdateChecker {
             val tagName = json.getString("tag_name")
             val notes   = json.optString("body", "")
             val assets  = json.optJSONArray("assets") ?: return null
-            val apks = mutableListOf<Pair<String, String>>()
-            for (i in 0 until assets.length()) {
-                val asset = assets.getJSONObject(i)
-                val name  = asset.getString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    apks += name to asset.getString("browser_download_url")
-                }
-            }
-            val apkUrl = selectApk(apks)
-            if (apkUrl.isEmpty()) {
+            val apk = selectApk(githubApks(assets)) ?: run {
                 AppLogger.w(TAG, "GitHub : aucun asset .apk trouvé → fallback GitLab")
                 return null
             }
             // L'URL vient d'un JSON distant : elle n'est pas de confiance tant qu'elle
             // n'a pas été confrontée à la liste d'origines autorisées.
-            if (!ApkUrlPolicy.isAllowedLogged(apkUrl, "GitHub")) return null
-            RawRelease(tagName, apkUrl, notes, "GitHub")
+            if (!ApkUrlPolicy.isAllowedLogged(apk.url, "GitHub")) return null
+            RawRelease(tagName, apk.url, apk.size, notes, "GitHub")
 
         } catch (e: Exception) {
             AppLogger.w(TAG, "GitHub inaccessible : ${e.message} → fallback GitLab")
@@ -241,7 +238,7 @@ object UpdateChecker {
             // Le champ "name" est un libellé libre (ex: "MG4Control v1.2.0") — pas forcément
             // le nom de fichier. On vérifie donc aussi l'URL elle-même en fallback.
             val links  = json.optJSONObject("assets")?.optJSONArray("links") ?: return null
-            val apks = mutableListOf<Pair<String, String>>()
+            val apks = mutableListOf<Apk>()
             for (i in 0 until links.length()) {
                 val link      = links.getJSONObject(i)
                 val linkName  = link.optString("name")
@@ -252,16 +249,15 @@ object UpdateChecker {
                     || linkUrl.contains(".apk", ignoreCase = true)) {
                     // Le "name" GitLab est un libellé libre : on combine name + url pour
                     // que la détection du flavor "online" fonctionne dans les deux cas.
-                    apks += "$linkName $linkUrl" to linkUrl
+                    apks += Apk("$linkName $linkUrl", linkUrl, 0L)
                 }
             }
-            val apkUrl = selectApk(apks)
-            if (apkUrl.isEmpty()) {
+            val apk = selectApk(apks) ?: run {
                 AppLogger.w(TAG, "GitLab : aucun asset .apk trouvé dans les links")
                 return null
             }
-            if (!ApkUrlPolicy.isAllowedLogged(apkUrl, "GitLab")) return null
-            RawRelease(tagName, apkUrl, notes, "GitLab")
+            if (!ApkUrlPolicy.isAllowedLogged(apk.url, "GitLab")) return null
+            RawRelease(tagName, apk.url, tailleDistante(apk.url), notes, "GitLab")
 
         } catch (e: Exception) {
             AppLogger.w(TAG, "GitLab inaccessible : ${e.message}")
@@ -273,28 +269,47 @@ object UpdateChecker {
     // Helpers
     // -------------------------------------------------------------------------
 
+    /** Les `.apk` d'une release GitHub, avec la taille exacte que GitHub donne pour chacun. */
+    @VisibleForTesting
+    internal fun githubApks(assets: org.json.JSONArray): List<Apk> = (0 until assets.length()).map(assets::getJSONObject)
+        .filter { it.getString("name").endsWith(".apk", ignoreCase = true) }
+        .map { Apk(it.getString("name"), it.getString("browser_download_url"), it.optLong("size", 0L)) }
+
+    /** GitLab ne donne pas la taille : demandée au serveur, sans rien télécharger. 0 si refusée. */
+    private fun tailleDistante(url: String): Long = runCatching {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "HEAD"
+            setRequestProperty("User-Agent", "MG4Control-Android")
+            connectTimeout = 5_000
+            readTimeout    = 5_000
+        }
+        try {
+            if (conn.responseCode == 200) conn.contentLengthLong.coerceAtLeast(0L) else 0L
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrDefault(0L)
+
     /**
      * Sélectionne l'APK à télécharger parmi les assets `.apk` d'une release.
      *
      * Règle de gestion (releases multi-flavor online/offline) :
-     *  - 0 APK   → chaîne vide (déclenche le fallback / l'erreur).
+     *  - 0 APK   → `null` (déclenche le fallback / l'erreur).
      *  - 1 APK   → on le prend (compat. anciennes releases mono-APK).
      *  - 2+ APK  → on prend celui dont le nom contient "online" (le flavor réseau,
      *              seul à gérer l'OTA). Si aucun ne matche, on prend le premier.
-     *
-     * Chaque élément est une paire (libellé pour la détection, URL de téléchargement).
      */
-    private fun selectApk(apks: List<Pair<String, String>>): String {
-        if (apks.isEmpty()) return ""
-        if (apks.size == 1) return apks[0].second
+    @VisibleForTesting
+    internal fun selectApk(apks: List<Apk>): Apk? {
+        if (apks.size <= 1) return apks.firstOrNull()
 
-        val online = apks.firstOrNull { it.first.contains("online", ignoreCase = true) }
+        val online = apks.firstOrNull { it.label.contains("online", ignoreCase = true) }
         if (online != null) {
-            AppLogger.i(TAG, "${apks.size} APK trouvés → sélection 'online' : ${online.first}")
-            return online.second
+            AppLogger.i(TAG, "${apks.size} APK trouvés → sélection 'online' : ${online.label}")
+            return online
         }
-        AppLogger.w(TAG, "${apks.size} APK trouvés mais aucun 'online' → premier par défaut : ${apks[0].first}")
-        return apks[0].second
+        AppLogger.w(TAG, "${apks.size} APK trouvés mais aucun 'online' → premier par défaut : ${apks[0].label}")
+        return apks[0]
     }
 
     /**

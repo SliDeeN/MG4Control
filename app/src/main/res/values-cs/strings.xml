@@ -198,7 +198,8 @@
     <string name="update_manual_btn">Ruční instalace</string>
     <string name="update_later_btn">Později</string>
     <string name="update_data_warn_title">Mobilní data</string>
-    <string name="update_data_warn_message">Vůz zřejmě není připojen k Wi-Fi. Stahování (~10 MB) využije mobilní data vozu. Pokračovat?</string>
+    <string name="update_data_warn_message">Vůz zřejmě není připojen k Wi-Fi. Stahování%1$s využije mobilní data vozu. Pokračovat?</string>
+    <string name="update_data_warn_size">(%1$s MB)</string>
     <string name="update_continue">Pokračovat</string>
     <string name="update_cancel">Zrušit</string>
     <string name="update_close">Zavřít</string>

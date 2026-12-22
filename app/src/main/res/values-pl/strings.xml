@@ -236,7 +236,8 @@
     <string name="update_manual_btn">Instalacja ręczna</string>
     <string name="update_later_btn">Później</string>
     <string name="update_data_warn_title">Dane komórkowe</string>
-    <string name="update_data_warn_message">Samochód nie jest chyba połączony z Wi-Fi. Pobieranie (~10 MB) użyje danych komórkowych samochodu. Kontynuować?</string>
+    <string name="update_data_warn_message">Samochód nie jest chyba połączony z Wi-Fi. Pobieranie%1$s użyje danych komórkowych samochodu. Kontynuować?</string>
+    <string name="update_data_warn_size">(%1$s MB)</string>
     <string name="update_continue">Kontynuuj</string>
     <string name="update_cancel">Anuluj</string>
     <string name="update_close">Zamknij</string>

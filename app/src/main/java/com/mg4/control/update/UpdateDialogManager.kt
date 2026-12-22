@@ -133,7 +133,7 @@ object UpdateDialogManager {
                 AppDialog.confirmer(
                     activity,
                     titre = activity.getString(R.string.update_data_warn_title),
-                    message = activity.getString(R.string.update_data_warn_message),
+                    message = dataWarning(activity, info.sizeBytes),
                     ton = AppDialog.Ton.ALERTE,
                     oui = activity.getString(R.string.update_continue),
                     non = activity.getString(R.string.update_cancel),
@@ -151,6 +151,17 @@ object UpdateDialogManager {
                 }
             }
         }
+    }
+
+    /**
+     * Avertissement avant un téléchargement sans WiFi, avec la vraie taille du fichier (2026-12-22 ;
+     * « ~10 Mo » écrit en dur avant). Mégaoctets comptés comme sur la page GitHub et dans le compteur de
+     * données de l'application. Taille inconnue (0) : le message ne donne aucun chiffre.
+     */
+    internal fun dataWarning(ctx: Context, sizeBytes: Long): String {
+        val taille = if (sizeBytes <= 0L) "" else " " + ctx.getString(R.string.update_data_warn_size,
+            "%.1f".format(ctx.resources.configuration.locales[0], sizeBytes / 1048576.0))
+        return ctx.getString(R.string.update_data_warn_message, taille)
     }
 
     // ── Téléchargement via DownloadManager → dossier Téléchargements public ───

@@ -238,7 +238,8 @@
     <string name="update_manual_btn">Manuell installasjon</string>
     <string name="update_later_btn">Senere</string>
     <string name="update_data_warn_title">Mobildata</string>
-    <string name="update_data_warn_message">Bilen ser ikke ut til å være koblet til Wi-Fi. Nedlastingen (~10 MB) vil bruke bilens mobildata. Vil du fortsette?</string>
+    <string name="update_data_warn_message">Bilen ser ikke ut til å være koblet til Wi-Fi. Nedlastingen%1$s vil bruke bilens mobildata. Vil du fortsette?</string>
+    <string name="update_data_warn_size">(%1$s MB)</string>
     <string name="update_continue">Fortsett</string>
     <string name="update_cancel">Avbryt</string>
     <string name="update_close">Lukk</string>

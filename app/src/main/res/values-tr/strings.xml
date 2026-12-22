@@ -236,7 +236,8 @@
     <string name="update_manual_btn">Elle kurulum</string>
     <string name="update_later_btn">Daha sonra</string>
     <string name="update_data_warn_title">Mobil veri</string>
-    <string name="update_data_warn_message">Aracınız WiFi’ye bağlı görünmüyor. İndirme (~10 MB) aracınızın mobil verisini kullanacak. Devam edilsin mi?</string>
+    <string name="update_data_warn_message">Aracınız WiFi’ye bağlı görünmüyor. İndirme%1$s aracınızın mobil verisini kullanacak. Devam edilsin mi?</string>
+    <string name="update_data_warn_size">(%1$s MB)</string>
     <string name="update_continue">Devam</string>
     <string name="update_cancel">İptal</string>
     <string name="update_close">Kapat</string>

@@ -198,7 +198,8 @@
     <string name="update_manual_btn">Ручная установка</string>
     <string name="update_later_btn">Позже</string>
     <string name="update_data_warn_title">Мобильные данные</string>
-    <string name="update_data_warn_message">Похоже, автомобиль не подключён к Wi-Fi. Загрузка (~10 МБ) будет использовать мобильные данные автомобиля. Продолжить?</string>
+    <string name="update_data_warn_message">Похоже, автомобиль не подключён к Wi-Fi. Загрузка%1$s будет использовать мобильные данные автомобиля. Продолжить?</string>
+    <string name="update_data_warn_size">(%1$s МБ)</string>
     <string name="update_continue">Продолжить</string>
     <string name="update_cancel">Отмена</string>
     <string name="update_close">Закрыть</string>
