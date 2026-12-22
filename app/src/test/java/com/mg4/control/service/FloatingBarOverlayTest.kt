@@ -381,6 +381,7 @@ class FloatingBarOverlayTest {
      * position de sa dernière mise en page, comme sur Android 9.
      */
     private var cadreSysteme = android.graphics.Rect()
+    private val montrees = java.util.Collections.newSetFromMap(java.util.WeakHashMap<View, Boolean>())
     private fun passer(e: Ecran, ms: Long, retard: Long = 0) {
         premierPlan(e.paquet)
         var reste = ms
@@ -390,6 +391,15 @@ class FloatingBarOverlayTest {
             if (ms - reste > retard) { cadreSysteme = e.cadre; laisser(e.cadre) }
             shadowOf(lecteur.looper).idleFor(Duration.ofMillis(pas))
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(pas))
+            // Relevé dans la voiture : une fenêtre créée cachée a une taille nulle jusqu'à ce qu'on l'affiche.
+            fenetres().forEach { v ->
+                if (v.visibility == View.VISIBLE) {
+                    montrees += v
+                    v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                } else if (v !in montrees) View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.EXACTLY).let { v.forceLayout(); v.measure(it, it) }
+                else return@forEach
+                v.layout(v.left, v.top, v.left + v.measuredWidth, v.top + v.measuredHeight)
+            }
             fenetres().filter { it.visibility == View.VISIBLE }.forEach { v ->
                 val infos = View::class.java.getDeclaredField("mAttachInfo").apply { isAccessible = true }.get(v) ?: return@forEach
                 val champ = infos.javaClass.getDeclaredField("mWindowLeft").apply { isAccessible = true }
@@ -409,6 +419,9 @@ class FloatingBarOverlayTest {
     private fun verifierA(places: Map<String, FloatingPlace>, e: Ecran, quoi: String) {
         val vues = fenetres().filter { params(it).title.startsWith(BARRE) && it.visibility == View.VISIBLE }
         assertEquals("$quoi : une seule barre", 1, vues.size)
+        val p = places.getValue(e.paquet)
+        val haut = if (dessus(vues[0])) Math.round(p.y * 720 - vues[0].measuredHeight / 2f).coerceAtLeast(0) else Math.round(p.y * 720 - vues[0].measuredHeight / 2f)
+        assertEquals("$quoi, hauteur, dessus=${dessus(vues[0])}", haut.toFloat(), params(vues[0]).y.toFloat(), 1.5f)
         // À un pixel près : les places sont arrondies.
         assertEquals("$quoi, dessus=${dessus(vues[0])}", attendu(places.getValue(e.paquet), e).toFloat(), centre(vues[0], e).toFloat(), 1.5f)
     }

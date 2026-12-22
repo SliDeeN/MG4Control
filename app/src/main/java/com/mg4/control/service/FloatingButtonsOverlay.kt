@@ -509,7 +509,8 @@ object FloatingButtonsOverlay {
         // décision) : une bulle se pose où on la lâche, à l'utilisateur de laisser la clim accessible.
         // Seules les autres bulles de la barre sont évitées, pour ne pas s'empiler.
         val liste = mutableListOf<ClosedFloatingPointRange<Float>>()
-        bulles.values.filter { it.bouton.id != sauf && dansLaBarre(it) }
+        // Celles masquées dans l'application à l'écran ne gênent personne.
+        bulles.values.filter { it.bouton.id != sauf && dansLaBarre(it) && it.vue.visibility == View.VISIBLE }
             .mapTo(liste) { (it.params.x + it.decalage).toFloat()..(it.params.x + it.decalage + it.vue.measuredWidth).toFloat() }
         return liste
     }
@@ -554,7 +555,7 @@ object FloatingButtonsOverlay {
         val largeurEcran = ecranReel(wm).x
         enHaut.forEach { f ->
             f.decalage = origine
-            val l = f.vue.width.takeIf { it > 0 } ?: f.vue.measuredWidth
+            val (l, _) = taille(f.vue)
             val x = placeExacte(f.place.x, l, largeurEcran, origine)
             if (x == f.params.x) return@forEach
             f.params.x = x
@@ -562,6 +563,17 @@ object FloatingButtonsOverlay {
         }
         AppLogger.i(TAG, "barre du haut recalée : fenêtres à $origine px du bord de l'écran " +
             "(rail ${if (origine > 0) "affiché" else "caché"}), ${enHaut.size} élément(s) remis à leur place")
+    }
+
+    /**
+     * Taille d'une bulle ou d'une barre, en px. Cachée, elle est mesurée ici : Android donne une taille
+     * NULLE à une fenêtre créée cachée, jusqu'à son premier affichage (relevé dans la voiture le
+     * 2026-12-22). Sa place était calculée avec, et elle apparaissait décalée de la moitié de sa taille.
+     */
+    private fun taille(vue: View): Pair<Int, Int> {
+        if (vue.visibility == View.VISIBLE && vue.width > 0) return vue.width to vue.height
+        vue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        return vue.measuredWidth to vue.measuredHeight
     }
 
     /** `params.x` d'une bulle de la barre de [largeur] px dont le centre enregistré est [cx] (proportion). */
@@ -958,8 +970,7 @@ object FloatingButtonsOverlay {
             }
             f.place = place
             f.taille = taille
-            val l = f.vue.width.takeIf { it > 0 } ?: f.vue.measuredWidth
-            val h = f.vue.height.takeIf { it > 0 } ?: f.vue.measuredHeight
+            val (l, h) = taille(f.vue)
             val (x, y) = if (dansLaBarre(f)) placeEnHaut(ctx, wm, f.vue, l, h, place, f.decalage)
                 else FloatingButtons.topLeft(place.x, place.y, l, h, taille.x, taille.y)
             if (x == f.params.x && y == f.params.y) return@forEach
