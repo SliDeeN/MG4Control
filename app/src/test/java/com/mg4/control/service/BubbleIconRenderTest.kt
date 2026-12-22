@@ -77,4 +77,35 @@ class BubbleIconRenderTest {
         assertNotNull(peint(info.copy(icon = "sym:bolt"), "64 %").compoundDrawables[0])
         assertEquals("64 %", peint(info.copy(icon = "sym:bolt"), "64 %").text.toString())
     }
+
+    /** Issue #328 : l'icône de l'application lancée, en couleurs, sur une bulle-icône et sur une barre. */
+    @Test fun `a shortcut that opens an app shows the icon of that app`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val pm = org.robolectric.Shadows.shadowOf(app.packageManager)
+        fun installer(pkg: String) = android.graphics.drawable.ColorDrawable(0xFF33CCFF.toInt()).also {
+            pm.installPackage(android.content.pm.PackageInfo().apply {
+                packageName = pkg
+                applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = pkg }
+            })
+            pm.setApplicationIcon(pkg, it)
+        }
+        val waze = installer("com.waze")
+        val projection = installer(com.mg4.control.model.ProjectionKind.entries.first().packageName)
+        val soi = installer(app.packageName)
+        val perso = com.mg4.control.model.CustomShortcut(id = "p", name = "Waze", kind = com.mg4.control.model.CustomKind.APP.key, packageName = "com.waze")
+        com.mg4.control.util.CustomShortcutSettings.save(app, perso)
+        for ((b, attendue) in listOf(
+            base.copy(action = "OPEN_CUSTOM_APP", customId = "com.waze") to waze,
+            base.copy(action = "CUSTOM", customId = "p") to waze,
+            base.copy(action = "PROJECTION") to projection,
+            base.copy(action = "OPEN_APP") to soi,
+        )) {
+            for (icone in listOf(BubbleIcons.forBar(ctx, b), BubbleIcons.forBubble(ctx, b.copy(iconContent = true))!!)) {
+                assertEquals(b.action, attendue.color, (icone.drawable as android.graphics.drawable.ColorDrawable).color)
+                org.junit.Assert.assertFalse("${b.action} : couleurs d'origine", icone.tint)
+            }
+        }
+        // Un autre raccourci : son pictogramme, teinté.
+        assertTrue(BubbleIcons.forBar(ctx, base.copy(action = "HVAC_POPUP")).tint)
+    }
 }
