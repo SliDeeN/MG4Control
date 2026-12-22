@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Devolver las burbujas a su lugar original</string>
     <string name="floating_reset_btn">Restablecer</string>
     <string name="floating_reset_done">Burbujas devueltas a su lugar</string>
-    <string name="floating_full">6 botones como máximo</string>
     <string name="floating_show_in">Mostrar en: %1$s</string>
     <string name="floating_show_everywhere">todas partes</string>
     <string name="floating_show_nowhere">ninguna parte</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">Este elemento sigue el estilo común.</string>
     <string name="floating_style_edit">Modificar el estilo común</string>
     <string name="floating_empty_title">Ningún botón ni barra</string>
-    <string name="floating_bars_count">barras: %1$d</string>
+    <string name="floating_items_count">elementos: %1$d</string>
     <string name="floating_bar_name">Barra %1$d</string>
     <string name="floating_bar_icons">Iconos</string>
     <string name="floating_bar_icon_add">Añadir un icono</string>

@@ -46,7 +46,7 @@ class FloatingBarOverlayTest {
         for (f in listOf("mg4_settings", "mg4_profiles")) ctx.getSharedPreferences(f, Context.MODE_PRIVATE).edit().clear().commit()
         FloatingButtonSettings.setHideInReverse(ctx, false)
         // L'objet garde ses dernières mesures d'un test à l'autre.
-        for (c in listOf("derniereZone", "decalageBarre", "candidatBarre")) FloatingButtonsOverlay::class.java.getDeclaredField(c)
+        for (c in listOf("derniereZone")) FloatingButtonsOverlay::class.java.getDeclaredField(c)
             .apply { isAccessible = true }.set(FloatingButtonsOverlay, null)
     }
 
@@ -209,7 +209,7 @@ class FloatingBarOverlayTest {
 
     @Test
     fun `une bulle aussi retrouve sa place`() {
-        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!
+        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")
         FloatingButtonSettings.update(ctx, b.copy(x = 0.5f, y = 0.5f, places = mapOf("app.un" to FloatingPlace(0.2f, 0.2f))))
         premierPlan("app.un")
         poser()
@@ -224,7 +224,7 @@ class FloatingBarOverlayTest {
     @Test
     fun `chacun dans ses applications`() {
         barre().let { FloatingButtonSettings.updateBar(ctx, it.copy(showIn = ShowIn(only = true, apps = listOf("app.un")))) }
-        FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.let { FloatingButtonSettings.update(ctx, it.copy(showIn = ShowIn(apps = listOf("app.un")))) }
+        FloatingButtonSettings.add(ctx, "HVAC_POPUP").let { FloatingButtonSettings.update(ctx, it.copy(showIn = ShowIn(apps = listOf("app.un")))) }
         premierPlan("app.un")
         poser()
         fun vus() = fenetre(BARRE).visibility to fenetre(BULLE).visibility
@@ -259,7 +259,7 @@ class FloatingBarOverlayTest {
     @Test
     fun `un bouton deja dans la barre du haut n y bouge pas`() {
         menusAffiches()
-        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.copy(actionLabel = "Clim", x = 0.3f, topBar = true, size = 80)
+        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP").copy(actionLabel = "Clim", x = 0.3f, topBar = true, size = 80)
         FloatingButtonSettings.update(ctx, b)
         premierPlan("app.un")
         poser()
@@ -275,7 +275,7 @@ class FloatingBarOverlayTest {
     @Test
     fun `lache sur la barre noire, un bouton en prend la hauteur, et la rend en sortant`() {
         menusAffiches()
-        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.copy(actionLabel = "Clim", x = 0.5f, y = 0.5f)
+        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP").copy(actionLabel = "Clim", x = 0.5f, y = 0.5f)
         FloatingButtonSettings.update(ctx, b)
         premierPlan("app.un")
         poser()
@@ -306,7 +306,7 @@ class FloatingBarOverlayTest {
     @Test
     fun `dans la barre pour une application, sur l ecran pour une autre`() {
         menusAffiches()
-        FloatingButtonSettings.update(ctx, FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.copy(x = 0.5f, y = 0.5f,
+        FloatingButtonSettings.update(ctx, FloatingButtonSettings.add(ctx, "HVAC_POPUP").copy(x = 0.5f, y = 0.5f,
             topBar = true, places = mapOf("app.un" to FloatingPlace(0.5f, 0.5f), "app.deux" to FloatingPlace(0.5f, 0.02f, top = true))))
         premierPlan("app.un")
         poser()
@@ -365,6 +365,82 @@ class FloatingBarOverlayTest {
         FloatingButtonSettings.setEnabled(ctx, false); poser()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertEquals(0, fenetres().size)
+    }
+
+    // ── Enchaînements rapides d'écrans (2026-12-22, bug vu en voiture) ──
+
+    /** Une application : le menu et la barre noire y sont, ou elle prend tout l'écran. */
+    private class Ecran(val paquet: String, plein: Boolean) {
+        val cadre = if (plein) android.graphics.Rect(0, 0, 1920, 720) else android.graphics.Rect(160, 36, 1920, 720)
+    }
+
+    private fun dessus(v: View) = params(v).type != WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+
+    /**
+     * Le temps passe sur [e]. Le système met les fenêtres VISIBLES à jour ; une fenêtre cachée garde la
+     * position de sa dernière mise en page, comme sur Android 9.
+     */
+    private var cadreSysteme = android.graphics.Rect()
+    private fun passer(e: Ecran, ms: Long, retard: Long = 0) {
+        premierPlan(e.paquet)
+        var reste = ms
+        while (reste > 0) {
+            val pas = minOf(100L, reste).also { reste -= it }
+            // Le menu et la barre noire suivent l'application avec un peu de retard.
+            if (ms - reste > retard) { cadreSysteme = e.cadre; laisser(e.cadre) }
+            shadowOf(lecteur.looper).idleFor(Duration.ofMillis(pas))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(pas))
+            fenetres().filter { it.visibility == View.VISIBLE }.forEach { v ->
+                val infos = View::class.java.getDeclaredField("mAttachInfo").apply { isAccessible = true }.get(v) ?: return@forEach
+                val champ = infos.javaClass.getDeclaredField("mWindowLeft").apply { isAccessible = true }
+                // De quoi être lue là où le système la met, quoi que Robolectric ait déjà compté.
+                val lue = IntArray(2).also { v.getLocationOnScreen(it) }[0]
+                champ.setInt(infos, champ.getInt(infos) + params(v).x + cadreSysteme.left - lue)
+            }
+        }
+    }
+
+    /** Centre horizontal de la barre visible, en px de l'écran réel. */
+    private fun centre(v: View, e: Ecran) = params(v).x + e.cadre.left + v.measuredWidth / 2
+
+    private fun attendu(p: FloatingPlace, e: Ecran) =
+        if (p.top == true) Math.round(p.x * 1920) else e.cadre.left + Math.round(p.x * e.cadre.width())
+
+    private fun verifierA(places: Map<String, FloatingPlace>, e: Ecran, quoi: String) {
+        val vues = fenetres().filter { params(it).title.startsWith(BARRE) && it.visibility == View.VISIBLE }
+        assertEquals("$quoi : une seule barre", 1, vues.size)
+        // À un pixel près : les places sont arrondies.
+        assertEquals("$quoi, dessus=${dessus(vues[0])}", attendu(places.getValue(e.paquet), e).toFloat(), centre(vues[0], e).toFloat(), 1.5f)
+    }
+
+    /** Des enchaînements tirés au hasard (graine fixe) : à l'arrivée, la barre visible est à sa place. */
+    @Test
+    fun `quel que soit l enchainement des ecrans, la barre arrive a sa place`() {
+        val rates = mutableListOf<String>()
+        for (graine in 1..60) {
+            val h = java.util.Random(graine.toLong())
+            vider()
+            menusAffiches()
+            val e = listOf("un", "deux", "trois", "quatre").map { Ecran("ecran.$it", h.nextBoolean()) }
+            fun place() = (0.15f + 0.7f * h.nextFloat()).let { x -> if (h.nextBoolean()) FloatingPlace(x, 0.06f, true) else FloatingPlace(x, 0.5f) }
+            val a = barre()
+            val placesA = mapOf("ecran.un" to place(), "ecran.quatre" to place())
+            fun poserBarre(b: FloatingBar, places: Map<String, FloatingPlace>, ou: List<String>) = places.values.last().let { d ->
+                FloatingButtonSettings.updateBar(ctx, b.copy(x = d.x, y = d.y, topBar = d.top, places = places, showIn = ShowIn(only = true, apps = ou))) }
+            poserBarre(a, placesA, listOf("ecran.un", "ecran.quatre"))
+            val b = FloatingButtonSettings.duplicateBar(ctx, a.id)!!
+            poserBarre(b, mapOf("ecran.deux" to place()), listOf("ecran.deux"))
+            premierPlan(e[0].paquet); laisser(e[0].cadre); cadreSysteme = e[0].cadre
+            poser()
+            passer(e[0], 4_000)
+            val delais = e.drop(1).map { 100L * (1 + h.nextInt(15)) }
+            e.drop(1).forEachIndexed { i, x -> passer(x, delais[i], retard = 100L * h.nextInt(5)) }
+            // L'écran posé, une relecture suffit : pas plus d'une seconde et demie.
+            passer(e[3], 1_500)
+            runCatching { verifierA(placesA, e[3], "graine $graine, plein=${e.map { it.cadre.left == 0 }}, delais=$delais, un=${placesA["ecran.un"]!!.top} quatre=${placesA["ecran.quatre"]!!.top}") }
+                .onFailure { rates += it.message!! }
+        }
+        assertEquals("${rates.size} sur 60\n" + rates.joinToString("\n"), 0, rates.size)
     }
 
     private companion object {

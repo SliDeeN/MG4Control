@@ -1270,7 +1270,6 @@
     <string name="floating_reset">Vrátit bubliny na původní místo</string>
     <string name="floating_reset_btn">Obnovit</string>
     <string name="floating_reset_done">Bubliny vráceny na místo</string>
-    <string name="floating_full">Nejvýše 6 tlačítek</string>
     <string name="floating_show_in">Zobrazit v: %1$s</string>
     <string name="floating_show_everywhere">všude</string>
     <string name="floating_show_nowhere">nikde</string>
@@ -1298,7 +1297,7 @@
     <string name="floating_style_follows">Tento prvek používá společný styl.</string>
     <string name="floating_style_edit">Upravit společný styl</string>
     <string name="floating_empty_title">Žádné tlačítko ani lišta</string>
-    <string name="floating_bars_count">lišty: %1$d</string>
+    <string name="floating_items_count">prvky: %1$d</string>
     <string name="floating_bar_name">Lišta %1$d</string>
     <string name="floating_bar_icons">Ikony</string>
     <string name="floating_bar_icon_add">Přidat ikonu</string>

@@ -49,7 +49,7 @@ class FloatingBarStoreTest {
         val pm = ProfileManager(ctx)
         pm.save(profil("a")); pm.save(profil("b"))
         FloatingProfiles.editingId = "a"
-        val bulle = FloatingButtonSettings.add(ctx, "AA_CARPLAY")!!
+        val bulle = FloatingButtonSettings.add(ctx, "AA_CARPLAY")
         val barre = FloatingButtonSettings.addBar(ctx, "HVAC_POPUP")
         FloatingButtonSettings.updateBar(ctx, barre.copy(vertical = true))
         FloatingProfiles.editingId = "b"
@@ -108,7 +108,7 @@ class FloatingBarStoreTest {
     @Test
     fun `reinitialiser oublie les places retenues`() {
         val places = mapOf("com.allgo.aa" to FloatingPlace(0.1f, 0.1f))
-        val bulle = FloatingButtonSettings.add(ctx, "AA_CARPLAY")!!
+        val bulle = FloatingButtonSettings.add(ctx, "AA_CARPLAY")
         FloatingButtonSettings.update(ctx, bulle.copy(x = 0.1f, places = places))
         val barre = FloatingButtonSettings.addBar(ctx, "HVAC_POPUP")
         FloatingButtonSettings.updateBar(ctx, barre.copy(x = 0.1f, y = 0.1f, places = places))

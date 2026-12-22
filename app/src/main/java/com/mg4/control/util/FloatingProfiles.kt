@@ -77,7 +77,7 @@ object FloatingProfiles {
     /** [list] pour le profil visé, écrite un instant plus tard. `false` sans aucun profil. */
     fun save(ctx: Context, list: List<FloatingButton>): Boolean {
         val id = target(ctx)?.id ?: return false
-        enAttente[id] = list.take(FloatingButtons.MAX)
+        enAttente[id] = list
         ecrireBientot(ctx)
         return true
     }

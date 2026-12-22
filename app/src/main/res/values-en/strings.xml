@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Put the bubbles back in their original place</string>
     <string name="floating_reset_btn">Reset</string>
     <string name="floating_reset_done">Bubbles put back in place</string>
-    <string name="floating_full">6 buttons at most</string>
     <string name="floating_show_in">Show in: %1$s</string>
     <string name="floating_show_everywhere">everywhere</string>
     <string name="floating_show_nowhere">nowhere</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">This item follows the common style.</string>
     <string name="floating_style_edit">Edit the common style</string>
     <string name="floating_empty_title">No button or bar</string>
-    <string name="floating_bars_count">bars: %1$d</string>
+    <string name="floating_items_count">items: %1$d</string>
     <string name="floating_bar_name">Bar %1$d</string>
     <string name="floating_bar_icons">Icons</string>
     <string name="floating_bar_icon_add">Add an icon</string>

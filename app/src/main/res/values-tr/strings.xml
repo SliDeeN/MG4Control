@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Baloncukları ilk yerlerine geri koy</string>
     <string name="floating_reset_btn">Sıfırla</string>
     <string name="floating_reset_done">Baloncuklar yerlerine konuldu</string>
-    <string name="floating_full">En fazla 6 düğme</string>
     <string name="floating_show_in">Göster: %1$s</string>
     <string name="floating_show_everywhere">her yerde</string>
     <string name="floating_show_nowhere">hiçbir yerde</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">Bu öğe ortak stili izliyor.</string>
     <string name="floating_style_edit">Ortak stili düzenle</string>
     <string name="floating_empty_title">Düğme veya çubuk yok</string>
-    <string name="floating_bars_count">çubuk: %1$d</string>
+    <string name="floating_items_count">öğe: %1$d</string>
     <string name="floating_bar_name">Çubuk %1$d</string>
     <string name="floating_bar_icons">Simgeler</string>
     <string name="floating_bar_icon_add">Simge ekle</string>

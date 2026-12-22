@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Repor as bolhas no lugar original</string>
     <string name="floating_reset_btn">Repor</string>
     <string name="floating_reset_done">Bolhas repostas no lugar</string>
-    <string name="floating_full">No máximo 6 botões</string>
     <string name="floating_show_in">Mostrar em: %1$s</string>
     <string name="floating_show_everywhere">todo o lado</string>
     <string name="floating_show_nowhere">lado nenhum</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">Este elemento segue o estilo comum.</string>
     <string name="floating_style_edit">Modificar o estilo comum</string>
     <string name="floating_empty_title">Nenhum botão nem barra</string>
-    <string name="floating_bars_count">barras: %1$d</string>
+    <string name="floating_items_count">elementos: %1$d</string>
     <string name="floating_bar_name">Barra %1$d</string>
     <string name="floating_bar_icons">Ícones</string>
     <string name="floating_bar_icon_add">Adicionar um ícone</string>

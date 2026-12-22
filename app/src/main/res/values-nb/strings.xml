@@ -1369,7 +1369,6 @@
     <string name="floating_reset">Sett boblene tilbake på deres opprinnelige plass</string>
     <string name="floating_reset_btn">Tilbakestill</string>
     <string name="floating_reset_done">Bobler satt på plass igjen</string>
-    <string name="floating_full">6 knapper på det meste</string>
     <string name="floating_show_in">Vis i: %1$s</string>
     <string name="floating_show_everywhere">overalt</string>
     <string name="floating_show_nowhere">ingen steder</string>
@@ -1397,7 +1396,7 @@
     <string name="floating_style_follows">Dette elementet følger den felles stilen.</string>
     <string name="floating_style_edit">Endre den felles stilen</string>
     <string name="floating_empty_title">Ingen knapp eller linje</string>
-    <string name="floating_bars_count">linjer: %1$d</string>
+    <string name="floating_items_count">elementer: %1$d</string>
     <string name="floating_bar_name">Linje %1$d</string>
     <string name="floating_bar_icons">Ikoner</string>
     <string name="floating_bar_icon_add">Legg til et ikon</string>

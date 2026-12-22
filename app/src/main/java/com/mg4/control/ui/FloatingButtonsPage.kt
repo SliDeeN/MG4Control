@@ -1,11 +1,13 @@
 package com.mg4.control.ui
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -62,6 +64,8 @@ class FloatingButtonsPage {
     private lateinit var noteMasques: TextView
     private lateinit var colonne: LinearLayout
     private lateinit var panneau: LinearLayout
+    /** La colonne et le panneau, côte à côte. */
+    private lateinit var colonnes: LinearLayout
     private lateinit var editeurBouton: FloatingButtonEditor
     private lateinit var editeurBarre: FloatingBarEditor
     private lateinit var actions: List<Pair<String, ShortcutAction>>
@@ -153,11 +157,31 @@ class FloatingButtonsPage {
             setPadding(rows.dp(14f), rows.dp(10f), rows.dp(14f), rows.dp(12f))
         }
         boite.addView(LinearLayout(ctx).apply {
+            colonnes = this
             orientation = LinearLayout.HORIZONTAL
             isBaselineAligned = false
             addView(colonne, LinearLayout.LayoutParams(rows.dp(COLONNE_DP), LinearLayout.LayoutParams.WRAP_CONTENT).also { it.marginEnd = rows.dp(12f) })
             addView(panneau, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }, rows.dessus(10f))
+        // Panneau repeint ou liste allongée : sa place est revue, comme au défilement.
+        colonnes.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> suivreDefilement() }
+        // Seul écouteur du défilement de l'onglet Raccourcis ; il part avec la vue.
+        defilement()?.setOnScrollChangeListener { _, _, _, _, _ -> suivreDefilement() }
+    }
+
+    private fun defilement(): ScrollView? = generateSequence(racine.parent) { it.parent }.firstOrNull { it is ScrollView } as? ScrollView
+
+    /**
+     * Une longue liste (plus de limite de boutons depuis le 2026-12-22) défile, et le panneau avec elle :
+     * il redescend d'autant, pour rester sous les yeux quand on touche un élément du bas, sans sortir de
+     * la page.
+     */
+    private fun suivreDefilement() {
+        val vue = defilement() ?: return
+        val r = Rect(0, 0, colonnes.width, colonnes.height).also { vue.offsetDescendantRectToMyCoords(colonnes, it) }
+        // Coordonnées du contenu : ce qui a défilé au-dessus des colonnes.
+        val cache = vue.scrollY - r.top
+        panneau.translationY = cache.coerceIn(0, (colonnes.height - panneau.height).coerceAtLeast(0)).toFloat()
     }
 
     /**
@@ -227,11 +251,10 @@ class FloatingButtonsPage {
         puces.forEach { (id, btn) -> ProfileChips.peindre(btn, id == profilRegle) }
     }
 
-    /** Le nom, « en cours » pour le profil que suit l'écran conducteur, et le nombre de bulles (2/6). */
+    /** Le nom, « en cours » pour le profil que suit l'écran conducteur, et combien de boutons et de barres. */
     private fun textePuce(ctx: Context, p: DrivingProfile): CharSequence = ProfileChips.texte(p.name,
         listOfNotNull(ctx.getString(R.string.settings_cluster_profile_current).takeIf { p.id == enCours },
-            "${FloatingProfiles.buttonsOf(p).size}/${FloatingButtons.MAX}",
-            FloatingProfiles.barsOf(p).size.takeIf { it > 0 }?.let { ctx.getString(R.string.floating_bars_count, it) }).joinToString(" · "))
+            ctx.getString(R.string.floating_items_count, FloatingProfiles.buttonsOf(p).size + FloatingProfiles.barsOf(p).size)).joinToString(" · "))
 
     /** La puce du profil réglé suit ses bulles et ses barres. */
     private fun majPuce(ctx: Context) {
@@ -376,14 +399,10 @@ class FloatingButtonsPage {
         rows.ctx.getString(R.string.floating_bar_name, FloatingButtonSettings.bars(rows.ctx).indexOfFirst { it.id == id } + 1)
 
     /** Le raccourci d'abord : le titre et l'icône en découlent, rien à taper. */
-    private fun ajouterBouton() {
-        val ctx = rows.ctx
-        if (FloatingButtonSettings.buttons(ctx).size >= FloatingButtons.MAX) return dire(R.string.floating_full)
-        choisirAction(null, null, null) { action, nom, perso ->
-            val b = FloatingButtonSettings.add(ctx, action.name) ?: return@choisirAction
-            FloatingButtonSettings.update(ctx, b.copy(actionLabel = nom, customId = perso))
-            ajoute(b.id)
-        }
+    private fun ajouterBouton() = choisirAction(null, null, null) { action, nom, perso ->
+        val b = FloatingButtonSettings.add(rows.ctx, action.name)
+        FloatingButtonSettings.update(rows.ctx, b.copy(actionLabel = nom, customId = perso))
+        ajoute(b.id)
     }
 
     private fun ajouterBarre() = choisirAction(null, null, null) { action, nom, perso ->
@@ -479,8 +498,7 @@ class FloatingButtonsPage {
     private fun dupliquer() {
         val id = choisi ?: return
         val copie = if (barre(id) != null) FloatingButtonSettings.duplicateBar(rows.ctx, id)?.id else FloatingButtonSettings.duplicate(rows.ctx, id)?.id
-        if (copie == null) return dire(R.string.floating_full)
-        choisir(copie)
+        choisir(copie ?: return)
         FloatingButtonsOverlay.refresh(rows.ctx)
     }
 

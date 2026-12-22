@@ -40,7 +40,12 @@ class FloatingButtonsTest {
         assertEquals(0.5f, cx, 0.001f)
         assertEquals(0.5f, cy, 0.001f)
         assertEquals(0.92f to 0.22f, FloatingButtons.defaultPosition(0))
-        assertEquals(0.9f, FloatingButtons.defaultPosition(9).second, 0.001f)
+        // Une colonne de six, comme avant, puis la suivante à sa gauche : jamais deux au même endroit.
+        assertEquals(0.92f, FloatingButtons.defaultPosition(5).first, 0.001f)
+        assertEquals(0.87f, FloatingButtons.defaultPosition(5).second, 0.001f)
+        val places = (0 until 40).map(FloatingButtons::defaultPosition)
+        assertEquals(40, places.distinct().size)
+        places.forEach { (x, y) -> assertTrue("$x $y", x in 0.05f..0.95f && y in 0.05f..0.95f) }
     }
 
     @Test fun `le halo entoure la bulle et s arrete aux bords de l ecran`() {
@@ -97,20 +102,6 @@ class FloatingButtonsTest {
         assertEquals(1700f, FloatingButtons.topBarExact(1700f, 120f, 1920f), 0f)
         assertEquals(1800f, FloatingButtons.topBarExact(1850f, 120f, 1920f), 0f)
         assertEquals(0f, FloatingButtons.topBarExact(-20f, 120f, 1920f), 0f)
-    }
-
-    @Test fun `the top bar origin moves only once measured twice`() {
-        // Même mesure : rien ne change, le candidat est oublié.
-        assertEquals(124 to null, FloatingButtons.confirmTopOffset(124, 0, 124))
-        // Première mesure différente : seulement notée.
-        assertEquals(124 to 0, FloatingButtons.confirmTopOffset(124, null, 0))
-        // Confirmée au passage suivant : retenue.
-        assertEquals(0 to null, FloatingButtons.confirmTopOffset(124, 0, 0))
-        // Mesure isolée (fenêtre en cours de déplacement) puis retour : jamais retenue.
-        assertEquals(124 to 37, FloatingButtons.confirmTopOffset(124, null, 37))
-        assertEquals(124 to null, FloatingButtons.confirmTopOffset(124, 37, 124))
-        // Origine encore inconnue : la première mesure attend aussi sa confirmation.
-        assertEquals(null to 124, FloatingButtons.confirmTopOffset(null, null, 124))
     }
 
     @Test fun `only the two possible top bar origins are followed`() {

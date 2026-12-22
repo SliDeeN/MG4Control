@@ -23,10 +23,10 @@ object FloatingSets {
 
     /** Bulles de [profile] ; un profil qui n'en a jamais eu n'en a aucune. */
     fun buttonsOf(profile: DrivingProfile): List<FloatingButton> =
-        profile.floating?.buttons.orEmpty().filterNotNull().take(FloatingButtons.MAX)
+        profile.floating?.buttons.orEmpty().filterNotNull()
 
     fun withButtons(profile: DrivingProfile, buttons: List<FloatingButton>): DrivingProfile =
-        profile.copy(floating = (profile.floating ?: FloatingSet()).copy(buttons = buttons.take(FloatingButtons.MAX)))
+        profile.copy(floating = (profile.floating ?: FloatingSet()).copy(buttons = buttons))
 
     /** Barres de [profile], sans limite de nombre. */
     fun barsOf(profile: DrivingProfile): List<FloatingBar> = profile.floating?.bars.orEmpty().filterNotNull()

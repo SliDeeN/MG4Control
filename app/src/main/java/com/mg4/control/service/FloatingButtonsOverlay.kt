@@ -80,8 +80,7 @@ import kotlin.math.roundToInt
  * Décalages de quelques px (2026-11-21, discussion #252) : hors glissé, une bulle de la barre va
  * exactement à sa place enregistrée ([FloatingButtons.topBarExact]) — plus d'évitement des voisines
  * à la pose ni au recalage, qui faisait dépendre la place de l'ordre de pose et était enregistré.
- * L'origine de la fenêtre est commune à toutes les bulles de la barre ([decalageBarre]) et n'est
- * suivie qu'une fois mesurée deux fois de suite ([FloatingButtons.confirmTopOffset]).
+ * L'origine de la fenêtre est commune à tout ce qui est dans la barre ([origineBarre]).
  *
  * Barres et place par application (issue #328, 2026-12-22) : une barre ([FloatingBarView]) est une
  * seule fenêtre à plusieurs icônes ; un toucher entre deux icônes ne lance rien, un appui long
@@ -208,12 +207,6 @@ object FloatingButtonsOverlay {
         }
     }
 
-    /**
-     * Origine commune des fenêtres de la barre du haut (px de l'écran réel), `null` tant qu'aucune
-     * bulle n'y a été posée ; [candidatBarre] : mesure différente en attente de confirmation.
-     */
-    private var decalageBarre: Int? = null
-    private var candidatBarre: Int? = null
     /** Dernière mesure écartée (issue #266) : notée une fois au journal, pas toutes les 500 ms. */
     private var mesureIgnoree: Int? = null
 
@@ -529,48 +522,44 @@ object FloatingButtonsOverlay {
             FloatingButtons.TOP_GAP_DP * ctx.resources.displayMetrics.density) - decalage).roundToInt()
 
     /**
-     * Mesure où les fenêtres de la barre commencent vraiment, sur une bulle au repos ; une origine
-     * confirmée ([FloatingButtons.confirmTopOffset]) qui a changé (rail apparu ou disparu) remet
-     * tout ce qui est dans la barre à sa place enregistrée sur l'écran réel. Rien pendant un appui.
+     * Où commencent les fenêtres au-dessus de la barre noire : au bord de l'écran, ou après le rail
+     * quand il est affiché. Lu sur la fenêtre [temoin], jamais cachée (2026-12-22) : mesuré avant sur
+     * l'une des bulles, il restait faux quand elle était cachée dans l'application à l'écran — sa
+     * position n'est plus tenue à jour. Ni 0 ni la largeur du rail : lecture écartée, `null`.
+     */
+    private fun origineBarre(ctx: Context, wm: WindowManager): Int? {
+        val rail = (ecranReel(wm).x - ecran(wm).x).coerceAtLeast(0)
+        val lue = cadre(ctx, wm).left
+        if (FloatingButtons.plausibleTopOffset(lue, rail)) return lue
+        if (lue != mesureIgnoree) {
+            mesureIgnoree = lue
+            AppLogger.w(TAG, "barre du haut : origine lue $lue px, ni 0 ni le menu ($rail px) — ignorée")
+        }
+        return null
+    }
+
+    /**
+     * Rail apparu ou disparu : tout ce qui est au-dessus de la barre noire retourne à sa place
+     * enregistrée sur l'écran réel, caché ou non. Rien pendant un déplacement.
      */
     private fun recalerBarre() {
         val wm = fenetres ?: return
+        val ctx = app ?: return
         val enHaut = flottantes().filter { dansLaBarre(it) }
-        if (enHaut.any { it.enDeplacement }) return
-        val zone = ecran(wm).x
-        val rail = (ecranReel(wm).x - zone).coerceAtLeast(0)
-        // Témoin : de préférence une bulle loin des bords de sa zone, qu'Android n'a pas pu ramener
-        // (issue #266) ; la plus à gauche d'entre elles.
-        val prets = enHaut.filter { it.vue.isAttachedToWindow && it.vue.scaleX == 1f && it.vue.width > 0 }
-        val temoin = prets.filter { it.params.x > 0 && it.params.x + it.vue.width < zone }.minByOrNull { it.params.x }
-            ?: prets.firstOrNull() ?: return
-        val loc = IntArray(2).also { temoin.vue.getLocationOnScreen(it) }
-        val mesure = loc[0] - temoin.params.x
-        // Ni 0 ni la largeur du menu : une fenêtre ramenée par Android, pas l'origine de la barre.
-        if (!FloatingButtons.plausibleTopOffset(mesure, rail)) {
-            if (mesure != mesureIgnoree) {
-                mesureIgnoree = mesure
-                AppLogger.w(TAG, "barre du haut : origine mesurée $mesure px sur ${temoin.nom} (fenêtre à ${loc[0]} px, " +
-                    "demandée à ${temoin.params.x} px, menu $rail px) — ignorée, bulle ramenée par Android")
-            }
-            candidatBarre = null
-            return
-        }
-        mesureIgnoree = null
-        val (retenu, candidat) = FloatingButtons.confirmTopOffset(decalageBarre, candidatBarre, mesure)
-        candidatBarre = candidat
-        if (retenu == null || retenu == decalageBarre && enHaut.all { it.decalage == retenu }) return
-        decalageBarre = retenu
+        if (enHaut.isEmpty() || enHaut.any { it.enDeplacement }) return
+        val origine = origineBarre(ctx, wm) ?: return
+        if (enHaut.all { it.decalage == origine }) return
         val largeurEcran = ecranReel(wm).x
-        enHaut.forEach { bulle ->
-            bulle.decalage = retenu
-            val x = placeExacte(bulle.place.x, bulle.vue.width, largeurEcran, retenu)
-            if (x == bulle.params.x) return@forEach
-            bulle.params.x = x
-            runCatching { wm.updateViewLayout(bulle.vue, bulle.params) }
+        enHaut.forEach { f ->
+            f.decalage = origine
+            val l = f.vue.width.takeIf { it > 0 } ?: f.vue.measuredWidth
+            val x = placeExacte(f.place.x, l, largeurEcran, origine)
+            if (x == f.params.x) return@forEach
+            f.params.x = x
+            runCatching { wm.updateViewLayout(f.vue, f.params) }
         }
-        AppLogger.i(TAG, "barre du haut recalée : fenêtres à $retenu px du bord de l'écran " +
-            "(rail ${if (retenu > 0) "affiché" else "caché"}), ${enHaut.size} bulle(s) remise(s) à leur place")
+        AppLogger.i(TAG, "barre du haut recalée : fenêtres à $origine px du bord de l'écran " +
+            "(rail ${if (origine > 0) "affiché" else "caché"}), ${enHaut.size} élément(s) remis à leur place")
     }
 
     /** `params.x` d'une bulle de la barre de [largeur] px dont le centre enregistré est [cx] (proportion). */
@@ -634,9 +623,8 @@ object FloatingButtonsOverlay {
                 .map { reveiller(f); f }.getOrNull()
         }
         if (place.top == true) {
-            // Origine de la fenêtre : la dernière confirmée, sinon supposée après le rail (launcher).
-            // Vérifiée une fois posée ([recalerBarre]) : deux mesures du même passage ne vaudraient rien.
-            val decalage = decalageBarre ?: (ecranReel(wm).x - ecran(wm).x).coerceAtLeast(0).also { decalageBarre = it }
+            // Illisible : supposée après le rail (launcher), et revue ensuite ([recalerBarre]).
+            val decalage = origineBarre(ctx, wm) ?: (ecranReel(wm).x - ecran(wm).x).coerceAtLeast(0)
             for (type in TYPES_BARRE) {
                 val params = fenetreHaute(type, "$titre (barre du haut)")
                 val f = essayer(params.apply {
@@ -1277,6 +1265,8 @@ object FloatingButtonsOverlay {
         if (devant != null) main.post {
             if (appliTour != tour) return@post
             appliDevant = devant
+            // Le rail d'abord : la place d'une barre qui réapparaît en dépend.
+            recalerBarre()
             replacer()
             appliquerVisibilite()
         }

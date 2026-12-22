@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Blasen an ihren ursprünglichen Platz zurücksetzen</string>
     <string name="floating_reset_btn">Zurücksetzen</string>
     <string name="floating_reset_done">Blasen zurückgesetzt</string>
-    <string name="floating_full">Höchstens 6 Tasten</string>
     <string name="floating_show_in">Anzeigen in: %1$s</string>
     <string name="floating_show_everywhere">überall</string>
     <string name="floating_show_nowhere">nirgends</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">Dieses Element folgt dem gemeinsamen Stil.</string>
     <string name="floating_style_edit">Gemeinsamen Stil ändern</string>
     <string name="floating_empty_title">Keine Taste und keine Leiste</string>
-    <string name="floating_bars_count">Leisten: %1$d</string>
+    <string name="floating_items_count">Elemente: %1$d</string>
     <string name="floating_bar_name">Leiste %1$d</string>
     <string name="floating_bar_icons">Symbole</string>
     <string name="floating_bar_icon_add">Symbol hinzufügen</string>

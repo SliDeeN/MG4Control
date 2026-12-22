@@ -86,7 +86,7 @@ class BubbleStyleTest {
 
     @Test
     fun `dupliquer un bouton, a cote de l original`() {
-        val a = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!
+        val a = FloatingButtonSettings.add(ctx, "HVAC_POPUP")
         FloatingButtonSettings.add(ctx, "AA_CARPLAY")
         FloatingButtonSettings.update(ctx, a.copy(bold = true, y = 0.4f, places = mapOf("app" to FloatingPlace(0f, 0f))))
         val c = FloatingButtonSettings.duplicate(ctx, a.id)!!
@@ -98,9 +98,13 @@ class BubbleStyleTest {
         // Dans la barre du haut : la première place libre.
         FloatingButtonSettings.update(ctx, c.copy(topBar = true, x = 0.5f))
         assertEquals(FloatingButtons.TOP_AUTO, FloatingButtonSettings.duplicate(ctx, c.id)!!.x)
-        repeat(4) { FloatingButtonSettings.duplicate(ctx, a.id) }
-        assertEquals(FloatingButtons.MAX, FloatingButtonSettings.buttons(ctx).size)
-        assertNull("6 au plus", FloatingButtonSettings.duplicate(ctx, a.id))
+        // Autant de copies qu'on veut, jamais posées l'une sur l'autre.
+        repeat(10) { FloatingButtonSettings.duplicate(ctx, a.id) }
+        val places = FloatingButtonSettings.buttons(ctx).filter { it.topBar != true }.map { it.x to it.y }
+        assertEquals(12, places.size)
+        for (i in places.indices) for (j in 0 until i) assertTrue("${places[i]} sur ${places[j]}",
+            kotlin.math.abs(places[i].first - places[j].first) > 0.05f || kotlin.math.abs(places[i].second - places[j].second) > 0.05f)
+        assertNull("bouton disparu", FloatingButtonSettings.duplicate(ctx, "inconnu"))
     }
 
     @Test
@@ -110,5 +114,7 @@ class BubbleStyleTest {
         assertEquals(listOf(a.id, c.id), FloatingButtonSettings.bars(ctx).map { it.id })
         assertNotEquals("icônes à elle", a.items!![0].id, c.items!![0].id)
         assertTrue(a.y != c.y && c.y in 0.05f..0.95f)
+        val d = FloatingButtonSettings.duplicateBar(ctx, a.id)!!
+        assertTrue("deux copies de la même barre", d.y != c.y && d.y != a.y)
     }
 }

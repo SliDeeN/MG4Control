@@ -121,7 +121,7 @@ class FloatingButtonsPageTest {
     private fun element(rang: Int) { liste.getChildAt(rang).performClick(); idle() }
     private fun boutons() = FloatingButtonSettings.buttons(ctx)
 
-    private fun energie() = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.let {
+    private fun energie() = FloatingButtonSettings.add(ctx, "HVAC_POPUP").let {
         FloatingButtonSettings.update(ctx, it.copy(info = ClusterInfo.TRIP_ENERGY, infoStyle = "icon", tapAction = false,
             fill = BubbleLook.FILL_BLACK, opacity = 100, color = 0xFF22C55E.toInt())) }
 
@@ -140,7 +140,7 @@ class FloatingButtonsPageTest {
         pour("Quotidien") { FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4() }
         ouvrir()
         val puce = tous(page).filterIsInstance<TextView>().first { it.text.startsWith("Quotidien") }
-        assertTrue(puce.text.toString(), puce.text.endsWith("2/6 · barres : 1"))
+        assertTrue(puce.text.toString(), puce.text.endsWith("éléments : 3"))
         // Le premier élément est choisi d'office, sur son contenu.
         assertTrue(dansPanneau("Ouvrir MG4Control") && dansPanneau("Affiche"))
         capture(a, "1_bouton_contenu")
@@ -236,6 +236,29 @@ class FloatingButtonsPageTest {
         assertEquals(2, FloatingButtonSettings.bars(ctx).count { it.showIn?.only == true })
         element(0)
         assertTrue(dansPanneau("Afficher dans : partout  ▾"))
+    }
+
+    /** Longue liste : les réglages restent sous les yeux quand on touche un élément du bas. */
+    @Test
+    fun `sans limite de boutons, les reglages suivent le defilement`() {
+        repeat(12) { FloatingButtonSettings.add(ctx, "OPEN_APP") }
+        ouvrir()
+        val vue = generateSequence(page.parent) { it.parent }.first { it is ScrollView } as ScrollView
+        fun haut(v: View) = IntArray(2).also { v.getLocationOnScreen(it) }[1]
+        assertTrue("la liste dépasse l'écran", page.height > vue.height)
+        toucher("+ Bouton", liste)
+        assertTrue("la liste des raccourcis s'ouvre, sans refus", org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing)
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
+        vue.scrollTo(0, 400); idle()
+        element(11)
+        val h = haut(panneau) - haut(vue)
+        assertTrue("panneau à $h px du haut", h in 0..40)
+        capture(a, "12_longue_liste")
+        // Il ne sort jamais de la page, même tout en bas.
+        vue.scrollTo(0, 10_000); idle()
+        assertTrue(haut(panneau) + panneau.height <= haut(page) + page.height)
+        vue.scrollTo(0, 0); idle()
+        assertEquals(0f, panneau.translationY)
     }
 
     /** Aucun libellé de bouton coupé, dans aucune langue. */

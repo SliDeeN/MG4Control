@@ -98,7 +98,6 @@ data class FloatingButton(
 
 object FloatingButtons {
 
-    const val MAX = 6
     const val SIZE_DEFAULT = 50
     const val TEXT_MIN = 10
     /** 40 depuis le 2026-10-24 (30 avant) : texte plus grand demandé après essai. */
@@ -174,24 +173,12 @@ object FloatingButtons {
     fun topBarExact(want: Float, w: Float, barW: Float): Float = want.coerceIn(0f, (barW - w).coerceAtLeast(0f))
 
     /**
-     * Origine de la fenêtre de la barre du haut, confirmée avant d'être suivie (2026-11-21) : une
-     * mesure prise pendant qu'un déplacement de fenêtre n'est pas encore appliqué est fausse. Une
-     * valeur [measured] différente de [current] n'est retenue que si la mesure précédente
-     * ([candidate]) disait déjà la même chose. Rend (origine retenue, nouveau candidat).
-     */
-    /**
      * Origine possible des fenêtres de la barre (issue #266, 2026-11-22) : 0 (menu caché, ou à droite
      * en conduite à droite) ou la largeur du menu affiché à gauche, [railPx]. Toute autre mesure vient
      * d'une fenêtre qu'Android a ramenée dans sa zone : la suivre décalait toutes les bulles, qui se
      * faisaient ramener à leur tour — elles filaient vers la droite, un pas par seconde.
      */
     fun plausibleTopOffset(measured: Int, railPx: Int): Boolean = measured == 0 || measured == railPx
-
-    fun confirmTopOffset(current: Int?, candidate: Int?, measured: Int): Pair<Int?, Int?> = when (measured) {
-        current -> current to null
-        candidate -> measured to null
-        else -> current to measured
-    }
 
     /**
      * Bord gauche (px) d'un bouton de [w] px dans une barre de [barW] px : au plus près de [want],
@@ -229,11 +216,35 @@ object FloatingButtons {
         return t.takeIf { it.isNotEmpty() && it != actionLabel }
     }
 
-    /** Place d'une copie : décalée de son original, vers le bas ou vers le haut selon la place. */
-    fun besides(y: Float, step: Float): Float = if (y + step <= 0.93f) y + step else (y - step).coerceAtLeast(0.07f)
+    /** Bulles par colonne, à leur place d'origine. */
+    private const val PAR_COLONNE = 6
+    private const val COLONNES = 7
 
-    /** Place d'une nouvelle bulle : en colonne sur la droite, sous les précédentes. */
-    fun defaultPosition(index: Int): Pair<Float, Float> = 0.92f to (0.22f + 0.13f * index).coerceAtMost(0.9f)
+    /**
+     * Place d'une nouvelle bulle : en colonne sur la droite, sous les précédentes, puis dans la colonne
+     * d'à côté — plus de limite de nombre depuis le 2026-12-22.
+     */
+    fun defaultPosition(index: Int): Pair<Float, Float> =
+        0.92f - 0.14f * (index / PAR_COLONNE % COLONNES) to 0.22f + 0.13f * (index % PAR_COLONNE)
+
+    /**
+     * Place d'une copie : la première libre après ([x], [y]), par pas de [stepY] vers le bas (puis en
+     * repartant du haut), puis de [stepX] vers la gauche. [taken] : les places prises, la sienne comprise.
+     */
+    fun freeNear(x: Float, y: Float, stepX: Float, stepY: Float, taken: List<Pair<Float, Float>>): Pair<Float, Float> {
+        fun ramener(v: Float) = BORD + ((v - BORD) % PLAGE + PLAGE) % PLAGE
+        for (colonne in 0..COLONNES) for (rang in 0..COLONNES) {
+            if (colonne == 0 && rang == 0) continue
+            val cx = if (colonne == 0) x else ramener(x - stepX * colonne)
+            val cy = if (rang == 0) y else ramener(y + stepY * rang)
+            if (taken.none { abs(it.first - cx) < stepX / 2 && abs(it.second - cy) < stepY / 2 }) return cx to cy
+        }
+        return x to ramener(y + stepY)
+    }
+
+    /** Centres possibles d'une copie : de [BORD] à [BORD] + [PLAGE]. */
+    private const val BORD = 0.07f
+    private const val PLAGE = 0.86f
 
     /**
      * Coin haut-gauche (px) d'une bulle de [w]×[h] dont le centre est en ([cx], [cy]) (proportions),

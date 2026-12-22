@@ -41,9 +41,9 @@ class FloatingSetTest {
     }
 
     @Test
-    fun `six bulles au plus par profil`() {
-        val sept = (1..7).map { bulle("b$it") }
-        assertEquals(FloatingButtons.MAX, FloatingSets.buttonsOf(FloatingSets.withButtons(profil("p"), sept)).size)
+    fun `autant de bulles qu on veut par profil`() {
+        val sept = (1..40).map { bulle("b$it") }
+        assertEquals(sept.size, FloatingSets.buttonsOf(FloatingSets.withButtons(profil("p"), sept)).size)
     }
 
     @Test

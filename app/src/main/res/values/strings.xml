@@ -1389,7 +1389,6 @@
     <string name="floating_reset">Remettre les bulles à leur place d’origine</string>
     <string name="floating_reset_btn">Réinitialiser</string>
     <string name="floating_reset_done">Bulles remises à leur place</string>
-    <string name="floating_full">6 boutons au plus</string>
     <string name="floating_show_in">Afficher dans : %1$s</string>
     <string name="floating_show_everywhere">partout</string>
     <string name="floating_show_nowhere">nulle part</string>
@@ -1417,7 +1416,7 @@
     <string name="floating_style_follows">Cet élément suit le style commun.</string>
     <string name="floating_style_edit">Modifier le style commun</string>
     <string name="floating_empty_title">Aucun bouton ni barre</string>
-    <string name="floating_bars_count">barres : %1$d</string>
+    <string name="floating_items_count">éléments : %1$d</string>
     <string name="floating_bar_name">Barre %1$d</string>
     <string name="floating_bar_icons">Icônes</string>
     <string name="floating_bar_icon_add">Ajouter une icône</string>

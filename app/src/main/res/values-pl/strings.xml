@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Przywróć bańki na ich pierwotne miejsce</string>
     <string name="floating_reset_btn">Resetuj</string>
     <string name="floating_reset_done">Bańki wróciły na miejsce</string>
-    <string name="floating_full">Najwyżej 6 przycisków</string>
     <string name="floating_show_in">Pokazuj w: %1$s</string>
     <string name="floating_show_everywhere">wszędzie</string>
     <string name="floating_show_nowhere">nigdzie</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">Ten element używa wspólnego stylu.</string>
     <string name="floating_style_edit">Zmień wspólny styl</string>
     <string name="floating_empty_title">Brak przycisków i pasków</string>
-    <string name="floating_bars_count">paski: %1$d</string>
+    <string name="floating_items_count">elementy: %1$d</string>
     <string name="floating_bar_name">Pasek %1$d</string>
     <string name="floating_bar_icons">Ikony</string>
     <string name="floating_bar_icon_add">Dodaj ikonę</string>

@@ -1270,7 +1270,6 @@
     <string name="floating_reset">Вернуть кнопки на исходные места</string>
     <string name="floating_reset_btn">Сбросить</string>
     <string name="floating_reset_done">Кнопки возвращены на место</string>
-    <string name="floating_full">Не более 6 кнопок</string>
     <string name="floating_show_in">Показывать в: %1$s</string>
     <string name="floating_show_everywhere">везде</string>
     <string name="floating_show_nowhere">нигде</string>
@@ -1298,7 +1297,7 @@
     <string name="floating_style_follows">Этот элемент следует общему стилю.</string>
     <string name="floating_style_edit">Изменить общий стиль</string>
     <string name="floating_empty_title">Нет ни кнопок, ни панелей</string>
-    <string name="floating_bars_count">панели: %1$d</string>
+    <string name="floating_items_count">элементы: %1$d</string>
     <string name="floating_bar_name">Панель %1$d</string>
     <string name="floating_bar_icons">Значки</string>
     <string name="floating_bar_icon_add">Добавить значок</string>

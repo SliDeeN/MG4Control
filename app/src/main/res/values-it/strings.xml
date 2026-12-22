@@ -1368,7 +1368,6 @@
     <string name="floating_reset">Riporta le bolle al loro posto originale</string>
     <string name="floating_reset_btn">Ripristina</string>
     <string name="floating_reset_done">Bolle riportate al loro posto</string>
-    <string name="floating_full">Al massimo 6 pulsanti</string>
     <string name="floating_show_in">Mostra in: %1$s</string>
     <string name="floating_show_everywhere">ovunque</string>
     <string name="floating_show_nowhere">da nessuna parte</string>
@@ -1396,7 +1395,7 @@
     <string name="floating_style_follows">Questo elemento segue lo stile comune.</string>
     <string name="floating_style_edit">Modifica lo stile comune</string>
     <string name="floating_empty_title">Nessun pulsante né barra</string>
-    <string name="floating_bars_count">barre: %1$d</string>
+    <string name="floating_items_count">elementi: %1$d</string>
     <string name="floating_bar_name">Barra %1$d</string>
     <string name="floating_bar_icons">Icone</string>
     <string name="floating_bar_icon_add">Aggiungi un’icona</string>

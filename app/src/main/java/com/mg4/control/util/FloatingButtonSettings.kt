@@ -112,7 +112,7 @@ object FloatingButtonSettings {
 
     fun save(ctx: Context, list: List<FloatingButton>) {
         if (!FloatingProfiles.save(ctx, list))
-            prefs(ctx).edit().putString(KEY_BUTTONS, gson.toJson(list.take(FloatingButtons.MAX))).apply()
+            prefs(ctx).edit().putString(KEY_BUTTONS, gson.toJson(list)).apply()
     }
 
     /** L'interrupteur commun d'avant les profils (ou sans aucun profil). */
@@ -121,15 +121,14 @@ object FloatingButtonSettings {
     /** Les bulles communes d'avant les profils (ou sans aucun profil). */
     fun legacyButtons(ctx: Context): List<FloatingButton> = try {
         prefs(ctx).getString(KEY_BUTTONS, null)?.let { gson.fromJson<List<FloatingButton>>(it, type) }
-            ?.filterNotNull()?.take(FloatingButtons.MAX) ?: emptyList()
+            ?.filterNotNull() ?: emptyList()
     } catch (_: Exception) {
         emptyList()
     }
 
-    /** Nouveau bouton pour [action], posé sous les précédents ; `null` si la liste est pleine. */
-    fun add(ctx: Context, action: String): FloatingButton? {
+    /** Nouveau bouton pour [action], posé sous les précédents . */
+    fun add(ctx: Context, action: String): FloatingButton {
         val list = buttons(ctx)
-        if (list.size >= FloatingButtons.MAX) return null
         val (x, y) = FloatingButtons.defaultPosition(list.size)
         val b = FloatingButton(id = UUID.randomUUID().toString(), action = action, x = x, y = y)
         save(ctx, list + b)
@@ -138,15 +137,15 @@ object FloatingButtonSettings {
 
     fun update(ctx: Context, b: FloatingButton) = save(ctx, buttons(ctx).map { if (it.id == b.id) b else it })
 
-    /** Copie de [id], juste après lui dans la liste et décalée à l'écran ; `null` si la liste est pleine. */
+    /** Copie de [id], juste après lui dans la liste et à la première place libre à l'écran ; `null` si [id] n'existe plus. */
     fun duplicate(ctx: Context, id: String): FloatingButton? {
         val list = buttons(ctx)
         val i = list.indexOfFirst { it.id == id }
-        if (i < 0 || list.size >= FloatingButtons.MAX) return null
-        val b = list[i]
+        val b = list.getOrNull(i) ?: return null
         val copie = b.copy(id = UUID.randomUUID().toString(), places = null).let {
             if (FloatingButtons.inTopBar(b)) it.copy(x = FloatingButtons.TOP_AUTO)
-            else it.copy(y = FloatingButtons.besides(b.y, 0.13f))
+            else FloatingButtons.freeNear(b.x, b.y, 0.14f, 0.13f, list.filter { o -> !FloatingButtons.inTopBar(o) }.map { o -> o.x to o.y })
+                .let { (x, y) -> it.copy(x = x, y = y) }
         }
         save(ctx, list.take(i + 1) + copie + list.drop(i + 1))
         return copie
@@ -205,7 +204,9 @@ object FloatingButtonSettings {
         val b = list.getOrNull(i) ?: return null
         val copie = b.copy(id = UUID.randomUUID().toString(), places = null, topBar = null,
             items = b.items?.map { it.copy(id = UUID.randomUUID().toString()) }).let {
-            if (FloatingBars.vertical(b)) it.copy(x = FloatingButtons.besides(b.x, 0.08f)) else it.copy(y = FloatingButtons.besides(b.y, 0.15f))
+            // Une barre couchée se décale en hauteur, une barre debout de côté.
+            if (FloatingBars.vertical(b)) FloatingButtons.freeNear(b.y, b.x, 0.4f, 0.08f, list.map { o -> o.y to o.x }).let { (y, x) -> it.copy(x = x, y = y) }
+            else FloatingButtons.freeNear(b.x, b.y, 0.4f, 0.15f, list.map { o -> o.x to o.y }).let { (x, y) -> it.copy(x = x, y = y) }
         }
         saveBars(ctx, list.take(i + 1) + copie + list.drop(i + 1))
         return copie
