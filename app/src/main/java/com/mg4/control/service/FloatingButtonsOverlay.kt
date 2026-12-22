@@ -100,6 +100,8 @@ object FloatingButtonsOverlay {
 
     private const val APPUI_LONG_MS = 500L
     private const val RAPPORT_MS = 700L
+    /** Relevés du diagnostic après un changement d'écran ([suivreReleves]). */
+    private val RELEVES_MS = longArrayOf(400L, 1_500L)
     private const val LARGEUR_MAX_DP = 360f
     /** Bulle sous le doigt (maquette D) : à peine enfoncée, le halo dit le reste. */
     private const val ENFONCEE = 0.95f
@@ -1264,13 +1266,52 @@ object FloatingButtonsOverlay {
         val devant = premierPlan(ctx)
         if (devant != null) main.post {
             if (appliTour != tour) return@post
+            val change = devant != appliDevant
             appliDevant = devant
             // Le rail d'abord : la place d'une barre qui réapparaît en dépend.
             recalerBarre()
             replacer()
             appliquerVisibilite()
+            suivreReleves(change)
         }
         lecteur.postDelayed({ lirePremierPlan(ctx, tour) }, ShowApps.SONDE_MS)
+    }
+
+    /** Dernière lecture brute de la fenêtre témoin, pour n'en noter que les changements. */
+    private var dernierRepere: String? = null
+
+    /**
+     * Pour le diagnostic (2026-12-22, barre mal placée après des changements d'écran rapides) : à chaque
+     * changement d'application ou du menu, où chaque élément est demandé et où il est vraiment — tout de
+     * suite, puis une fois l'écran établi. Ne change rien au placement.
+     */
+    private fun suivreReleves(change: Boolean) {
+        val repere = lireRepere()
+        if (!change && repere == dernierRepere) return
+        dernierRepere = repere
+        val pour = appliDevant
+        noterReleve("$pour, tout de suite")
+        for (ms in RELEVES_MS) main.postDelayed({ if (appliDevant == pour) noterReleve("$pour, +$ms ms") }, ms)
+    }
+
+    /** Le cadre et le coin de la fenêtre témoin, tels que lus : ils devraient être d'accord. */
+    private fun lireRepere(): String {
+        val v = temoin?.takeIf { it.isAttachedToWindow } ?: return "absent"
+        val cadre = Rect().also { v.getWindowVisibleDisplayFrame(it) }
+        val coin = IntArray(2).also { v.getLocationOnScreen(it) }
+        return "cadre ${cadre.toShortString()} coin ${coin[0]},${coin[1]}"
+    }
+
+    private fun noterReleve(quand: String) {
+        val elements = flottantes().joinToString(" ; ") { f ->
+            val coin = IntArray(2).also { f.vue.getLocationOnScreen(it) }
+            val p = f.place
+            "${if (f is Barre) "barre" else "bouton"} ${f.id.take(4)} ${if (f.vue.visibility == View.VISIBLE) "visible" else "caché"}" +
+                "${if (dansLaBarre(f)) " dessus" else ""} demandé ${f.params.x},${f.params.y} réel ${coin[0]},${coin[1]}" +
+                " taille ${f.vue.width}x${f.vue.height} place ${"%.3f".format(java.util.Locale.US, p.x)},${"%.3f".format(java.util.Locale.US, p.y)}" +
+                "${if (p.top == true) " haut" else ""} décalage ${f.decalage} écran ${f.taille?.x}"
+        }
+        AppLogger.i(TAG, "relevé [$quand] repère ${lireRepere()} | $elements")
     }
 
     /** Rapport relu tant que des bulles sont posées et l'option cochée (fil mg4-float). */
