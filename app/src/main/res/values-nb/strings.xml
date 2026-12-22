@@ -28,7 +28,7 @@
 
     <!-- Shortcut actions -->
     <string name="shortcuts_action_aeb">Antikollisjonssystem</string>
-    <string name="shortcuts_action_sound">Lyd</string>
+    <string name="shortcuts_action_sound">Lyd ved filavvik</string>
     <string name="shortcuts_action_overspeed">Alarm over fartsgrense</string>
     <string name="shortcuts_action_speed_limit">Fartsgrensevarsel</string>
     <string name="shortcuts_action_adas">ADAS</string>

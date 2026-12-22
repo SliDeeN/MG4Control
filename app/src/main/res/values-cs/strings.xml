@@ -17,7 +17,7 @@
     <string name="shortcuts_press_single">Jednoduchý stisk</string>
     <string name="shortcuts_press_long">Dlouhý stisk</string>
     <string name="shortcuts_action_aeb">Ochrana před čelní srážkou</string>
-    <string name="shortcuts_action_sound">Zvuk</string>
+    <string name="shortcuts_action_sound">Zvuk při vyjetí z pruhu</string>
     <string name="shortcuts_action_overspeed">Upozornění na překročení rychlosti</string>
     <string name="shortcuts_action_speed_limit">Upozornění na změnu rychlostního limitu</string>
     <string name="shortcuts_action_adas">ADAS</string>

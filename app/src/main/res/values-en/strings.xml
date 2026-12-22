@@ -26,7 +26,7 @@
 
     <!-- Shortcut actions -->
     <string name="shortcuts_action_aeb">Anticollision system</string>
-    <string name="shortcuts_action_sound">Sound</string>
+    <string name="shortcuts_action_sound">Lane departure sound</string>
     <string name="shortcuts_action_overspeed">Overspeed alert</string>
     <string name="shortcuts_action_speed_limit">Speed limit alert</string>
     <string name="shortcuts_action_adas">ADAS</string>

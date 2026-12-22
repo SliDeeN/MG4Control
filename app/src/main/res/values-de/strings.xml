@@ -26,7 +26,7 @@
 
     <!-- Kurzbefehl-Aktionen -->
     <string name="shortcuts_action_aeb">Kollisionswarnsystem</string>
-    <string name="shortcuts_action_sound">Ton</string>
+    <string name="shortcuts_action_sound">Warnton bei Spurverlassen</string>
     <string name="shortcuts_action_overspeed">Tempowarnung</string>
     <string name="shortcuts_action_speed_limit">Tempolimit-Warnung</string>
     <string name="shortcuts_action_adas">ADAS</string>

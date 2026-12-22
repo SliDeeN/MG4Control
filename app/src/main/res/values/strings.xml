@@ -26,7 +26,7 @@
 
     <!-- Actions raccourcis -->
     <string name="shortcuts_action_aeb">Système Anticollision</string>
-    <string name="shortcuts_action_sound">Son</string>
+    <string name="shortcuts_action_sound">Son de sortie de voie</string>
     <string name="shortcuts_action_overspeed">Alerte survitesse</string>
     <string name="shortcuts_action_speed_limit">Alerte chgt vitesse</string>
     <string name="shortcuts_action_adas">ADAS</string>

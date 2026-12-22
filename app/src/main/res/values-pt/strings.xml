@@ -26,7 +26,7 @@
 
     <!-- Ações de atalhos -->
     <string name="shortcuts_action_aeb">Sistema Anticollisão</string>
-    <string name="shortcuts_action_sound">Som</string>
+    <string name="shortcuts_action_sound">Som de saída de faixa</string>
     <string name="shortcuts_action_overspeed">Alerta velocidade</string>
     <string name="shortcuts_action_speed_limit">Alerta limite</string>
     <string name="shortcuts_action_adas">ADAS</string>

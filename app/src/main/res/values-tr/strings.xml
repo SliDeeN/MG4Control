@@ -26,7 +26,7 @@
 
     <!-- Shortcut actions -->
     <string name="shortcuts_action_aeb">Çarpışma önleme sistemi</string>
-    <string name="shortcuts_action_sound">Ses</string>
+    <string name="shortcuts_action_sound">Şeritten ayrılma sesi</string>
     <string name="shortcuts_action_overspeed">Hız aşımı uyarısı</string>
     <string name="shortcuts_action_speed_limit">Hız sınırı uyarısı</string>
     <string name="shortcuts_action_adas">ADAS</string>

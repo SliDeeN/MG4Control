@@ -26,7 +26,7 @@
 
     <!-- Acciones de atajos -->
     <string name="shortcuts_action_aeb">Sistema Anticolisión</string>
-    <string name="shortcuts_action_sound">Sonido</string>
+    <string name="shortcuts_action_sound">Sonido de salida de carril</string>
     <string name="shortcuts_action_overspeed">Alerta velocidad</string>
     <string name="shortcuts_action_speed_limit">Alerta límite</string>
     <string name="shortcuts_action_adas">ADAS</string>

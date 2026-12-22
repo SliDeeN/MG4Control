@@ -17,7 +17,7 @@
     <string name="shortcuts_press_single">Короткое</string>
     <string name="shortcuts_press_long">Долгое</string>
     <string name="shortcuts_action_aeb">Система предотвращения столкновений</string>
-    <string name="shortcuts_action_sound">Звук</string>
+    <string name="shortcuts_action_sound">Звук выезда из полосы</string>
     <string name="shortcuts_action_overspeed">Предупреждение о превышении скорости</string>
     <string name="shortcuts_action_speed_limit">Предупреждение об ограничении скорости</string>
     <string name="shortcuts_action_adas">ADAS</string>

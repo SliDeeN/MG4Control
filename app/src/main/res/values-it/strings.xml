@@ -26,7 +26,7 @@
 
     <!-- Azioni scorciatoie -->
     <string name="shortcuts_action_aeb">Sistema Anticollisione</string>
-    <string name="shortcuts_action_sound">Suono</string>
+    <string name="shortcuts_action_sound">Suono uscita di corsia</string>
     <string name="shortcuts_action_overspeed">Allarme velocità</string>
     <string name="shortcuts_action_speed_limit">Allarme limite</string>
     <string name="shortcuts_action_adas">ADAS</string>
