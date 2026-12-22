@@ -13,11 +13,11 @@ import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingPlace
+import com.mg4.control.model.ShowIn
 import com.mg4.control.util.FloatingButtonSettings
 import com.mg4.control.util.FloatingProfiles
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -222,17 +222,35 @@ class FloatingBarOverlayTest {
     }
 
     @Test
-    fun `masquee dans les applications choisies, comme les bulles`() {
-        barre()
-        FloatingButtonSettings.setHideInAppsOn(ctx, true)
-        FloatingButtonSettings.setHideApps(ctx, setOf("app.un"))
+    fun `chacun dans ses applications`() {
+        barre().let { FloatingButtonSettings.updateBar(ctx, it.copy(showIn = ShowIn(only = true, apps = listOf("app.un")))) }
+        FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.let { FloatingButtonSettings.update(ctx, it.copy(showIn = ShowIn(apps = listOf("app.un")))) }
         premierPlan("app.un")
         poser()
-        val v = fenetre(BARRE)
-        assertEquals(View.GONE, v.visibility)
+        fun vus() = fenetre(BARRE).visibility to fenetre(BULLE).visibility
+        assertEquals("dès la pose", View.VISIBLE to View.GONE, vus())
         premierPlan("app.deux"); attendre(1_100)
-        assertEquals(View.VISIBLE, v.visibility)
-        assertNotNull(v)
+        assertEquals(View.GONE to View.VISIBLE, vus())
+        premierPlan("app.un"); attendre(1_100)
+        assertEquals(View.VISIBLE to View.GONE, vus())
+    }
+
+    @Test
+    fun `tous visibles sur la page de reglage, pour les placer`() {
+        barre().let { FloatingButtonSettings.updateBar(ctx, it.copy(showIn = ShowIn(only = true, apps = listOf("app.un")))) }
+        premierPlan(ctx.packageName)
+        poser()
+        assertEquals(View.GONE, fenetre(BARRE).visibility)
+        try {
+            FloatingButtonsOverlay.surPlace = {}; attendre()
+            assertEquals(View.VISIBLE, fenetre(BARRE).visibility)
+            // Page ouverte mais autre application devant : la règle vaut.
+            premierPlan("app.deux"); attendre(1_100)
+            assertEquals(View.GONE, fenetre(BARRE).visibility)
+            premierPlan(ctx.packageName); attendre(1_100)
+            FloatingButtonsOverlay.surPlace = null; attendre()
+            assertEquals(View.GONE, fenetre(BARRE).visibility)
+        } finally { FloatingButtonsOverlay.surPlace = null }
     }
 
     private fun menusAffiches() { menuMasque(); laisser(android.graphics.Rect(160, 36, 1920, 720)) }

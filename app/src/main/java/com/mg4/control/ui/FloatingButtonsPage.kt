@@ -23,6 +23,7 @@ import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
+import com.mg4.control.model.ShowIn
 import com.mg4.control.profile.ActiveProfile
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.FloatingButtonsOverlay
@@ -84,6 +85,10 @@ class FloatingButtonsPage {
     private var puces: List<Pair<String, MaterialButton>> = emptyList()
     private var copieOuverte = false
     private var copieVers: Set<String> = emptySet()
+
+    /** Applications de la voiture, lues au premier besoin, et relues à chaque ouverture de la page. */
+    private var applis: List<Pair<String, String>>? = null
+    private fun applis(): List<Pair<String, String>> = applis ?: ShowAppsDialog.candidates(rows.ctx).also { applis = it }
 
     private val rafraichir = Runnable { fragment?.context?.let { FloatingButtonsOverlay.refresh(it) } }
 
@@ -169,6 +174,7 @@ class FloatingButtonsPage {
         if (!v) FloatingProfiles.flush(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
         if (v) {
+            applis = null
             // Un profil a pu changer entre-temps (créé, supprimé, appliqué).
             construirePuces()
             peindreProfil(ctx)
@@ -423,7 +429,9 @@ class FloatingButtonsPage {
             choisi == STYLE -> panneauStyle()
             choisi == OPTIONS -> panneauOptions()
             b != null -> {
-                entete(FloatingButtons.title(b, editeurBouton.nomParDefaut(b)))
+                entete(FloatingButtons.title(b, editeurBouton.nomParDefaut(b)), b.showIn) { regle ->
+                    bouton(choisi)?.let { FloatingButtonSettings.update(rows.ctx, it.copy(showIn = regle)) }
+                }
                 when (onglet) {
                     0 -> editeurBouton.contenu(panneau, b)
                     1 -> editeurBouton.taille(panneau, b)
@@ -433,7 +441,9 @@ class FloatingButtonsPage {
                 }
             }
             r != null -> {
-                entete(nomBarre(r.id))
+                entete(nomBarre(r.id), r.showIn) { regle ->
+                    barre(choisi)?.let { FloatingButtonSettings.updateBar(rows.ctx, it.copy(showIn = regle)) }
+                }
                 when (onglet) {
                     0 -> { editeurBarre.contenu(panneau, r); panneau.addView(rows.note(places(r)), rows.dessus(10f)) }
                     1 -> editeurBarre.taille(panneau, r)
@@ -451,11 +461,14 @@ class FloatingButtonsPage {
 
     private fun <T> appliquer(s: BubbleStyle?, commun: () -> T, propre: (BubbleStyle) -> T): T = if (s == null) commun() else propre(s)
 
-    /** Le nom de l'élément, Dupliquer et Supprimer, puis ses trois onglets. */
-    private fun entete(nom: String) {
+    /** Le nom de l'élément, où il s'affiche, Dupliquer et Supprimer, puis ses trois onglets. */
+    private fun entete(nom: String, regle: ShowIn?, surRegle: (ShowIn?) -> Unit) {
         val ctx = rows.ctx
         panneau.addView(rows.rangee(
             rows.titre(nom).also { it.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also { p -> p.marginEnd = rows.dp(12f) } },
+            rows.ajuste(rows.menu(ctx.getString(R.string.floating_show_in, ShowAppsDialog.summary(ctx, regle, ::applis))) {
+                ShowAppsDialog.show(ctx, nom, regle, applis()) { surRegle(it); change(true) }
+            }.also { it.maxWidth = rows.dp(560f) }),
             rows.ajuste(rows.bouton(ctx.getString(R.string.floating_duplicate), null) { dupliquer() }),
             rows.ajuste(rows.bouton(ctx.getString(R.string.floating_delete), null) { supprimer() }, 0f)))
         panneau.addView(rows.rangee(*listOf(R.string.floating_field_content, R.string.floating_tab_size, R.string.floating_tab_style).mapIndexed { i, id ->

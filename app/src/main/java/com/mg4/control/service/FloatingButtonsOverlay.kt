@@ -23,7 +23,6 @@ import android.widget.TextView
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.R
-import com.mg4.control.model.BubbleHideApps
 import com.mg4.control.model.BubbleIcon
 import com.mg4.control.model.BubbleInfo
 import com.mg4.control.model.BubbleLook
@@ -36,6 +35,8 @@ import com.mg4.control.model.FloatingButtons
 import com.mg4.control.model.FloatingKind
 import com.mg4.control.model.FloatingPlace
 import com.mg4.control.model.FloatingPlaces
+import com.mg4.control.model.ShowApps
+import com.mg4.control.model.ShowIn
 import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.util.FloatingButtonSettings
 import com.mg4.control.util.GarageMode
@@ -127,18 +128,19 @@ object FloatingButtonsOverlay {
     private val bulles = LinkedHashMap<String, Bulle>()
     private val barres = LinkedHashMap<String, Barre>()
     @Volatile private var marcheArriere = false
-    /** Une application choisie (issue #261) est au premier plan : bulles masquées. */
-    @Volatile private var appliMasquante = false
     /** Tour de surveillance de l'application au premier plan ; 0 = aucune. */
     @Volatile private var appliTour = 0
     private var numeroTour = 0
-    private var dernierPremierPlan: String? = null
     /** Dernier écran disponible mesuré ([zone]), pour poser au bon endroit avant toute mesure. */
     private var derniereZone: Point? = null
     /** Application au premier plan, pour la place des bulles et des barres (fil principal). */
     private var appliDevant: String? = null
-    /** La page de réglage, prévenue quand une place vient d'être retenue. */
+    /**
+     * La page de réglage, prévenue quand une place vient d'être retenue ; `null` = pas à l'écran. Tant
+     * qu'elle y est, tout s'affiche dans MG4Control, pour pouvoir le placer.
+     */
     var surPlace: (() -> Unit)? = null
+        set(v) { field = v; main.post { appliquerVisibilite() } }
     /** Tour de surveillance du rapport en cours ; 0 = aucune. Un nouveau tour fait taire l'ancien. */
     @Volatile private var rapportTour = 0
     private var dernierRapport: Int? = null
@@ -158,6 +160,8 @@ object FloatingButtonsOverlay {
         /** Dernière place utilisée. */
         abstract val derniere: FloatingPlace
         abstract val places: Map<String, FloatingPlace>?
+        /** Applications où elle s'affiche ; `null` = partout. */
+        abstract val showIn: ShowIn?
         var enDeplacement = false
         /** Atténuation au repos à venir, ou `null` ([reveiller]). */
         var attenuer: Runnable? = null
@@ -174,6 +178,7 @@ object FloatingButtonsOverlay {
         override val allure get() = FloatingBars.look(barre)
         override val derniere get() = FloatingPlaces.last(barre)
         override val places get() = barre.places
+        override val showIn get() = barre.showIn
     }
 
     private class Bulle(override val vue: TextView, params: WindowManager.LayoutParams, var bouton: FloatingButton) : Flottante(params) {
@@ -182,6 +187,7 @@ object FloatingButtonsOverlay {
         override val allure get() = bouton
         override val derniere get() = FloatingPlaces.last(bouton)
         override val places get() = bouton.places
+        override val showIn get() = bouton.showIn
         /** La bulle telle qu'elle est posée : à la hauteur de la barre du haut si elle y est. */
         val montre get() = FloatingPlaces.at(bouton, place)
         /** Bascule : état lu, `null` tant qu'il est inconnu (ou pour une autre action). */
@@ -259,7 +265,6 @@ object FloatingButtonsOverlay {
         if (boutons.isEmpty() && nouvellesBarres.isEmpty()) {
             retirerTemoin()
             appliTour = 0
-            appliMasquante = false
             rapportTour = 0
             etatTour = 0
             infoTour = 0
@@ -270,8 +275,8 @@ object FloatingButtonsOverlay {
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         fenetres = wm
         poserTemoin(ctx, wm)
-        // Lue tout de suite si une place en dépend : la bulle est posée au bon endroit du premier coup.
-        if (boutons.any { !it.places.isNullOrEmpty() } || nouvellesBarres.any { !it.places.isNullOrEmpty() })
+        // Lue tout de suite si une place ou l'affichage en dépend : juste du premier coup.
+        if (boutons.any { !it.places.isNullOrEmpty() || it.showIn != null } || nouvellesBarres.any { !it.places.isNullOrEmpty() || it.showIn != null })
             premierPlan(ctx)?.let { appliDevant = it }
         boutons.forEach { poser(ctx, wm, it) }
         nouvellesBarres.forEach { poserBarre(ctx, wm, it) }
@@ -618,12 +623,12 @@ object FloatingButtonsOverlay {
     private fun poserVue(ctx: Context, wm: WindowManager, vue: View, place: FloatingPlace, places: Map<String, FloatingPlace>?,
                          titre: String, faire: (WindowManager.LayoutParams) -> Flottante): Flottante? {
         vue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        vue.visibility = if (marcheArriere || appliMasquante) View.GONE else View.VISIBLE
         // Sans place retenue, celle d'avant la fonction : mesurée sur la taille annoncée.
         val taille = if (places.isNullOrEmpty()) ecran(wm) else zone(wm)
         fun essayer(params: WindowManager.LayoutParams, decalage: Int): Flottante? {
             val f = faire(params).also { it.place = place; it.taille = taille; it.decalage = decalage }
             vue.setOnTouchListener(toucher(ctx, f))
+            vue.visibility = if (cachee(f)) View.GONE else View.VISIBLE
             return runCatching { wm.addView(vue, params) }
                 .onFailure { AppLogger.w(TAG, "${f.nom} : fenêtre de type ${params.type} refusée, ${it.javaClass.simpleName} ${it.message}") }
                 .map { reveiller(f); f }.getOrNull()
@@ -930,22 +935,15 @@ object FloatingButtonsOverlay {
     }.getOrNull()
 
     /**
-     * Surveille l'application au premier plan si quelque chose en dépend : des applications où se
-     * masquer (issue #261), ou une place retenue — elle suit l'application et le menu, affiché ou
+     * Surveille l'application au premier plan si quelque chose en dépend : un bouton ou une barre qui
+     * ne s'affiche pas partout ([ShowApps]), ou une place retenue — elle suit l'application et le menu, affiché ou
      * masqué. Sinon, aucune relecture.
      */
     private fun surveillerApplis(ctx: Context) {
-        val choisies = FloatingButtonSettings.hideApps(ctx)
-        val masquage = BubbleHideApps.surveiller(FloatingButtonSettings.isHideInAppsOn(ctx), choisies)
-        if (!masquage) appliMasquante = false
-        val suivre = flottantes().any { !it.places.isNullOrEmpty() }
-        if (masquage || suivre) {
+        if (flottantes().any { !it.places.isNullOrEmpty() || it.showIn != null }) {
             val tour = ++numeroTour
             appliTour = tour
-            lecteur.post {
-                dernierPremierPlan = null
-                lirePremierPlan(ctx, tour, if (masquage) choisies else emptySet())
-            }
+            lecteur.post { lirePremierPlan(ctx, tour) }
         } else {
             appliTour = 0
         }
@@ -1249,35 +1247,40 @@ object FloatingButtonsOverlay {
         main.postDelayed(r, BubbleLook.DIM_AFTER_MS)
     }
 
+    /** Masquée : marche arrière, ou application à l'écran où elle ne s'affiche pas. Fil principal. */
+    private fun cachee(f: Flottante): Boolean {
+        val reglage = surPlace != null && appliDevant == f.vue.context.packageName
+        return marcheArriere || !reglage && !ShowApps.visible(f.showIn, appliDevant)
+    }
+
     private fun appliquerVisibilite() {
-        val v = if (marcheArriere || appliMasquante) View.GONE else View.VISIBLE
-        flottantes().forEach { it.vue.visibility = v }
+        fun poser(vue: View, f: Flottante) {
+            val v = if (cachee(f)) View.GONE else View.VISIBLE
+            if (vue.visibility == v) return
+            vue.visibility = v
+            if (!marcheArriere) AppLogger.i(TAG, "${f.nom} ${if (v == View.GONE) "masqué" else "affiché"} ($appliDevant au premier plan)")
+        }
+        flottantes().forEach { poser(it.vue, it) }
         // Le double d'un déplacement en cours aussi : la caméra de recul ne doit jamais être cachée.
-        glisse?.vue?.visibility = v
+        glisse?.let { if (it.double) poser(it.vue, it.f) }
     }
 
     /**
      * Application au premier plan relue chaque seconde (fil mg4-float), tant qu'elle compte
-     * ([surveillerApplis]) : masquage (issue #261) et place (issue #328) suivent sur le fil principal.
+     * ([surveillerApplis]) : affichage ([ShowApps]) et place (issue #328) suivent sur le fil principal, à
+     * chaque relecture — le menu peut se masquer après l'arrivée de l'application. Illisible : chacun
+     * reste comme il est.
      */
-    private fun lirePremierPlan(ctx: Context, tour: Int, choisies: Set<String>) {
+    private fun lirePremierPlan(ctx: Context, tour: Int) {
         if (appliTour != tour) return
         val devant = premierPlan(ctx)
-        if (devant != dernierPremierPlan) {
-            dernierPremierPlan = devant
-            val masquer = BubbleHideApps.masquer(true, choisies, devant)
-            main.post {
-                if (appliTour == tour && appliMasquante != masquer) {
-                    appliMasquante = masquer
-                    AppLogger.i(TAG, if (masquer) "$devant au premier plan → boutons masqués" else "boutons réaffichés ($devant au premier plan)")
-                    appliquerVisibilite()
-                }
-            }
+        if (devant != null) main.post {
+            if (appliTour != tour) return@post
+            appliDevant = devant
+            replacer()
+            appliquerVisibilite()
         }
-        // À chaque relecture : le menu peut se masquer après l'arrivée de l'application. Illisible :
-        // chacun reste où il est.
-        if (devant != null) main.post { if (appliTour == tour) { appliDevant = devant; replacer() } }
-        lecteur.postDelayed({ lirePremierPlan(ctx, tour, choisies) }, BubbleHideApps.SONDE_MS)
+        lecteur.postDelayed({ lirePremierPlan(ctx, tour) }, ShowApps.SONDE_MS)
     }
 
     /** Rapport relu tant que des bulles sont posées et l'option cochée (fil mg4-float). */

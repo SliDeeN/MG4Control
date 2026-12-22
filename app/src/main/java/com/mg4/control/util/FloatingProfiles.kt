@@ -10,6 +10,7 @@ import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
 import com.mg4.control.model.FloatingSet
 import com.mg4.control.model.FloatingSets
+import com.mg4.control.model.ShowIn
 import com.mg4.control.profile.ActiveProfile
 import com.mg4.control.profile.ProfileManager
 import java.util.UUID
@@ -137,6 +138,35 @@ object FloatingProfiles {
             } else p
         }
         return copies
+    }
+
+    /**
+     * « Afficher dans » (2026-12-22) remplace l'option commune « Masquer les boutons dans… » : ses
+     * applications sont décochées sur chaque bouton et chaque barre, rien ne change à l'écran. À chaque
+     * démarrage : sans l'ancienne option (ou une sauvegarde qui la ramène), rien à faire.
+     *
+     * L'ancienne option n'est effacée qu'une fois tout écrit ([ecrire], remplacé en test) : interrompue,
+     * la reprise est refaite au démarrage suivant, sans toucher à ce qui a déjà sa règle. `false` si elle
+     * a échoué.
+     */
+    fun migrateHideApps(ctx: Context, ecrire: (ShowIn) -> Unit = { appliquerPartout(ctx, it) }): Boolean = runCatching {
+        val masquees = FloatingButtonSettings.oldHideApps(ctx) ?: return true
+        if (masquees.isNotEmpty()) {
+            ecrire(ShowIn(apps = masquees.sorted()))
+            AppLogger.i(TAG, "option « masquer dans des applications » reprise sur chaque bouton et barre : ${masquees.sorted()}")
+        }
+        FloatingButtonSettings.forgetHideApps(ctx)
+    }.onFailure { AppLogger.w(TAG, "reprise des applications masquées, à refaire — ${it.message}") }.isSuccess
+
+    /** [regle] à chaque bouton et chaque barre qui n'en a pas, de tous les profils et des communs. */
+    private fun appliquerPartout(ctx: Context, regle: ShowIn) {
+        fun bulle(b: FloatingButton) = if (b.showIn == null) b.copy(showIn = regle) else b
+        fun barre(b: FloatingBar) = if (b.showIn == null) b.copy(showIn = regle) else b
+        flush(ctx)
+        ProfileManager(ctx).updateAll { p ->
+            p.floating?.let { f -> p.copy(floating = f.copy(buttons = f.buttons?.map(::bulle), bars = f.bars?.map(::barre))) } ?: p
+        }
+        FloatingButtonSettings.changeLegacy(ctx, ::bulle, ::barre)
     }
 
     /**

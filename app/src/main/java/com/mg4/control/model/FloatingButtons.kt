@@ -92,6 +92,8 @@ data class FloatingButton(
     val places: Map<String, FloatingPlace>? = null,
     /** Son propre style (`true`) ou le style commun (`false`) ; `null` = jamais choisi ([BubbleStyles.isOwn]). */
     val ownStyle: Boolean? = null,
+    /** Applications où elle s'affiche ([ShowApps]) ; `null` = partout. */
+    val showIn: ShowIn? = null,
 )
 
 object FloatingButtons {

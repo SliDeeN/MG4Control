@@ -21,6 +21,7 @@ import com.mg4.control.model.DriveMode
 import com.mg4.control.model.DrivingProfile
 import com.mg4.control.model.FloatingPlace
 import com.mg4.control.model.RegenLevel
+import com.mg4.control.model.ShowIn
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.FloatingButtonsOverlay
 import com.mg4.control.shortcut.ShortcutAction
@@ -215,6 +216,26 @@ class FloatingButtonsPageTest {
         toucher("Supprimer")
         assertTrue(boutons().isEmpty() && dansPanneau("Aucun bouton ni barre"))
         capture(a, "10_vide")
+    }
+
+    @Test
+    fun `afficher dans, propre a chaque element`() {
+        for ((paquet, nom) in listOf("com.allgo.app.androidauto" to "AA", "com.waze" to "Waze")) {
+            val info = android.content.pm.ApplicationInfo().apply { packageName = paquet; nonLocalizedLabel = nom; name = nom }
+            shadowOf(ctx.packageManager).installPackage(android.content.pm.PackageInfo().apply { packageName = paquet; applicationInfo = info })
+        }
+        FloatingButtonSettings.add(ctx, "OPEN_APP"); barre4()
+        ouvrir()
+        assertTrue(dansPanneau("Afficher dans : partout  ▾"))
+        val b = FloatingButtonSettings.bars(ctx).single()
+        FloatingButtonSettings.updateBar(ctx, b.copy(showIn = ShowIn(only = true, apps = listOf("com.allgo.app.androidauto"))))
+        element(1)
+        assertTrue(textes(panneau).toString(), dansPanneau("Afficher dans : Android Auto  ▾"))
+        capture(a, "11_afficher_dans")
+        toucher("Dupliquer")
+        assertEquals(2, FloatingButtonSettings.bars(ctx).count { it.showIn?.only == true })
+        element(0)
+        assertTrue(dansPanneau("Afficher dans : partout  ▾"))
     }
 
     /** Aucun libellé de bouton coupé, dans aucune langue. */

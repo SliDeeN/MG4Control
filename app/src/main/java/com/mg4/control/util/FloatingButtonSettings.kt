@@ -39,7 +39,7 @@ object FloatingButtonSettings {
      * 2026-10-30 (sa demande) : seul un « ON » mis par l'utilisateur l'active.
      */
     private const val KEY_HVAC_ZONE = "floating_hvac_zone"
-    /** Issue #261 : bulles masquées dans des applications choisies (commun à tous les profils). */
+    /** Issue #261, option retirée le 2026-12-22 : lue une dernière fois par [oldHideApps]. */
     private const val KEY_HIDE_APPS_ON = "floating_hide_apps_on"
     private const val KEY_HIDE_APPS = "floating_hide_apps"
 
@@ -87,12 +87,26 @@ object FloatingButtonSettings {
     fun isHvacZoneEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_HVAC_ZONE, false)
     fun setHvacZoneEnabled(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_HVAC_ZONE, on).apply()
 
-    fun isHideInAppsOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_HIDE_APPS_ON, false)
-    fun setHideInAppsOn(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_HIDE_APPS_ON, on).apply()
+    /**
+     * L'ancienne option « Masquer les boutons dans… » (issue #261), commune à tous : ses applications,
+     * aucune si elle était coupée ; `null` si elle n'existe pas ou plus ([forgetHideApps]).
+     */
+    fun oldHideApps(ctx: Context): Set<String>? {
+        val p = prefs(ctx)
+        if (!p.contains(KEY_HIDE_APPS_ON) && !p.contains(KEY_HIDE_APPS)) return null
+        return if (p.getBoolean(KEY_HIDE_APPS_ON, false)) p.getStringSet(KEY_HIDE_APPS, null)?.toSet().orEmpty() else emptySet()
+    }
 
-    /** Paquets où les bulles se cachent. */
-    fun hideApps(ctx: Context): Set<String> = prefs(ctx).getStringSet(KEY_HIDE_APPS, null)?.toSet() ?: emptySet()
-    fun setHideApps(ctx: Context, apps: Set<String>) = prefs(ctx).edit().putStringSet(KEY_HIDE_APPS, apps.toSet()).apply()
+    /** L'ancienne option, reprise sur chaque bouton et chaque barre : elle ne le sera plus. */
+    fun forgetHideApps(ctx: Context) { prefs(ctx).edit().remove(KEY_HIDE_APPS_ON).remove(KEY_HIDE_APPS).commit() }
+
+    /** Les bulles et les barres communes (sans aucun profil), changées une à une. */
+    fun changeLegacy(ctx: Context, bulle: (FloatingButton) -> FloatingButton, barre: (FloatingBar) -> FloatingBar) {
+        val b = legacyButtons(ctx)
+        val r = legacyBars(ctx)
+        if (b.isEmpty() && r.isEmpty()) return
+        prefs(ctx).edit().putString(KEY_BUTTONS, gson.toJson(b.map(bulle))).putString(KEY_BARS, gson.toJson(r.map(barre))).commit()
+    }
 
     fun buttons(ctx: Context): List<FloatingButton> = FloatingProfiles.buttons(ctx) ?: legacyButtons(ctx)
 

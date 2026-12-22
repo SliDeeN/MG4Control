@@ -123,6 +123,7 @@ class MG4App : Application() {
         com.mg4.control.util.ClusterProfiles.migrateIfNeeded(this)
         // Même chose pour les boutons flottants : chaque profil reprend les bulles communes.
         com.mg4.control.util.FloatingProfiles.migrateIfNeeded(this)
+        com.mg4.control.util.FloatingProfiles.migrateHideApps(this)
         // Raccourci « Module suivant » retiré des boutons du volant (2026-11-29) : le joystick droit s'en charge.
         com.mg4.control.util.RemovedShortcuts.clean(this)
         return true

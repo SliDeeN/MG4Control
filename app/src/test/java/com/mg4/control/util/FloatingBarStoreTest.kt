@@ -6,6 +6,7 @@ import com.mg4.control.model.DriveMode
 import com.mg4.control.model.DrivingProfile
 import com.mg4.control.model.FloatingPlace
 import com.mg4.control.model.RegenLevel
+import com.mg4.control.model.ShowIn
 import com.mg4.control.profile.ProfileManager
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,6 +62,47 @@ class FloatingBarStoreTest {
         assertEquals(bulle.id, a.floating!!.buttons!!.single().id)
         assertEquals(barre.id, a.floating!!.bars!!.single().id)
         assertEquals(2, FloatingProfiles.allButtonsOf(a).size)
+    }
+
+    /** L'ancienne option « Masquer les boutons dans… », commune à tous : reprise sur chaque élément. */
+    @Test
+    fun `les applications masquees d avant sont decochees partout, une seule fois`() {
+        val pm = ProfileManager(ctx)
+        pm.save(profil("a")); pm.save(profil("b"))
+        for (p in listOf("a", "b")) {
+            FloatingProfiles.editingId = p
+            FloatingButtonSettings.add(ctx, "AA_CARPLAY")
+            FloatingButtonSettings.addBar(ctx, "HVAC_POPUP")
+        }
+        val propre = ShowIn(only = true, apps = listOf("com.waze"))
+        FloatingButtonSettings.update(ctx, FloatingButtonSettings.buttons(ctx).single().copy(showIn = propre))
+        FloatingProfiles.flush(ctx)
+        val prefs = ctx.getSharedPreferences("mg4_settings", Context.MODE_PRIVATE)
+        fun regles() = listOf("a", "b").map { ProfileManager(ctx).getById(it)!!.floating!! }
+            .map { it.buttons!!.single().showIn to it.bars!!.single().showIn }
+
+        // Option coupée : la liste ne valait rien, elle est oubliée.
+        prefs.edit().putBoolean("floating_hide_apps_on", false).putStringSet("floating_hide_apps", setOf("com.abrp")).commit()
+        FloatingProfiles.migrateHideApps(ctx)
+        assertEquals(listOf(null to null, propre to null), regles())
+        assertFalse(prefs.contains("floating_hide_apps"))
+
+        prefs.edit().putBoolean("floating_hide_apps_on", true).putStringSet("floating_hide_apps", setOf("com.abrp", "app.aa")).commit()
+        FloatingProfiles.migrateHideApps(ctx)
+        val reprise = ShowIn(apps = listOf("app.aa", "com.abrp"))
+        assertEquals(listOf(reprise to reprise, propre to reprise), regles())
+        assertFalse(prefs.contains("floating_hide_apps_on") || prefs.contains("floating_hide_apps"))
+    }
+
+    @Test
+    fun `sans profil, les elements communs les reprennent aussi`() {
+        FloatingButtonSettings.add(ctx, "AA_CARPLAY")
+        FloatingButtonSettings.addBar(ctx, "HVAC_POPUP")
+        ctx.getSharedPreferences("mg4_settings", Context.MODE_PRIVATE).edit()
+            .putBoolean("floating_hide_apps_on", true).putStringSet("floating_hide_apps", setOf("app.aa")).commit()
+        FloatingProfiles.migrateHideApps(ctx)
+        assertEquals(ShowIn(apps = listOf("app.aa")), FloatingButtonSettings.buttons(ctx).single().showIn)
+        assertEquals(ShowIn(apps = listOf("app.aa")), FloatingButtonSettings.bars(ctx).single().showIn)
     }
 
     @Test
