@@ -788,8 +788,8 @@ object FloatingButtonsOverlay {
         val s = BubbleInfo.signal(cle) ?: return BubbleInfo.UNKNOWN to null
         val lu = if (s == RuleSignal.DRIVE_MINUTES && periode != com.mg4.control.model.TripPeriod.READY)
             TripMeter.totals(periode).minutes else com.mg4.control.automation.CustomRules.readSignal(ctx, s)
-        // Temps depuis READY : en chronomètre, sans unité.
-        BubbleInfo.chrono(s, lu)?.let { return it to null }
+        // Temps depuis READY : en chronomètre, ou en minutes sans les secondes (issue #329).
+        BubbleInfo.duration(s, lu, b.seconds)?.let { (texte, unite) -> return (if (unite == null) texte else "$texte $unite") to null }
         // Pression des pneus : dans l'unité choisie (bar, PSI, kPa).
         BubbleInfo.pressure(s, lu, com.mg4.control.util.TyreUnitSetting.unit(ctx), ctx.resources.configuration.locales[0])
             ?.let { (texte, unite) -> return "$texte $unite" to null }

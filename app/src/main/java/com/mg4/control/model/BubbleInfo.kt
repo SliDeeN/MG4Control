@@ -79,6 +79,20 @@ object BubbleInfo {
         else String.format(Locale.US, "%d:%02d", m, sec)
     }
 
+    /** Le choix « Secondes » n'a de sens que pour la durée depuis READY (issue #329). */
+    fun hasSeconds(key: String?): Boolean = key == RuleSignal.DRIVE_MINUTES.name
+
+    /**
+     * Durée affichée et son unité (issue #329, 2026-12-22) : le [chrono], ou sans les secondes
+     * ([seconds] = `false`) « 10 » min puis « 1:02 » h ; jamais arrondie vers le haut. `null` comme [chrono].
+     */
+    fun duration(s: RuleSignal, value: Any?, seconds: Boolean?): Pair<String, String?>? {
+        val c = chrono(s, value) ?: return null
+        if (seconds != false) return c to null
+        val court = c.substringBeforeLast(':')
+        return court to (if (':' in court) "h" else "min")
+    }
+
     /** Unités que la liste des automatisations n'écrit pas, mais qu'une bulle doit montrer. */
     fun extraUnit(s: RuleSignal): String = when (s) {
         RuleSignal.HVAC_TEMP -> " °C"

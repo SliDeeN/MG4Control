@@ -51,6 +51,9 @@ data class TripTotals(
 
     val minutes: Double get() = readyMs / 60_000.0
 
+    /** Vitesse moyenne, arrêts en READY compris (issue #329) ; `null` sous [ClusterTrip.MIN_KM] ou sans temps compté. */
+    val averageKmh: Float? get() = if (km >= ClusterTrip.MIN_KM && readyMs > 0L) (km * 3_600_000.0 / readyMs).toFloat() else null
+
     /** Les infos du combiné pour ces totaux ; moyenne nette, `null` sous [ClusterTrip.MIN_KM]. */
     fun toTrip(powerKw: Float?): ClusterInfo.Trip = ClusterInfo.Trip(
         averageWhPerKm = if (km >= ClusterTrip.MIN_KM) ((consumedKwh - regenKwh) * 1000.0 / km).toFloat() else null,
@@ -58,5 +61,6 @@ data class TripTotals(
         consumedKwh = consumedKwh.toFloat(),
         regenWh = (regenKwh * 1000.0).toFloat(),
         powerKw = powerKw,
+        averageKmh = averageKmh,
     )
 }

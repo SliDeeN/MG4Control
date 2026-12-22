@@ -2550,4 +2550,10 @@
     <string name="settings_volume_display_none">Aucun</string>
     <string name="settings_volume_display_duration">Durée d\'affichage</string>
     <string name="settings_volume_display_desc">Quand un raccourci de MG4Control règle le volume, la barre de volume de la voiture ne s\'affiche pas. MG4Control peut montrer à la place une petite pastille en haut de l\'écran, ou rien. Les commandes de volume d\'origine gardent la barre de la voiture.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">VIT. MOY.</string>
+    <string name="cluster_layout_seconds">Secondes</string>
+    <string name="cluster_layout_seconds_note">Non : « 10 min », puis « 1:02 h » au-delà d’une heure.</string>
+    <string name="cluster_avg_speed_note">Distance divisée par le temps passé en READY, arrêts compris.</string>
 </resources>

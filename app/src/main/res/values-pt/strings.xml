@@ -2523,4 +2523,10 @@
     <string name="settings_volume_display_none">Nenhuma</string>
     <string name="settings_volume_display_duration">Tempo de exibição</string>
     <string name="settings_volume_display_desc">Quando um atalho do MG4Control regula o volume, a barra de volume do carro não aparece. O MG4Control pode mostrar em vez disso uma pequena pastilha no topo do ecrã, ou nada. Os comandos de volume originais mantêm a barra do carro.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">VEL. MÉDIA</string>
+    <string name="cluster_layout_seconds">Segundos</string>
+    <string name="cluster_layout_seconds_note">Não: «10 min» e, passada uma hora, «1:02 h».</string>
+    <string name="cluster_avg_speed_note">Distância dividida pelo tempo em READY, paragens incluídas.</string>
 </resources>

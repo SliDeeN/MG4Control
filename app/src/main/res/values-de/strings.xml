@@ -2511,4 +2511,10 @@
     <string name="settings_volume_display_none">Keine</string>
     <string name="settings_volume_display_duration">Anzeigedauer</string>
     <string name="settings_volume_display_desc">Wenn eine MG4Control-Verknüpfung die Lautstärke einstellt, erscheint die Lautstärkeleiste des Fahrzeugs nicht. MG4Control kann stattdessen eine kleine Pille oben am Bildschirm zeigen oder nichts. Die originalen Lautstärketasten behalten die Leiste des Fahrzeugs.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">Ø TEMPO</string>
+    <string name="cluster_layout_seconds">Sekunden</string>
+    <string name="cluster_layout_seconds_note">Nein: „10 min“, dann „1:02 h“ nach einer Stunde.</string>
+    <string name="cluster_avg_speed_note">Strecke geteilt durch die Zeit in READY, Stopps eingeschlossen.</string>
 </resources>

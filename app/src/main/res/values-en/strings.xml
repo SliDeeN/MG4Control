@@ -2511,4 +2511,10 @@
     <string name="settings_volume_display_none">None</string>
     <string name="settings_volume_display_duration">Display time</string>
     <string name="settings_volume_display_desc">When an MG4Control shortcut sets the volume, the car\'s volume bar does not show. MG4Control can show a small pill at the top of the screen instead, or nothing. The original volume controls keep the car\'s bar.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">AVG SPEED</string>
+    <string name="cluster_layout_seconds">Seconds</string>
+    <string name="cluster_layout_seconds_note">No: “10 min”, then “1:02 h” after one hour.</string>
+    <string name="cluster_avg_speed_note">Distance divided by the time spent in READY, stops included.</string>
 </resources>

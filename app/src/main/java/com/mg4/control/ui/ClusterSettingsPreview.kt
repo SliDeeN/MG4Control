@@ -80,6 +80,8 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
     private var recupWh = 120f
     private var km = 12.4f
     private var kwh = 2.1f
+    /** Durée du trajet simulé : 12,4 km à 47 km/h de moyenne. */
+    private var trajetMs = 950_000L
     private var mots: AndroidRuleWords? = null
     private var dernierMs = 0L
     private var profil: DrivingProfile? = null
@@ -132,6 +134,7 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
         }
         if (kw < 0f) recupWh += (-kw * dt / 3.6).toFloat()
         km += (kmh * dt / 3600.0).toFloat()
+        trajetMs += dtMs
         if (kw > 0f) kwh += (kw * dt / 3600.0).toFloat()
     }
 
@@ -178,12 +181,12 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
     private fun blocs(d: ClusterLayout, p: DrivingProfile?, couleurs: com.mg4.control.model.ConsumptionColors.Palette?): List<ClusterGaugeView.Bloc?> {
         val m = mots ?: AndroidRuleWords(ctx).also { mots = it }
         val lecture = ClusterBlocks.Lecture(
-            trajet = ClusterInfo.Trip(moyenne, km, kwh, recupWh, kwLisse),
+            trajet = ClusterInfo.Trip(moyenne, km, kwh, recupWh, kwLisse, km * 3_600_000f / trajetMs),
             vitesseKmh = kmh,
             profilNom = p?.name,
             profilMode = p?.takeIf { it.appliesDrive }?.driveMode,
             mode = DriveMode.NORMAL,
-            signaux = SIMULES,
+            signaux = SIMULES + (RuleSignal.DRIVE_MINUTES.name to trajetMs / 60_000.0),
             couleursConso = couleurs,
         )
         return runCatching {

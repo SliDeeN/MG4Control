@@ -20,6 +20,7 @@ object InfoIcons {
             BubbleInfo.TIME -> return R.drawable.ic_sym_schedule
             ClusterInfo.TRIP_AVERAGE -> return R.drawable.ic_sym_equalizer
             ClusterInfo.TRIP_DISTANCE -> return R.drawable.ic_sym_route
+            ClusterInfo.TRIP_SPEED -> return R.drawable.ic_sym_av_timer
             ClusterInfo.TRIP_ENERGY -> return R.drawable.ic_sym_offline_bolt
             ClusterInfo.TRIP_REGEN -> return R.drawable.ic_sym_savings
             ClusterInfo.TRIP_COST -> return R.drawable.ic_sym_euro

@@ -2425,4 +2425,10 @@
     <string name="settings_volume_display_none">Žádné</string>
     <string name="settings_volume_display_duration">Doba zobrazení</string>
     <string name="settings_volume_display_desc">Když hlasitost nastaví zkratka MG4Control, lišta hlasitosti vozu se nezobrazí. MG4Control může místo ní ukázat malou pilulku nahoře na obrazovce, nebo nic. Původní ovládání hlasitosti si lištu vozu ponechává.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">PRŮM. RYCHLOST</string>
+    <string name="cluster_layout_seconds">Sekundy</string>
+    <string name="cluster_layout_seconds_note">Ne: „10 min“, po hodině „1:02 h“.</string>
+    <string name="cluster_avg_speed_note">Vzdálenost dělená časem v READY, včetně zastávek.</string>
 </resources>

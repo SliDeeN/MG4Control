@@ -567,6 +567,14 @@ class ClusterLayoutEditor(
             // D'où vient le prix (2026-12-11) : celui des Statistiques sur 30 jours.
             if (b.info == ClusterInfo.TRIP_COST) note(R.string.cluster_cost_price_note)
         }
+        // Durée depuis READY sans ses secondes (issue #329) : « Oui », le défaut, s'enregistre `null`.
+        if (com.mg4.control.model.BubbleInfo.hasSeconds(b.info)) {
+            rangee(R.string.cluster_layout_seconds, listOf(
+                Option(ctx.getString(R.string.segment_yes), b.seconds != false) { change(b.copy(seconds = null)) },
+                Option(ctx.getString(R.string.segment_no), b.seconds == false) { change(b.copy(seconds = false)) },
+            ))
+            note(R.string.cluster_layout_seconds_note)
+        }
         // Période des compteurs de trajet (2026-11-22) : le libellé ne change pas avec elle.
         if (com.mg4.control.model.TripPeriod.applies(b.info)) {
             val p = com.mg4.control.model.TripPeriod.of(b.period)
@@ -574,6 +582,7 @@ class ClusterLayoutEditor(
                 Option(ctx.getString(nomPeriode(q)), p == q) { change(b.copy(period = com.mg4.control.model.TripPeriod.keyOf(q))) }
             })
             note(R.string.trip_period_note)
+            if (b.info == ClusterInfo.TRIP_SPEED) note(R.string.cluster_avg_speed_note)
         }
         if (ClusterInfo.hasDistance(b.info)) {
             val d = DistanceUnit.entries.firstOrNull { it.key == b.distance }

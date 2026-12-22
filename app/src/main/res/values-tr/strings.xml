@@ -2511,4 +2511,10 @@
     <string name="settings_volume_display_none">Yok</string>
     <string name="settings_volume_display_duration">Görüntüleme süresi</string>
     <string name="settings_volume_display_desc">Bir MG4Control kısayolu ses seviyesini ayarladığında aracın ses çubuğu görünmez. MG4Control bunun yerine ekranın üstünde küçük bir hap gösterebilir ya da hiçbir şey göstermeyebilir. Orijinal ses kontrolleri aracın çubuğunu korur.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">ORT. HIZ</string>
+    <string name="cluster_layout_seconds">Saniyeler</string>
+    <string name="cluster_layout_seconds_note">Hayır: “10 min”, bir saatten sonra “1:02 h”.</string>
+    <string name="cluster_avg_speed_note">Mesafenin READY süresine bölümü, duraklamalar dâhil.</string>
 </resources>

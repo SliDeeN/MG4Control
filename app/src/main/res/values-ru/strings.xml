@@ -2425,4 +2425,10 @@
     <string name="settings_volume_display_none">Нет</string>
     <string name="settings_volume_display_duration">Время показа</string>
     <string name="settings_volume_display_desc">Когда громкость меняет ярлык MG4Control, штатная шкала громкости не появляется. MG4Control может показать вместо неё маленькую плашку вверху экрана или ничего. Штатные кнопки громкости сохраняют шкалу автомобиля.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">СР. СКОРОСТЬ</string>
+    <string name="cluster_layout_seconds">Секунды</string>
+    <string name="cluster_layout_seconds_note">Нет: «10 min», а после часа «1:02 h».</string>
+    <string name="cluster_avg_speed_note">Расстояние, делённое на время в READY, с учётом остановок.</string>
 </resources>

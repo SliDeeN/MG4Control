@@ -77,6 +77,7 @@ object ClusterBlocks {
     fun nom(ctx: Context, key: String?, mots: AndroidRuleWords): String = when (key) {
         ClusterInfo.TRIP_AVERAGE -> ctx.getString(R.string.cluster_info_trip_average)
         ClusterInfo.TRIP_DISTANCE -> ctx.getString(R.string.cluster_info_trip_distance)
+        ClusterInfo.TRIP_SPEED -> ctx.getString(R.string.cluster_graph_info_speed)
         ClusterInfo.TRIP_ENERGY -> ctx.getString(R.string.cluster_info_trip_energy)
         ClusterInfo.TRIP_REGEN -> ctx.getString(R.string.cluster_info_trip_regen)
         ClusterInfo.TRIP_COST -> ctx.getString(R.string.cluster_info_trip_cost)
@@ -101,6 +102,7 @@ object ClusterBlocks {
         ClusterInfo.TRIP_AVERAGE -> R.string.cluster_trip_avg
         ClusterInfo.TRIP_REGEN -> R.string.cluster_regen
         ClusterInfo.TRIP_DISTANCE -> R.string.cluster_lbl_trip_distance
+        ClusterInfo.TRIP_SPEED -> R.string.cluster_lbl_trip_speed
         ClusterInfo.TRIP_ENERGY -> R.string.cluster_lbl_trip_energy
         ClusterInfo.TRIP_COST -> R.string.cluster_lbl_trip_cost
         else -> when (BubbleInfo.signal(key)) {
@@ -186,14 +188,14 @@ object ClusterBlocks {
             else -> {
                 val s = BubbleInfo.signal(b.info) ?: return fait(BubbleInfo.UNKNOWN to null)
                 val brut = if (s == RuleSignal.SPEED) lu.vitesseKmh?.toDouble() else lu.signaux[s.name]
-                // Temps depuis READY : en chronomètre, sans unité ; une autre période se cumule (2026-11-22).
+                // Temps depuis READY : en chronomètre, ou sans ses secondes (issue #329) ; une autre période se cumule (2026-11-22).
                 val p = TripPeriod.of(b.period)
                 val minutes = if (s == RuleSignal.DRIVE_MINUTES) {
                     val base = if (p != TripPeriod.READY) lu.minutesPeriode(p) else (brut as? Number)?.toDouble()
                     // Remise à zéro de cette case (issue #295) : les minutes comptées avant elle sont retirées.
                     lu.remise(slot, p)?.let { r -> base?.let { (it - r.minutes).coerceAtLeast(0.0) } } ?: base ?: brut
                 } else brut
-                BubbleInfo.chrono(s, minutes)?.let { return fait(it to null) }
+                BubbleInfo.duration(s, minutes, b.seconds)?.let { return fait(it) }
                 // Pression des pneus : dans l'unité choisie (bar, PSI, kPa).
                 BubbleInfo.pressure(s, brut, com.mg4.control.util.TyreUnitSetting.unit(ctx), locale)?.let { return fait(it) }
                 // Sièges chauffants : Arrêt / Faible / Moyen / Fort plutôt que 0–3 (2026-11-24).

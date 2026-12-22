@@ -2537,4 +2537,10 @@
     <string name="settings_volume_display_none">Brak</string>
     <string name="settings_volume_display_duration">Czas wyświetlania</string>
     <string name="settings_volume_display_desc">Gdy skrót MG4Control ustawia głośność, pasek głośności samochodu się nie pojawia. MG4Control może zamiast tego pokazać małą pigułkę u góry ekranu albo nic. Oryginalne przyciski głośności zachowują pasek samochodu.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">ŚR. PRĘDKOŚĆ</string>
+    <string name="cluster_layout_seconds">Sekundy</string>
+    <string name="cluster_layout_seconds_note">Nie: „10 min”, a po godzinie „1:02 h”.</string>
+    <string name="cluster_avg_speed_note">Dystans podzielony przez czas w READY, łącznie z postojami.</string>
 </resources>

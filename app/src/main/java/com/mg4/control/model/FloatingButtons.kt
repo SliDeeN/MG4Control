@@ -83,6 +83,8 @@ data class FloatingButton(
     val net: Boolean? = null,
     /** Période ([TripPeriod.key]) ; `null` = depuis READY. */
     val period: String? = null,
+    /** « Durée depuis READY » avec ses secondes (issue #329, 2026-12-22) ; `null` = oui, comme avant. */
+    val seconds: Boolean? = null,
 )
 
 object FloatingButtons {

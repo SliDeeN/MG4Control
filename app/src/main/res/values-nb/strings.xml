@@ -2512,4 +2512,10 @@
     <string name="settings_volume_display_none">Ingen</string>
     <string name="settings_volume_display_duration">Visningstid</string>
     <string name="settings_volume_display_desc">Når en MG4Control-snarvei stiller volumet, vises ikke bilens volumlinje. MG4Control kan i stedet vise en liten pille øverst på skjermen, eller ingenting. De originale volumkontrollene beholder bilens linje.</string>
+
+    <!-- Vitesse moyenne et durée sans secondes (issue #329) -->
+    <string name="cluster_lbl_trip_speed">SNITTFART</string>
+    <string name="cluster_layout_seconds">Sekunder</string>
+    <string name="cluster_layout_seconds_note">Nei: «10 min», deretter «1:02 h» etter én time.</string>
+    <string name="cluster_avg_speed_note">Distansen delt på tiden i READY, stopp medregnet.</string>
 </resources>

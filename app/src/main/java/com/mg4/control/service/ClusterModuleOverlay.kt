@@ -354,10 +354,14 @@ internal object ClusterModuleOverlay {
      */
     private val remisesReady = com.mg4.control.model.ClusterBlockResets()
 
-    /** Totaux du trajet du module (période READY), minutes depuis READY comprises si une case les lit. */
+    /**
+     * Totaux du trajet du module (période READY), minutes depuis READY comprises : relues ici (horloge
+     * interne), car la vitesse moyenne en a besoin même sans case « Durée » (issue #329).
+     */
     private fun totauxReady(): com.mg4.control.model.TripTotals = com.mg4.control.model.TripTotals(
         trajet.consumedKwh().toDouble(), trajet.regenWh() / 1000.0, trajet.distanceKm.toDouble(),
-        ((signaux[com.mg4.control.model.RuleSignal.DRIVE_MINUTES.name] as? Number)?.toDouble()?.times(60_000.0))?.toLong() ?: 0L)
+        ((appContext?.let { com.mg4.control.automation.CustomRules.readSignal(it, com.mg4.control.model.RuleSignal.DRIVE_MINUTES) } as? Number)
+            ?.toDouble()?.times(60_000.0))?.toLong() ?: 0L)
 
     /** La remise à zéro du bloc [cible] de [defId] sur la période [p], `null` s'il n'y en a pas. */
     private fun remiseDe(defId: String?, cible: String, p: com.mg4.control.model.TripPeriod): com.mg4.control.model.TripTotals? {
@@ -1040,6 +1044,8 @@ internal object ClusterModuleOverlay {
                 consumedKwh = trajet.consumedKwh(),
                 regenWh = trajet.regenWh(),
                 powerKw = kwLisse,
+                // Distance et temps du même compteur : juste aussi quand le module arrive en cours de route.
+                averageKmh = TripMeter.totals(com.mg4.control.model.TripPeriod.READY).averageKmh,
             ),
             vitesseKmh = kmh,
             profilNom = profil?.name,

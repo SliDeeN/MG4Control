@@ -34,6 +34,8 @@ data class ClusterBlock(
      * `null` = celui de l'information ([com.mg4.control.ui.InfoIcons]).
      */
     val icon: String? = null,
+    /** « Durée depuis READY » avec ses secondes (issue #329, 2026-12-22) ; `null` = oui, comme avant. */
+    val seconds: Boolean? = null,
 )
 
 /**
@@ -290,13 +292,15 @@ object ClusterInfo {
     const val TRIP_REGEN = "TRIP_REGEN"
     /** Coût du trajet (2026-12-11) : énergie de la période × prix moyen des charges ([TripPrice]). */
     const val TRIP_COST = "TRIP_COST"
+    /** Vitesse moyenne (issue #329, 2026-12-22) : distance ÷ temps en READY, arrêts compris, comme les Statistiques. */
+    const val TRIP_SPEED = "TRIP_SPEED"
     const val POWER = "POWER"
     /** Consommation à l'instant (2026-12-14) : le calcul de la jauge de consommation ([liveConsumption]). */
     const val LIVE_CONSUMPTION = "LIVE_CONSUMPTION"
     /** Les deux valeurs en direct d'abord : après les compteurs de trajet, la puissance passait inaperçue. */
-    val CLUSTER = listOf(POWER, LIVE_CONSUMPTION, TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
+    val CLUSTER = listOf(POWER, LIVE_CONSUMPTION, TRIP_AVERAGE, TRIP_DISTANCE, TRIP_SPEED, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
     /** Les compteurs de trajet : ceux qui ont une période ([TripPeriod]), aussi proposés aux bulles. */
-    val TRIP_KEYS = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
+    val TRIP_KEYS = listOf(TRIP_AVERAGE, TRIP_DISTANCE, TRIP_SPEED, TRIP_ENERGY, TRIP_REGEN, TRIP_COST)
 
     /** Prix d'un kWh pour le coût du trajet, et la devise des Statistiques. */
     data class TripPrice(val perKwh: Float, val currency: String)
@@ -366,7 +370,7 @@ object ClusterInfo {
 
     /** Ce qui se compte en distance : km, miles, ou le réglage général. */
     fun hasDistance(key: String?): Boolean =
-        key == LIVE_CONSUMPTION || key == TRIP_AVERAGE || key == TRIP_DISTANCE || key == RuleSignal.SPEED.name || key == RuleSignal.RANGE.name ||
+        key == LIVE_CONSUMPTION || key == TRIP_AVERAGE || key == TRIP_DISTANCE || key == TRIP_SPEED || key == RuleSignal.SPEED.name || key == RuleSignal.RANGE.name ||
             key == RuleSignal.ALTITUDE.name || key == RuleSignal.ODOMETER.name
 
     fun unit(b: ClusterBlock): String? = units(b.info).let { u -> b.unit?.takeIf { it in u } ?: u.firstOrNull() }
@@ -394,6 +398,8 @@ object ClusterInfo {
         val consumedKwh: Float?,
         val regenWh: Float?,
         val powerKw: Float?,
+        /** Vitesse moyenne de la période ([TripTotals.averageKmh]). */
+        val averageKmh: Float? = null,
     )
 
     /**
@@ -409,6 +415,7 @@ object ClusterInfo {
                     ?: (BubbleInfo.UNKNOWN to null)
             }
             TRIP_DISTANCE -> t.distanceKm?.let { decimal(d.fromKm(it), locale) to d.short } ?: (BubbleInfo.UNKNOWN to null)
+            TRIP_SPEED -> t.averageKmh?.let { d.speedFromKmh(it).roundToInt().toString() to d.speedShort } ?: (BubbleInfo.UNKNOWN to null)
             TRIP_ENERGY -> energy(energyKwh(b, t), unit(b), locale, "")
             TRIP_REGEN -> energy(t.regenWh?.div(1000f), unit(b), locale, "+")
             TRIP_COST -> {

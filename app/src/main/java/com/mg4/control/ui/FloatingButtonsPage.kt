@@ -642,6 +642,11 @@ class FloatingButtonsPage {
             })
         }
         if (!periode) return
+        // Durée depuis READY sans ses secondes (issue #329).
+        if (BubbleInfo.hasSeconds(cle)) rangeeTrajet(boite, R.string.cluster_layout_seconds, listOf(
+            Triple(ctx.getString(R.string.segment_yes), b.seconds != false) { modifier(b.copy(seconds = null)) },
+            Triple(ctx.getString(R.string.segment_no), b.seconds == false) { modifier(b.copy(seconds = false)) },
+        ))
         val p = com.mg4.control.model.TripPeriod.of(b.period)
         rangeeTrajet(boite, R.string.trip_period, com.mg4.control.model.TripPeriod.entries.map { q ->
             val nom = when (q) {
