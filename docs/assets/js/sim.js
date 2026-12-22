@@ -193,7 +193,7 @@
                   garage: false, textSize: 'standard', updOverlay: true, profMoment: 'both', readyDefault: false, popupDelay: 10,
                   // Pop-up de charge (ChargePopupSettings) : désactivé par défaut depuis la 2.6.10,
                   // comme la zone clim pendant la projection.
-                  chargePopup: false, tyreUnit: 'bar', hideApps: false, hideAppsList: ['Waze', 'ABRP'],
+                  chargePopup: false, tyreUnit: 'bar',
                   // Plein écran, zone clim pendant Android Auto / CarPlay, raccourci de secours,
                   // « Ce que règle AUTO », distance et fin d'échelle de puissance du combiné.
                   fullscreen: false, hvacZone: false, rescue: true, scopeLoop: true, clockOffset: 0, setpOffset: 0, mg4linkPage: true,
@@ -247,7 +247,8 @@
       // mode : baisser le volume ou mettre en pause ; paused = c'est MG4Control qui a mis en pause.
       door: { on: false, open: false, level: 6, restore: true, L: true, R: true, mode: 'volume', paused: false },
       // Boutons flottants : un jeu par profil (FloatingSets), masquage en marche arrière commun.
-      floating: { hideReverse: true, sets: {}, color: '#A6C8FF' },
+      // Style commun à tous les profils (BubbleStyle, 2026-12-22).
+      floating: { hideReverse: true, sets: {}, style: {} },
       // Garde-voiture : derniers choix de la fenêtre et réglages de sa page (PreClimateSettings).
       preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, eco: false, air: 2, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, usb: null, nocam: false,
                  // Réglages par mode (KeeperModeConfig, 2026-12-09) : délai, batterie, écran, vidéo, alerte, clim avancée.
@@ -509,7 +510,7 @@
    */
   const TRIP_PERIODS = ['ready', 'boot', 'charge'];
   const TRIP_EXTRA = { boot: { km: 23.8, kwh: 3.9, regenKwh: 0.42, min: 31 }, charge: { km: 86.5, kwh: 14.6, regenKwh: 1.7, min: 118 } };
-  const tripPeriodOk = (i) => ['TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST', 'DRIVE_MINUTES'].includes(i);
+  const tripPeriodOk = (i) => ['TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST', 'DRIVE_MINUTES'].includes(i);
   /** Énergie nette ou brute : l'énergie consommée est brute par défaut, le coût net par défaut (ClusterInfo.isNet). */
   const tripNet = (b) => (b.info === 'TRIP_COST' ? b.net !== false : b.net === true);
   const tripNetVal = (info, net) => (info === 'TRIP_COST' ? (net ? null : false) : net || null);
@@ -525,9 +526,17 @@
     const km = (d.km || 0) + x.km, kwh = (d.kwh || 0) + x.kwh, regenWh = (d.regenWh || 0) + x.regenKwh * 1000;
     return { ...d, km, kwh, regenWh, avgWh: km < 0.2 ? null : (kwh * 1000 - regenWh) / km };
   }
-  function chronoPeriod(period) {
-    const x = TRIP_EXTRA[period]; if (!x) return clChrono();
-    const c = car(), t = Math.floor(x.min * 60 + (c.ready ? Math.max(0, (Date.now() - (c.ruleReadyAt || Date.now())) / 1000) : 0));
+  /** Vitesse moyenne (#329) : distance ÷ temps en READY, arrêts compris ; rien sous 200 m. Le trajet en cours est simulé à 46 km/h. */
+  const tripSpeed = (km, period) => { const x = TRIP_EXTRA[period] || { km: 0, min: 0 }; return km == null || km < 0.2 ? null : km / (Math.max(0, km - x.km) / 46 + x.min / 60); };
+  /** Temps depuis READY ; [secs] faux (#329) : « 10 min », puis « 1:02 h ». */
+  function chronoPeriod(period, secs) {
+    const x = TRIP_EXTRA[period], c = car();
+    if (secs === false) {
+      const m = Math.floor((x ? x.min : 0) + (c.ready ? Math.max(0, (Date.now() - (c.ruleReadyAt || Date.now())) / 60000) : 0));
+      return m < 60 ? [String(m), 'min'] : [Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'), 'h'];
+    }
+    if (!x) return clChrono();
+    const t = Math.floor(x.min * 60 + (c.ready ? Math.max(0, (Date.now() - (c.ruleReadyAt || Date.now())) / 1000) : 0));
     const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60;
     return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0') : m + ':' + String(sec).padStart(2, '0');
   }
@@ -611,6 +620,41 @@
   // ── Boutons flottants : un jeu par profil ─────────────────────────────────
   function flSet(id) { const f = state.floating; if (!f.sets[id]) f.sets[id] = { on: true, list: [] }; return f.sets[id]; }
   function flFind(id) { for (const k of Object.keys(state.floating.sets)) { const b = state.floating.sets[k].list.find((x) => x.id === id); if (b) return b; } return null; }
+  /** Une barre flottante (#328) a des icônes, `items` ; un bouton, non. `bar` = posé sur la barre noire du haut. */
+  const flIsBar = (b) => !!(b && b.items);
+  /** Boutons et icônes des barres, à plat. */
+  const flAll = (set) => set.list.flatMap((b) => b.items || [b]);
+  /** Application au premier plan, choisie dans le véhicule virtuel. */
+  const frontApp = () => (state.appTasks[0] !== 'MG4Control' ? state.appTasks[0] : car().projection || 'MG4Control');
+  /** Style : le sien, ou le style commun (BubbleStyles.resolve). */
+  const FL_LOOK = ['color', 'opacity', 'fill', 'noBorder', 'dim'];
+  const flLook = (b) => { const c = state.floating.style; return b.own ? { ...b, color: b.color || c.color } : { ...b, ...Object.fromEntries(FL_LOOK.map((k) => [k, c[k]])) }; };
+  /** « Afficher dans » (ShowApps) : partout sauf dans `apps`, ou seulement dans `apps` si `only` ; rien = partout. */
+  const FL_HOME = 'MG Launcher';
+  const flShowApps = () => ['Android Auto', 'CarPlay', 'MG4Control', FL_HOME, ...APPS.filter((n) => n !== FL_HOME)];
+  const flAppName = (n) => (n === FL_HOME ? S('floating_show_home') : n);
+  const flShown = (b, app) => !b.showIn || b.showIn.apps.includes(app) === !!b.showIn.only;
+  function flShowRule(ticked, only) {
+    const all = flShowApps();
+    if (all.every((n) => ticked.includes(n))) return null;
+    return only || !ticked.length ? { only: true, apps: all.filter((n) => ticked.includes(n)) } : { apps: all.filter((n) => !ticked.includes(n)) };
+  }
+  function flShowText(b) {
+    const all = flShowApps(), yes = all.filter((n) => flShown(b, n)), no = all.filter((n) => !flShown(b, n)), names = (l) => l.map(flAppName).join(', ');
+    return !no.length ? S('floating_show_everywhere') : !yes.length ? S('floating_show_nowhere') : yes.length <= 2 ? names(yes)
+      : no.length <= 2 ? S('floating_show_except', names(no)) : S('floating_show_count', yes.length);
+  }
+  /** Place dans [app] : la sienne, sinon la dernière utilisée (FloatingPlaces.of). */
+  const flPlace = (b, app) => (b.places && b.places[app]) || b;
+  /** Barres : cotes en dp (FloatingBars), dessinées aux deux tiers comme l'écran de 1920 × 720. */
+  const FL_K = 2 / 3;
+  const flBarSize = (b) => b.sizeDp || 60, flBarGap = (b) => b.gapDp || 32;
+  const flBarLen = (b, n) => 28 + n * flBarSize(b) + (n - 1) * flBarGap(b);
+  const flBarMax = (b) => Math.max(1, Math.floor(((b.vertical ? 640 : 1778) - 32 - 28 + flBarGap(b)) / (flBarSize(b) + flBarGap(b))));
+  const flBarFits = (b) => b.items.length <= flBarMax(b);
+  /** Place d'origine : en colonnes de six à droite, puis vers la gauche. */
+  const flSpot = (i) => ({ x: 0.88 - 0.13 * (Math.floor(i / 6) % 6), y: 0.22 + 0.13 * (i % 6) });
+  const flNew = (v) => { const [action, customId] = v.split(':'); return { id: uid(), action, customId: customId || null, title: null, size: 50, text: 16, bold: false }; };
   /** Profil dont les bulles sont à l'écran : l'actif, sinon le profil par défaut, sinon le premier. */
   function flFollowed() { const p = activeProfile() || state.profiles.find((x) => x.id === state.defaultId) || state.profiles[0]; return p ? p.id : null; }
 
@@ -2968,42 +3012,55 @@
       return flFollowed();
     }
     floatHtml() {
-      const id = this.floatProfileId();
+      const id = this.floatProfileId(), u = this.ui;
       // Garde-voiture : plus de bulles du décompte à la fin du programme (PreClimate.actif).
-      if (!id || garage() || this.ui.screen === 'closed' || state.pc ||
-          (state.settings.hideApps && state.settings.hideAppsList.includes(state.appTasks[0] !== 'MG4Control' ? state.appTasks[0] : car().projection || 'MG4Control'))) return '';
-      const set = flSet(id);
-      if (!set.on || !set.list.length) return '';
-      return '<div class="a-floats" style="--fl:' + (state.floating.color || '#A6C8FF') + '">' + set.list.map((b) => {
-        const info = b.content === 'info' && b.info;
-        const on = info ? flInfoBool(b.info) : flKind(b.action) === 'toggle' ? flState(b.action) : null;
-        const flash = this._flFlash && this._flFlash.id === b.id ? this._flFlash.text : null;
-        const h = b.bar ? 30 : Math.round(44 + 52 * b.size / 100);
-        const pos = 'left:' + (b.x * 100).toFixed(2) + '%;' + (b.bar ? 'top:3px' : 'top:' + (b.y * 100).toFixed(2) + '%');
-        // Bulle d'information : la valeur, avec son libellé (le titre tapé, sinon le nom) ou son icône.
-        let text = flash || flTitle(b), inner = null;
-        const fs = b.bar ? Math.min(b.text, 22) : b.text;
-        if (info && !flash) {
-          const v = flInfoValue(b.info, b);
-          text = b.infoStyle === 'label' ? (b.title || flInfoName(b.info)) + ' ' + v : b.infoStyle === 'icon' ? FL_ICON[b.info] + ' ' + v : v;
-          // Icône choisie pour l'information (2026-11-17) : le symbole à la place de la sienne.
-          if (b.infoStyle === 'icon' && b.icon) inner = flIconHtml(b.icon, Math.round(fs * 1.15)) + '<span>' + esc(v) + '</span>';
-        } else if (b.content === 'icon' && !flash) {
-          inner = flIconHtml(flIconRef(b), Math.round(h * (b.bar ? 0.7 : 0.55))) + (b.iconTitle ? '<span>' + esc(flTitle(b)) + '</span>' : '');
-        }
-        return '<button class="a-fl' + (b.bar ? ' bar' : '') + (on === true ? ' lit' : on === false ? ' off' : '') + (flash ? ' flash' : '') + (b.bold ? ' bold' : '') + (this._flHalo === b.id ? ' halo' : '') +
-          (b.dim && this._flHalo !== b.id ? ' dimmed' : '') + '" data-fl="' + b.id + '" style="' + pos + ';height:' + h + 'px;font-size:' + (b.bar ? Math.min(b.text, 22) : b.text) + 'px;' + (b.width ? 'width:' + b.width + 'px;min-width:' + b.width + 'px;max-width:' + b.width + 'px;' : '') + flLookStyle(b, on === true) + (inner ? ';display:inline-flex;align-items:center;justify-content:center;gap:6px' : '') + '">' + (inner || esc(text)) + '</button>';
-      }).join('') + '</div>';
+      if (!id || garage() || u.screen === 'closed' || state.pc) return '';
+      const set = flSet(id), app = frontApp();
+      if (!set.on) return '';
+      // Sur leur page de réglage, tout reste visible pour pouvoir le placer.
+      const page = app === 'MG4Control' && u.screen === 'shortcuts' && String(u.tabs.sc) === 'floating';
+      const l = set.list.filter((b) => page || flShown(b, app));
+      return l.length ? '<div class="a-floats">' + l.map((b) => (flIsBar(b) ? this.flBarHtml(b, app) : this.flBtnHtml(b, app))).join('') + '</div>' : '';
+    }
+    flBtnHtml(b, app) {
+      const look = flLook(b), p = flPlace(b, app), info = b.content === 'info' && b.info;
+      const on = info ? flInfoBool(b.info) : flKind(b.action) === 'toggle' ? flState(b.action) : null;
+      const flash = this._flFlash && this._flFlash.id === b.id ? this._flFlash.text : null;
+      // Sur la barre noire, le bouton en prend la hauteur ; ailleurs, sa taille.
+      const h = p.bar ? 30 : Math.round(44 + 52 * b.size / 100), fs = p.bar ? Math.min(b.text, 22) : b.text;
+      const pos = 'left:' + (p.x * 100).toFixed(2) + '%;' + (p.bar ? 'top:3px' : 'top:' + (p.y * 100).toFixed(2) + '%');
+      // Bulle d'information : la valeur, avec son libellé (le titre tapé, sinon le nom) ou son icône.
+      let text = flash || flTitle(b), inner = null;
+      if (info && !flash) {
+        const v = flInfoValue(b.info, b);
+        text = b.infoStyle === 'label' ? (b.title || flInfoName(b.info)) + ' ' + v : b.infoStyle === 'icon' ? FL_ICON[b.info] + ' ' + v : v;
+        // Icône choisie pour l'information (2026-11-17) : le symbole à la place de la sienne.
+        if (b.infoStyle === 'icon' && b.icon) inner = flIconHtml(b.icon, Math.round(fs * 1.15)) + '<span>' + esc(v) + '</span>';
+      } else if (b.content === 'icon' && !flash) {
+        inner = flIconHtml(flIconRef(b), Math.round(h * (p.bar ? 0.7 : 0.55))) + (b.iconTitle ? '<span>' + esc(flTitle(b)) + '</span>' : '');
+      }
+      return '<button class="a-fl' + (p.bar ? ' bar' : '') + (on === true ? ' lit' : on === false ? ' off' : '') + (flash ? ' flash' : '') + (b.bold ? ' bold' : '') + (this._flHalo === b.id ? ' halo' : '') +
+        (look.dim && this._flHalo !== b.id ? ' dimmed' : '') + '" data-fl="' + b.id + '" style="--fl:' + (look.color || COLOR_PALETTE[0]) + ';' + pos + ';height:' + h + 'px;font-size:' + fs + 'px;' + (b.width ? 'width:' + b.width + 'px;min-width:' + b.width + 'px;max-width:' + b.width + 'px;' : '') + flLookStyle(look, on === true) + (inner ? ';display:inline-flex;align-items:center;justify-content:center;gap:6px' : '') + '">' + (inner || esc(text)) + '</button>';
+    }
+    /** Barre flottante (#328) : une seule boîte, une icône par raccourci ; entre deux icônes, un toucher ne lance rien. */
+    flBarHtml(b, app) {
+      const look = flLook(b), p = flPlace(b, app), z = Math.round(flBarSize(b) * FL_K), n = b.items.length;
+      const L2 = flBarLen(b, n) * FL_K / 2 + 6, T2 = (flBarSize(b) + 28) * FL_K / 2 + 6, w = b.vertical ? T2 : L2, h = b.vertical ? L2 : T2;
+      return '<div class="a-flbar' + (b.vertical ? ' v' : '') + (look.dim ? ' dimmed' : '') + '" data-fl="' + b.id + '" data-hl="fl-bar" style="--fl:' + (look.color || COLOR_PALETTE[0]) +
+        ';left:' + clamp(p.x * 1280, w, 1280 - w).toFixed(1) + 'px;top:' + clamp(p.y * 480, h, 480 - h).toFixed(1) + 'px;gap:' + Math.round(flBarGap(b) * FL_K) + 'px;' + flLookStyle(look, false) + '">' +
+        b.items.map((x, i) => '<button class="a-fli' + (flKind(x.action) === 'toggle' && flState(x.action) === true ? ' lit' : '') + (this._flHalo === b.id + ':' + i ? ' halo' : '') + '" data-fli="' + i +
+          '" style="width:' + z + 'px;height:' + z + 'px" title="' + esc(flTitle(x)) + '" aria-label="' + esc(flTitle(x)) + '">' + flBarIcon(x, Math.round(z * 0.66)) + '</button>').join('') + '</div>';
     }
     /** Appui court : le raccourci ; halo au relâchement, et la valeur un instant pour un réglage pas à pas. */
-    floatPress(id) {
-      const b = flFind(id); if (!b) return;
+    floatPress(id, rang) {
+      const b0 = flFind(id), barre = flIsBar(b0), b = barre ? b0.items[rang] : b0;
+      if (!b) return;
       // Bulle d'information en « affichage seul » : un toucher ne lance rien.
-      if (b.content === 'info' && b.tap === 'none') return;
+      if (b.tap === 'none') return;
       const msg = runAction(b.action, b.customId ? { customId: b.customId } : null);
-      this._flHalo = id; clearTimeout(this._flHaloT);
+      this._flHalo = barre ? id + ':' + rang : id; clearTimeout(this._flHaloT);
       this._flHaloT = setTimeout(() => { this._flHalo = null; this.render(); }, 600);
-      if (flKind(b.action) === 'value' && typeof msg === 'string' && msg.indexOf('→') > 0) {
+      if (!barre && flKind(b.action) === 'value' && typeof msg === 'string' && msg.indexOf('→') > 0) {
         this._flFlash = { id, text: msg.split('→').pop().trim() }; clearTimeout(this._flFlashT);
         this._flFlashT = setTimeout(() => { this._flFlash = null; this.render(); }, 1200);
       }
@@ -3570,10 +3627,6 @@
           '<div class="a-row"><span class="lbl">' + esc(S('settings_fullscreen_switch')) + '</span>' + sw(s.fullscreen, 'fullscreen') + '</div>' + desc('settings_fullscreen_desc') + '</div>' +
         '<div class="a-sec" data-hl="s-hvaczone"><div class="a-h">' + esc(S('floating_hvac_zone')) + '</div>' +
           '<div class="a-row"><span class="lbl">' + esc(S('floating_hvac_zone_desc')) + '</span>' + sw(s.hvacZone, 'hvacZone') + '</div></div>' +
-        '<div class="a-sec" data-hl="s-hideapps"><div class="a-h">' + esc(S('bubble_hide_apps_title')) + '</div>' +
-          '<div class="a-row"><span class="lbl">' + esc(S('bubble_hide_apps_switch')) + '</span>' + sw(s.hideApps, 'hideApps') + '</div>' + desc('bubble_hide_apps_desc') +
-          (s.hideApps ? '<div class="a-row a-imm-selection"><span class="lbl"><small>' + esc(s.hideAppsList.join(', ') || '—') + '</small></span><button class="b" data-a="hideAppsPick">' +
-            esc(S('bubble_hide_apps_dialog_count', s.hideAppsList.length)) + '</button></div>' : '') + '</div>' +
         '<div class="a-sec" data-hl="s-popupdelay"><div class="a-h">' + esc(S('settings_popup_delay')) + '</div>' +
           '<div class="a-row set-level">' + range('popupDelay', 1, 60, popupDelay()) + '<span class="a-val" data-out="popupDelay">' + popupDelay() + ' s</span></div>' + desc('settings_popup_delay_desc') + '</div>' +
         // Pop-up de charge (ChargePopupSettings) : tous les firmwares.
@@ -3991,97 +4044,127 @@
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_usb')) + '<small' + (p.usb === 'ok' ? ' style="color:var(--dash-eco)"' : '') + '>' + esc(usb) + '</small></span>' +
         '<button class="b" style="flex:0 0 auto;padding:0 18px" data-a="pcUsbTest"' + (ok ? '' : ' disabled') + '>' + esc(S('preclim_cam_usb_test')) + '</button></div></div>' + demo + '</div>';
     }
-    /** Page « Boutons flottants » : un profil à la fois, ses bulles, l'édition, la copie, les options. */
+    /** Nom d'un élément : le titre d'un bouton, « Barre 1 » pour une barre. */
+    flName(b) {
+      if (!flIsBar(b)) return b.title || (b.content === 'info' ? flInfoName(b.info) : flActionName(b));
+      return S('floating_bar_name', flSet(this.ui.flEdit || flFollowed()).list.filter(flIsBar).indexOf(b) + 1);
+    }
+    /** Page « Boutons flottants », à deux colonnes : la liste à gauche, les réglages de ce qui est choisi à droite. */
     scFloating() {
       const u = this.ui, ps = state.profiles;
       if (!u.flEdit || !ps.some((p) => p.id === u.flEdit)) u.flEdit = flFollowed();
       const pid = u.flEdit;
       if (!pid) return '<div class="a-sec" data-hl="sc-floating"><div class="a-desc">' + esc(S('shortcuts_no_profiles')) + '</div></div>';
-      const set = flSet(pid), prof = ps.find((p) => p.id === pid);
+      const set = flSet(pid), list = set.list.filter((b) => !flIsBar(b)).concat(set.list.filter(flIsBar));
+      if (!['#style', '#options'].includes(u.flEditing) && !list.some((b) => b.id === u.flEditing)) u.flEditing = list.length ? list[0].id : null;
       const chips = '<div class="fl-ptiles">' + ps.map((p) => '<button class="fl-ptile' + (p.id === pid ? ' on' : '') + '" data-a="flProf" data-v="' + p.id + '"><b>' + esc(p.name) + '</b>' +
-        '<small>' + (p.id === state.activeProfileId ? esc(S('settings_cluster_profile_current')) + ' · ' : '') + flSet(p.id).list.length + '/6</small></button>').join('') + '</div>';
-      let h = '<div class="a-sec" data-hl="sc-floating"><div class="a-h">' + esc(S('shortcuts_cat_floating')) + '</div>' +
-        '<div class="fl-for"><span class="lbl">' + esc(S('floating_profiles_title')) + '</span><span class="a-desc">' + esc(S('floating_profiles_info')) + '</span></div>' + chips +
-        '<div class="a-row fl-switch"><span class="lbl"><b>' + esc(prof ? S('floating_switch_title_profile', prof.name) : S('floating_switch_title')) + '</b><small>' + esc(S(set.on ? 'floating_state_on' : 'floating_state_off')) + '</small></span>' + sw(set.on, 'flOn') + '</div>';
-      const sizeName = (b) => (b.size === 0 ? S('floating_size_small') : b.size === 50 ? S('floating_size_medium') : b.size === 100 ? S('floating_size_large') : S('floating_size_value', b.size));
-      h += '<div data-hl="fl-list">' + (set.list.length ? set.list.map((b, i) => {
-        const open = u.flEditing === b.id;
-        return '<div class="fl-item' + (open ? ' editing' : '') + '"><div class="fl-row"><span class="fl-dot' + (b.bold ? ' bold' : '') + '">' + esc(flTitle(b)) + '</span>' +
-          '<span class="lbl">' + esc(flTitle(b)) + '<small>' + esc(b.bar ? S('floating_loc_bar') + ' · ' + this.actionLabel(b.action, b) : S('floating_summary', this.actionLabel(b.action, b), sizeName(b), b.text)) + '</small></span>' +
-          '<button class="b sm' + (open ? ' on' : '') + '" data-a="flEditB" data-v="' + b.id + '">' + esc(S(open ? 'floating_close' : 'floating_edit')) + '</button>' +
-          (open ? '</div>' + this.flEditor(b, i) : '<button class="b sm danger" data-a="flDel" data-v="' + b.id + '">' + esc(S('floating_delete')) + '</button></div>') + '</div>';
-      }).join('')
-        : '<div class="a-desc" style="padding:10px 0 4px">' + esc(S('floating_empty')) + '</div>') + '</div>' +
-        '<div class="a-grid g2" style="margin-top:8px"><button class="b' + (set.list.length >= 6 ? ' dis' : '') + '" data-a="flAdd"' + (set.list.length >= 6 ? ' disabled' : '') + '>' + esc(set.list.length >= 6 ? S('floating_full') : S('floating_add')) + '</button>' +
-        '<button class="b" data-a="flCopy" data-hl="fl-copy">' + esc(S('floating_copy')) + '</button></div>';
-      // Copie vers d'autres profils : leurs bulles sont remplacées.
-      const others = ps.filter((p) => p.id !== pid);
-      if (others.length) {
-        h += '<div class="fl-copy-panel">' +
-          (u.flCopy ? '<div class="a-desc" style="margin-top:8px">' + esc(S('floating_copy_info', prof ? prof.name : '')) + '</div><div class="cl-chips">' +
-            others.map((p) => '<button class="cl-chip' + (u.flCopy.includes(p.id) ? ' on' : '') + '" data-a="flCopyTo" data-v="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
-            '<div class="a-row"><span class="lbl" style="color:var(--text-secondary)">' + esc(S('floating_copy_note')) + '</span><button class="b sm primary" style="padding:0 16px" data-a="flCopyGo">' + esc(S('floating_copy_go')) + '</button></div>' : '') + '</div>';
+        '<small>' + (p.id === state.activeProfileId ? esc(S('settings_cluster_profile_current')) + ' · ' : '') + esc(S('floating_items_count', flSet(p.id).list.length)) + '</small></button>').join('') + '</div>';
+      const nav = (id, key, hl) => '<button class="b' + (u.flEditing === id ? ' on' : '') + '" data-a="flSel" data-v="' + id + '" data-hl="' + hl + '">' + esc(S(key)) + '</button>';
+      return '<div class="a-sec fl-page" data-hl="sc-floating"><div class="fl-top">' + chips + '<span class="lbl">' + esc(S('floating_shown')) + '</span>' + sw(set.on, 'flOn') + '</div>' +
+        (set.on ? '' : '<div class="a-desc">' + esc(S('floating_state_off')) + '</div>') +
+        '<div class="fl-cols"><div class="fl-list" data-hl="fl-list">' + list.map((b) => '<button class="fl-case' + (u.flEditing === b.id ? ' on' : '') + '" data-a="flSel" data-v="' + b.id + '" aria-label="' + esc(this.flName(b)) + '">' + this.flPreview(b) + '</button>').join('') +
+        '<div class="fl-2"><button class="b" data-a="flAdd" data-v="button">' + esc(S('floating_add_button')) + '</button><button class="b" data-a="flAdd" data-v="bar" data-hl="fl-addbar">' + esc(S('floating_add_bar')) + '</button></div>' +
+        '<hr>' + nav('#style', 'floating_style_common', 'fl-stylebtn') + nav('#options', 'floating_options', 'fl-optbtn') + '</div>' +
+        '<div class="fl-panel" data-hl="fl-edit">' + this.flPanel(list.find((b) => b.id === u.flEditing), set, pid) + '</div></div></div>';
+    }
+    /** L'élément en petit, avec son vrai style ; une valeur ou une icône seule est nommée à côté. */
+    flPreview(b) {
+      const look = flLook(b), st = '--fl:' + (look.color || COLOR_PALETTE[0]) + ';' + flLookStyle(look, false);
+      if (flIsBar(b)) return '<span class="fl-dot bars" style="' + st + '">' + b.items.slice(0, 5).map((x) => flBarIcon(x, 26)).join('') + (b.items.length > 5 ? '<small>+' + (b.items.length - 5) + '</small>' : '') + '</span>';
+      const info = b.content === 'info', icon = b.content === 'icon', mute = info ? b.infoStyle !== 'label' : icon && !b.iconTitle;
+      return '<span class="fl-dot' + (b.bold ? ' bold' : '') + '" style="' + st + '">' + (icon ? flIconHtml(flIconRef(b), 24) + (b.iconTitle ? esc(flTitle(b)) : '')
+        : info ? esc((b.infoStyle === 'icon' ? FL_ICON[b.info] + ' ' : b.infoStyle === 'label' ? this.flName(b) + ' ' : '') + '—') : esc(flTitle(b))) + '</span>' + (mute ? '<span class="fl-mute">' + esc(this.flName(b)) + '</span>' : '');
+    }
+    flRow(key, inner) { return '<div class="fl-r"><span class="lbl">' + esc(S(key)) + '</span>' + inner + '</div>'; }
+    flSeg(a, cur, list) {
+      return '<div class="a-grid g' + list.length + '" style="flex:1">' + list.map(([v, lab]) => '<button class="b' + (String(cur) === String(v) ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(lab) + '</button>').join('') + '</div>';
+    }
+    flSlide(id, min, max, val, step) { return '<div style="flex:1">' + range(id, min, max, val, false, '', step) + '</div><span class="a-val" data-out="' + id + '">' + esc(outText(id, val)) + '</span>'; }
+    flPick(id, cur, list) { return '<select class="a-select" style="flex:1" data-c="' + id + '">' + list.map(([v, lab]) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(lab) + '</option>').join('') + '</select>'; }
+    flPanel(b, set, pid) {
+      const u = this.ui, title = (t) => '<div class="a-title">' + esc(t) + '</div>', note = (t) => '<div class="a-desc">' + esc(t) + '</div>';
+      if (u.flEditing === '#style') return title(S('floating_style_common')) + note(S('floating_style_common_note', set.list.filter((x) => !x.own).length, set.list.length)) + this.flStyleRows(state.floating.style);
+      if (u.flEditing === '#options') return this.flOptions(pid);
+      if (!b) return title(S('floating_empty_title')) + note(S('floating_empty'));
+      const tab = u.flTab || 0, bar = flIsBar(b);
+      return '<div class="fl-head">' + title(this.flName(b)) + '<button class="b" data-a="flShow" data-hl="fl-showin">' + esc(S('floating_show_in', flShowText(b))) + '&nbsp; ▾</button>' +
+        '<button class="b" data-a="flDup">' + esc(S('floating_duplicate')) + '</button><button class="b" data-a="flDel">' + esc(S('floating_delete')) + '</button></div>' +
+        '<div class="a-grid g3 fl-tabs">' + ['floating_field_content', 'floating_tab_size', 'floating_tab_style'].map((k, i) => '<button class="b' + (tab === i ? ' on' : '') + '" data-a="flTab" data-v="' + i + '">' + esc(S(k)) + '</button>').join('') + '</div>' +
+        (tab === 2 ? this.flRow('floating_tab_style', this.flSeg('flOwn', b.own ? 1 : 0, [[0, S('floating_style_follow')], [1, S('floating_style_own')]])) +
+            (b.own ? this.flStyleRows(flLook(b)) : note(S('floating_style_follows')) + '<button class="b" style="margin-top:8px" data-a="flSel" data-v="#style">' + esc(S('floating_style_edit')) + '</button>')
+          : bar ? (tab ? this.flBarSizes(b) : this.flBarContent(b)) : tab ? this.flBtnSizes(b) : this.flBtnContent(b));
+    }
+    /** Couleur, fond, opacité, bordure et atténuation : du style commun, ou d'un élément. */
+    flStyleRows(s) {
+      const col = s.color || COLOR_PALETTE[0], opt = (a, on, key) => '<button class="b' + (on ? ' on' : '') + '" data-a="' + a + '">' + esc(S(key)) + '</button>';
+      return this.flRow('floating_field_color', '<div class="fl-swatches" data-hl="fl-color">' + COLOR_PALETTE.map((c) => '<button class="fl-sw' + (col.toUpperCase() === c ? ' on' : '') + '" style="background:' + c + '" data-a="flColor" data-v="' + c + '" aria-label="' + c + '"></button>').join('') +
+          '<label class="fl-sw wheel"><input type="color" data-c="flColorCode" value="' + esc(col) + '" aria-label="' + esc(S('color_custom')) + '"></label></div>') +
+        this.flRow('floating_field_fill', this.flSeg('flFill', s.fill || 'dark', ['dark', 'tint', 'light', 'black'].map((f) => [f, S('floating_fill_' + f)]))) +
+        this.flRow('floating_field_opacity', this.flSlide('flOpacity', 0, 100, s.opacity == null ? 90 : s.opacity, 5)) +
+        this.flRow('floating_options', '<div class="a-grid g2" style="flex:1">' + opt('flBorder', !s.noBorder, 'floating_field_border') + opt('flDim', !!s.dim, 'floating_field_dim') + '</div>') +
+        (s.dim ? '<div class="a-desc">' + esc(S('floating_dim_hint')) + '</div>' : '');
+    }
+    flBtnContent(b) {
+      const c = b.content || 'title', st = b.infoStyle || 'value', mi = clMiles();
+      const tile = '<button class="fl-tile" data-a="flIconPick" aria-label="' + esc(S('floating_icon_pick_title')) + '">' + (flIconRef(b) ? flIconHtml(flIconRef(b), 34) : esc(FL_ICON[b.info] || '')) + '</button>';
+      let h = this.flRow('floating_shows', this.flSeg('flContent', c, [['title', S('floating_content_title')], ['info', S('floating_content_info')], ['icon', S('floating_content_icon')]]));
+      if (c === 'info') {
+        h += this.flRow('floating_field_info', this.flPick('flInfo', b.info, FL_INFOS.map((x) => [x, flInfoName(x)])) +
+          this.flPick('flInfoStyle', st, ['value', 'label', 'icon'].map((x) => [x, S('floating_info_style_' + x)])) + (st === 'icon' ? tile : ''));
+        // Une ligne « Détails » : période, unité, énergie brute ou nette, secondes (#329).
+        const units = b.info === 'LIVE_CONSUMPTION' || tripPeriodOk(b.info) ? clBlockUnits(b.info, mi) : [];
+        const det = (tripPeriodOk(b.info) ? this.flPick('flTripPeriod', b.period || 'ready', TRIP_PERIODS.map((x) => [x, S('trip_period_' + x)])) : '') +
+          (units.length ? this.flPick('flTripUnit', b.unit || units[0][0], units) : '') +
+          (b.info === 'TRIP_ENERGY' || b.info === 'TRIP_COST' ? this.flPick('flTripNet', tripNet(b) ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]]) : '') +
+          (b.info === 'DRIVE_MINUTES' ? '<button class="b' + (b.seconds !== false ? ' on' : '') + '" style="flex:1" data-a="flSeconds" data-hl="fl-seconds">' + esc(S('cluster_layout_seconds')) + '</button>' : '');
+        if (det) h += this.flRow('floating_details', det);
+        if (b.info === 'TRIP_COST') h += '<div class="a-desc">' + esc(S('cluster_cost_price_note')) + '</div>';
+      } else if (c === 'icon') {
+        h += this.flRow('floating_field_icon', tile + '<button class="b" style="flex:1" data-a="flIconPick">' + esc(S('floating_icon_pick_title')) + '&nbsp; ▾</button>' +
+          (b.icon ? '<button class="b" data-a="flIconDef">' + esc(S('color_default')) + '</button>' : '') +
+          '<button class="b' + (b.iconTitle ? ' on' : '') + '" style="flex:1" data-a="flIconTitle">' + esc(S('floating_icon_with_title')) + '</button>');
       }
-      const SW = COLOR_PALETTE;
-      const col = state.floating.color || SW[0];
-      h += '<div class="a-sub fl-opt" data-hl="fl-options">' + esc(S('floating_options')) + '</div>' +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_hide_reverse')) + '</span>' + sw(state.floating.hideReverse, 'flReverse') + '</div>' +
-        '<div data-hl="fl-color"><div class="lbl" style="margin-top:6px">' + esc(S('floating_color')) + '</div><div class="a-desc">' + esc(S('floating_color_desc')) + '</div><div class="fl-swatches">' +
-        SW.map((c) => '<button class="fl-sw' + (col.toUpperCase() === c ? ' on' : '') + '" style="background:' + c + '" data-a="flColor" data-v="' + c + '" aria-label="' + c + '"></button>').join('') +
-        '<label class="fl-sw wheel"><input type="color" data-c="flColorCode" value="' + esc(col) + '" aria-label="' + esc(S('color_custom')) + '"></label></div>' +
-        '<div class="a-row fl-code"><span class="lbl" style="flex:0 0 auto">' + esc(S('color_code')) + '</span><input class="a-input" style="width:130px" maxlength="7" data-c="flColorCode" data-fid="flColorCode" value="' + esc(col.toUpperCase()) + '">' +
-        '<button class="b primary sm" style="padding:0 16px" data-a="flColorDef">' + esc(S('color_default')) + '</button><span style="flex:1"></span></div></div>' +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_reset')) + '</span><button class="b" style="flex:0 0 auto;padding:0 26px" data-a="flReset">' + esc(S('floating_reset_btn')) + '</button></div></div>';
-      return h;
+      if (c === 'title' || (c === 'icon' && b.iconTitle) || (c === 'info' && st === 'label'))
+        h += this.flRow('floating_field_title', '<input class="a-input" style="flex:1" type="text" maxlength="24" data-c="flTitle" data-fid="flTitle" value="' + esc(b.title || '') + '" placeholder="' + esc(this.flName({ ...b, title: null })) + '">');
+      return h + this.flRow('floating_field_tap', '<button class="b" style="flex:1" data-a="flPickAct" data-v="tap">' + esc(b.tap === 'none' ? S('floating_tap_none') : flActionName(b)) + '&nbsp; ▾</button>');
     }
-    /** Édition d'une bulle : la vraie bulle suit à l'écran (pas d'aperçu à part). */
-    flEditor(b, i) {
-      const acts = flActions(), cur = b.action === 'CUSTOM' ? 'CUSTOM:' + b.customId : b.action;
-      const opt = (v, label) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>';
-      const loc = (bar, key) => '<button class="b sm' + (!!b.bar === bar ? ' on' : '') + '" data-a="flLoc" data-v="' + (bar ? 1 : 0) + '">' + esc(S(key)) + '</button>';
-      const tick = (v, key) => '<button class="b sm' + (b.size === v ? ' on' : '') + '" data-a="flSizeSet" data-v="' + v + '">' + esc(S(key)) + '</button>';
-      const tmax = b.bar ? 22 : 40;
-      const seg = (a, cur, list) => '<div class="a-grid g' + list.length + '" style="flex:1">' + list.map(([v, key]) => '<button class="b sm' + (cur === v ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(S(key)) + '</button>').join('') + '</div>';
-      const row = (key, inner) => '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S(key)) + '</span>' + inner + '</div>';
-      const rawSeg = (a, cur, list) => '<div class="a-grid g' + list.length + '" style="flex:1">' + list.map(([v, lab]) => '<button class="b sm' + (String(cur) === String(v) ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(lab) + '</button>').join('') + '</div>';
-      const info = b.content === 'info', icon = b.content === 'icon';
-      // Ligne « Icône » (2026-11-17) : l'icône montrée, Choisir… et Par défaut si une autre a été choisie.
-      const iconRow = (icon || (info && b.infoStyle === 'icon')) ? row('floating_field_icon', '<span class="fl-icoprev">' +
-        (flIconRef(b) ? flIconHtml(flIconRef(b), 34) : esc(FL_ICON[b.info] || '')) + '</span><button class="b sm" style="flex:1" data-a="flIconPick">' + esc(S('custom_choose')) + '</button>' +
-        (b.icon ? '<button class="b sm" style="flex:1" data-a="flIconDef">' + esc(S('color_default')) + '</button>' : '<span style="flex:1"></span>')) : '';
-      // Contenu (#236, 2026-11-17) : un titre, comme avant, une information lue sur la voiture, ou une icône.
-      const content = row('floating_field_content', seg('flContent', b.content || 'title', [['title', 'floating_content_title'], ['info', 'floating_content_info'], ['icon', 'floating_content_icon']])) +
-        (icon ? row('floating_field_info_style', seg('flIconTitle', b.iconTitle ? 'title' : 'only', [['only', 'floating_icon_only'], ['title', 'floating_icon_with_title']])) + iconRow : '') +
-        (info ? row('floating_field_info', '<select class="a-select" style="flex:1" data-c="flInfo">' + FL_INFOS.map((x) => '<option value="' + x + '"' + (b.info === x ? ' selected' : '') + '>' + esc(flInfoName(x)) + '</option>').join('') + '</select>') +
-          row('floating_field_info_style', seg('flInfoStyle', b.infoStyle || 'value', [['value', 'floating_info_style_value'], ['label', 'floating_info_style_label'], ['icon', 'floating_info_style_icon']])) + iconRow +
-          // Compteurs de trajet (2026-11-22) : unité, calcul brut / net de l'énergie et période, comme une case de l'écran conducteur.
-          (b.info === 'LIVE_CONSUMPTION' ? row('cluster_layout_unit', rawSeg('flTripUnit', b.unit || 'kwh', clBlockUnits(b.info, clMiles()))) : '') +
-          (tripPeriodOk(b.info) ? (clBlockUnits(b.info, clMiles()).length ? row('cluster_layout_unit', rawSeg('flTripUnit', b.unit || clBlockUnits(b.info, clMiles())[0][0], clBlockUnits(b.info, clMiles()))) : '') +
-            (b.info === 'TRIP_ENERGY' || b.info === 'TRIP_COST' ? row('cluster_layout_energy_calc', rawSeg('flTripNet', tripNet(b) ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]])) +
-              (b.info === 'TRIP_COST' ? '<div class="a-desc">' + esc(S('cluster_cost_price_note')) + '</div>' : '') : '') +
-            row('trip_period', rawSeg('flTripPeriod', b.period || 'ready', TRIP_PERIODS.map((x) => [x, S('trip_period_' + x)]))) : '') +
-          row('floating_field_tap', seg('flTap', b.tap || 'action', [['action', 'floating_tap_action'], ['none', 'floating_tap_none']])) : '');
-      // Apparence (#230) : opacité du fond, fond sombre / teinté / clair, bordure, atténuation au repos.
-      const look = '<div class="a-sub" style="margin:10px 0 4px">' + esc(S('floating_look_title')) + '</div>' +
-        row('floating_field_opacity', '<div style="flex:1">' + range('flOpacity', 0, 100, b.opacity == null ? 72 : b.opacity) + '</div><span class="a-val" data-out="flOpacity">' + esc(S('floating_opacity_value', b.opacity == null ? 72 : b.opacity)) + '</span>') +
-        row('floating_field_fill', seg('flFill', b.fill || 'dark', [['dark', 'floating_fill_dark'], ['tint', 'floating_fill_tint'], ['light', 'floating_fill_light'], ['black', 'floating_fill_black']])) +
-        row('floating_field_width', seg('flWidth', b.width ? 'fixed' : 'auto', [['auto', 'floating_width_auto'], ['fixed', 'floating_width_fixed']])) +
-        (b.width ? '<div class="a-row fl-indent"><div style="flex:1">' + range('flWidthV', 60, 240, b.width, false, '', 10) + '</div><span class="a-val" data-out="flWidthV">' + esc(S('floating_width_value', b.width)) + '</span></div>' : '') +
-        row('floating_field_border', seg('flBorder', b.noBorder ? 'none' : 'color', [['color', 'floating_border_color'], ['none', 'floating_border_none']])) +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_field_dim')) + '<small>' + esc(S('floating_dim_hint')) + '</small></span>' + sw(!!b.dim, 'flDim') + '</div>';
-      return '<div class="fl-edit" data-hl="fl-edit"><div class="a-title">' + esc(S('floating_edit_heading_name', flTitle(b))) + '</div>' +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_title')) + '</span><input class="a-input" style="flex:1" type="text" maxlength="24" data-c="flTitle" data-fid="flTitle" value="' + esc(flTitle(b)) + '">' +
-          '<button class="b sm fl-title-reset" data-a="flTitleReset" title="' + esc(S('floating_title_reset')) + '">↺</button></div>' + content +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_action')) + '</span><select class="a-select" style="flex:1" data-c="flAction">' +
-          acts.map((a) => opt(a, S(ACTION_KEY[a]))).join('') + state.sc.custom.map((cs) => opt('CUSTOM:' + cs.id, S('shortcuts_custom_prefix') + ' ' + cs.name)).join('') + '</select></div>' +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_location')) + '</span><div class="a-grid g2" style="flex:1">' + loc(false, 'floating_loc_screen') + loc(true, 'floating_loc_bar') + '</div></div>' +
-        (b.bar ? '<div class="a-desc">' + esc(S('floating_size_bar')) + '</div>'
-          : '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_size')) + '</span><div style="flex:1">' + range('flSize', 0, 100, b.size) + '</div><span class="a-val" data-out="flSize">' + esc(S('floating_size_value', b.size)) + '</span></div>' +
-            '<div class="a-grid g3 fl-indent fl-size-ticks">' + tick(0, 'floating_size_small') + tick(50, 'floating_size_medium') + tick(100, 'floating_size_large') + '</div>') +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_text')) + '</span><div style="flex:1">' + range('flText', 10, tmax, Math.min(b.text, tmax)) + '</div><span class="a-val" data-out="flText">' + esc(S('floating_text_value', Math.min(b.text, tmax))) + '</span></div>' +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_field_bold')) + '</span>' + sw(b.bold, 'flBold') + '</div>' + look +
-        '<button class="b full" data-a="flEditB" data-v="' + b.id + '">' + esc(S('floating_close')) + '</button></div>';
+    flBtnSizes(b) {
+      const top = b.bar || Object.values(b.places || {}).some((p) => p.bar);
+      return this.flRow('floating_size_button', this.flSlide('flSize', 0, 100, b.size)) + (top ? '<div class="a-desc">' + esc(S('floating_size_bar')) + '</div>' : '') +
+        this.flRow('floating_size_text', this.flSlide('flText', 10, 40, b.text)) +
+        this.flRow('floating_field_bold', this.flSeg('flBold', b.bold ? 1 : 0, [[0, S('segment_no')], [1, S('segment_yes')]])) +
+        this.flRow('floating_field_width', this.flSeg('flWidth', b.width ? 'fixed' : 'auto', [['auto', S('floating_width_auto')], ['fixed', S('floating_width_fixed')]]) + (b.width ? this.flSlide('flWidthV', 60, 240, b.width, 10) : ''));
     }
+    flBarContent(b) {
+      const i = clamp(this.ui.flIcon || 0, 0, b.items.length - 1), x = b.items[i];
+      const arrow = (d, key, ok) => '<button class="b sq" data-a="flIcMove" data-v="' + d + '"' + (ok ? '' : ' disabled') + ' aria-label="' + esc(S(key)) + '">' + (d < 0 ? '←' : '→') + '</button>';
+      const places = Object.keys(b.places || {});
+      return this.flRow('floating_bar_icons', '<div class="fl-tiles">' + b.items.map((y, k) => '<button class="fl-tile' + (k === i ? ' on' : '') + '" data-a="flIcSel" data-v="' + k + '" aria-label="' + esc(flTitle(y)) + '">' + flBarIcon(y, 36) + '</button>').join('') +
+          '<button class="fl-tile" data-a="flPickAct" data-v="addIcon" data-hl="fl-addicon" aria-label="' + esc(S('floating_bar_icon_add')) + '">+</button></div>') +
+        this.flRow('floating_field_tap', '<button class="b" style="flex:1" data-a="flPickAct" data-v="icon">' + esc(flTitle(x)) + '&nbsp; ▾</button><button class="b" style="flex:.7" data-a="flIconPick">' + esc(S('floating_icon_pick_title')) + '&nbsp; ▾</button>' +
+          arrow(-1, 'floating_bar_icon_before', i > 0) + arrow(1, 'floating_bar_icon_after', i < b.items.length - 1) + '<button class="b sq" data-a="flIcDel" aria-label="' + esc(S('floating_bar_icon_remove')) + '">✕</button>') +
+        this.flRow('floating_bar_direction', this.flSeg('flVert', b.vertical ? 1 : 0, [[0, S('floating_bar_horizontal')], [1, S('floating_bar_vertical')]])) +
+        '<div class="a-desc">' + esc(places.length ? S('floating_bar_places', places.map(flAppName).join(', ')) : S('floating_bar_places_none')) + '</div>';
+    }
+    flBarSizes(b) {
+      return this.flRow('floating_bar_size', this.flSlide('flBarSize', 44, 96, flBarSize(b))) + this.flRow('floating_bar_gap', this.flSlide('flBarGap', 12, 64, flBarGap(b))) +
+        '<div class="a-desc">' + esc(S(b.vertical ? 'floating_bar_fit_v' : 'floating_bar_fit_h', b.items.length, flBarMax(b))) + '</div>';
+    }
+    flOptions(pid) {
+      const u = this.ui, prof = state.profiles.find((p) => p.id === pid), others = state.profiles.filter((p) => p.id !== pid), d = (k) => '<div class="a-desc" style="margin-top:10px">' + esc(S(k)) + '</div>';
+      return '<div class="a-title">' + esc(S('floating_options')) + '</div>' +
+        '<div class="fl-r"><span class="lbl wide">' + esc(S('floating_hide_reverse')) + '</span>' + sw(state.floating.hideReverse, 'flReverse') + '</div>' +
+        '<div class="fl-r"><span class="lbl wide">' + esc(S('floating_reset')) + '</span><button class="b" data-a="flReset">' + esc(S('floating_reset_btn')) + '</button></div>' + d('floating_places_note') +
+        (!others.length ? '' : !u.flCopy ? '<button class="b" style="margin-top:12px" data-a="flCopy" data-hl="fl-copy">' + esc(S('floating_copy')) + '</button>'
+          : '<div class="a-desc" style="margin-top:12px">' + esc(S('floating_copy_info', prof ? prof.name : '')) + '</div><div class="cl-chips">' +
+            others.map((p) => '<button class="cl-chip' + (u.flCopy.includes(p.id) ? ' on' : '') + '" data-a="flCopyTo" data-v="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+            '<div class="fl-r"><button class="b primary" data-a="flCopyGo">' + esc(S('floating_copy_go')) + '</button><button class="b" data-a="flCopy">' + esc(S('profile_cancel')) + '</button><span class="lbl wide">' + esc(S('floating_copy_note')) + '</span></div>') +
+        d('floating_state_on') + d('floating_profiles_info');
+    }
+    /** Le style réglé : le style commun, ou celui de l'élément choisi. */
+    flStyled() { return this.ui.flEditing === '#style' ? state.floating.style : flFind(this.ui.flEditing); }
+    /** Ce que règle « Choisir une icône » : le bouton choisi, ou l'icône choisie de la barre. */
+    flTarget() { const b = flFind(this.ui.flEditing); return flIsBar(b) ? b.items[clamp(this.ui.flIcon || 0, 0, b.items.length - 1)] : b; }
     /** Page « Raccourcis perso » : la liste, Tester / Modifier / Supprimer, et la création. */
     scCustom() {
       const list = state.sc.custom;
@@ -5364,7 +5447,7 @@
     assigned(action) {
       const sc = state.sc;
       if (Object.values(sc.map).includes(action) || sc.adv.some((x) => x.action === action)) return true;
-      if (Object.values(state.floating.sets).some((set) => set.list.some((b) => b.action === action))) return true;
+      if (Object.values(state.floating.sets).some((set) => flAll(set).some((b) => b.action === action))) return true;
       return state.rules.list.some((r) => JSON.stringify(r.act).indexOf('"a":"' + action + '"') >= 0);
     }
     /** Touches des cartes : les deux ★, celles qui portent un raccourci avancé, celles ajoutées par capture. */
@@ -5638,7 +5721,7 @@
         out.push(S('rule_manual_wheel_fmt', this.wheelName(btn === 'btn1' ? 17 : 286), press(p)));
       });
       (sc.adv || []).forEach((m) => { if (m.action === 'RUN_RULE' && m.ruleId === id) out.push(S('rule_manual_wheel_fmt', this.wheelName(m.key), press(m.press))); });
-      Object.keys(state.floating.sets).forEach((pid) => state.floating.sets[pid].list.forEach((b) => {
+      Object.keys(state.floating.sets).forEach((pid) => flAll(state.floating.sets[pid]).forEach((b) => {
         if (b.action === 'RUN_RULE' && (b.ruleId || (b.extra || {}).ruleId) === id) out.push(S('rule_manual_bubble_fmt', b.title || S(ACTION_KEY.RUN_RULE)));
       }));
       const lance = (l) => l.some((a) => (a.k === 'run_rule' && a.id === id) ||
@@ -5757,6 +5840,8 @@
                 (b.info === 'TRIP_ENERGY' || b.info === 'TRIP_COST' ? cap('cluster_layout_energy_calc') + opt('clLayBNet', tripNet(b) ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]]) +
                   '<div class="mw-hint">' + esc(S('cluster_layout_energy_note')) + '</div>' +
                   (b.info === 'TRIP_COST' ? '<div class="mw-hint">' + esc(S('cluster_cost_price_note')) + '</div>' : '') : '') +
+                (b.info === 'TRIP_SPEED' ? '<div class="mw-hint">' + esc(S('cluster_avg_speed_note')) + '</div>' : '') +
+                (b.info === 'DRIVE_MINUTES' ? cap('cluster_layout_seconds') + opt('clLayBSec', b.seconds === false ? 0 : 1, [[1, S('segment_yes')], [0, S('segment_no')]]) + '<div class="mw-hint">' + esc(S('cluster_layout_seconds_note')) + '</div>' : '') +
                 (tripPeriodOk(b.info) ? cap('trip_period') + opt('clLayBPeriod', b.period || 'ready', TRIP_PERIODS.map((x) => [x, S('trip_period_' + x)])) +
                   '<div class="mw-hint">' + esc(S('trip_period_note')) + '</div>' : '') +
                 (dist ? cap('settings_distance_unit') + opt('clLayBDist', b.distance || 'auto', [['auto', S('cluster_layout_distance_auto')], ['km', S('cluster_distance_km')], ['mi', S('cluster_distance_miles')]]) : '') +
@@ -5785,12 +5870,17 @@
             '</b><small>' + esc(clTypeName(m.type)) + '</small></button>').join('');
           return win(1040, head(MW.list, S('cluster_tab_pick_title')) + '<div class="mw-grid long">' + items + '</div><div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + '</div>', 'set-dialog', 'cl-tab-pick');
         }
-        case 'hideApps': {
-          const sel = d.draft, apps = ['Android Auto', 'CarPlay'].concat(APPS.filter((n) => n !== 'MG Launcher' && n !== 'MG4Control'));
-          return win(1040, head(MW.list, S('bubble_hide_apps_dialog_title'), S('bubble_hide_apps_dialog_count', sel.length)) +
-            '<div class="mw-grid long">' + apps.map((n) => '<button class="mw-choice' + (sel.includes(n) ? ' on' : '') + '" data-a="hideAppsToggle" data-v="' + esc(n) + '">' + appIcon(n) +
-              '<b>' + esc(n) + '</b></button>').join('') + '</div>' +
-            '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('rule_save'), 'hideAppsSave', 'p') + '</div>', 'set-dialog', 'hide-apps');
+        case 'flShow': {
+          // « Afficher dans » (ShowAppsDialog) : une case par application, recherche, tout cocher / décocher.
+          const b = flFind(d.id); if (!b) return '';
+          const all = flShowApps(), q = d.q.trim().toLowerCase(), l = all.filter((n) => flAppName(n).toLowerCase().includes(q)), search = esc(S('dialog_search'));
+          return win(1100, head(MW.list, S('floating_show_title', this.flName(b)), S('floating_show_ticked', d.on.length, all.length)) +
+            '<div class="fls-top"><input class="a-input mw-imsearch" data-c="flShowQ" data-fid="flShowQ" aria-label="' + search + '" placeholder="' + search + '" value="' + esc(d.q) + '">' +
+            B(S('floating_show_all'), 'flShowAll', '', 1) + B(S('floating_show_none'), 'flShowAll', '', 0) + '</div>' +
+            '<div class="fls-list" data-sk="flshow">' + (l.map((n) => { const on = d.on.includes(n);
+              return '<button class="fls-app' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" data-a="flShowTick" data-v="' + esc(n) + '"><i aria-hidden="true"></i>' + appIcon(n) + '<b>' + esc(flAppName(n)) + '</b></button>'; }).join('') ||
+              '<div class="mw-imempty">' + esc(S('immersive_empty')) + '</div>') + '</div>' +
+            '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('profile_save'), 'flShowSave', 'p') + '</div>', 'set-dialog', 'fl-show');
         }
         case 'clLayoutPick': {
           const c = this.ui.clLay, cur = c.L.slots[c.sel]?.info ?? null;
@@ -6112,8 +6202,7 @@
         // Réglages 2.7.0
         case 'navSide': state.settings.navSide = v; commit(); return true;
         case 'keepAc': state.settings.keepAcOff = !state.settings.keepAcOff; commit(); return true;
-        case 'flColor': state.floating.color = v; commit(); return true;
-        case 'flColorDef': state.floating.color = null; commit(); return true;
+        case 'flColor': { const o = this.flStyled(); if (o) o.color = v; commit(); return true; }
         case 'stProf': u.stProf = v || null; u.statsOpen = null; u.stTripsShown = u.stChargesShown = ST_PAGE_SIZE; this.render(); return true;
         case 'stBand': {
           const bands = state.stats.bands ??= {};
@@ -6483,7 +6572,7 @@
         case 'update': {
           // Trois états sous le même en-tête (UpdateDialogManager) : les nouveautés et les actions,
           // le téléchargement, l'installation à la main. Hors Wi-Fi, une confirmation passe devant.
-          if (d.step === 'data') return confirm({ tone: 'warn', title: S('update_data_warn_title'), msg: S('update_data_warn_message'),
+          if (d.step === 'data') return confirm({ tone: 'warn', title: S('update_data_warn_title'), msg: S('update_data_warn_message', ' ' + S('update_data_warn_size', (8.7).toLocaleString(clLoc()))),
             yes: S('update_continue'), no: S('update_cancel'), yesAct: 'updDownload', noAct: 'updBack', cls: 'set-dialog' });
           const top = head(MW.download, S('update_available_title'), null, '<span class="mw-vers"><span class="mw-pillv">v' + esc(APP_VERSION) + '</span>' + MW.arrow + '<span class="mw-pillv acc">v2.x.x</span></span>');
           if (d.step === 'progress') return win(1100, top + '<div class="mw-pan mt16"><div class="mw-status">' + esc(S('update_downloading_pct', d.pct || 0)) + '</div><div class="mw-prog"><i style="width:' + (d.pct || 0) + '%"></i></div></div>' +
@@ -6639,11 +6728,11 @@
         case 'flIcon': {
           // Choix de l'icône (BubbleIcons.choisir) : catégories à gauche, recherche, grille.
           // Case de l'écran conducteur (2026-11-26) : symboles seuls, « Récentes » = les autres cases, le défaut marqué.
-          const cl = !!d.cl, b = cl ? null : flFind(this.ui.flEditing); if (!cl && !b) return '';
-          const cur = cl ? d.cur : flIconRef(b), q = d.q.trim().toLowerCase();
-          const recents = cl ? d.recents : flSet(this.floatProfileId() || '').list.filter((o) => o.id !== b.id && o.icon && (b.content === 'icon' || o.icon.startsWith('sym:'))).map((o) => o.icon);
+          const cl = !!d.cl, b = cl ? null : this.flTarget(); if (!cl && !b) return '';
+          const app = !cl && (b.content === 'icon' || flIsBar(flFind(this.ui.flEditing))), cur = cl ? d.cur : app ? b.icon || (flApps(b)[0] ? 'app:' + flApps(b)[0] : null) : flIconRef(b), q = d.q.trim().toLowerCase();
+          const recents = cl ? d.recents : flAll(flSet(this.floatProfileId() || '')).filter((o) => o.id !== b.id && o.icon && (app || o.icon.startsWith('sym:'))).map((o) => o.icon);
           const cats = [];
-          if (!cl && b.content === 'icon' && flApps(b).length) cats.push(['app', S('floating_icon_cat_app'), flApps(b).map((a) => 'app:' + a)]);
+          if (app && flApps(b).length) cats.push(['app', S('floating_icon_cat_app'), flApps(b).map((a) => 'app:' + a)]);
           if (recents.length) cats.push(['recent', S('rule_cat_recent'), [...new Set(recents)]]);
           FL_SYM_CATS.forEach(([k, key, ns]) => cats.push([k, S(key), ns.map((n) => 'sym:' + n)]));
           const words = (ref) => (ref.slice(4).replace(/_/g, ' ') + ' ' + cats.filter((c) => c[2].includes(ref)).map((c) => c[1]).join(' ')).toLowerCase();
@@ -6677,7 +6766,7 @@
           const sub = d.type === 'sndImport' ? S('sound_import_subtitle') : null;
           return win(1040, head(d.type === 'sndImport' ? MW.music : MW.list, title, sub) +
             '<div class="mw-grid' + (items.length > 12 ? ' long' : '') + '" data-sk="pick">' + items.map((it) => '<button class="mw-choice" data-a="' + d.type + 'Ok" data-v="' + esc(it.v) + '">' + it.mark + '<b>' + esc(it.label) + '</b></button>').join('') + '</div>' +
-            '<div class="mw-acts">' + (d.type === 'pickCustom' ? B(S('custom_create'), 'csNew') : '') + B(S('profile_cancel'), 'pickCancel') + '</div>', '', 'mw-pick');
+            '<div class="mw-acts">' + (d.type === 'pickCustom' ? B(S('custom_create'), 'csNew') : '') + (d.for === 'tap' ? B(S('floating_tap_none'), 'flTapNone') : '') + B(S('profile_cancel'), 'pickCancel') + '</div>', '', 'mw-pick');
         }
         case 'custom': {
           // Raccourci perso (dialog_custom_shortcut.xml) : nom, type en segments, champs du type.
@@ -6919,7 +7008,7 @@
         } else if (t.getAttribute('data-c') === 'actPickQ' && this.ui.dialog?.type === 'actPick') {
           this.ui.dialog.q = t.value;
           this.render();
-        } else if (t.getAttribute('data-c') === 'flIconQ' && this.ui.dialog?.type === 'flIcon') {
+        } else if ((t.getAttribute('data-c') === 'flIconQ' && this.ui.dialog?.type === 'flIcon') || (t.getAttribute('data-c') === 'flShowQ' && this.ui.dialog?.type === 'flShow')) {
           this.ui.dialog.q = t.value;
           this.render();
         } else if (t.getAttribute('data-c') === 'immQuery' && this.ui.dialog?.type === 'immApps') {
@@ -6946,25 +7035,38 @@
         const b = e.target.closest('[data-fl]');
         if (!b) return;
         e.preventDefault();
-        const id = b.getAttribute('data-fl'), x0 = e.clientX, y0 = e.clientY, rect = this.app.getBoundingClientRect();
-        let drag = false, moved = false, pos = null;
+        const id = b.getAttribute('data-fl'), x0 = e.clientX, y0 = e.clientY, rect = this.app.getBoundingClientRect(), r0 = b.getBoundingClientRect();
+        const it = flFind(id), barre = flIsBar(it), icone = e.target.closest('[data-fli]'), rang = icone ? +icone.getAttribute('data-fli') : null;
+        const cx = r0.left + r0.width / 2 - x0, cy = r0.top + r0.height / 2 - y0, hw = r0.width / rect.width / 2, hh = r0.height / rect.height / 2;
+        let drag = false, moved = false, pos = null, haut = b.classList.contains('bar');
         const timer = setTimeout(() => { drag = true; this._drag = true; b.classList.add('moving'); }, LONG_MS);
         const move = (ev) => {
           if (!drag) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { moved = true; clearTimeout(timer); } return; }
-          pos = [clamp((ev.clientX - rect.left) / rect.width, 0.04, 0.96), clamp((ev.clientY - rect.top) / rect.height, 0.08, 0.94)];
-          b.style.left = (pos[0] * 100) + '%';
-          if (!b.classList.contains('bar')) b.style.top = (pos[1] * 100) + '%';
+          const x = (ev.clientX + cx - rect.left) / rect.width, y = (ev.clientY + cy - rect.top) / rect.height;
+          if (barre) {
+            // Une barre passe par-dessus la barre noire du haut, sans changer de taille.
+            pos = { x: clamp(x, hw, 1 - hw), y: clamp(y, hh, 1 - hh) };
+            b.style.left = pos.x * 1280 + 'px'; b.style.top = pos.y * 480 + 'px';
+            return;
+          }
+          // Lâché sur la barre noire, un bouton en prend la hauteur ; il la rend en sortant.
+          haut = y < (haut ? 0.11 : 0.07);
+          pos = { x: clamp(x, 0.04, 0.96), y: haut ? 0.06 : clamp(y, 0.12, 0.94) };
+          if (haut) pos.bar = true;
+          b.classList.toggle('bar', haut);
+          b.style.height = (haut ? 30 : Math.round(44 + 52 * it.size / 100)) + 'px';
+          b.style.left = (pos.x * 100) + '%'; b.style.top = haut ? '3px' : (pos.y * 100) + '%';
         };
         const up = () => {
           clearTimeout(timer);
           window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
           if (drag) {
             this._drag = false;
-            const it = flFind(id);
-            if (it && pos) { it.x = pos[0]; if (!it.bar) it.y = pos[1]; }
+            // Place retenue pour l'application à l'écran ; ailleurs, la dernière utilisée.
+            if (it && pos) { Object.assign(it, { x: pos.x, y: pos.y, bar: !!pos.bar }); it.places = { ...it.places, [frontApp()]: pos }; }
             return commit();
           }
-          if (!moved) this.floatPress(id);
+          if (!moved) this.floatPress(id, rang);
         };
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
       });
@@ -7544,10 +7646,6 @@
         case 'mlPage': s.mg4linkPage = s.mg4linkPage === false; clMirror(); return commit();
         case 'volDisplay': s.volDisplay = v; return commit();
         case 'tyBg': case 'tyClose': return this.closeOverlay();
-        case 'hideApps': s.hideApps = !s.hideApps; return r();
-        case 'hideAppsPick': u.dialog = { type: 'hideApps', draft: s.hideAppsList.slice() }; return this.render();
-        case 'hideAppsToggle': { const l = u.dialog.draft, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); return this.render(); }
-        case 'hideAppsSave': s.hideAppsList = u.dialog.draft.slice(); u.dialog = null; return r();
         case 'cgCtl': {
           const ch = car().charge; if (!ch) return;
           setChargeControl(ch.stopped || ch.done ? 'START' : 'STOP');
@@ -7591,6 +7689,7 @@
         case 'clLayBUnit': u.clLay.L.slots[u.clLay.sel].unit = v; return this.render();
         case 'clLayBDist': u.clLay.L.slots[u.clLay.sel].distance = v === 'auto' ? null : v; return this.render();
         case 'clLayBNet': { const b = u.clLay.L.slots[u.clLay.sel]; b.net = tripNetVal(b.info, v === '1'); return this.render(); }
+        case 'clLayBSec': u.clLay.L.slots[u.clLay.sel].seconds = v === '0' ? false : null; return this.render();
         case 'clLayBPeriod': u.clLay.L.slots[u.clLay.sel].period = v === 'ready' ? null : v; return this.render();
         case 'clLayBWide': {
           const b = u.clLay.L.slots[u.clLay.sel];
@@ -7635,37 +7734,72 @@
         case 'scopeLoop': s.scopeLoop = !s.scopeLoop; return r();
         case 'noop': return;
         // Boutons flottants
-        case 'flProf': u.flEdit = v; u.flEditing = null; u.flCopy = null; return this.render();
+        case 'flProf': u.flEdit = v; if (!['#style', '#options'].includes(u.flEditing)) u.flEditing = null; u.flCopy = null; return this.render();
         case 'flOn': { const st2 = flSet(u.flEdit); st2.on = !st2.on; return r(); }
-        case 'flAdd': if (flSet(u.flEdit).list.length >= 6) return this.toast(S('floating_full')); u.dialog = { type: 'pickFloat' }; return this.render();
-        case 'pickFloatOk': {
-          const list = flSet(u.flEdit).list, [act, cid] = v.split(':');
-          const b = { id: uid(), action: act, customId: cid || null, title: null, size: 50, text: 16, bold: false, bar: false, x: 0.86, y: clamp(0.25 + list.length * 0.13, 0.2, 0.9) };
-          list.push(b); u.flEditing = b.id; u.dialog = null; return r();
+        case 'flSel': u.flEditing = v; u.flIcon = 0; u.flCopy = null; return this.render();
+        case 'flTab': u.flTab = n; return this.render();
+        case 'flAdd': u.dialog = { type: 'pickFloat', for: v }; return this.render();
+        case 'flPickAct': {
+          const b = flFind(u.flEditing);
+          // Dit avant d'ouvrir la liste des raccourcis, pas après le choix.
+          if (v === 'addIcon' && b.items.length >= flBarMax(b)) return this.toast(S('floating_bar_no_room'));
+          u.dialog = { type: 'pickFloat', for: v }; return this.render();
         }
-        case 'flEditB': u.flEditing = u.flEditing === v ? null : v; return this.render();
-        case 'flDel': { const st2 = flSet(u.flEdit); st2.list = st2.list.filter((x) => x.id !== v); if (u.flEditing === v) u.flEditing = null; return r(); }
-        case 'flTitleReset': { const b = flFind(u.flEditing); if (b) b.title = null; return r(); }
-        case 'flLoc': { const b = flFind(u.flEditing); if (b) { b.bar = v === '1'; if (b.bar) b.text = Math.min(b.text, 22); } return r(); }
-        case 'flSizeSet': { const b = flFind(u.flEditing); if (b) b.size = n; return r(); }
-        case 'flBold': { const b = flFind(u.flEditing); if (b) b.bold = !b.bold; return r(); }
+        case 'pickFloatOk': {
+          const list = flSet(u.flEdit).list, b = flFind(u.flEditing), to = u.dialog.for, x = flNew(v); u.dialog = null;
+          if (to === 'button') { Object.assign(x, flSpot(list.filter((o) => !flIsBar(o)).length)); list.push(x); u.flEditing = x.id; u.flTab = 0; }
+          else if (to === 'bar') { const y = { id: uid(), items: [x], x: 0.5, y: 0.3 + 0.18 * (list.filter(flIsBar).length % 4) }; list.push(y); u.flEditing = y.id; u.flTab = 0; u.flIcon = 0; }
+          else if (to === 'addIcon') { b.items.push(x); u.flIcon = b.items.length - 1; }
+          else { const t2 = this.flTarget(); if (to === 'icon' && t2.action !== x.action) t2.icon = null; Object.assign(t2, { action: x.action, customId: x.customId, tap: null }); }
+          return r();
+        }
+        case 'flTapNone': { const b = flFind(u.flEditing); if (b) b.tap = 'none'; u.dialog = null; return r(); }
+        case 'flDup': {
+          const list = flSet(u.flEdit).list, i = list.findIndex((x) => x.id === u.flEditing); if (i < 0) return true;
+          const c = JSON.parse(JSON.stringify(list[i])); c.id = uid(); c.places = null; c.bar = false;
+          if (c.items) c.items.forEach((x) => { x.id = uid(); });
+          // À la première place libre, sous l'original puis à côté.
+          const step = c.items ? [0.3, 0.18] : [0.13, 0.13], libre = (x, y) => !list.some((o) => Math.abs(o.x - x) < step[0] / 2 && Math.abs(o.y - y) < step[1] / 2);
+          for (let k = 1; k < 48; k++) { const x = clamp(((list[i].x - step[0] * Math.floor(k / 6)) % 0.86 + 0.86) % 0.86 + 0.07, 0.07, 0.93), y = 0.14 + (list[i].y - 0.14 + step[1] * (k % 6)) % 0.78; const px = k < 6 ? list[i].x : x; if (libre(px, y)) { c.x = px; c.y = y; break; } }
+          list.splice(i + 1, 0, c); u.flEditing = c.id; return r();
+        }
+        case 'flDel': { const st2 = flSet(u.flEdit); st2.list = st2.list.filter((x) => x.id !== u.flEditing); u.flEditing = null; return r(); }
+        case 'flBold': { const b = flFind(u.flEditing); if (b) b.bold = v === '1'; return r(); }
+        case 'flSeconds': { const b = flFind(u.flEditing); if (b) b.seconds = b.seconds === false ? null : false; return r(); }
+        // Barre flottante : ses icônes et son sens ; refusée si elle ne tient plus à l'écran.
+        case 'flIcSel': u.flIcon = n; return this.render();
+        case 'flIcMove': { const l = flFind(u.flEditing).items, i = clamp(u.flIcon || 0, 0, l.length - 1), k = i + n; if (k >= 0 && k < l.length) { [l[i], l[k]] = [l[k], l[i]]; u.flIcon = k; } return r(); }
+        case 'flIcDel': { const l = flFind(u.flEditing).items; if (l.length < 2) return this.toast(S('floating_bar_last')); l.splice(clamp(u.flIcon || 0, 0, l.length - 1), 1); u.flIcon = Math.min(u.flIcon || 0, l.length - 1); return r(); }
+        case 'flVert': { const b = flFind(u.flEditing); if (!flBarFits({ ...b, vertical: v === '1' })) return this.toast(S('floating_bar_no_room')); b.vertical = v === '1' || null; return r(); }
+        // « Afficher dans » : la liste des applications, enregistrée à la fin.
+        case 'flShow': { const b = flFind(u.flEditing); u.dialog = { type: 'flShow', id: b.id, q: '', on: flShowApps().filter((x) => flShown(b, x)), only: !!(b.showIn && b.showIn.only) }; return this.render(); }
+        case 'flShowTick': { const l = u.dialog.on, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); return this.render(); }
+        case 'flShowAll': u.dialog.on = v === '1' ? flShowApps() : []; u.dialog.only = v !== '1'; return this.render();
+        case 'flShowSave': { const b = flFind(u.dialog.id); if (b) b.showIn = flShowRule(u.dialog.on, u.dialog.only); u.dialog = null; return r(); }
+        // Style : commun, ou le sien, qui part du style commun du moment.
+        case 'flOwn': {
+          const b = flFind(u.flEditing), c = state.floating.style; if (!b) return true;
+          if (v === '1' && !b.own) Object.assign(b, { own: true, color: c.color || COLOR_PALETTE[0], opacity: c.opacity, fill: c.fill, noBorder: c.noBorder, dim: c.dim });
+          else if (v === '0') { b.own = false; FL_LOOK.forEach((k) => { b[k] = null; }); }
+          return r();
+        }
         case 'flContent': {
           const b = flFind(u.flEditing);
           if (b && (b.content || 'title') !== v) { b.content = v === 'info' || v === 'icon' ? v : null; b.icon = null; if (v === 'info' && !b.info) b.info = 'SOC'; }
           return r();
         }
-        case 'flIconTitle': { const b = flFind(u.flEditing); if (b) b.iconTitle = v === 'title'; return r(); }
+        case 'flIconTitle': { const b = flFind(u.flEditing); if (b) b.iconTitle = !b.iconTitle; return r(); }
         case 'flIconDef': { const b = flFind(u.flEditing); if (b) b.icon = null; return r(); }
         case 'flIconPick': {
-          const b = flFind(u.flEditing); if (!b) return true;
-          const cur = flIconRef(b);
-          const cat = b.content === 'icon' && flApps(b).length ? 'app' : (FL_SYM_CATS.find((c) => cur && c[2].includes(cur.slice(4))) || FL_SYM_CATS[0])[0];
+          const b = this.flTarget(); if (!b) return true;
+          const cur = b.icon || flIconRef(b);
+          const cat = (b.content === 'icon' || flIsBar(flFind(u.flEditing))) && flApps(b).length ? 'app' : (FL_SYM_CATS.find((c) => cur && c[2].includes(cur.slice(4))) || FL_SYM_CATS[0])[0];
           u.dialog = { type: 'flIcon', cat, q: '' }; return this.render();
         }
         case 'flIconCat': if (u.dialog) { u.dialog.cat = v; u.dialog.q = ''; } return this.render();
         case 'flIconSet': {
           if (u.dialog?.cl) { const s0 = u.clLay.L.slots[u.clLay.sel]; if (s0) s0.icon = v === u.dialog.def ? null : v; u.dialog = { type: 'clLayout' }; return this.render(); }
-          const b = flFind(u.flEditing); if (b) b.icon = v; u.dialog = null; return r();
+          const b = this.flTarget(); if (b) b.icon = v; u.dialog = null; return r();
         }
         case 'clIconBack': u.dialog = { type: 'clLayout' }; return this.render();
         case 'clLayIconDef': { const s0 = u.clLay.L.slots[u.clLay.sel]; if (s0) s0.icon = null; return this.render(); }
@@ -7677,18 +7811,13 @@
           const cat = (FL_SYM_CATS.find((c) => cur && c[2].includes(cur.slice(4))) || FL_SYM_CATS[0])[0];
           u.dialog = { type: 'flIcon', cl: true, cur, def, recents, cat, q: '' }; return this.render();
         }
-        case 'flInfoStyle': { const b = flFind(u.flEditing); if (b) b.infoStyle = v; return r(); }
-        case 'flTripUnit': { const b = flFind(u.flEditing); if (b) b.unit = v; return r(); }
-        case 'flTripNet': { const b = flFind(u.flEditing); if (b) b.net = tripNetVal(b.info, v === '1'); return r(); }
-        case 'flTripPeriod': { const b = flFind(u.flEditing); if (b) b.period = v === 'ready' ? null : v; return r(); }
-        case 'flTap': { const b = flFind(u.flEditing); if (b) b.tap = v === 'none' ? 'none' : null; return r(); }
-        case 'flFill': { const b = flFind(u.flEditing); if (b) b.fill = v === 'dark' ? null : v; return r(); }
+        case 'flFill': { const o = this.flStyled(); if (o) o.fill = v === 'dark' ? null : v; return r(); }
         // Largeur (#222) : Automatique = celle du texte ; Fixe = 60 à 240 dp par pas de 10, 110 au départ.
         case 'flWidth': { const b = flFind(u.flEditing); if (b) b.width = v === 'fixed' ? (b.width || 110) : null; return r(); }
-        case 'flBorder': { const b = flFind(u.flEditing); if (b) b.noBorder = v === 'none' || null; return r(); }
-        case 'flDim': { const b = flFind(u.flEditing); if (b) b.dim = !b.dim || null; return r(); }
+        case 'flBorder': { const o = this.flStyled(); if (o) o.noBorder = !o.noBorder || null; return r(); }
+        case 'flDim': { const o = this.flStyled(); if (o) o.dim = !o.dim || null; return r(); }
         case 'flReverse': state.floating.hideReverse = !state.floating.hideReverse; return r();
-        case 'flReset': flSet(u.flEdit).list.forEach((b, i) => { b.x = 0.86; b.y = clamp(0.25 + i * 0.13, 0.2, 0.9); }); r(); return this.toast(S('floating_reset_done'));
+        case 'flReset': [false, true].forEach((q) => flSet(u.flEdit).list.filter((b) => flIsBar(b) === q).forEach((b, i) => Object.assign(b, q ? { x: 0.5, y: 0.3 + 0.18 * (i % 4) } : flSpot(i), { bar: false, places: null }))); r(); return this.toast(S('floating_reset_done'));
         case 'flCopy': u.flCopy = u.flCopy ? null : []; return this.render();
         case 'flCopyTo': { const i = u.flCopy.indexOf(v); if (i >= 0) u.flCopy.splice(i, 1); else u.flCopy.push(v); return this.render(); }
         case 'flCopyGo': {
@@ -7696,7 +7825,7 @@
           if (!src.length) return this.toast(S('floating_copy_empty'));
           if (!u.flCopy || !u.flCopy.length) return this.toast(S('floating_copy_choose'));
           // Identifiants neufs : chaque profil garde des bulles à lui.
-          u.flCopy.forEach((id) => { flSet(id).list = src.map((b) => Object.assign({}, b, { id: uid() })); });
+          u.flCopy.forEach((id) => { flSet(id).list = src.map((b) => Object.assign(JSON.parse(JSON.stringify(b)), { id: uid() })); });
           const names = u.flCopy.map((id) => (state.profiles.find((p) => p.id === id) || {}).name).join(', ');
           u.flCopy = null; r(); return this.toast(S('floating_copy_done', names));
         }
@@ -7890,7 +8019,18 @@
       switch (id) {
         case 'climTemp': acAfterTemp(c.clim.ac); c.clim.temp = +t.value; return commit();
         case 'climFan': setClimAuto(false); c.clim.fan = +t.value; return commit();
-        case 'flColorCode': state.floating.color = parseColor(t.value) ?? state.floating.color; return commit();
+        case 'flColorCode': { const o = this.flStyled(); if (o) o.color = parseColor(t.value) ?? o.color; return commit(); }
+        case 'flInfoStyle': if (fb) fb.infoStyle = t.value; return commit();
+        case 'flTripUnit': if (fb) fb.unit = t.value; return commit();
+        case 'flTripNet': if (fb) fb.net = tripNetVal(fb.info, t.value === '1'); return commit();
+        case 'flTripPeriod': if (fb) fb.period = t.value === 'ready' ? null : t.value; return commit();
+        // Barre : ramenée à la plus grande valeur qui tient à l'écran.
+        case 'flBarSize': case 'flBarGap': {
+          if (!fb) return;
+          const k = id === 'flBarSize' ? 'sizeDp' : 'gapDp', min = id === 'flBarSize' ? 44 : 12; let x = +t.value;
+          while (x > min && !flBarFits({ ...fb, [k]: x })) x--;
+          fb[k] = x; if (x !== +t.value) this.toast(S('floating_bar_no_room')); return commit();
+        }
         case 'ccColor': { const col = parseColor(t.value); if (col) ccCfg().colors[+t.dataset.x] = col; return commit(); }
         case 'ccLow': case 'ccHigh': {
           const c = ccCfg(), x = +t.value;
@@ -7903,9 +8043,8 @@
           return this.render();
         }
         case 'flTitle': if (fb) { const v = t.value.trim().slice(0, 24); fb.title = !v || v === flActionName(fb) ? null : v; } return commit();
-        case 'flAction': if (fb) { const [act, cid] = t.value.split(':'); fb.action = act; fb.customId = cid || null; } return commit();
-        case 'flInfo': if (fb) fb.info = t.value; return commit();
-        case 'flOpacity': if (fb) fb.opacity = clamp(Math.round(+t.value / 5) * 5, 0, 100); return commit();
+        case 'flInfo': if (fb) { fb.info = t.value; fb.unit = fb.net = fb.period = fb.seconds = null; } return commit();
+        case 'flOpacity': { const o = this.flStyled(); if (o) o.opacity = clamp(Math.round(+t.value / 5) * 5, 0, 100); return commit(); }
         case 'flWidthV': if (fb) fb.width = clamp(Math.round(+t.value / 10) * 10, 60, 240); return commit();
         // Taille de la bulle : aimantée à ±3 % autour de Petit, Moyen et Grand.
         case 'flSize': if (fb) { let v = +t.value; [0, 50, 100].forEach((m) => { if (Math.abs(v - m) <= 3) v = m; }); fb.size = v; } return commit();
@@ -8082,12 +8221,14 @@
           if (r) this.extAct('rEdit', r.id);
           return true;
         }
-        case 'bubbleColor': u.screen = 'shortcuts'; u.tabs.sc = 'floating'; commit(); this.highlight('fl-color'); return true;
+        case 'bubbleColor': case 'commonStyle': this.demo('floating'); u.flEditing = '#style'; commit(); this.highlight(name === 'bubbleColor' ? 'fl-color' : 'fl-edit'); return true;
         // Bulle d'information (#236) et apparence (#230) : une bulle d'exemple, ouverte en édition.
-        case 'infoBubble': case 'bubbleLook': case 'altitude': case 'iconBubble': {
+        case 'infoBubble': case 'bubbleLook': case 'altitude': case 'iconBubble': case 'avgSpeed': {
           this.demo('floating');
-          const set = flSet(flFollowed() || ''), b = set.list[0]; if (!b) return true;
+          const set = flSet(flFollowed() || ''), b = set.list.find((x) => !flIsBar(x)); if (!b) return true;
+          u.flTab = name === 'bubbleLook' ? 2 : 0;
           if (name === 'infoBubble') { b.content = 'info'; b.info = 'SOC'; b.infoStyle = 'icon'; b.tap = 'none'; }
+          else if (name === 'avgSpeed') Object.assign(b, { content: 'info', info: 'TRIP_SPEED', infoStyle: 'label', tap: 'none', period: 'charge', title: null });
           else if (name === 'altitude') { b.content = 'info'; b.info = 'ALTITUDE'; b.infoStyle = 'icon'; b.tap = 'none'; }
           else if (name === 'iconBubble') {
             // Bulle-icône (2026-11-17) : YouTube, lancée par un raccourci perso, avec son icône.
@@ -8095,7 +8236,7 @@
             if (!cs) { cs = { id: 'cs_yt', name: 'YouTube', kind: 'APP', app: 'YouTube' }; state.sc.custom.push(cs); }
             Object.assign(b, { action: 'CUSTOM', customId: cs.id, content: 'icon', icon: null, iconTitle: false, title: '' });
           }
-          else { b.fill = 'tint'; b.opacity = 55; b.dim = true; }
+          else Object.assign(b, { own: true, color: '#F97316', fill: 'tint', opacity: 55, dim: true });
           u.flEditing = b.id; commit(); this.highlight('fl-edit'); return true;
         }
         case 'keepAc': u.screen = 'settings'; u.tabs.set = 2; commit(); this.highlight('s-keepac'); return true;
@@ -8222,17 +8363,23 @@
           if (name === 'preclimRun') { state.preclim.mode = 'now'; pcStart({ ...state.preclim, lock: 8, soc: state.preclim.cfg.warm.soc, screen: state.preclim.cfg.warm.screen, record: false, adv: false, dur: 15, temp: state.preclim.temp ?? c.clim.temp, fan: state.preclim.fan ?? c.clim.fan }); return; }
           state.preclim.mode = 'now'; u.overlay = { type: 'preclim' }; return commit();
         }
-        case 'floating': {
-          const id = flFollowed();
+        case 'floating': case 'floatingBars': case 'showIn': {
+          const id = flFollowed(), icons = (l) => l.map(flNew);
+          pcQuiet(); state.car.projection = null; visitApp('MG4Control');
           if (id) {
             const set = flSet(id); set.on = true;
             if (!set.list.length) set.list.push(
-              { id: uid(), action: 'HVAC_AC_TOGGLE', customId: null, title: null, size: 50, text: 16, bold: false, bar: false, x: 0.88, y: 0.3 },
-              { id: uid(), action: 'HVAC_TEMP_UP', customId: null, title: null, size: 0, text: 16, bold: true, bar: false, x: 0.88, y: 0.5 },
-              { id: uid(), action: 'HVAC_POPUP', customId: null, title: L('Clim', 'Climate'), size: 0, text: 16, bold: false, bar: true, x: 0.62, y: 0 });
-            u.flEdit = id;
+              { ...flNew('HVAC_AC_TOGGLE'), size: 20, x: 0.74, y: 0.9 }, { ...flNew('HVAC_TEMP_UP'), size: 20, bold: true, x: 0.9, y: 0.9 },
+              { ...flNew('HVAC_POPUP'), title: L('Clim', 'Climate'), size: 0, bar: true, x: 0.62, y: 0.06 });
+            let b = set.list.find(flIsBar);
+            if (!b) set.list.push(b = { id: uid(), items: icons(['PROJECTION', 'OPEN_APP', 'HVAC_AC_TOGGLE', 'HVAC_POPUP']), x: 0.5, y: 0.9 });
+            u.flEdit = id; u.flTab = 0; u.flIcon = 0;
+            u.flEditing = name === 'floating' ? set.list.find((x) => !flIsBar(x)).id : b.id;
+            if (name === 'showIn') { b.showIn = { only: true, apps: ['Android Auto'] }; u.dialog = null; }
           }
-          u.screen = 'shortcuts'; u.tabs.sc = 'floating'; return commit();
+          u.screen = 'shortcuts'; u.tabs.sc = 'floating'; commit();
+          if (name === 'showIn') { this.act('flShow'); return this.highlight('fl-show'); }
+          return name === 'floatingBars' ? this.highlight('fl-bar') : undefined;
         }
         case 'customSc': u.screen = 'shortcuts'; u.tabs.sc = 'custom'; return this.render();
         case 'projection': case 'hvacZone': {
@@ -8456,7 +8603,6 @@
           if (!caps().track) return this.toast(L('Track mode : seulement sur SWI133 et SWI68 (XPower). Changez de firmware au-dessus de la maquette.', 'Track mode: only on SWI133 and SWI68 (XPower). Switch firmware above the mockup.'), 3600);
           if (!this.assigned('TRACK_MODE')) { state.sc.map.btn2_single = 'TRACK_MODE'; delete state.sc.extra.btn2_single; }
           u.screen = 'shortcuts'; u.tabs.sc = 'classic'; return commit();
-        case 'hideApps': u.screen = 'settings'; u.tabs.set = 1; state.settings.hideApps = true; commit(); return this.highlight('s-hideapps');
         case 'turnSignal':
           this.demo('ruleEdit');
           return this.toast(L('Déclencheur ou condition : catégorie Voiture › Clignotant. Le clignotant se manœuvre dans le véhicule virtuel.', 'Trigger or condition: Car category › Turn signal. Operate the turn signal in the virtual vehicle.'), 4600);
@@ -8490,7 +8636,7 @@
   const FL_SYM = {"one_pedal":["M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5v1.8h6v-1.8zM9,9.1v1.8h6v-1.8zM9,12.7v1.8h6v-1.8zM10,19h4v3h-4z"],"car_door":["M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"fan_auto":["M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"directions_car":["M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z","M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0"],"electric_car":["M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z","M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"speed":["M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z","M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"garage":["M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z","M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0","M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0","M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z"],"local_parking":["M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"key":["M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"lock":["M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"warning":["M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"highlight":["M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z"],"videocam":["M15,8v8H5V8h10m1,-2H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4V7c0,-0.55 -0.45,-1 -1,-1z"],"ac_unit":["M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"air":["M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"thermostat":["M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"whatshot":["M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z"],"water_drop":["M12,2c-5.33,4.55 -8,8.48 -8,11.8c0,4.98 3.8,8.2 8,8.2s8,-3.22 8,-8.2C20,10.48 17.33,6.55 12,2zM12,20c-3.35,0 -6,-2.57 -6,-6.2c0,-2.34 1.95,-5.44 6,-9.14c4.05,3.7 6,6.79 6,9.14C18,17.43 15.35,20 12,20zM7.83,14c0.37,0 0.67,0.26 0.74,0.62c0.41,2.22 2.28,2.98 3.64,2.87c0.43,-0.02 0.79,0.32 0.79,0.75c0,0.4 -0.32,0.73 -0.72,0.75c-2.13,0.13 -4.62,-1.09 -5.19,-4.12C7.01,14.42 7.37,14 7.83,14z"],"severe_cold":["M12,10.41l4,-4l-1.41,-1.41l-2.59,2.59l0,-3.59l-2,0l0,3.59l-2.59,-2.59l-1.41,1.41l4,4l0,1.59l-1.59,0l-4,-4l-1.41,1.41l2.59,2.59l-3.59,0l0,2l3.59,0l-2.59,2.59l1.41,1.41l4,-4l1.59,0l0,1.59l-4,4l1.41,1.41l2.59,-2.59l0,3.59l2,0l0,-3.59l2.59,2.59l1.41,-1.41l-4,-4l0,-1.59l1.59,0l4,4l1.41,-1.41l-2.59,-2.59l3.59,0l0,-2l-8,0z","M19,2h2v5h-2z","M19,8h2v2h-2z"],"wb_sunny":["M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"hvac":["M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z","M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z"],"battery_full":["M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"battery_charging_full":["M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"bolt":["M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"ev_station":["M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"power":["M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"power_settings_new":["M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"play_arrow":["M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z"],"pause":["M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z"],"skip_next":["M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z"],"music_note":["M12,3l0.01,10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55C7.79,13 6,14.79 6,17s1.79,4 4.01,4S14,19.21 14,17L14,7h4L18,3h-6zM10.01,19c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"],"headphones":["M12,3c-4.97,0 -9,4.03 -9,9v7c0,1.1 0.9,2 2,2h4v-8H5v-1c0,-3.87 3.13,-7 7,-7s7,3.13 7,7v1h-4v8h4c1.1,0 2,-0.9 2,-2v-7C21,7.03 16.97,3 12,3zM7,15v4H5v-4H7zM19,19h-2v-4h2V19z"],"radio":["M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z","M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"podcasts":["M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"volume_up":["M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"mic":["M12,14c1.66,0 3,-1.34 3,-3V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6C9,12.66 10.34,14 12,14z","M17,11c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5H5c0,3.53 2.61,6.43 6,6.92V21h2v-3.08c3.39,-0.49 6,-3.39 6,-6.92H17z"],"smart_display":["M9.5,7.5l0,9l7,-4.5z","M20,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.9 21.1,4 20,4zM20,18.01H4V5.99h16V18.01z"],"map":["M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"navigation":["M12,7.27l4.28,10.43 -3.47,-1.53 -0.81,-0.36 -0.81,0.36 -3.47,1.53L12,7.27M12,2L4.5,20.29l0.71,0.71L12,18l6.79,3 0.71,-0.71L12,2z"],"home":["M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z"],"work":["M20,6h-4L16,4c0,-1.11 -0.89,-2 -2,-2h-4c-1.11,0 -2,0.89 -2,2v2L4,6c-1.11,0 -1.99,0.89 -1.99,2L2,19c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM14,6h-4L10,4h4v2z"],"restaurant":["M16,6v8h3v8h2L21,2c-2.76,0 -5,2.24 -5,4zM11,9L9,9L9,2L7,2v7L5,9L5,2L3,2v7c0,2.21 1.79,4 4,4v9h2v-9c2.21,0 4,-1.79 4,-4L13,2h-2v7z"],"local_cafe":["M16,5v8c0,1.1 -0.9,2 -2,2L8,15c-1.1,0 -2,-0.9 -2,-2L6,5h10m4,-2L4,3v10c0,2.21 1.79,4 4,4h6c2.21,0 4,-1.79 4,-4v-3h2c1.11,0 2,-0.89 2,-2L22,5c0,-1.11 -0.89,-2 -2,-2zM18,8L18,5h2v3h-2zM20,19L2,19v2h18v-2z"],"flag":["M12.36,6l0.4,2H18v6h-3.36l-0.4,-2H7V6h5.36M14,4H5v17h2v-7h5.6l0.4,2h7V6h-5.6L14,4z"],"terrain":["M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"phone":["M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"bluetooth":["M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"wifi":["M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"apps":["M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z"],"star":["M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2L9.19,8.63L2,9.24l5.46,4.73L5.82,21L12,17.27z"],"favorite":["M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z"],"settings":["M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"],"schedule":["M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"dark_mode":["M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"light_mode":["M12,9c1.65,0 3,1.35 3,3s-1.35,3 -3,3s-3,-1.35 -3,-3S10.35,9 12,9M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S14.76,7 12,7L12,7zM2,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S1.45,13 2,13zM20,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S19.45,13 20,13zM11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1S11,1.45 11,2zM11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1C11.45,19 11,19.45 11,20zM5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0s0.39,-1.03 0,-1.41L5.99,4.58zM18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0c0.39,-0.39 0.39,-1.03 0,-1.41L18.36,16.95zM19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L19.42,5.99zM7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L7.05,18.36z"],"pets":["M4.5,9.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M9,5.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M15,5.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M19.5,9.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M17.34,14.86c-0.87,-1.02 -1.6,-1.89 -2.48,-2.91 -0.46,-0.54 -1.05,-1.08 -1.75,-1.32 -0.11,-0.04 -0.22,-0.07 -0.33,-0.09 -0.25,-0.04 -0.52,-0.04 -0.78,-0.04s-0.53,0 -0.79,0.05c-0.11,0.02 -0.22,0.05 -0.33,0.09 -0.7,0.24 -1.28,0.78 -1.75,1.32 -0.87,1.02 -1.6,1.89 -2.48,2.91 -1.31,1.31 -2.92,2.76 -2.62,4.79 0.29,1.02 1.02,2.03 2.33,2.32 0.73,0.15 3.06,-0.44 5.54,-0.44h0.18c2.48,0 4.81,0.58 5.54,0.44 1.31,-0.29 2.04,-1.31 2.33,-2.32 0.31,-2.04 -1.3,-3.49 -2.61,-4.8z"],"person":["M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"shopping_cart":["M15.55,13c0.75,0 1.41,-0.41 1.75,-1.03l3.58,-6.49c0.37,-0.66 -0.11,-1.48 -0.87,-1.48L5.21,4l-0.94,-2L1,2v2h2l3.6,7.59 -1.35,2.44C4.52,15.37 5.48,17 7,17h12v-2L7,15l1.1,-2h7.45zM6.16,6h12.15l-2.76,5L8.53,11L6.16,6zM7,18c-1.1,0 -1.99,0.9 -1.99,2S5.9,22 7,22s2,-0.9 2,-2 -0.9,-2 -2,-2zM17,18c-1.1,0 -1.99,0.9 -1.99,2s0.89,2 1.99,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"],"lightbulb":["M9,21c0,0.55 0.45,1 1,1h4c0.55,0 1,-0.45 1,-1v-1L9,20v1zM12,2C8.14,2 5,5.14 5,9c0,2.38 1.19,4.47 3,5.74L8,17c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1v-2.26c1.81,-1.27 3,-3.36 3,-5.74 0,-3.86 -3.14,-7 -7,-7zM14.85,13.1l-0.85,0.6L14,16h-4v-2.3l-0.85,-0.6C7.8,12.16 7,10.63 7,9c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,1.63 -0.8,3.16 -2.15,4.1z"],"touch_app":["M18.19,12.44l-3.24,-1.62c1.29,-1 2.12,-2.56 2.12,-4.32c0,-3.03 -2.47,-5.5 -5.5,-5.5s-5.5,2.47 -5.5,5.5c0,2.13 1.22,3.98 3,4.89v3.26c-2.15,-0.46 -2.02,-0.44 -2.26,-0.44c-0.53,0 -1.03,0.21 -1.41,0.59L4,16.22l5.09,5.09C9.52,21.75 10.12,22 10.74,22h6.3c0.98,0 1.81,-0.7 1.97,-1.67l0.8,-4.71C20.03,14.32 19.38,13.04 18.19,12.44zM17.84,15.29L17.04,20h-6.3c-0.09,0 -0.17,-0.04 -0.24,-0.1l-3.68,-3.68l4.25,0.89V6.5c0,-0.28 0.22,-0.5 0.5,-0.5c0.28,0 0.5,0.22 0.5,0.5v6h1.76l3.46,1.73C17.69,14.43 17.91,14.86 17.84,15.29zM8.07,6.5c0,-1.93 1.57,-3.5 3.5,-3.5s3.5,1.57 3.5,3.5c0,0.95 -0.38,1.81 -1,2.44V6.5c0,-1.38 -1.12,-2.5 -2.5,-2.5c-1.38,0 -2.5,1.12 -2.5,2.5v2.44C8.45,8.31 8.07,7.45 8.07,6.5z"],"rocket_launch":["M6,15c-0.83,0 -1.58,0.34 -2.12,0.88C2.7,17.06 2,22 2,22s4.94,-0.7 6.12,-1.88C8.66,19.58 9,18.83 9,18C9,16.34 7.66,15 6,15zM6.71,18.71c-0.28,0.28 -2.17,0.76 -2.17,0.76s0.47,-1.88 0.76,-2.17C5.47,17.11 5.72,17 6,17c0.55,0 1,0.45 1,1C7,18.28 6.89,18.53 6.71,18.71zM17.42,13.65L17.42,13.65c6.36,-6.36 4.24,-11.31 4.24,-11.31s-4.95,-2.12 -11.31,4.24l-2.49,-0.5C7.21,5.95 6.53,6.16 6.05,6.63L2,10.69l5,2.14L11.17,17l2.14,5l4.05,-4.05c0.47,-0.47 0.68,-1.15 0.55,-1.81L17.42,13.65zM7.41,10.83L5.5,10.01l1.97,-1.97l1.44,0.29C8.34,9.16 7.83,10.03 7.41,10.83zM13.99,18.5l-0.82,-1.91c0.8,-0.42 1.67,-0.93 2.49,-1.5l0.29,1.44L13.99,18.5zM16,12.24c-1.32,1.32 -3.38,2.4 -4.04,2.73l-2.93,-2.93c0.32,-0.65 1.4,-2.71 2.73,-4.04c4.68,-4.68 8.23,-3.99 8.23,-3.99S20.68,7.56 16,12.24zM15,11c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2S13.9,11 15,11z"]};
   const FL_SYM_CATS = [["car","rule_cat_car",["directions_car","electric_car","speed","garage","local_parking","key","lock","warning","highlight","videocam","one_pedal","car_door"]],["climate","rule_cat_climate",["ac_unit","air","thermostat","whatshot","water_drop","severe_cold","wb_sunny","hvac","fan_auto"]],["battery","rule_cat_battery",["battery_full","battery_charging_full","bolt","ev_station","power","power_settings_new"]],["media","rule_cat_media",["play_arrow","pause","skip_next","music_note","headphones","radio","podcasts","volume_up","mic","smart_display"]],["places","rule_cat_places",["map","navigation","home","work","restaurant","local_cafe","flag","terrain","phone","bluetooth","wifi","apps"]],["misc","floating_icon_cat_misc",["star","favorite","settings","schedule","dark_mode","light_mode","pets","person","shopping_cart","lightbulb","touch_app","rocket_launch"]]];
   /** Bulles d'information (#236) : des valeurs lues par les automatisations, et l'heure. */
-  const FL_INFOS = ['SOC', 'BATTERY_POWER', 'LIVE_CONSUMPTION', 'RANGE', 'OUTSIDE_TEMP', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'AC_ON', 'TIME', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST', 'ALTITUDE', 'ODOMETER', 'DRIVE_MINUTES', 'CHARGE_CURRENT', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
+  const FL_INFOS = ['SOC', 'BATTERY_POWER', 'LIVE_CONSUMPTION', 'RANGE', 'OUTSIDE_TEMP', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'AC_ON', 'TIME', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST', 'ALTITUDE', 'ODOMETER', 'DRIVE_MINUTES', 'CHARGE_CURRENT', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
   /** Pneus (2026-11-20) : nom, et valeur dans l'unité de pression choisie (température en °C). */
   const TYRE_SIG = {
     TYRE_PRESSURE_MIN: ['rule_sig_tyre_min', () => tyreMin(), true], TYRE_PRESSURE_FL: ['rule_sig_tyre_fl', () => car().tyres.FL[0], true],
@@ -8503,13 +8649,13 @@
   const flInfoName = (i) => S({ SOC: 'rule_sig_soc', RANGE: 'rule_sig_range', OUTSIDE_TEMP: 'rule_sig_outside_temp', SPEED: 'rule_sig_speed', HVAC_TEMP: 'rule_key_hvac_temp',
     DRIVE_MODE: 'rule_sig_drive_mode', REGEN: 'rule_key_regen', PROFILE: 'rule_sig_profile', VOLUME: 'rule_sig_volume', AC_ON: 'rule_key_ac', TIME: 'floating_info_time', ALTITUDE: 'rule_sig_altitude',
     DRIVE_MINUTES: 'rule_sig_drive_minutes', TYRE_ALERT: 'rule_sig_tyre_alert', CHARGE_CURRENT: 'charge_popup_current', ODOMETER: 'rule_sig_odometer',
-    TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_REGEN: 'cluster_info_trip_regen', TRIP_COST: 'cluster_info_trip_cost', BATTERY_POWER: 'rule_sig_battery_power', LIVE_CONSUMPTION: 'cluster_info_live_consumption' }[i] || TYRE_SIG[i]?.[0]);
-  const FL_ICON = { BATTERY_POWER: '⚡', LIVE_CONSUMPTION: '📊', SOC: '🔋', RANGE: '🛣', OUTSIDE_TEMP: '🌡', SPEED: '⏱', HVAC_TEMP: '🌡', DRIVE_MODE: '⚙', REGEN: '♻', PROFILE: '☆', VOLUME: '🔊', AC_ON: '❄', TIME: '🕒', ALTITUDE: '⛰', DRIVE_MINUTES: '⏱', TYRE_ALERT: '🛞', ODOMETER: '⏲', TRIP_AVERAGE: '📈', TRIP_DISTANCE: '🛣', TRIP_ENERGY: '⚡', TRIP_REGEN: '♻', TRIP_COST: '💶' };
+    TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_SPEED: 'cluster_graph_info_speed', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_REGEN: 'cluster_info_trip_regen', TRIP_COST: 'cluster_info_trip_cost', BATTERY_POWER: 'rule_sig_battery_power', LIVE_CONSUMPTION: 'cluster_info_live_consumption' }[i] || TYRE_SIG[i]?.[0]);
+  const FL_ICON = { BATTERY_POWER: '⚡', LIVE_CONSUMPTION: '📊', SOC: '🔋', RANGE: '🛣', OUTSIDE_TEMP: '🌡', SPEED: '⏱', HVAC_TEMP: '🌡', DRIVE_MODE: '⚙', REGEN: '♻', PROFILE: '☆', VOLUME: '🔊', AC_ON: '❄', TIME: '🕒', ALTITUDE: '⛰', DRIVE_MINUTES: '⏱', TYRE_ALERT: '🛞', ODOMETER: '⏲', TRIP_AVERAGE: '📈', TRIP_DISTANCE: '🛣', TRIP_SPEED: '⏲', TRIP_ENERGY: '⚡', TRIP_REGEN: '♻', TRIP_COST: '💶' };
   function flInfoValue(i, b) {
     const c = car(), mi = clMiles();
     // Compteurs de trajet, temps depuis READY et odomètre : comme une case de l'écran conducteur (unité, brut / net, période).
     if (tripPeriodOk(i) || i === 'ODOMETER') {
-      const v = clBlocks({ slots: [{ info: i, style: 'value', unit: b && b.unit, net: b && b.net, period: b && b.period }] }, { avgWh: 168, regenWh: 180, km: 12.4, kwh: 2.1, mi })[0].value;
+      const v = clBlocks({ slots: [{ info: i, style: 'value', unit: b && b.unit, net: b && b.net, period: b && b.period, seconds: b && b.seconds }] }, { avgWh: 168, regenWh: 180, km: 12.4, kwh: 2.1, mi })[0].value;
       return v[0] + (v[1] ? ' ' + v[1] : '');
     }
     // Consommation en direct (2026-12-14) : le calcul de la case de l'écran conducteur.
@@ -8552,12 +8698,14 @@
   }
   /** L'icône montrée (BubbleIcon.resolve) ; `null` pour une information sans icône choisie (la sienne). */
   const flIconRef = (b) => (b.content === 'icon' ? b.icon || (flApps(b)[0] ? 'app:' + flApps(b)[0] : 'sym:touch_app') : b.content === 'info' && b.icon ? b.icon : null);
+  /** Icône d'une barre (BubbleIcons.forBar) : celle choisie, sinon celle de l'application lancée, sinon le pictogramme du raccourci. */
+  const flBarIcon = (x, px) => (x.icon ? flIconHtml(x.icon, px) : flApps(x)[0] ? flAppIco(flApps(x)[0], px) : scIcoSvg(x.action).replace('<svg ', '<svg width="' + px + '" height="' + px + '" '));
   /** Une valeur oui / non colore la bulle comme une bascule. */
   const flInfoBool = (i) => (i === 'AC_ON' ? !!car().clim.ac : null);
   /** Apparence d'une bulle (#230) : fond (opacité, sombre / teinté / clair / noir #222), bordure ; rien de réglé = l'allure d'avant. */
   function flLookStyle(b, lit) {
     if (b.opacity == null && !b.fill && !b.noBorder) return '';
-    const a = (b.opacity == null ? 72 : lit ? Math.max(60, b.opacity) : b.opacity) / 100, fill = b.fill || 'dark';
+    const a = (b.opacity == null ? 90 : lit ? Math.max(60, b.opacity) : b.opacity) / 100, fill = b.fill || 'dark';
     let st = '';
     if (!lit) st += 'background:' + (fill === 'light' ? 'rgba(238,242,248,' + a + ');color:#0B1220' : fill === 'black' ? 'rgba(0,0,0,' + a + ')' : fill === 'tint' ? 'color-mix(in srgb, var(--fl, #A6C8FF) ' + Math.round(40 * a) + '%, rgba(28,28,32,' + a + '))' : 'rgba(28,28,32,' + a + ')') + ';';
     if (b.noBorder) st += 'border-color:transparent;';
@@ -8797,10 +8945,11 @@
     switch (id) {
       case 'pcLock': return S('preclim_value_seconds', +v);
       case 'pcSoc': return S('preclim_value_percent', +v);
-      case 'flSize': return S('floating_size_value', +v);
+      case 'flSize': return +v <= 3 ? S('floating_size_small') : Math.abs(v - 50) <= 3 ? S('floating_size_medium') : +v >= 97 ? S('floating_size_large') : S('floating_size_value', +v);
       case 'flOpacity': return S('floating_opacity_value', Math.round(+v / 5) * 5);
       case 'flWidthV': return S('floating_width_value', Math.round(+v / 10) * 10);
       case 'flText': return S('floating_text_value', +v);
+      case 'flBarSize': case 'flBarGap': return S('floating_width_value', +v);
       case 'climTemp': return tempTxt(+v, car().clim, (t) => t + '°');
       case 'pkBri': return v + '%';
       case 'hvTemp': case 'rtTgtHot': case 'rtTgtCold': return S('profile_hvac_temp_value', v);
@@ -9611,7 +9760,7 @@
    * combiné (puissance et consommation en direct d'abord, 2026-12-14), puis les plus utiles des bulles (BubbleInfo.FIRST), puis les autres signaux. Sans
    * firmware, réseau Wi-Fi, téléphone, données, soleil, clé, projection, média ni appel.
    */
-  const CL_INFOS = ['POWER', 'LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST',
+  const CL_INFOS = ['POWER', 'LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST',
     'SOC', 'RANGE', 'OUTSIDE_TEMP', 'TIME', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'CHARGE_LIMIT', 'CHARGE_CURRENT', 'ALTITUDE', 'ODOMETER',
     'READY', 'GEAR', 'CHARGING', 'HVAC_ON', 'ONE_PEDAL', 'ENERGY_SAVING', 'AEB', 'TSR', 'ESC', 'DROWSINESS', 'OVERSPEED_ALARM',
     'AC_ON', 'HVAC_AUTO', 'HVAC_ECO', 'FAN', 'RECIRC', 'DEFROST_FRONT', 'DEFROST_REAR', 'SEAT_HEAT_LEFT', 'SEAT_HEAT_RIGHT',
@@ -9667,14 +9816,14 @@
     HOTSPOT_ON: ['rule_sig_hotspot', () => clOnOff(false)],
   };
   const clInfoName = (i) => S({ PROFILE: 'rule_sig_profile', DRIVE_MODE: 'rule_sig_drive_mode', TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_REGEN: 'cluster_info_trip_regen',
-    TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_COST: 'cluster_info_trip_cost', POWER: 'cluster_info_power', LIVE_CONSUMPTION: 'cluster_info_live_consumption', SOC: 'rule_sig_soc', RANGE: 'rule_sig_range',
+    TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_SPEED: 'cluster_graph_info_speed', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_COST: 'cluster_info_trip_cost', POWER: 'cluster_info_power', LIVE_CONSUMPTION: 'cluster_info_live_consumption', SOC: 'rule_sig_soc', RANGE: 'rule_sig_range',
     OUTSIDE_TEMP: 'rule_sig_outside_temp', SPEED: 'rule_sig_speed', TIME: 'floating_info_time', ALTITUDE: 'rule_sig_altitude', ODOMETER: 'rule_sig_odometer' }[i] || CL_SIG[i]?.[0] || TYRE_SIG[i]?.[0]);
   /** Affichages proposés (ClusterInfo.styles) : pastille, valeur, icône pour le profil et le mode ; valeur, libellé, icône sinon. */
   const clPillOk = (i) => i === 'PROFILE' || i === 'DRIVE_MODE';
   const clInfoStyles = (i) => (clPillOk(i) ? ['pill', 'value', 'icon'] : ['value', 'label', 'icon']);
-  const CL_DIST_INFOS = ['LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'SPEED', 'RANGE', 'ALTITUDE', 'ODOMETER'];
+  const CL_DIST_INFOS = ['LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'SPEED', 'RANGE', 'ALTITUDE', 'ODOMETER'];
   /** Libellés courts au-dessus de la valeur (ClusterBlocks.court, issue #268) ; sinon le nom de l'information, en capitales. */
-  const CL_SHORT = { POWER: 'settings_cluster_power', LIVE_CONSUMPTION: 'settings_cluster_consumption', TRIP_AVERAGE: 'cluster_trip_avg', TRIP_REGEN: 'cluster_regen', TRIP_DISTANCE: 'cluster_lbl_trip_distance', TRIP_ENERGY: 'cluster_lbl_trip_energy', TRIP_COST: 'cluster_lbl_trip_cost',
+  const CL_SHORT = { POWER: 'settings_cluster_power', LIVE_CONSUMPTION: 'settings_cluster_consumption', TRIP_AVERAGE: 'cluster_trip_avg', TRIP_REGEN: 'cluster_regen', TRIP_DISTANCE: 'cluster_lbl_trip_distance', TRIP_SPEED: 'cluster_lbl_trip_speed', TRIP_ENERGY: 'cluster_lbl_trip_energy', TRIP_COST: 'cluster_lbl_trip_cost',
     OUTSIDE_TEMP: 'cluster_lbl_outside_temp', HVAC_TEMP: 'cluster_lbl_hvac_temp', DRIVE_MINUTES: 'cluster_lbl_drive_time', DRIVE_MODE: 'cluster_lbl_drive_mode',
     REGEN: 'cluster_lbl_regen_level', CHARGE_LIMIT: 'cluster_lbl_charge_limit', CHARGE_CURRENT: 'cluster_lbl_charge_current', TYRE_PRESSURE_MIN: 'cluster_lbl_tyre_min',
     TYRE_PRESSURE_FL: 'cluster_lbl_tyre_fl', TYRE_PRESSURE_FR: 'cluster_lbl_tyre_fr', TYRE_PRESSURE_RL: 'cluster_lbl_tyre_rl', TYRE_PRESSURE_RR: 'cluster_lbl_tyre_rr',
@@ -9699,7 +9848,7 @@
   /** Pictogrammes des cases (InfoIcons.of), tracés recopiés des drawables ic_cat_* / ic_info_* (24 × 24, trait de 2). */
   /** Pictogrammes des informations : ceux de l'application (InfoIcons, un symbole plein par information,
    * 2026-11-26) — [côté du viewBox, tracé, 1 = evenodd]. Généré depuis les vecteurs de l'application. */
-const CL_INFO_ICON = {"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-2v20zM3,14h2v-4L3,10v4zM15,18h2L17,6h-2v12zM19,10v4h2v-4h-2z"],"TRIP_COST":[24,"M15,18.5c-2.51,0 -4.68,-1.42 -5.76,-3.5H15l1,-2H8.58c-0.05,-0.33 -0.08,-0.66 -0.08,-1s0.03,-0.67 0.08,-1H15l1,-2H9.24C10.32,6.92 12.5,5.5 15,5.5c1.61,0 3.09,0.59 4.23,1.57L21,5.3C19.41,3.87 17.3,3 15,3c-3.92,0 -7.24,2.51 -8.48,6H3l-1,2h4.06C6.02,11.33 6,11.66 6,12s0.02,0.67 0.06,1H3l-1,2h4.52c1.24,3.49 4.56,6 8.48,6c2.31,0 4.41,-0.87 6,-2.3l-1.78,-1.77C18.09,17.91 16.62,18.5 15,18.5z"],"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"AEB":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z"],"ALTITUDE":[24,"M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"BATTERY_HEAT":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z"],"BRIGHTNESS":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"BT_DEVICE":[24,"M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z"],"BT_ON":[24,"M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"CHARGE_CURRENT":[24,"M21,14c0,-0.55 -0.45,-1 -1,-1h-2v2h2C20.55,15 21,14.55 21,14z M20,17h-2v2h2c0.55,0 1,-0.45 1,-1C21,17.45 20.55,17 20,17z M12,14h-2v4h2c0,1.1 0.9,2 2,2h3v-8h-3C12.9,12 12,12.9 12,14z M5,13c0,-1.1 0.9,-2 2,-2h1.5c1.93,0 3.5,-1.57 3.5,-3.5S10.43,4 8.5,4H5C4.45,4 4,4.45 4,5c0,0.55 0.45,1 1,1h3.5C9.33,6 10,6.67 10,7.5S9.33,9 8.5,9H7c-2.21,0 -4,1.79 -4,4c0,2.21 1.79,4 4,4h2v-2H7C5.9,15 5,14.1 5,13z"],"CHARGE_DC":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"CHARGE_LIMIT":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"CHARGING":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"DATA_MONTH_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DATA_TODAY_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DEFROST_FRONT":[960,"M480,160Q580,160 688.5,176Q797,192 926,227L839,688L761,673L834,286Q730,262 644,251Q558,240 480,240Q402,240 316,251Q230,262 126,286L199,673L121,688L34,227Q163,192 271.5,176Q380,160 480,160ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DEFROST_REAR":[960,"M760,720L760,640L800,640Q800,640 800,640Q800,640 800,640L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,640Q160,640 160,640Q160,640 160,640L200,640L200,720L160,720Q127,720 103.5,696.5Q80,673 80,640L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,640Q880,673 856.5,696.5Q833,720 800,720L760,720ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DRIVE_MINUTES":[24,"M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9s9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7S15.87,20 12,20z"],"DRIVE_MODE":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z"],"DROWSINESS":[24,"M18.5,3H6C4.9,3 4,3.9 4,5v5.71c0,3.83 2.95,7.18 6.78,7.29c3.96,0.12 7.22,-3.06 7.22,-7v-1h0.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,3 18.5,3zM16,5v3H6V5H16zM16,10v1c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5v-1M18.5,8H18V5h0.5C19.33,5 20,5.67 20,6.5S19.33,8 18.5,8zM4,19h16v2H4V19z"],"ENERGY_SAVING":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z"],"ESC":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z"],"FAN":[24,"M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z"],"FIRMWARE":[24,"M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"],"FRONT_DOOR":[24,"M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"GEAR":[24,"M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"HOTSPOT_ON":[24,"M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"HVAC_AUTO":[24,"M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"HVAC_ECO":[24,"M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z"],"HVAC_ON":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"HVAC_TEMP":[24,"M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"IN_CALL":[24,"M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"KEY_AWAY":[24,"M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"LOCKED":[24,"M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"MEDIA_PLAYING":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z"],"NIGHT":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"ODOMETER":[24,"M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"ONE_PEDAL":[24,"M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5h6v1.8h-6zM9,9.1h6v1.8h-6zM9,12.7h6v1.8h-6zM10,19h4v3h-4z",1],"OUTSIDE_TEMP":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z"],"OVERSPEED_ALARM":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z"],"PLUGGED":[24,"M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"PROFILE":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"PROJECTION":[24,"M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z"],"RANGE":[24,"M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"READY":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"RECIRC":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z"],"REGEN":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"],"SEAT_HEAT_LEFT":[960,"M801,502L735,458L748,437Q754,428 757,418.5Q760,409 760,398Q760,384 755,371Q750,358 740,348Q719,327 707.5,299.5Q696,272 696,242Q696,219 702.5,198Q709,177 721,158L734,138L801,182L787,203Q781,212 778.5,221.5Q776,231 776,242Q776,256 781,269Q786,282 796,292Q817,313 828.5,340.5Q840,368 840,398Q840,421 833.5,442Q827,463 815,482L801,502ZM633,502L567,458L580,437Q586,428 589,418.5Q592,409 592,398Q592,384 587,371Q582,358 572,348Q551,327 539.5,299.5Q528,272 528,242Q528,219 534.5,198Q541,177 553,158L566,138L633,182L619,203Q613,212 610.5,221.5Q608,231 608,242Q608,256 613,269Q618,282 628,292Q649,313 660.5,340.5Q672,368 672,398Q672,421 665.5,442Q659,463 647,482L633,502ZM466,502L399,458L413,437Q419,428 422,418.5Q425,409 425,398Q425,384 419.5,371Q414,358 404,348Q383,327 371.5,299.5Q360,272 360,242Q360,219 366,198Q372,177 385,158L399,138L466,182L452,203Q446,211 443,221Q440,231 440,242Q440,256 445,269Q450,282 460,292Q481,313 492.5,340.5Q504,368 504,398Q504,421 497.5,442Q491,463 479,482L466,502ZM302,840Q275,840 254,823.5Q233,807 225,781L129,408Q125,393 122.5,377.5Q120,362 120,346Q120,318 126.5,291Q133,264 146,239Q155,221 171.5,210.5Q188,200 208,200Q231,200 248,217Q265,234 265,257Q265,268 261,278Q257,288 249,296Q230,316 226.5,342.5Q223,369 234,394L254,436Q283,499 301.5,566Q320,633 320,703L320,747Q337,736 356,728Q375,720 396,720L600,720Q634,720 657.5,743.5Q681,767 681,800L681,840L302,840Z"],"SEAT_HEAT_RIGHT":[960,"M561,502L495,458L508,437Q514,428 517,418.5Q520,409 520,398Q520,384 514.5,371Q509,358 499,348Q478,327 467,299.5Q456,272 456,242Q456,219 462.5,198Q469,177 481,158L494,138L561,182L547,203Q541,212 538,221.5Q535,231 535,242Q535,256 540.5,269Q546,282 556,292Q577,313 588,340.5Q599,368 599,398Q599,421 593,442Q587,463 575,482L561,502ZM393,502L327,458L340,437Q346,428 349,418.5Q352,409 352,398Q352,384 346.5,371Q341,358 331,348Q310,327 299,299.5Q288,272 288,242Q288,219 294.5,198Q301,177 313,158L326,138L393,182L379,203Q373,212 370,221.5Q367,231 367,242Q367,256 372.5,269Q378,282 388,292Q409,313 420,340.5Q431,368 431,398Q431,421 425,442Q419,463 407,482L393,502ZM225,502L159,458L173,437Q179,428 181.5,418.5Q184,409 184,398Q184,384 179,371Q174,358 164,348Q143,327 131.5,299.5Q120,272 120,242Q120,219 126,198Q132,177 145,158L159,138L225,182L211,203Q205,211 202,221Q199,231 199,242Q199,256 204.5,269Q210,282 220,292Q241,313 252.5,340.5Q264,368 264,398Q264,421 257.5,442Q251,463 239,482L225,502ZM279,840L279,800Q279,767 302,743.5Q325,720 359,720L563,720Q584,720 603,728Q622,736 639,747L639,703Q639,633 658,566Q677,499 706,436L725,394Q736,369 733,342.5Q730,316 711,296Q703,288 699,278Q695,268 695,257Q695,234 711.5,217Q728,200 751,200Q771,200 788,210.5Q805,221 814,239Q827,264 833.5,291Q840,318 840,346Q840,362 838,377.5Q836,393 831,408L735,781Q727,807 705.5,823.5Q684,840 657,840L279,840Z"],"SOC":[24,"M17,5v16c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1V5c0,-0.55 0.45,-1 1,-1h2V2h4v2h2C16.55,4 17,4.45 17,5zM15,6H9v4h6V6z"],"SPEED":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"STEERING_HEAT":[960,"M881,382L815,338L828,317Q834,308 837,298.5Q840,289 840,278Q840,264 835,251Q830,238 820,228Q799,207 787.5,179.5Q776,152 776,122Q776,99 782.5,78Q789,57 801,38L814,18L881,62L867,83Q861,92 858.5,101.5Q856,111 856,122Q856,136 861,149Q866,162 876,172Q897,193 908.5,220.5Q920,248 920,278Q920,301 913.5,322Q907,343 895,362L881,382ZM713,382L647,338L660,317Q666,308 669,298.5Q672,289 672,278Q672,264 667,251Q662,238 652,228Q631,207 619.5,179.5Q608,152 608,122Q608,99 614.5,78Q621,57 633,38L646,18L713,62L699,83Q693,92 690.5,101.5Q688,111 688,122Q688,136 693,149Q698,162 708,172Q729,193 740.5,220.5Q752,248 752,278Q752,301 745.5,322Q739,343 727,362L713,382ZM520,797Q629,783 706,706Q783,629 797,520L640,520L520,670L520,797ZM546,382L479,338L493,317Q499,308 502,298.5Q505,289 505,278Q505,264 499.5,251Q494,238 484,228Q463,207 451.5,179.5Q440,152 440,122Q440,99 446,78Q452,57 465,38L479,18L546,62L532,83Q526,91 523,101Q520,111 520,122Q520,136 525,149Q530,162 540,172Q561,193 572.5,220.5Q584,248 584,278Q584,301 577.5,322Q571,343 559,362L546,382ZM163,520Q177,629 254,706Q331,783 440,797L440,670L320,520L163,520ZM163,440L878,440Q879,450 879.5,460Q880,470 880,480Q880,563 848.5,636Q817,709 763,763Q709,817 636,848.5Q563,880 480,880Q397,880 324,848.5Q251,817 197,763Q143,709 111.5,636Q80,563 80,480Q80,345 159,240.5Q238,136 360,98L360,184Q281,216 227.5,283.5Q174,351 163,440Z"],"SUN_UP":[24,"M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"TIME":[24,"M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"TRIP_AVERAGE":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z"],"TRIP_DISTANCE":[24,"M19,15.18V7c0,-2.21 -1.79,-4 -4,-4s-4,1.79 -4,4v10c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2V8.82C8.16,8.4 9,7.3 9,6c0,-1.66 -1.34,-3 -3,-3S3,4.34 3,6c0,1.3 0.84,2.4 2,2.82V17c0,2.21 1.79,4 4,4s4,-1.79 4,-4V7c0,-1.1 0.9,-2 2,-2s2,0.9 2,2v8.18c-1.16,0.41 -2,1.51 -2,2.82c0,1.66 1.34,3 3,3s3,-1.34 3,-3C21,16.7 20.16,15.6 19,15.18zM6,7C5.45,7 5,6.55 5,6s0.45,-1 1,-1s1,0.45 1,1S6.55,7 6,7zM18,19c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1s1,0.45 1,1S18.55,19 18,19z"],"TRIP_ENERGY":[24,"M12,2.02c-5.51,0 -9.98,4.47 -9.98,9.98s4.47,9.98 9.98,9.98 9.98,-4.47 9.98,-9.98S17.51,2.02 12,2.02zM12,19.98c-4.4,0 -7.98,-3.58 -7.98,-7.98S7.6,4.02 12,4.02 19.98,7.6 19.98,12 16.4,19.98 12,19.98zM12.75,5l-4.5,8.5h3.14L11.39,19l4.36,-8.5h-3z"],"TRIP_REGEN":[24,"M15,10c0,-0.55 0.45,-1 1,-1s1,0.45 1,1c0,0.55 -0.45,1 -1,1S15,10.55 15,10zM8,9h5V7H8V9zM22,7.5v6.97l-2.82,0.94L17.5,21L12,21v-2h-2v2l-5.5,0C4.5,21 2,12.54 2,9.5S4.46,4 7.5,4l5,0c0.91,-1.21 2.36,-2 4,-2C17.33,2 18,2.67 18,3.5c0,0.21 -0.04,0.4 -0.12,0.58c-0.14,0.34 -0.26,0.73 -0.32,1.15l2.27,2.27H22zM20,9.5h-1L15.5,6c0,-0.65 0.09,-1.29 0.26,-1.91C14.79,4.34 14,5.06 13.67,6L7.5,6C5.57,6 4,7.57 4,9.5c0,1.88 1.22,6.65 2.01,9.5L8,19v-2h6v2l2.01,0l1.55,-5.15L20,13.03V9.5z"],"TSR":[24,"M20,10h-3L17,8.86c1.72,-0.45 3,-2 3,-3.86h-3L17,4c0,-0.55 -0.45,-1 -1,-1L8,3c-0.55,0 -1,0.45 -1,1v1L4,5c0,1.86 1.28,3.41 3,3.86L7,10L4,10c0,1.86 1.28,3.41 3,3.86L7,15L4,15c0,1.86 1.28,3.41 3,3.86L7,20c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1v-1.14c1.72,-0.45 3,-2 3,-3.86h-3v-1.14c1.72,-0.45 3,-2 3,-3.86zM15,19L9,19L9,5h6v14zM12,18c0.83,0 1.5,-0.67 1.5,-1.5S12.83,15 12,15s-1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,13.5c0.83,0 1.5,-0.67 1.5,-1.5s-0.67,-1.5 -1.5,-1.5 -1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,9c0.83,0 1.5,-0.67 1.5,-1.5S12.83,6 12,6s-1.5,0.67 -1.5,1.5S11.17,9 12,9z"],"TURN_SIGNAL":[24,"M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"],"TYRE_ALERT":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"TYRE_PRESSURE_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_MIN":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_MAX":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"VOLUME":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"WIFI_ON":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"WIFI_SSID":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"]};
+const CL_INFO_ICON = {"TRIP_SPEED":[24,"M11,17c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1zM11,3v4h2L13,5.08c3.39,0.49 6,3.39 6,6.92 0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-1.68 0.59,-3.22 1.58,-4.42L12,13l1.41,-1.41 -6.8,-6.8v0.02C4.42,6.45 3,9.05 3,12c0,4.97 4.02,9 9,9 4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9h-1zM18,12c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1 0.45,1 1,1 1,-0.45 1,-1zM6,12c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1z"],"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-2v20zM3,14h2v-4L3,10v4zM15,18h2L17,6h-2v12zM19,10v4h2v-4h-2z"],"TRIP_COST":[24,"M15,18.5c-2.51,0 -4.68,-1.42 -5.76,-3.5H15l1,-2H8.58c-0.05,-0.33 -0.08,-0.66 -0.08,-1s0.03,-0.67 0.08,-1H15l1,-2H9.24C10.32,6.92 12.5,5.5 15,5.5c1.61,0 3.09,0.59 4.23,1.57L21,5.3C19.41,3.87 17.3,3 15,3c-3.92,0 -7.24,2.51 -8.48,6H3l-1,2h4.06C6.02,11.33 6,11.66 6,12s0.02,0.67 0.06,1H3l-1,2h4.52c1.24,3.49 4.56,6 8.48,6c2.31,0 4.41,-0.87 6,-2.3l-1.78,-1.77C18.09,17.91 16.62,18.5 15,18.5z"],"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"AEB":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z"],"ALTITUDE":[24,"M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"BATTERY_HEAT":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z"],"BRIGHTNESS":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"BT_DEVICE":[24,"M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z"],"BT_ON":[24,"M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"CHARGE_CURRENT":[24,"M21,14c0,-0.55 -0.45,-1 -1,-1h-2v2h2C20.55,15 21,14.55 21,14z M20,17h-2v2h2c0.55,0 1,-0.45 1,-1C21,17.45 20.55,17 20,17z M12,14h-2v4h2c0,1.1 0.9,2 2,2h3v-8h-3C12.9,12 12,12.9 12,14z M5,13c0,-1.1 0.9,-2 2,-2h1.5c1.93,0 3.5,-1.57 3.5,-3.5S10.43,4 8.5,4H5C4.45,4 4,4.45 4,5c0,0.55 0.45,1 1,1h3.5C9.33,6 10,6.67 10,7.5S9.33,9 8.5,9H7c-2.21,0 -4,1.79 -4,4c0,2.21 1.79,4 4,4h2v-2H7C5.9,15 5,14.1 5,13z"],"CHARGE_DC":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"CHARGE_LIMIT":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"CHARGING":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"DATA_MONTH_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DATA_TODAY_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DEFROST_FRONT":[960,"M480,160Q580,160 688.5,176Q797,192 926,227L839,688L761,673L834,286Q730,262 644,251Q558,240 480,240Q402,240 316,251Q230,262 126,286L199,673L121,688L34,227Q163,192 271.5,176Q380,160 480,160ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DEFROST_REAR":[960,"M760,720L760,640L800,640Q800,640 800,640Q800,640 800,640L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,640Q160,640 160,640Q160,640 160,640L200,640L200,720L160,720Q127,720 103.5,696.5Q80,673 80,640L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,640Q880,673 856.5,696.5Q833,720 800,720L760,720ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DRIVE_MINUTES":[24,"M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9s9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7S15.87,20 12,20z"],"DRIVE_MODE":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z"],"DROWSINESS":[24,"M18.5,3H6C4.9,3 4,3.9 4,5v5.71c0,3.83 2.95,7.18 6.78,7.29c3.96,0.12 7.22,-3.06 7.22,-7v-1h0.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,3 18.5,3zM16,5v3H6V5H16zM16,10v1c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5v-1M18.5,8H18V5h0.5C19.33,5 20,5.67 20,6.5S19.33,8 18.5,8zM4,19h16v2H4V19z"],"ENERGY_SAVING":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z"],"ESC":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z"],"FAN":[24,"M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z"],"FIRMWARE":[24,"M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"],"FRONT_DOOR":[24,"M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"GEAR":[24,"M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"HOTSPOT_ON":[24,"M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"HVAC_AUTO":[24,"M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"HVAC_ECO":[24,"M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z"],"HVAC_ON":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"HVAC_TEMP":[24,"M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"IN_CALL":[24,"M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"KEY_AWAY":[24,"M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"LOCKED":[24,"M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"MEDIA_PLAYING":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z"],"NIGHT":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"ODOMETER":[24,"M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"ONE_PEDAL":[24,"M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5h6v1.8h-6zM9,9.1h6v1.8h-6zM9,12.7h6v1.8h-6zM10,19h4v3h-4z",1],"OUTSIDE_TEMP":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z"],"OVERSPEED_ALARM":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z"],"PLUGGED":[24,"M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"PROFILE":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"PROJECTION":[24,"M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z"],"RANGE":[24,"M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"READY":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"RECIRC":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z"],"REGEN":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"],"SEAT_HEAT_LEFT":[960,"M801,502L735,458L748,437Q754,428 757,418.5Q760,409 760,398Q760,384 755,371Q750,358 740,348Q719,327 707.5,299.5Q696,272 696,242Q696,219 702.5,198Q709,177 721,158L734,138L801,182L787,203Q781,212 778.5,221.5Q776,231 776,242Q776,256 781,269Q786,282 796,292Q817,313 828.5,340.5Q840,368 840,398Q840,421 833.5,442Q827,463 815,482L801,502ZM633,502L567,458L580,437Q586,428 589,418.5Q592,409 592,398Q592,384 587,371Q582,358 572,348Q551,327 539.5,299.5Q528,272 528,242Q528,219 534.5,198Q541,177 553,158L566,138L633,182L619,203Q613,212 610.5,221.5Q608,231 608,242Q608,256 613,269Q618,282 628,292Q649,313 660.5,340.5Q672,368 672,398Q672,421 665.5,442Q659,463 647,482L633,502ZM466,502L399,458L413,437Q419,428 422,418.5Q425,409 425,398Q425,384 419.5,371Q414,358 404,348Q383,327 371.5,299.5Q360,272 360,242Q360,219 366,198Q372,177 385,158L399,138L466,182L452,203Q446,211 443,221Q440,231 440,242Q440,256 445,269Q450,282 460,292Q481,313 492.5,340.5Q504,368 504,398Q504,421 497.5,442Q491,463 479,482L466,502ZM302,840Q275,840 254,823.5Q233,807 225,781L129,408Q125,393 122.5,377.5Q120,362 120,346Q120,318 126.5,291Q133,264 146,239Q155,221 171.5,210.5Q188,200 208,200Q231,200 248,217Q265,234 265,257Q265,268 261,278Q257,288 249,296Q230,316 226.5,342.5Q223,369 234,394L254,436Q283,499 301.5,566Q320,633 320,703L320,747Q337,736 356,728Q375,720 396,720L600,720Q634,720 657.5,743.5Q681,767 681,800L681,840L302,840Z"],"SEAT_HEAT_RIGHT":[960,"M561,502L495,458L508,437Q514,428 517,418.5Q520,409 520,398Q520,384 514.5,371Q509,358 499,348Q478,327 467,299.5Q456,272 456,242Q456,219 462.5,198Q469,177 481,158L494,138L561,182L547,203Q541,212 538,221.5Q535,231 535,242Q535,256 540.5,269Q546,282 556,292Q577,313 588,340.5Q599,368 599,398Q599,421 593,442Q587,463 575,482L561,502ZM393,502L327,458L340,437Q346,428 349,418.5Q352,409 352,398Q352,384 346.5,371Q341,358 331,348Q310,327 299,299.5Q288,272 288,242Q288,219 294.5,198Q301,177 313,158L326,138L393,182L379,203Q373,212 370,221.5Q367,231 367,242Q367,256 372.5,269Q378,282 388,292Q409,313 420,340.5Q431,368 431,398Q431,421 425,442Q419,463 407,482L393,502ZM225,502L159,458L173,437Q179,428 181.5,418.5Q184,409 184,398Q184,384 179,371Q174,358 164,348Q143,327 131.5,299.5Q120,272 120,242Q120,219 126,198Q132,177 145,158L159,138L225,182L211,203Q205,211 202,221Q199,231 199,242Q199,256 204.5,269Q210,282 220,292Q241,313 252.5,340.5Q264,368 264,398Q264,421 257.5,442Q251,463 239,482L225,502ZM279,840L279,800Q279,767 302,743.5Q325,720 359,720L563,720Q584,720 603,728Q622,736 639,747L639,703Q639,633 658,566Q677,499 706,436L725,394Q736,369 733,342.5Q730,316 711,296Q703,288 699,278Q695,268 695,257Q695,234 711.5,217Q728,200 751,200Q771,200 788,210.5Q805,221 814,239Q827,264 833.5,291Q840,318 840,346Q840,362 838,377.5Q836,393 831,408L735,781Q727,807 705.5,823.5Q684,840 657,840L279,840Z"],"SOC":[24,"M17,5v16c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1V5c0,-0.55 0.45,-1 1,-1h2V2h4v2h2C16.55,4 17,4.45 17,5zM15,6H9v4h6V6z"],"SPEED":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"STEERING_HEAT":[960,"M881,382L815,338L828,317Q834,308 837,298.5Q840,289 840,278Q840,264 835,251Q830,238 820,228Q799,207 787.5,179.5Q776,152 776,122Q776,99 782.5,78Q789,57 801,38L814,18L881,62L867,83Q861,92 858.5,101.5Q856,111 856,122Q856,136 861,149Q866,162 876,172Q897,193 908.5,220.5Q920,248 920,278Q920,301 913.5,322Q907,343 895,362L881,382ZM713,382L647,338L660,317Q666,308 669,298.5Q672,289 672,278Q672,264 667,251Q662,238 652,228Q631,207 619.5,179.5Q608,152 608,122Q608,99 614.5,78Q621,57 633,38L646,18L713,62L699,83Q693,92 690.5,101.5Q688,111 688,122Q688,136 693,149Q698,162 708,172Q729,193 740.5,220.5Q752,248 752,278Q752,301 745.5,322Q739,343 727,362L713,382ZM520,797Q629,783 706,706Q783,629 797,520L640,520L520,670L520,797ZM546,382L479,338L493,317Q499,308 502,298.5Q505,289 505,278Q505,264 499.5,251Q494,238 484,228Q463,207 451.5,179.5Q440,152 440,122Q440,99 446,78Q452,57 465,38L479,18L546,62L532,83Q526,91 523,101Q520,111 520,122Q520,136 525,149Q530,162 540,172Q561,193 572.5,220.5Q584,248 584,278Q584,301 577.5,322Q571,343 559,362L546,382ZM163,520Q177,629 254,706Q331,783 440,797L440,670L320,520L163,520ZM163,440L878,440Q879,450 879.5,460Q880,470 880,480Q880,563 848.5,636Q817,709 763,763Q709,817 636,848.5Q563,880 480,880Q397,880 324,848.5Q251,817 197,763Q143,709 111.5,636Q80,563 80,480Q80,345 159,240.5Q238,136 360,98L360,184Q281,216 227.5,283.5Q174,351 163,440Z"],"SUN_UP":[24,"M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"TIME":[24,"M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"TRIP_AVERAGE":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z"],"TRIP_DISTANCE":[24,"M19,15.18V7c0,-2.21 -1.79,-4 -4,-4s-4,1.79 -4,4v10c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2V8.82C8.16,8.4 9,7.3 9,6c0,-1.66 -1.34,-3 -3,-3S3,4.34 3,6c0,1.3 0.84,2.4 2,2.82V17c0,2.21 1.79,4 4,4s4,-1.79 4,-4V7c0,-1.1 0.9,-2 2,-2s2,0.9 2,2v8.18c-1.16,0.41 -2,1.51 -2,2.82c0,1.66 1.34,3 3,3s3,-1.34 3,-3C21,16.7 20.16,15.6 19,15.18zM6,7C5.45,7 5,6.55 5,6s0.45,-1 1,-1s1,0.45 1,1S6.55,7 6,7zM18,19c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1s1,0.45 1,1S18.55,19 18,19z"],"TRIP_ENERGY":[24,"M12,2.02c-5.51,0 -9.98,4.47 -9.98,9.98s4.47,9.98 9.98,9.98 9.98,-4.47 9.98,-9.98S17.51,2.02 12,2.02zM12,19.98c-4.4,0 -7.98,-3.58 -7.98,-7.98S7.6,4.02 12,4.02 19.98,7.6 19.98,12 16.4,19.98 12,19.98zM12.75,5l-4.5,8.5h3.14L11.39,19l4.36,-8.5h-3z"],"TRIP_REGEN":[24,"M15,10c0,-0.55 0.45,-1 1,-1s1,0.45 1,1c0,0.55 -0.45,1 -1,1S15,10.55 15,10zM8,9h5V7H8V9zM22,7.5v6.97l-2.82,0.94L17.5,21L12,21v-2h-2v2l-5.5,0C4.5,21 2,12.54 2,9.5S4.46,4 7.5,4l5,0c0.91,-1.21 2.36,-2 4,-2C17.33,2 18,2.67 18,3.5c0,0.21 -0.04,0.4 -0.12,0.58c-0.14,0.34 -0.26,0.73 -0.32,1.15l2.27,2.27H22zM20,9.5h-1L15.5,6c0,-0.65 0.09,-1.29 0.26,-1.91C14.79,4.34 14,5.06 13.67,6L7.5,6C5.57,6 4,7.57 4,9.5c0,1.88 1.22,6.65 2.01,9.5L8,19v-2h6v2l2.01,0l1.55,-5.15L20,13.03V9.5z"],"TSR":[24,"M20,10h-3L17,8.86c1.72,-0.45 3,-2 3,-3.86h-3L17,4c0,-0.55 -0.45,-1 -1,-1L8,3c-0.55,0 -1,0.45 -1,1v1L4,5c0,1.86 1.28,3.41 3,3.86L7,10L4,10c0,1.86 1.28,3.41 3,3.86L7,15L4,15c0,1.86 1.28,3.41 3,3.86L7,20c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1v-1.14c1.72,-0.45 3,-2 3,-3.86h-3v-1.14c1.72,-0.45 3,-2 3,-3.86zM15,19L9,19L9,5h6v14zM12,18c0.83,0 1.5,-0.67 1.5,-1.5S12.83,15 12,15s-1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,13.5c0.83,0 1.5,-0.67 1.5,-1.5s-0.67,-1.5 -1.5,-1.5 -1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,9c0.83,0 1.5,-0.67 1.5,-1.5S12.83,6 12,6s-1.5,0.67 -1.5,1.5S11.17,9 12,9z"],"TURN_SIGNAL":[24,"M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"],"TYRE_ALERT":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"TYRE_PRESSURE_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_MIN":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_MAX":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"VOLUME":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"WIFI_ON":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"WIFI_SSID":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"]};
   /** Pictogramme d'une case : le symbole choisi (« sym:<nom> », 2026-11-26), sinon celui de l'information. */
   function clIcoOf(info, ref) {
     const n = ref && ref.startsWith('sym:') ? ref.slice(4) : null;
@@ -9771,6 +9920,7 @@ const CL_INFO_ICON = {"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-
         case 'TRIP_AVERAGE': value = clAvg(dd.avgWh, b.unit || 'wh', mi); break;
         case 'TRIP_REGEN': value = energy(dd.regenWh == null ? null : dd.regenWh / 1000, '+'); col = L.regenColor || CL.accent; break;
         case 'TRIP_DISTANCE': if (dd.km != null) value = [cl1(dd.km / factor), dist]; break;
+        case 'TRIP_SPEED': { const v = tripSpeed(dd.km, b.period); value = v == null ? ['—', null] : [String(Math.round(v / factor)), mi ? 'mph' : 'km/h']; break; }
         // Énergie consommée (2026-11-21) : brute par défaut ; nette = récupération déduite, peut être négative.
         case 'TRIP_ENERGY': value = energy(dd.kwh == null ? null : b.net ? dd.kwh - (dd.regenWh || 0) / 1000 : dd.kwh, ''); break;
         // Coût du trajet (2026-12-11) : l'énergie de la période × le prix moyen des charges ; nette par défaut. Pas de « -0,00 ».
@@ -9778,7 +9928,7 @@ const CL_INFO_ICON = {"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-
           const cost = (tripNet(b) ? dd.kwh - (dd.regenWh || 0) / 1000 : dd.kwh) * tripPrice();
           value = [(Math.abs(cost) < 0.005 ? 0 : cost).toLocaleString(clLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), state.stats.currency];
         } break;
-        case 'DRIVE_MINUTES': value = [chronoPeriod(b.period), null]; break;
+        case 'DRIVE_MINUTES': { const v = chronoPeriod(b.period, b.seconds); value = Array.isArray(v) ? v : [v, null]; break; }
         case 'ODOMETER': value = [Math.round(c.odo / factor).toLocaleString(clLoc()), dist]; break;
         // Signée, comme dans l'application : négative en récupération.
         case 'POWER': value = d.kw == null ? ['–', null] : b.unit === 'hp' ? [String(Math.round(d.kw * CH_KW)), hpU] : [(d.kw <= -0.05 ? '-' : '') + clKw(d.kw), 'kW']; break;

@@ -131,10 +131,13 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span>
-        <b><span data-l="fr">25 nouveautés dans cette version</span><span data-l="en">25 new things in this release</span></b>
+        <b><span data-l="fr">29 nouveautés dans cette version</span><span data-l="en">29 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
+        <a href="#f-floatbars" data-feature="f-floatbars"><span data-l="fr">🧩 Des barres flottantes à plusieurs icônes</span><span data-l="en">🧩 Floating bars with several icons</span></a>
+        <a href="#f-showin" data-feature="f-showin"><span data-l="fr">👁️ Chaque bouton flottant dans ses applications</span><span data-l="en">👁️ Each floating button in its own apps</span></a>
+        <a href="#f-commonstyle" data-feature="f-commonstyle"><span data-l="fr">🖌️ Un style commun pour les boutons flottants</span><span data-l="en">🖌️ A common style for floating buttons</span></a>
         <a href="#f-quickcustom" data-feature="f-quickcustom"><span data-l="fr">⚡ Vos raccourcis perso dans les Réglages rapides</span><span data-l="en">⚡ Your custom shortcuts in Quick settings</span></a>
         <a href="#f-themetoggle" data-feature="f-themetoggle"><span data-l="fr">🌓 Thème clair / sombre en un appui</span><span data-l="en">🌓 Light / dark theme in one press</span></a>
         <a href="#f-lowhigh" data-feature="f-lowhigh"><span data-l="fr">🌡️ LOW et HIGH, et la bonne plage de température</span><span data-l="en">🌡️ LOW and HIGH, and the right temperature range</span></a>
@@ -147,6 +150,7 @@
         <a href="#f-cluster-infos" data-feature="f-cluster-infos"><span data-l="fr">🔢 Jusqu'à 10 informations dans un module</span><span data-l="en">🔢 Up to 10 pieces of information in one module</span></a>
         <a href="#f-live-consumption" data-feature="f-live-consumption"><span data-l="fr">📈 La consommation en direct</span><span data-l="en">📈 Live consumption</span></a>
         <a href="#f-consocolors" data-feature="f-consocolors"><span data-l="fr">🎨 La consommation en couleurs</span><span data-l="en">🎨 Consumption in colour</span></a>
+        <a href="#f-avgspeed" data-feature="f-avgspeed"><span data-l="fr">⏲️ La vitesse moyenne du trajet</span><span data-l="en">⏲️ The average speed of the trip</span></a>
         <a href="#f-tripcost" data-feature="f-tripcost"><span data-l="fr">💶 Le coût du trajet</span><span data-l="en">💶 The trip cost</span></a>
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="fr">🕹️ Clic central du joystick sur les modules</span><span data-l="en">🕹️ Joystick centre press on modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="fr">🗺️ La page d'origine parmi vos modules</span><span data-l="en">🗺️ The car's own page among your modules</span></a>
@@ -891,28 +895,55 @@
     </div>
     <div class="pt" id="f-floating" data-hl-key="sc-floating" data-demo="floating">
       <h3><span data-l="fr">Boutons flottants</span><span data-l="en">Floating buttons</span></h3>
-      <p data-l="fr">Jusqu'à 6 bulles posées par-dessus toutes les applications : un toucher déclenche le raccourci, un appui long déplace la bulle.</p>
-      <p data-l="en">Up to 6 bubbles on top of every app: a tap triggers the shortcut, a long press moves the bubble.</p>
+      <p data-l="fr">Des bulles posées par-dessus toutes les applications, autant que vous voulez : un toucher déclenche le raccourci, un appui long déplace la bulle.</p>
+      <p data-l="en">Bubbles on top of every app, as many as you like: a tap triggers the shortcut, a long press moves the bubble.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Onglet Raccourcis, page « Boutons flottants ». Chaque bulle reprend une action des raccourcis du volant, avec un titre (le nom du raccourci par défaut), une taille, une taille de texte et du gras au choix. Une bascule s'affiche pleine quand elle est activée ; une valeur (température, ventilation, régénération…) s'affiche un instant après l'appui, et un halo confirme le toucher. Une bulle peut aussi se loger dans la barre noire du haut de l'écran, à l'endroit exact où on la lâche, zone de la clim comprise : elle évite seulement les autres bulles (#222). Chaque profil a ses propres bulles, copiables vers d'autres profils. Elles se cachent en marche arrière, en Mode Garage et pendant le Garde-voiture.</p>
-        <p data-l="en">Shortcuts tab, “Floating buttons” page. Each bubble uses one of the steering-wheel shortcut actions, with a title (the shortcut's name by default), a size, a text size and optional bold text. A toggle shows filled when it is on; a value (temperature, fan, regeneration…) shows briefly after the press, and a halo confirms the tap. A bubble can also sit in the black bar at the top of the screen, exactly where it is dropped, climate area included: it only avoids the other bubbles (#222). Each profile has its own bubbles, which can be copied to other profiles. They hide in reverse, in Garage mode and while Car keeper is running.</p>
+        <p data-l="fr">Onglet Raccourcis, page « Boutons flottants » : la liste à gauche, les réglages à droite dans trois onglets, Contenu, Taille et Style. Chaque bulle reprend une action des raccourcis du volant, avec un titre (le nom du raccourci par défaut), une taille, une taille de texte et du gras au choix. Une bascule s'affiche pleine quand elle est activée ; une valeur (température, ventilation, régénération…) s'affiche un instant après l'appui, et un halo confirme le toucher. Une bulle reste là où vous la lâchez ; sur la barre noire du haut, elle en prend la hauteur et retrouve sa taille quand vous l'en sortez. Sa place est retenue pour chaque application ; dans une application où elle n'a jamais été déplacée, elle prend la dernière place utilisée. « Dupliquer » la copie avec ses réglages. Chaque profil a ses propres bulles, copiables vers d'autres profils. Elles se cachent en marche arrière, en Mode Garage et pendant le Garde-voiture.</p>
+        <p data-l="en">Shortcuts tab, “Floating buttons” page: the list on the left, the settings on the right in three tabs, Content, Size and Style. Each bubble uses one of the steering-wheel shortcut actions, with a title (the shortcut's name by default), a size, a text size and optional bold text. A toggle shows filled when it is on; a value (temperature, fan, regeneration…) shows briefly after the press, and a halo confirms the tap. A bubble stays where you drop it; on the black bar at the top, it takes the height of the bar and gets its size back when you take it out. Its position is remembered for each app; in an app where it has never been moved, it takes the last position used. “Duplicate” copies it with its settings. Each profile has its own bubbles, which can be copied to other profiles. They hide in reverse, in Garage mode and while Car keeper is running.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-floatbars" data-hl-key="fl-bar" data-demo="floatingBars">
+      <h3><span data-l="fr">Barres flottantes</span><span data-l="en">Floating bars</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Plusieurs icônes sur une même barre, chacune avec son raccourci, à l'horizontale ou à la verticale (#328).</p>
+      <p data-l="en">Several icons on a single bar, each with its own shortcut, horizontal or vertical (#328).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">« + Barre » dans Raccourcis › Boutons flottants, autant de barres que vous voulez. La taille des icônes et l'espacement se règlent ; toucher entre deux icônes ne lance rien, pour éviter les erreurs, et un appui long n'importe où déplace toute la barre. Une icône qui ouvre une application prend celle de l'application, et vous pouvez en choisir une autre. Une bascule activée a un rond plein derrière son icône. Une barre qui ne tiendrait plus à l'écran est refusée. Comme une bulle, elle retient sa place pour chaque application.</p>
+        <p data-l="en">“+ Bar” in Shortcuts › Floating buttons, as many bars as you like. Icon size and spacing can be set; a touch between two icons does nothing, to avoid mistakes, and a long press anywhere moves the whole bar. An icon that opens an app takes that app's own icon, and you can choose another one. A toggle that is on has a filled circle behind its icon. A bar that would no longer fit on the screen is refused. Like a bubble, it remembers its position for each app.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-showin" data-hl-key="fl-show" data-demo="showIn">
+      <h3><span data-l="fr">« Afficher dans » : chaque bouton dans ses applications</span><span data-l="en">“Show in”: each button in its own apps</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Choisissez dans quelles applications apparaît chaque bouton et chaque barre : par exemple une barre réservée à Android Auto.</p>
+      <p data-l="en">Choose the apps in which each button and each bar appears: for instance, a bar for Android Auto only.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">Le bouton « Afficher dans », à côté du nom de l'élément, ouvre la liste des applications installées, avec Android Auto, CarPlay, MG4Control et l'écran d'accueil. Tout est coché par défaut ; « Tout cocher » et « Tout décocher » agissent d'un coup. Une application installée plus tard est cochée d'office, sauf si vous êtes passé par « Tout décocher ». L'application à l'écran est relue chaque seconde. Remplace l'ancienne option de Réglages › Interface (#261) : ses applications sont reprises sur tous vos boutons à la mise à jour.</p>
+        <p data-l="en">The “Show in” button, next to the item's name, opens the list of installed apps, with Android Auto, CarPlay, MG4Control and the home screen. Everything is ticked by default; “Tick all” and “Untick all” act in one go. An app installed later is ticked, unless you went through “Untick all”. The app on screen is checked every second. It replaces the former option in Settings › Interface (#261): its apps are carried over to all your buttons when you update.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-commonstyle" data-hl-key="fl-edit" data-demo="commonStyle">
+      <h3><span data-l="fr">Un style commun</span><span data-l="en">A common style</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Couleur, fond, opacité, bordure et atténuation réglés une seule fois, pour tous les boutons, toutes les barres et tous les profils.</p>
+      <p data-l="en">Colour, background, opacity, border and dimming set just once, for every button, every bar and every profile.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">Dans Raccourcis › Boutons flottants, « Style commun » sous la liste. Un élément le suit, ou a le sien : « Personnalisé » dans son onglet Style part du style commun du moment, « Commun » y revient. À la mise à jour, les boutons déjà personnalisés gardent leur apparence.</p>
+        <p data-l="en">In Shortcuts › Floating buttons, “Common style” below the list. An item follows it, or has its own: “Custom” in its Style tab starts from the current common style, “Common” goes back to it. When you update, buttons that already had their own look keep it.</p>
       </details>
     </div>
     <div class="pt" id="f-bubblecolor" data-hl-key="fl-color" data-demo="bubbleColor">
       <h3><span data-l="fr">Couleur des bulles</span><span data-l="en">Bubble colours</span></h3>
-      <p data-l="fr">Bleues par défaut, les bulles prennent la couleur de votre choix, pour toutes ou pour une seule. Une bulle se modifie dans sa propre carte (#213).</p>
-      <p data-l="en">Blue by default, bubbles take the colour of your choice, for all of them or just one. A bubble is edited inside its own card (#213).</p>
+      <p data-l="fr">Bleues par défaut, les bulles prennent la couleur de votre choix, pour toutes ou pour une seule.</p>
+      <p data-l="en">Blue by default, bubbles take the colour of your choice, for all of them or just one.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Neuf pastilles ou un sélecteur de teinte ; le texte reste lisible quelle que soit la couleur. L'interrupteur de la page appartient au profil choisi.</p>
-        <p data-l="en">Nine swatches or a hue picker; the text stays readable whatever the colour. The page's switch belongs to the chosen profile.</p>
+        <p data-l="fr">Neuf pastilles ou un sélecteur de teinte, dans le style commun ou dans celui d'un élément ; le texte reste lisible quelle que soit la couleur.</p>
+        <p data-l="en">Nine swatches or a hue picker, in the common style or in an item's own; the text stays readable whatever the colour.</p>
       </details>
     </div>    <div class="pt" id="f-infobubbles" data-hl-key="fl-edit" data-demo="infoBubble">
       <h3><span data-l="fr">Bulles d'information</span><span data-l="en">Information bubbles</span></h3>
       <p data-l="fr">Une bulle peut afficher une information au lieu d'un titre : batterie, autonomie, température extérieure, vitesse, consigne de clim, mode de conduite, régénération, profil, volume, heure, altitude, compteurs du trajet, compteur kilométrique… (#236).</p>
       <p data-l="en">A bubble can show a piece of information instead of a title: battery, range, outside temperature, speed, climate setpoint, drive mode, regeneration, profile, volume, time, altitude, trip counters, odometer… (#236).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Dans l'édition d'une bulle, « Contenu » : Titre ou Information. Affichage : valeur, libellé + valeur (le titre tapé, sinon le nom de la valeur) ou icône + valeur. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la bulle). Une valeur oui / non colore la bulle comme une bascule ; l'heure et la vitesse se relisent chaque seconde, le reste toutes les 5 s ; « — » quand la valeur est illisible. Les bulles existantes ne changent pas.</p>
-        <p data-l="en">In a bubble's editor, “Content”: Title or Information. Display: value, label + value (the typed title, otherwise the value's name) or icon + value. On tap: run the action, or nothing (display only; a long press still moves the bubble). A yes / no value colours the bubble like a toggle; the time and the speed are read every second, the rest every 5 s; “—” when the value is unreadable. Existing bubbles don't change.</p>
+        <p data-l="fr">Dans l'onglet Contenu d'une bulle, « Affiche » : Titre, Information ou Icône. Pour une information : valeur, libellé + valeur (le titre tapé, sinon le nom de la valeur) ou icône + valeur. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la bulle). Une valeur oui / non colore la bulle comme une bascule ; l'heure et la vitesse se relisent chaque seconde, le reste toutes les 5 s ; « — » quand la valeur est illisible. Les bulles existantes ne changent pas.</p>
+        <p data-l="en">In a bubble's Content tab, “Shows”: Title, Information or Icon. For a piece of information: value, label + value (the typed title, otherwise the value's name) or icon + value. On tap: run the action, or nothing (display only; a long press still moves the bubble). A yes / no value colours the bubble like a toggle; the time and the speed are read every second, the rest every 5 s; “—” when the value is unreadable. Existing bubbles don't change.</p>
       </details>
     </div>
     <div class="pt" id="f-bubblelook" data-hl-key="fl-edit" data-demo="bubbleLook">
@@ -920,8 +951,8 @@
       <p data-l="fr">Opacité du fond, fond sombre, teinté, clair ou noir, largeur automatique ou fixe, bordure ou non, et atténuation au repos : chaque bulle a son apparence (#230, #222).</p>
       <p data-l="en">Background opacity, dark, tinted, light or black background, automatic or fixed width, border or none, and dimming when idle: each bubble has its own look (#230, #222).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Atténuée, une bulle passe à 40 % après 5 s sans toucher ; un toucher lance l'action et la rend nette. « Copier l'apparence de… » reprend celle d'une autre bulle, de ce profil ou d'un autre, et « Appliquer à toutes les bulles » l'étend au profil. Une bascule active reste opaque à 60 % au moins, et sous 35 % le texte prend un contour pour rester lisible. Une bulle jamais réglée garde son allure d'avant. Le fond noir à 100 % se fond dans la barre noire du haut. En largeur fixe (60 à 240 dp), une bulle d'information ne change plus de largeur avec sa valeur ; un texte trop long se termine par « … ».</p>
-        <p data-l="en">When dimmed, a bubble drops to 40 % after 5 s without a touch; a touch runs the action and makes it sharp again. “Copy the look of…” takes another bubble's, from this profile or another one, and “Apply to all bubbles” spreads it over the profile. An active toggle stays at least 60 % opaque, and under 35 % the text gets an outline to stay readable. A bubble never set keeps its previous look. The black background at 100 % blends into the black top bar. With a fixed width (60 to 240 dp), an information bubble no longer changes width with its value; a text that is too long ends with “…”.</p>
+        <p data-l="fr">Atténuée, une bulle passe à 40 % après 5 s sans toucher ; un toucher lance l'action et la rend nette. L'apparence est celle du style commun, ou celle de la bulle si son onglet Style est sur « Personnalisé ». Une bascule active reste opaque à 60 % au moins, et sous 35 % le texte prend un contour pour rester lisible. Une bulle jamais réglée garde son allure d'avant. Le fond noir à 100 % se fond dans la barre noire du haut. En largeur fixe (60 à 240 dp), une bulle d'information ne change plus de largeur avec sa valeur ; un texte trop long se termine par « … ».</p>
+        <p data-l="en">When dimmed, a bubble drops to 40 % after 5 s without a touch; a touch runs the action and makes it sharp again. The look is that of the common style, or the bubble's own when its Style tab is set to “Custom”. An active toggle stays at least 60 % opaque, and under 35 % the text gets an outline to stay readable. A bubble never set keeps its previous look. The black background at 100 % blends into the black top bar. With a fixed width (60 to 240 dp), an information bubble no longer changes width with its value; a text that is too long ends with “…”.</p>
       </details>
     </div>
     <div class="pt" id="f-altitude" data-hl-key="fl-edit" data-demo="altitude">
@@ -939,8 +970,17 @@
       <p data-l="fr">Dans les bulles et sur l'écran conducteur, le temps depuis READY s'affiche comme un chronomètre : « 12:34 », puis « 1:02:03 » au-delà d'une heure.</p>
       <p data-l="en">In bubbles and on the driver display, the time since READY shows as a stopwatch: “12:34”, then “1:02:03” after an hour.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Relu chaque seconde, pour s'en servir comme minuteur de trajet. Les automatisations comptent toujours en minutes.</p>
-        <p data-l="en">Read every second, to use it as a trip timer. Automations still count in minutes.</p>
+        <p data-l="fr">Relu chaque seconde, pour s'en servir comme minuteur de trajet. Les secondes peuvent être masquées (#329) : « 10 min », puis « 1:02 h » au-delà d'une heure. Les automatisations comptent toujours en minutes.</p>
+        <p data-l="en">Read every second, to use it as a trip timer. The seconds can be hidden (#329): “10 min”, then “1:02 h” after an hour. Automations still count in minutes.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-avgspeed" data-hl-key="fl-edit" data-demo="avgSpeed">
+      <h3><span data-l="fr">La vitesse moyenne</span><span data-l="en">Average speed</span><span class="badge-new"><span data-l="fr">Nouveau</span><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="fr">Une nouvelle valeur « Vitesse moyenne », dans les bulles d'information comme sur l'écran conducteur (#329).</p>
+      <p data-l="en">A new “Average speed” value, in information bubbles as well as on the driver display (#329).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
+        <p data-l="fr">La distance divisée par le temps passé en READY, arrêts compris, depuis READY, le démarrage ou la dernière charge. En km/h ou en mph, selon l'unité de distance ; un tiret pendant les 200 premiers mètres. Sur l'écran conducteur, le clic central du joystick la remet à zéro avec les autres compteurs.</p>
+        <p data-l="en">The distance divided by the time spent in READY, stops included, since READY, startup or the last charge. In km/h or mph, depending on the distance unit; a dash for the first 200 metres. On the driver display, the joystick's centre press resets it with the other counters.</p>
       </details>
     </div>
     <div class="pt" id="f-tyreinfo" data-hl-key="fl-edit" data-demo="infoBubble">
@@ -950,15 +990,6 @@
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
         <p data-l="fr">Les pressions s'affichent dans l'unité choisie (bar, PSI ou kPa) ; les températures restent en °C. Exemple : « Quand le pneu le moins gonflé passe sous 2,2 bar, ouvrir le pop-up Pression des pneus ».</p>
         <p data-l="en">Pressures show in the chosen unit (bar, PSI or kPa); temperatures stay in °C. Example: “When the least inflated tyre drops below 2.2 bar, open the tyre pressure pop-up”.</p>
-      </details>
-    </div>
-    <div class="pt" id="f-hideapps" data-hl-key="s-hideapps" data-demo="hideApps">
-      <h3><span data-l="fr">Bulles masquées dans certaines applications</span><span data-l="en">Bubbles hidden in chosen apps</span></h3>
-      <p data-l="fr">Les boutons flottants disparaissent quand une application choisie est à l'écran, et reviennent dès que vous la quittez (#261).</p>
-      <p data-l="en">The floating buttons disappear when a chosen app is on screen, and come back as soon as you leave it (#261).</p>
-      <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">Réglages › Interface › « Boutons flottants et applications », désactivé par défaut. Android Auto et CarPlay sont en tête de liste. L'application à l'écran est relue chaque seconde.</p>
-        <p data-l="en">Settings › Interface › “Floating buttons and apps”, off by default. Android Auto and CarPlay are at the top of the list. The app on screen is checked every second.</p>
       </details>
     </div>
     <div class="pt" id="f-customsc" data-hl-key="sc-custom" data-demo="customSc">
@@ -2311,8 +2342,8 @@
       <p data-l="fr">L'APK doit venir de GitHub ou GitLab et porter la même signature, sinon il est supprimé.</p>
       <p data-l="en">The APK must come from GitHub or GitLab and carry the same signature, otherwise it's deleted.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span><span data-l="en">Learn more</span></summary>
-        <p data-l="fr">La fenêtre de mise à jour montre les notes de version à gauche et les actions à droite. Sans Wi-Fi, un avertissement rappelle qu'environ 10 Mo passeront par les données mobiles de la voiture. Installation manuelle possible : QR code vers les releases, clé USB en FAT32 et gestionnaire de fichiers. La variante <b>offline</b> n'a ni réseau ni mise à jour automatique.</p>
-        <p data-l="en">The update window shows the release notes on the left and the actions on the right. Without Wi-Fi, a warning reminds you about 10 MB will go through the car's mobile data. Manual install is possible: QR code to the releases, a FAT32 USB stick and the file manager. The <b>offline</b> variant has neither network nor automatic updates.</p>
+        <p data-l="fr">La fenêtre de mise à jour montre les notes de version à gauche et les actions à droite. Sans Wi-Fi, un avertissement donne la taille exacte du fichier, qui passera par les données mobiles de la voiture. Installation manuelle possible : QR code vers les releases, clé USB en FAT32 et gestionnaire de fichiers. La variante <b>offline</b> n'a ni réseau ni mise à jour automatique.</p>
+        <p data-l="en">The update window shows the release notes on the left and the actions on the right. Without Wi-Fi, a warning gives the exact size of the file, which will go through the car's mobile data. Manual install is possible: QR code to the releases, a FAT32 USB stick and the file manager. The <b>offline</b> variant has neither network nor automatic updates.</p>
       </details>
     </div>
   </div>

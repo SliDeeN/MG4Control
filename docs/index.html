@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="assets/css/sim.css?v=184ffc3f">
+  <link rel="stylesheet" href="assets/css/sim.css?v=1fcf4c99">
   <link rel="stylesheet" href="assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,10 +138,13 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span>
-        <b><span data-l="fr">25 nouveautés dans cette version</span></b>
+        <b><span data-l="fr">29 nouveautés dans cette version</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="fr">Ne montrer que les nouveautés</span></button>
       </div>
       <div class="wn-list">
+        <a href="#f-floatbars" data-feature="f-floatbars"><span data-l="fr">🧩 Des barres flottantes à plusieurs icônes</span></a>
+        <a href="#f-showin" data-feature="f-showin"><span data-l="fr">👁️ Chaque bouton flottant dans ses applications</span></a>
+        <a href="#f-commonstyle" data-feature="f-commonstyle"><span data-l="fr">🖌️ Un style commun pour les boutons flottants</span></a>
         <a href="#f-quickcustom" data-feature="f-quickcustom"><span data-l="fr">⚡ Vos raccourcis perso dans les Réglages rapides</span></a>
         <a href="#f-themetoggle" data-feature="f-themetoggle"><span data-l="fr">🌓 Thème clair / sombre en un appui</span></a>
         <a href="#f-lowhigh" data-feature="f-lowhigh"><span data-l="fr">🌡️ LOW et HIGH, et la bonne plage de température</span></a>
@@ -154,6 +157,7 @@
         <a href="#f-cluster-infos" data-feature="f-cluster-infos"><span data-l="fr">🔢 Jusqu'à 10 informations dans un module</span></a>
         <a href="#f-live-consumption" data-feature="f-live-consumption"><span data-l="fr">📈 La consommation en direct</span></a>
         <a href="#f-consocolors" data-feature="f-consocolors"><span data-l="fr">🎨 La consommation en couleurs</span></a>
+        <a href="#f-avgspeed" data-feature="f-avgspeed"><span data-l="fr">⏲️ La vitesse moyenne du trajet</span></a>
         <a href="#f-tripcost" data-feature="f-tripcost"><span data-l="fr">💶 Le coût du trajet</span></a>
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="fr">🕹️ Clic central du joystick sur les modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="fr">🗺️ La page d'origine parmi vos modules</span></a>
@@ -765,29 +769,50 @@
     </div>
     <div class="pt" id="f-floating" data-hl-key="sc-floating" data-demo="floating">
       <h3><span data-l="fr">Boutons flottants</span></h3>
-      <p data-l="fr">Jusqu'à 6 bulles posées par-dessus toutes les applications : un toucher déclenche le raccourci, un appui long déplace la bulle.</p>
+      <p data-l="fr">Des bulles posées par-dessus toutes les applications, autant que vous voulez : un toucher déclenche le raccourci, un appui long déplace la bulle.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Onglet Raccourcis, page « Boutons flottants ». Chaque bulle reprend une action des raccourcis du volant, avec un titre (le nom du raccourci par défaut), une taille, une taille de texte et du gras au choix. Une bascule s'affiche pleine quand elle est activée ; une valeur (température, ventilation, régénération…) s'affiche un instant après l'appui, et un halo confirme le toucher. Une bulle peut aussi se loger dans la barre noire du haut de l'écran, à l'endroit exact où on la lâche, zone de la clim comprise : elle évite seulement les autres bulles (#222). Chaque profil a ses propres bulles, copiables vers d'autres profils. Elles se cachent en marche arrière, en Mode Garage et pendant le Garde-voiture.</p>
+        <p data-l="fr">Onglet Raccourcis, page « Boutons flottants » : la liste à gauche, les réglages à droite dans trois onglets, Contenu, Taille et Style. Chaque bulle reprend une action des raccourcis du volant, avec un titre (le nom du raccourci par défaut), une taille, une taille de texte et du gras au choix. Une bascule s'affiche pleine quand elle est activée ; une valeur (température, ventilation, régénération…) s'affiche un instant après l'appui, et un halo confirme le toucher. Une bulle reste là où vous la lâchez ; sur la barre noire du haut, elle en prend la hauteur et retrouve sa taille quand vous l'en sortez. Sa place est retenue pour chaque application ; dans une application où elle n'a jamais été déplacée, elle prend la dernière place utilisée. « Dupliquer » la copie avec ses réglages. Chaque profil a ses propres bulles, copiables vers d'autres profils. Elles se cachent en marche arrière, en Mode Garage et pendant le Garde-voiture.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-floatbars" data-hl-key="fl-bar" data-demo="floatingBars">
+      <h3><span data-l="fr">Barres flottantes</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">Plusieurs icônes sur une même barre, chacune avec son raccourci, à l'horizontale ou à la verticale (#328).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">« + Barre » dans Raccourcis › Boutons flottants, autant de barres que vous voulez. La taille des icônes et l'espacement se règlent ; toucher entre deux icônes ne lance rien, pour éviter les erreurs, et un appui long n'importe où déplace toute la barre. Une icône qui ouvre une application prend celle de l'application, et vous pouvez en choisir une autre. Une bascule activée a un rond plein derrière son icône. Une barre qui ne tiendrait plus à l'écran est refusée. Comme une bulle, elle retient sa place pour chaque application.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-showin" data-hl-key="fl-show" data-demo="showIn">
+      <h3><span data-l="fr">« Afficher dans » : chaque bouton dans ses applications</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">Choisissez dans quelles applications apparaît chaque bouton et chaque barre : par exemple une barre réservée à Android Auto.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">Le bouton « Afficher dans », à côté du nom de l'élément, ouvre la liste des applications installées, avec Android Auto, CarPlay, MG4Control et l'écran d'accueil. Tout est coché par défaut ; « Tout cocher » et « Tout décocher » agissent d'un coup. Une application installée plus tard est cochée d'office, sauf si vous êtes passé par « Tout décocher ». L'application à l'écran est relue chaque seconde. Remplace l'ancienne option de Réglages › Interface (#261) : ses applications sont reprises sur tous vos boutons à la mise à jour.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-commonstyle" data-hl-key="fl-edit" data-demo="commonStyle">
+      <h3><span data-l="fr">Un style commun</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">Couleur, fond, opacité, bordure et atténuation réglés une seule fois, pour tous les boutons, toutes les barres et tous les profils.</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">Dans Raccourcis › Boutons flottants, « Style commun » sous la liste. Un élément le suit, ou a le sien : « Personnalisé » dans son onglet Style part du style commun du moment, « Commun » y revient. À la mise à jour, les boutons déjà personnalisés gardent leur apparence.</p>
       </details>
     </div>
     <div class="pt" id="f-bubblecolor" data-hl-key="fl-color" data-demo="bubbleColor">
       <h3><span data-l="fr">Couleur des bulles</span></h3>
-      <p data-l="fr">Bleues par défaut, les bulles prennent la couleur de votre choix, pour toutes ou pour une seule. Une bulle se modifie dans sa propre carte (#213).</p>
+      <p data-l="fr">Bleues par défaut, les bulles prennent la couleur de votre choix, pour toutes ou pour une seule.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Neuf pastilles ou un sélecteur de teinte ; le texte reste lisible quelle que soit la couleur. L'interrupteur de la page appartient au profil choisi.</p>
+        <p data-l="fr">Neuf pastilles ou un sélecteur de teinte, dans le style commun ou dans celui d'un élément ; le texte reste lisible quelle que soit la couleur.</p>
       </details>
     </div>    <div class="pt" id="f-infobubbles" data-hl-key="fl-edit" data-demo="infoBubble">
       <h3><span data-l="fr">Bulles d'information</span></h3>
       <p data-l="fr">Une bulle peut afficher une information au lieu d'un titre : batterie, autonomie, température extérieure, vitesse, consigne de clim, mode de conduite, régénération, profil, volume, heure, altitude, compteurs du trajet, compteur kilométrique… (#236).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Dans l'édition d'une bulle, « Contenu » : Titre ou Information. Affichage : valeur, libellé + valeur (le titre tapé, sinon le nom de la valeur) ou icône + valeur. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la bulle). Une valeur oui / non colore la bulle comme une bascule ; l'heure et la vitesse se relisent chaque seconde, le reste toutes les 5 s ; « — » quand la valeur est illisible. Les bulles existantes ne changent pas.</p>
+        <p data-l="fr">Dans l'onglet Contenu d'une bulle, « Affiche » : Titre, Information ou Icône. Pour une information : valeur, libellé + valeur (le titre tapé, sinon le nom de la valeur) ou icône + valeur. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la bulle). Une valeur oui / non colore la bulle comme une bascule ; l'heure et la vitesse se relisent chaque seconde, le reste toutes les 5 s ; « — » quand la valeur est illisible. Les bulles existantes ne changent pas.</p>
       </details>
     </div>
     <div class="pt" id="f-bubblelook" data-hl-key="fl-edit" data-demo="bubbleLook">
       <h3><span data-l="fr">L'apparence de chaque bulle</span></h3>
       <p data-l="fr">Opacité du fond, fond sombre, teinté, clair ou noir, largeur automatique ou fixe, bordure ou non, et atténuation au repos : chaque bulle a son apparence (#230, #222).</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Atténuée, une bulle passe à 40 % après 5 s sans toucher ; un toucher lance l'action et la rend nette. « Copier l'apparence de… » reprend celle d'une autre bulle, de ce profil ou d'un autre, et « Appliquer à toutes les bulles » l'étend au profil. Une bascule active reste opaque à 60 % au moins, et sous 35 % le texte prend un contour pour rester lisible. Une bulle jamais réglée garde son allure d'avant. Le fond noir à 100 % se fond dans la barre noire du haut. En largeur fixe (60 à 240 dp), une bulle d'information ne change plus de largeur avec sa valeur ; un texte trop long se termine par « … ».</p>
+        <p data-l="fr">Atténuée, une bulle passe à 40 % après 5 s sans toucher ; un toucher lance l'action et la rend nette. L'apparence est celle du style commun, ou celle de la bulle si son onglet Style est sur « Personnalisé ». Une bascule active reste opaque à 60 % au moins, et sous 35 % le texte prend un contour pour rester lisible. Une bulle jamais réglée garde son allure d'avant. Le fond noir à 100 % se fond dans la barre noire du haut. En largeur fixe (60 à 240 dp), une bulle d'information ne change plus de largeur avec sa valeur ; un texte trop long se termine par « … ».</p>
       </details>
     </div>
     <div class="pt" id="f-altitude" data-hl-key="fl-edit" data-demo="altitude">
@@ -802,7 +827,14 @@
       <h3><span data-l="fr">Temps depuis READY en chronomètre</span></h3>
       <p data-l="fr">Dans les bulles et sur l'écran conducteur, le temps depuis READY s'affiche comme un chronomètre : « 12:34 », puis « 1:02:03 » au-delà d'une heure.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Relu chaque seconde, pour s'en servir comme minuteur de trajet. Les automatisations comptent toujours en minutes.</p>
+        <p data-l="fr">Relu chaque seconde, pour s'en servir comme minuteur de trajet. Les secondes peuvent être masquées (#329) : « 10 min », puis « 1:02 h » au-delà d'une heure. Les automatisations comptent toujours en minutes.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-avgspeed" data-hl-key="fl-edit" data-demo="avgSpeed">
+      <h3><span data-l="fr">La vitesse moyenne</span><span class="badge-new"><span data-l="fr">Nouveau</span> · 2.7.2</span></h3>
+      <p data-l="fr">Une nouvelle valeur « Vitesse moyenne », dans les bulles d'information comme sur l'écran conducteur (#329).</p>
+      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
+        <p data-l="fr">La distance divisée par le temps passé en READY, arrêts compris, depuis READY, le démarrage ou la dernière charge. En km/h ou en mph, selon l'unité de distance ; un tiret pendant les 200 premiers mètres. Sur l'écran conducteur, le clic central du joystick la remet à zéro avec les autres compteurs.</p>
       </details>
     </div>
     <div class="pt" id="f-tyreinfo" data-hl-key="fl-edit" data-demo="infoBubble">
@@ -810,13 +842,6 @@
       <p data-l="fr">La pression de chaque pneu, le moins gonflé, la température de chaque pneu, le plus chaud et l'alerte de la voiture deviennent des informations à afficher dans les bulles et sur l'écran conducteur, et des déclencheurs ou conditions d'automatisation.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
         <p data-l="fr">Les pressions s'affichent dans l'unité choisie (bar, PSI ou kPa) ; les températures restent en °C. Exemple : « Quand le pneu le moins gonflé passe sous 2,2 bar, ouvrir le pop-up Pression des pneus ».</p>
-      </details>
-    </div>
-    <div class="pt" id="f-hideapps" data-hl-key="s-hideapps" data-demo="hideApps">
-      <h3><span data-l="fr">Bulles masquées dans certaines applications</span></h3>
-      <p data-l="fr">Les boutons flottants disparaissent quand une application choisie est à l'écran, et reviennent dès que vous la quittez (#261).</p>
-      <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">Réglages › Interface › « Boutons flottants et applications », désactivé par défaut. Android Auto et CarPlay sont en tête de liste. L'application à l'écran est relue chaque seconde.</p>
       </details>
     </div>
     <div class="pt" id="f-customsc" data-hl-key="sc-custom" data-demo="customSc">
@@ -1898,7 +1923,7 @@
       <h3><span data-l="fr">Téléchargement sûr</span></h3>
       <p data-l="fr">L'APK doit venir de GitHub ou GitLab et porter la même signature, sinon il est supprimé.</p>
       <details class="more"><summary><span data-l="fr">En savoir plus</span></summary>
-        <p data-l="fr">La fenêtre de mise à jour montre les notes de version à gauche et les actions à droite. Sans Wi-Fi, un avertissement rappelle qu'environ 10 Mo passeront par les données mobiles de la voiture. Installation manuelle possible : QR code vers les releases, clé USB en FAT32 et gestionnaire de fichiers. La variante <b>offline</b> n'a ni réseau ni mise à jour automatique.</p>
+        <p data-l="fr">La fenêtre de mise à jour montre les notes de version à gauche et les actions à droite. Sans Wi-Fi, un avertissement donne la taille exacte du fichier, qui passera par les données mobiles de la voiture. Installation manuelle possible : QR code vers les releases, clé USB en FAT32 et gestionnaire de fichiers. La variante <b>offline</b> n'a ni réseau ni mise à jour automatique.</p>
       </details>
     </div>
   </div>
@@ -2091,8 +2116,8 @@
 <div class="dock" aria-label="Véhicule virtuel"></div>
 <button type="button" class="to-top" aria-label="Revenir en haut de la page" title="Revenir en haut de la page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="assets/js/strings.js?v=a53cdb78"></script>
-<script src="assets/js/sim.js?v=42a32247"></script>
+<script src="assets/js/strings.js?v=f279d439"></script>
+<script src="assets/js/sim.js?v=e45dc08f"></script>
 <script src="assets/js/site.js?v=a3c1886a"></script>
 <script src="assets/js/explorer.js?v=16d44a4f"></script>
 </body>

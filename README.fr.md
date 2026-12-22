@@ -191,8 +191,12 @@ Jusqu'à huit réglages choisis par vous, dans une fenêtre qui s'ouvre d'un bou
 
 ### Les boutons flottants
 
-Jusqu'à six bulles par profil, posées par-dessus toutes les applications. Une bulle lance une action,
-ou affiche une information : température, autonomie, consommation, pression d'un pneu…
+Des bulles posées par-dessus toutes les applications, autant que vous voulez pour chaque profil. Une
+bulle lance une action, ou affiche une information : température, autonomie, consommation, pression
+d'un pneu… Une **barre flottante** réunit plusieurs icônes, chacune avec son raccourci.
+
+Déplacez-les d'un appui long : leur place est retenue pour chaque application. Et avec *Afficher dans*,
+choisissez les applications où chaque élément apparaît, par exemple une barre réservée à Android Auto.
 
 ![La page des boutons flottants](docs/assets/readme/boutons-flottants.png)
 
@@ -224,8 +228,9 @@ le service d'accessibilité ; les commandes de volume d'origine gardent la barre
 - **Android Auto / CarPlay** : le raccourci ouvre celui du téléphone branché, et relance sa détection
   si besoin.
 - **Raccourcis perso** : ouvrir une application ou une de ses fonctions, un lien, appeler un webhook.
-- **Bulles à votre goût** : titre, icône (190 symboles), couleur, taille, opacité, dans la barre du
-  haut, masquées en marche arrière ou dans certaines applications.
+- **Bulles et barres à votre goût** : titre, icône (190 symboles ou celle de l'application), taille,
+  dans la barre du haut, masquées en marche arrière. Un **style commun** règle la couleur, le fond et
+  l'opacité de toutes à la fois ; chacune peut avoir le sien.
 - **Track mode** de l'XPower, là où la voiture le contient.
 - **Raccourci de secours** : clic central du joystick droit tenu 5 s, MG4Control s'ouvre.
 
@@ -336,8 +341,8 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 - **La consommation en couleurs** : vert, orange ou rouge selon votre consommation, avec des seuils
   réglés automatiquement d'après vos trajets ou à la main ; pour les informations et pour la jauge de
   consommation. Sous 5 km/h, la consommation en direct affiche les kW à la place, en blanc.
-- **Compteurs de trajet** depuis le départ, depuis l'allumage ou depuis la dernière charge, avec le
-  **coût du trajet**, calculé sur le prix moyen de vos charges.
+- **Compteurs de trajet** depuis le départ, depuis l'allumage ou depuis la dernière charge, avec la
+  **vitesse moyenne** et le **coût du trajet**, calculé sur le prix moyen de vos charges.
 - **Le clic central du joystick** : remettre les compteurs à zéro, ou changer la distance du graphique.
 - **La page de l'onglet** (Navigation ou Musique) peut rester parmi vos modules : celle de la voiture,
   ou celle de MG4Link quand il tourne.

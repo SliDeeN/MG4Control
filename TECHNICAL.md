@@ -558,39 +558,57 @@ The idea of locking from the screen while leaving the car on comes from the "Kee
 feature of [MG4Dash](https://github.com/Skittle6938/MG4Dash).
 
 #### Floating buttons
-Up to **6 bubbles** on top of every app (Shortcuts tab, *Floating buttons* page): a tap triggers the
-shortcut, a long press moves the bubble. Each bubble uses one of the steering-wheel shortcut
-actions, with a title (the shortcut's name by default), a size, a text size and optional bold text,
-and a colour: blue by default, general or for that bubble only, from nine swatches or the hue
-picker. A bubble is edited inside its own card on the page.
-A toggle shows filled when it is on; a value (temperature, fan, regeneration…) shows briefly after
-the press, and a halo confirms the tap. A bubble can also sit anywhere in the **black bar at the
-top** of the screen (#222). **Each profile has its own bubbles**, which can be copied to other profiles, and
-the page's switch belongs to the chosen profile. They hide in
-reverse, in Garage mode and while Car keeper is running.
+Bubbles on top of every app, **as many as you like** (Shortcuts tab, *Floating buttons* page): a tap
+triggers the shortcut, a long press moves the bubble. Each bubble uses one of the steering-wheel shortcut
+actions, with a title (the shortcut's name by default, back when the field is cleared), a size, a text
+size and optional bold text. A toggle shows filled when it is on; a value (temperature, fan,
+regeneration…) shows briefly after the press, and a halo confirms the tap. **Each profile has its own
+items**, which can be copied to other profiles, and the page's switch belongs to the chosen profile. They
+hide in reverse, in Garage mode and while Car keeper is running.
 
+The page has two columns: the list of bubbles and bars on the left, with their real look, then *Common
+style* and *Options*; the settings of the chosen item on the right, in three tabs — *Content*, *Size* and
+*Style* —, the same for a bubble and a bar. *Duplicate* copies an item with its settings to the first free
+spot. The panel follows the scrolling of a long list.
+
+- **Floating bars** (#328, `FloatingBar`): several icons on one background, each with its own shortcut;
+  any number of bars, horizontal or vertical. Icons 44 to 96 dp (60 by default), spacing 12 to 64 dp (32).
+  A touch between two icons does nothing; a long press anywhere moves the bar. An icon shows the one
+  chosen, otherwise the opened app's own, otherwise the shortcut's symbol; a toggle that is on has a
+  filled circle. A bar that would not fit on the screen is refused, with a message
+- **Free placement**: an item stays where it is dropped, up to the right edge in a full screen app (the
+  space really left by the menu is measured on an invisible one-pixel window). Dropped on the **black
+  bar at the top** (#222), a bubble takes its height and gets its own size back when taken out; a bar goes
+  over it unchanged. The side menu, when shown, stays above them
+- **A position per app** (#328, `FloatingPlaces`): saved on drop for the app in front; elsewhere, the last
+  position used. *Reset* forgets them all
+- **Show in** (`ShowApps`), per item: the installed apps, with Android Auto, CarPlay, MG4Control and the
+  home screen, all ticked by default, with a search, *Tick all* and *Untick all*. An app installed later
+  is ticked, unless the user went through *Untick all*. Everything stays visible on the settings page. It
+  replaces the global *hide in chosen apps* option (#261), whose apps are unticked on every existing item
+  at the first start (`FloatingProfiles.migrateHideApps`)
+- The app in front is read every second, and only when a position or *Show in* depends on it: a change
+  can take up to a second
 - **Information bubbles** (#236): instead of a title, a bubble can show a value read from the car —
   battery, range, outside temperature, speed, battery power, **live consumption** (same calculation and unit
   as on the driver display, the power in kW below 5 km/h), climate setpoint, drive mode, regeneration, profile,
   volume, time, **altitude** (#254), **odometer** (#268), each tyre's pressure and temperature,
-  time since READY as a stopwatch ("12:34", then "1:02:03"), the five **trip counters** (average,
-  distance, energy used, energy recovered, trip cost, with their unit, gross / net energy and period — see the
+  time since READY as a stopwatch ("12:34", then "1:02:03"; without the seconds as an option, #329:
+  "10 min", then "1:02 h"), the six **trip counters** (average, distance, average speed, energy used, energy recovered, trip cost, with their unit, gross / net energy and period — see the
   driver display)… —, as *Value*, *Label + value* or *Icon + value*. On tap: run the action, or nothing
   (display only; a long press still moves the bubble). A yes / no value colours it like a toggle;
   the time, the speed, the power, the live consumption and the trip counters are read every second, the rest every 5 s, "—" when the value is unreadable
-- **Each bubble's look** (#230, #222): background opacity (0 to 100 %), dark, tinted, light or
-  black background, **width** *Automatic* or *Fixed* (60 to 240 dp, so the bubble no longer
-  changes width with its value), border or none, and **dimming when idle** (40 % after 5 s without a touch; a touch runs the action
-  and makes it sharp again). *Copy the look of…* takes another bubble's, from this profile or
-  another one, and *Apply to all bubbles* spreads it over the profile. An active toggle stays at
-  least 60 % opaque; under 35 %, the text gets an outline
-- **Icon bubbles**: *Content* Title, Information or **Icon** — the app's own icon when the shortcut
+- **Common style** (`BubbleStyle`), for every profile: colour (nine swatches or the hue picker, blue by
+  default), background opacity (0 to 100 %), dark, tinted, light or black background, border or none, and
+  **dimming when idle** (40 % after 5 s without a touch; a touch runs the action and makes it sharp
+  again). Each item follows it (*Common*) or has its own (*Custom*, which starts from the common style).
+  An item set before this feature keeps its look: it is *Custom* as soon as one of these settings was
+  changed. An active toggle stays at least 60 % opaque; under 35 %, the text gets an outline
+- **Width** of a bubble (#222): *Automatic* or *Fixed* (60 to 240 dp, so it no longer changes with its value)
+- **Icon bubbles**: *Shows* Title, Information or **Icon** — the app's own icon when the shortcut
   opens an app (app, custom shortcut, Android Auto / CarPlay), or one of 190 Material symbols, picked
-  in a window with categories and search; *Icon only* or *Icon + title*. An information bubble in
+  in a window with categories and search, with or without the title. An information bubble in
   *Icon + value* can also change its icon. A bubble can launch an app directly
-- **Hidden in chosen apps** (#261): *Settings → Interface*, off by default, common to every profile —
-  the bubbles hide while one of the chosen apps is in front (Android Auto and CarPlay first in the
-  list), about one second after the app changes
 
 #### Custom shortcuts
 Shortcuts tab, *Custom shortcuts* page (#172, 20 at most), with a **Test** button. A custom
@@ -999,8 +1017,10 @@ there, and the card does not appear in the settings.
   period's energy — *Net* by default here, *Gross* on request — times the average price per kWh of your
   charges over the last 30 days, the figure of the Statistics tab; the AC tariff when there was no charge
   or when Statistics are off. The price (`TripCostPrice`) is kept in memory, and computed again after
-  a charge, a Statistics settings change, and every hour. **Period** of the trip
-  counters (average, distance, energy used and recovered, cost, time since READY): since READY (default),
+  a charge, a Statistics settings change, and every hour. **Average speed** (#329, `ClusterInfo.TRIP_SPEED`):
+  distance over the time spent in READY, stops included, in km/h or mph, "—" for the first 200 m. **Time
+  since READY** can hide its seconds (#329). **Period** of the trip
+  counters (average, distance, average speed, energy used and recovered, cost, time since READY): since READY (default),
   since the central screen came on (several READY sessions add up), or since the last charge (reset
   when a charge is seen, or when the battery gained 2 points between two READY sessions); the label
   stays the same. A row with no information disappears on the cluster and the gauge grows. For the
@@ -1105,7 +1125,7 @@ Screen organised into **four tabs**:
   **tyre pressure unit** (bar, PSI or kPa — also in the pop-up), **displayed clock offset** (#311,
   −60 to +60 min, off by default: shifts only the "Time" information of the bubbles and the driver
   display; the car's clock, the automations, the Statistics and Car keeper keep the exact time),
-  **volume display** (#315, see the shortcuts), **bubbles hidden in chosen apps** (#261), **module on the
+  **volume display** (#315, see the shortcuts), **module on the
   driver display** (see above)
 - **Advanced**: **Garage mode** (see below), **when the profile applies** (see
   [Applying a Profile](#applying-a-profile)), return to the default profile each time the car
@@ -1126,7 +1146,7 @@ Screen organised into **four tabs**:
   through the accessibility service), update check at launch, **update alert on the vehicle
   screen**, **beta channel**, power the car off while keeping the screen on, block driving settings
   above a given speed, **external API** and **Profiles API** (see the dedicated section)
-- **Info**: update check, APK cleanup, **data usage** (today, current week, current month, last 30
+- **Info**: update check (over mobile data, the warning gives the real size of the APK, as given by GitHub), APK cleanup, **data usage** (today, current week, current month, last 30
   days), "About" dialog (app version, firmware, QR codes), **Android settings** button, firmware
   indicator, **settings backup** (below), and a Diagnostic button revealed by 5 taps on the logo — its
   "Save…" offers Downloads/MG4Control, a USB drive or a folder of your choice
@@ -1468,7 +1488,6 @@ MG4Control/
 │   │   │   ├── TurnSignal.kt          # Turn signal values for automations
 │   │   │   ├── AppToggle.kt           # Which shortcuts toggle back to the previous screen
 │   │   │   ├── BubbleIcon.kt          # Icon bubbles: content, icon resolved
-│   │   │   ├── BubbleHideApps.kt      # Bubbles hidden in chosen apps (#261)
 │   │   │   ├── BubbleInfo.kt          # Information bubbles: values offered and their formatting
 │   │   │   ├── ClusterTab.kt          # Driver display: the cluster's tabs
 │   │   │   ├── ChargeModule.kt        # Cluster charge module: target, time left, energy
@@ -1495,6 +1514,9 @@ MG4Control/
 │   │   │   ├── DashcamRemoteModel.kt  # Camera app: contract, detection, REC clock, space on the drive
 │   │   │   ├── AbrpTelemetry.kt       # ABRP: reading sent and cadence
 │   │   │   ├── BubbleColors.kt        # Floating buttons: colour swatches, text contrast
+│   │   │   ├── BubbleStyle.kt         # Floating buttons and bars: common style, or their own
+│   │   │   ├── FloatingBar.kt         # Floating bars: icons, size, fit; position per app (FloatingPlaces)
+│   │   │   ├── ShowApps.kt            # "Show in": rules and list of apps
 │   │   │   ├── PowerSmoother.kt       # Car keeper: smoothed power drawn from the battery
 │   │   │   ├── CustomRule.kt          # My automations: model (+ CustomRuleLogic, CustomRuleText, CustomRuleTemplates)
 │   │   │   └── ProfileBackup.kt       # Vehicle backup format
@@ -1585,6 +1607,7 @@ MG4Control/
 │   │   │   ├── TripCurveView.kt       # A trip's consumption graph
 │   │   │   ├── ExportDialog.kt        # Destination of an export (+ ImportDialog)
 │   │   │   ├── BubbleColorViews.kt    # Bubble colour: swatches and hue picker
+│   │   │   ├── FloatingButtonsPage.kt # Floating buttons page, two columns (+ FloatingRows, FloatingButtonEditor, FloatingBarEditor)
 │   │   │   ├── StatsFragment.kt       # Statistics (3 sub-tabs)
 │   │   │   ├── ProfileAdapter.kt      # Profile RecyclerView adapter
 │   │   │   ├── KeeperScene.kt        # Car keeper: what the screen and the framing preview share
@@ -1602,7 +1625,7 @@ MG4Control/
 │   │   │   ├── InfoIcons.kt           # Information icons (slots and bubbles)
 │   │   │   ├── ShortcutIcons.kt       # Action icons of the action picker
 │   │   │   ├── BubbleIcons.kt         # Icon bubbles: app icons, symbol picker (+ BubbleSymbols)
-│   │   │   ├── BubbleHideAppsDialog.kt # Choice of the apps that hide the bubbles
+│   │   │   ├── ShowAppsDialog.kt      # "Show in": the apps where a bubble or a bar shows
 │   │   │   ├── widget/ClusterGraphs.kt # Graph module drawing
 │   │   │   ├── widget/TyreCarView.kt  # The car seen from above (tyre pop-up and module)
 │   │   │   ├── RuleLaunchers.kt       # My automations: what starts an on-demand rule
@@ -1627,7 +1650,7 @@ MG4Control/
 │   │   │   ├── PreClimate.kt          # Car keeper: program, locking, stops (+ window and follow-up screen)
 │   │   │   ├── DashcamRemote.kt       # Surveillance: camera app START / STOP, REC state, drive test
 │   │   │   ├── KeeperEventsPopup.kt   # Car keeper: end summary, camera events
-│   │   │   ├── FloatingButtonsOverlay.kt # Bubbles on top of every app (+ FloatingButtonState, FloatingHalo)
+│   │   │   ├── FloatingButtonsOverlay.kt # Bubbles and bars on top of every app (+ FloatingBarView, FloatingButtonState, FloatingHalo)
 │   │   │   ├── CustomShortcutRunner.kt # Runs a custom shortcut
 │   │   │   ├── QuickSettingsOverlay.kt # Quick settings pop-up (+ QuickTiles, reading and writing the tiles)
 │   │   │   ├── VehicleCommands.kt     # Writes shared by the external API and the automations
@@ -2726,42 +2749,63 @@ L'idée de verrouiller depuis l'écran en laissant la voiture allumée vient de 
 climate on » de [MG4Dash](https://github.com/Skittle6938/MG4Dash).
 
 #### Boutons flottants
-Jusqu'à **6 bulles** posées par-dessus toutes les applications (onglet Raccourcis, page *Boutons
-flottants*) : un toucher déclenche le raccourci, un appui long déplace la bulle. Chaque bulle
-reprend une action des raccourcis du volant, avec un titre (le nom du raccourci par défaut), une
-taille, une taille de texte et du gras au choix, et une couleur : bleue par défaut, générale ou
-propre à la bulle, parmi neuf pastilles ou au sélecteur de teinte. Une bulle se modifie dans sa
-propre carte de la page. Une bascule s'affiche pleine quand elle est
-activée ; une valeur (température, ventilation, régénération…) s'affiche un instant après l'appui,
-et un halo confirme le toucher. Une bulle peut aussi se loger n'importe où dans la **barre noire du
-haut** de l'écran (#222). **Chaque profil a ses propres bulles**, copiables vers d'autres profils, et
-l'interrupteur de la page vaut pour le profil choisi. Elles se cachent
+Des bulles posées par-dessus toutes les applications, **autant que vous voulez** (onglet Raccourcis,
+page *Boutons flottants*) : un toucher déclenche le raccourci, un appui long déplace la bulle. Chaque
+bulle reprend une action des raccourcis du volant, avec un titre (le nom du raccourci par défaut, qui
+revient quand on vide le champ), une taille, une taille de texte et du gras au choix. Une bascule
+s'affiche pleine quand elle est activée ; une valeur (température, ventilation, régénération…) s'affiche
+un instant après l'appui, et un halo confirme le toucher. **Chaque profil a ses propres éléments**,
+copiables vers d'autres profils, et l'interrupteur de la page vaut pour le profil choisi. Ils se cachent
 en marche arrière, en Mode Garage et pendant le Garde-voiture.
 
+La page a deux colonnes : à gauche, la liste des bulles et des barres avec leur vrai style, puis *Style
+commun* et *Options* ; à droite, les réglages de l'élément choisi en trois onglets — *Contenu*, *Taille* et
+*Style* —, les mêmes pour une bulle et une barre. *Dupliquer* copie un élément avec ses réglages, à la
+première place libre. Le panneau suit le défilement d'une longue liste.
+
+- **Barres flottantes** (#328, `FloatingBar`) : plusieurs icônes sur un même fond, chacune avec son
+  raccourci ; autant de barres que vous voulez, à l'horizontale ou à la verticale. Icônes de 44 à 96 dp
+  (60 par défaut), espacement de 12 à 64 dp (32). Toucher entre deux icônes ne lance rien ; un appui long
+  n'importe où déplace la barre. Une icône montre celle choisie, sinon celle de l'application ouverte,
+  sinon le symbole du raccourci ; une bascule activée a un rond plein. Une barre qui ne tiendrait pas à
+  l'écran est refusée, avec un message
+- **Placement libre** : un élément reste là où il est lâché, jusqu'au bord droit dans une application en
+  plein écran (la place vraiment laissée par le menu est mesurée sur une fenêtre invisible d'un pixel).
+  Lâchée sur la **barre noire du haut** (#222), une bulle en prend la hauteur et retrouve sa taille quand
+  on l'en sort ; une barre passe par-dessus sans changer. Le menu de gauche, affiché, reste au-dessus
+- **Une place par application** (#328, `FloatingPlaces`) : enregistrée au lâcher pour l'application au
+  premier plan ; ailleurs, la dernière place utilisée. *Réinitialiser* les oublie toutes
+- **Afficher dans** (`ShowApps`), propre à chaque élément : les applications installées, avec Android
+  Auto, CarPlay, MG4Control et l'écran d'accueil, toutes cochées par défaut, avec une recherche, *Tout
+  cocher* et *Tout décocher*. Une application installée plus tard est cochée, sauf si l'on est passé par
+  *Tout décocher*. Tout reste visible sur la page de réglage. Remplace l'option commune *masquer dans
+  certaines applications* (#261), dont les applications sont décochées sur chaque élément existant au
+  premier démarrage (`FloatingProfiles.migrateHideApps`)
+- L'application au premier plan est lue chaque seconde, et seulement si une place ou *Afficher dans* en
+  dépend : un changement peut prendre jusqu'à une seconde
 - **Bulles d'information** (#236) : au lieu d'un titre, une bulle peut afficher une valeur lue sur
   la voiture — batterie, autonomie, température extérieure, vitesse, puissance de la batterie, **consommation en
   direct** (même calcul et mêmes unités que sur l'écran conducteur, la puissance en kW sous 5 km/h), consigne de clim, mode de
   conduite, régénération, profil, volume, heure, **altitude** (#254), **compteur kilométrique**
   (#268), pression et température de chaque pneu, temps depuis READY en chronomètre (« 12:34 », puis
-  « 1:02:03 »), les cinq **compteurs de trajet** (moyenne, distance, énergie consommée, énergie
+  « 1:02:03 » ; sans les secondes au choix, #329 : « 10 min », puis « 1:02 h »), les six **compteurs de
+  trajet** (moyenne, distance, vitesse moyenne, énergie consommée, énergie
   récupérée, coût du trajet, avec leur unité, l'énergie brute ou nette et la période — cf. écran conducteur)… —, en
   *Valeur*, *Libellé + valeur* ou *Icône + valeur*. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la
   bulle). Une valeur oui / non la colore comme une bascule ; l'heure, la vitesse, la puissance, la consommation en direct et les
   compteurs de trajet sont relus chaque seconde, le reste toutes les 5 s, « — » quand la valeur est illisible
-- **Apparence de chaque bulle** (#230, #222) : opacité du fond (0 à 100 %), fond sombre, teinté,
-  clair ou noir, **largeur** *Automatique* ou *Fixe* (60 à 240 dp, la bulle ne change plus de
-  largeur avec sa valeur), bordure ou non, et **atténuation au repos** (40 % après 5 s sans toucher ; un toucher lance
-  l'action et la rend nette). *Copier l'apparence de…* reprend celle d'une autre bulle, de ce profil
-  ou d'un autre, et *Appliquer à toutes les bulles* l'étend au profil. Une bascule active reste
-  opaque à 60 % au moins ; sous 35 %, le texte prend un contour
-- **Bulles-icônes** : *Contenu* Titre, Information ou **Icône** — l'icône de l'application quand le
+- **Style commun** (`BubbleStyle`), pour tous les profils : couleur (neuf pastilles ou le sélecteur de
+  teinte, bleue par défaut), opacité du fond (0 à 100 %), fond sombre, teinté, clair ou noir, bordure ou
+  non, et **atténuation au repos** (40 % après 5 s sans toucher ; un toucher lance l'action et rend
+  l'élément net). Chaque élément le suit (*Commun*) ou a le sien (*Personnalisé*, qui part du style
+  commun). Un élément réglé avant cette fonction garde son allure : il est *Personnalisé* dès qu'un de ces
+  réglages avait été changé. Une bascule active reste opaque à 60 % au moins ; sous 35 %, le texte prend
+  un contour
+- **Largeur** d'une bulle (#222) : *Automatique* ou *Fixe* (60 à 240 dp, elle ne change plus avec sa valeur)
+- **Bulles-icônes** : *Affiche* Titre, Information ou **Icône** — l'icône de l'application quand le
   raccourci ouvre une application (application, raccourci perso, Android Auto / CarPlay), ou l'un des
-  190 symboles Material, choisi dans une fenêtre à catégories et recherche ; *Icône seule* ou *Icône +
-  titre*. Une bulle d'information en *Icône + valeur* peut aussi changer d'icône. Une bulle peut
+  190 symboles Material, choisi dans une fenêtre à catégories et recherche, avec ou sans le titre. Une bulle d'information en *Icône + valeur* peut aussi changer d'icône. Une bulle peut
   lancer directement une application
-- **Masquées dans certaines applications** (#261) : *Réglages → Interface*, désactivé par défaut,
-  commun à tous les profils — les bulles se cachent tant qu'une des applications choisies est
-  devant (Android Auto et CarPlay en tête de liste), environ une seconde après le changement
 
 #### Raccourcis perso
 Onglet Raccourcis, page *Raccourcis perso* (#172, 20 au plus), avec un bouton **Tester**. Un
@@ -3199,8 +3243,11 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   la période — *Nette* par défaut ici, *Brute* au choix — multipliée par le prix moyen du kWh de vos
   charges des 30 derniers jours, celui de l'onglet Statistiques ; le tarif AC sans charge sur la période ou
   Statistiques coupées. Ce prix (`TripCostPrice`) est gardé en mémoire, et recalculé après une charge, un
-  changement des réglages des Statistiques, et toutes les heures. **Période** des compteurs de
-  trajet (moyenne, distance, énergie consommée et récupérée, coût, temps depuis READY) : depuis READY (par
+  changement des réglages des Statistiques, et toutes les heures. **Vitesse moyenne** (#329,
+  `ClusterInfo.TRIP_SPEED`) : la distance divisée par le temps passé en READY, arrêts compris, en km/h ou
+  en mph, « — » pendant les 200 premiers mètres. Le **temps depuis READY** peut masquer ses secondes
+  (#329). **Période** des compteurs de
+  trajet (moyenne, distance, vitesse moyenne, énergie consommée et récupérée, coût, temps depuis READY) : depuis READY (par
   défaut), depuis l'allumage de l'écran central (plusieurs passages en READY s'additionnent) ou
   depuis la dernière charge (remis à zéro quand une charge est vue, ou quand la batterie a pris 2
   points entre deux passages en READY) ; le libellé ne change pas. Une rangée sans information disparaît sur le combiné et la jauge s'agrandit. Pour la
@@ -3310,8 +3357,7 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
   pneus** (bar, PSI ou kPa — aussi dans le pop-up), **décalage de l'heure affichée** (#311, de −60 à
   +60 min, désactivé par défaut : ne décale que l'information « Heure » des bulles et de l'écran
   conducteur ; l'horloge de la voiture, les automatisations, les Statistiques et le Garde-voiture gardent
-  l'heure exacte), **affichage du volume** (#315, cf. raccourcis), **bulles masquées dans certaines
-  applications** (#261), **module sur l'écran conducteur** (cf. ci-dessus)
+  l'heure exacte), **affichage du volume** (#315, cf. raccourcis), **module sur l'écran conducteur** (cf. ci-dessus)
 - **Réglages avancés** : **Mode Garage** (cf. ci-dessous), **moment d'application du profil** (cf.
   [Application d'un profil](#application-dun-profil)), retour au profil par défaut à chaque
   passage en READY (option, décochée ; sans effet si le profil s'applique au démarrage seul), **ce que règle AUTO**, **garder l'A/C coupé**,
@@ -3332,7 +3378,7 @@ débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou 
   service d'accessibilité), vérification des mises à jour au lancement, **alerte de mise à jour sur
   l'écran du véhicule**, **canal bêta**, extinction du véhicule écran allumé, blocage des réglages
   de conduite au-delà d'une vitesse donnée, **API externe** et **API Profils** (cf. section dédiée)
-- **Infos** : vérification des mises à jour, nettoyage des APK, **consommation de données**
+- **Infos** : vérification des mises à jour (en données mobiles, l'avertissement donne la vraie taille de l'APK, celle de GitHub), nettoyage des APK, **consommation de données**
   (aujourd'hui, semaine en cours, mois courant, 30 derniers jours), dialog « À propos » (version de
   l'application, firmware, QR codes), bouton **Paramètres Android**, indicateur de firmware,
   **sauvegarde des réglages** (ci-dessous), et bouton Diagnostic révélé par 5 clics sur le logo —
@@ -3687,7 +3733,6 @@ MG4Control/
 │   │   │   ├── TurnSignal.kt          # Valeurs du clignotant pour les automatisations
 │   │   │   ├── AppToggle.kt           # Raccourcis qui ramènent l'écran d'avant
 │   │   │   ├── BubbleIcon.kt          # Bulles-icônes : contenu, icône retenue
-│   │   │   ├── BubbleHideApps.kt      # Bulles masquées dans certaines applications (#261)
 │   │   │   ├── BubbleInfo.kt          # Bulles d'information : valeurs proposées et leur mise en forme
 │   │   │   ├── ClusterTab.kt          # Écran conducteur : onglets du combiné
 │   │   │   ├── ChargeModule.kt        # Module de charge du combiné : cible, temps restant, énergie
@@ -3714,6 +3759,9 @@ MG4Control/
 │   │   │   ├── DashcamRemoteModel.kt  # Application caméra : contrat, détection, compteur REC, place sur la clé
 │   │   │   ├── AbrpTelemetry.kt       # ABRP : relevé envoyé et cadence
 │   │   │   ├── BubbleColors.kt        # Boutons flottants : pastilles de couleur, contraste du texte
+│   │   │   ├── BubbleStyle.kt         # Boutons et barres flottants : style commun, ou le leur
+│   │   │   ├── FloatingBar.kt         # Barres flottantes : icônes, taille, encombrement ; place par application (FloatingPlaces)
+│   │   │   ├── ShowApps.kt            # « Afficher dans » : règles et liste des applications
 │   │   │   ├── PowerSmoother.kt       # Garde-voiture : puissance tirée de la batterie, lissée
 │   │   │   ├── CustomRule.kt          # Mes automatisations : modèle (+ CustomRuleLogic, CustomRuleText, CustomRuleTemplates)
 │   │   │   └── ProfileBackup.kt       # Format de la sauvegarde véhicule
@@ -3804,6 +3852,7 @@ MG4Control/
 │   │   │   ├── TripCurveView.kt       # Graphique de consommation d'un trajet
 │   │   │   ├── ExportDialog.kt        # Choix de la destination d'un export (+ ImportDialog)
 │   │   │   ├── BubbleColorViews.kt    # Couleur des bulles : pastilles et sélecteur de teinte
+│   │   │   ├── FloatingButtonsPage.kt # Page des boutons flottants, deux colonnes (+ FloatingRows, FloatingButtonEditor, FloatingBarEditor)
 │   │   │   ├── StatsFragment.kt       # Statistiques (3 sous-onglets)
 │   │   │   ├── ProfileAdapter.kt      # Adaptateur RecyclerView profils
 │   │   │   ├── KeeperScene.kt        # Garde-voiture : ce que partagent l'écran et l'aperçu du cadrage
@@ -3821,7 +3870,7 @@ MG4Control/
 │   │   │   ├── InfoIcons.kt           # Pictogrammes des informations (cases et bulles)
 │   │   │   ├── ShortcutIcons.kt       # Pictogrammes du choix d'une action
 │   │   │   ├── BubbleIcons.kt         # Bulles-icônes : icônes d'applications, choix du symbole (+ BubbleSymbols)
-│   │   │   ├── BubbleHideAppsDialog.kt # Choix des applications qui masquent les bulles
+│   │   │   ├── ShowAppsDialog.kt      # « Afficher dans » : les applications où s'affiche une bulle ou une barre
 │   │   │   ├── widget/ClusterGraphs.kt # Dessin du module Graphique
 │   │   │   ├── widget/TyreCarView.kt  # La voiture vue de dessus (pop-up et module des pneus)
 │   │   │   ├── RuleLaunchers.kt       # Mes automatisations : ce qui lance une règle à la demande
@@ -3846,7 +3895,7 @@ MG4Control/
 │   │   │   ├── PreClimate.kt          # Garde-voiture : programme, verrouillage, arrêts (+ fenêtre et écran de suivi)
 │   │   │   ├── DashcamRemote.kt       # Surveillance : START / STOP de l'application caméra, état REC, test de la clé
 │   │   │   ├── KeeperEventsPopup.kt   # Garde-voiture : bilan de fin, événements caméra
-│   │   │   ├── FloatingButtonsOverlay.kt # Bulles par-dessus les applications (+ FloatingButtonState, FloatingHalo)
+│   │   │   ├── FloatingButtonsOverlay.kt # Bulles et barres par-dessus les applications (+ FloatingBarView, FloatingButtonState, FloatingHalo)
 │   │   │   ├── CustomShortcutRunner.kt # Exécution d'un raccourci perso
 │   │   │   ├── QuickSettingsOverlay.kt # Pop-up Réglages rapides (+ QuickTiles, lecture et écriture des tuiles)
 │   │   │   ├── VehicleCommands.kt     # Écritures partagées par l'API externe et les automatisations

@@ -189,8 +189,12 @@ Up to eight settings of your choice, in a window that opens with a button.
 
 ### Floating buttons
 
-Up to six bubbles per profile, on top of every app. A bubble runs an action, or shows a piece of
-information: temperature, range, consumption, a tyre's pressure…
+Bubbles on top of every app, as many as you like for each profile. A bubble runs an action, or shows a
+piece of information: temperature, range, consumption, a tyre's pressure… A **floating bar** brings
+several icons together, each with its own shortcut.
+
+Move them with a long press: their position is remembered for each app. And with *Show in*, choose the
+apps in which each item appears, for instance a bar for Android Auto only.
 
 ![The floating buttons page](docs/assets/readme/en/boutons-flottants.png)
 
@@ -220,8 +224,9 @@ accessibility service; the original volume controls keep the car's bar.
 - **Android Auto / CarPlay**: the shortcut opens whichever the plugged-in phone uses, and restarts its
   detection if needed.
 - **Custom shortcuts**: open an app or one of its functions, a link, call a webhook.
-- **Bubbles to your taste**: title, icon (190 symbols), colour, size, opacity, in the top bar, hidden
-  in reverse or in some apps.
+- **Bubbles and bars to your taste**: title, icon (190 symbols or the app's own), size, in the top bar,
+  hidden in reverse. A **common style** sets the colour, background and opacity of all of them at once;
+  each one can have its own.
 - **Track mode** of the XPower, where the car has it.
 - **Emergency shortcut**: hold the right joystick's centre click for 5 s and MG4Control opens.
 
@@ -330,8 +335,8 @@ Tap an area of the preview to set it up, press and hold to move it.
 - **Consumption in colour**: green, orange or red depending on your consumption, with thresholds set
   automatically from your trips or by hand; for the information and for the consumption gauge. Below
   5 km/h, live consumption shows the kW instead, in white.
-- **Trip counters** since departure, since switch-on or since the last charge, **trip cost** included,
-  from the average price of your charges.
+- **Trip counters** since departure, since switch-on or since the last charge, with the **average
+  speed** and the **trip cost**, from the average price of your charges.
 - **The joystick's centre click**: reset the counters, or change the graph's distance.
 - **The tab's page** (Navigation or Music) can stay among your modules: the car's own, or MG4Link's
   while it runs.
