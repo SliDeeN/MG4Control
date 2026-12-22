@@ -1214,10 +1214,8 @@
     <string name="floating_field_title">Název</string>
     <string name="floating_title_reset">Použít název zkratky</string>
     <string name="floating_field_action">Zkratka</string>
-    <string name="floating_field_location">Umístění</string>
-    <string name="floating_loc_screen">Na obrazovce</string>
     <string name="floating_loc_bar">Horní lišta</string>
-    <string name="floating_size_bar">Odpovídá výšce horní lišty</string>
+    <string name="floating_size_bar">V horní liště má bublina výšku lišty.</string>
     <string name="floating_field_size">Velikost bubliny</string>
     <string name="floating_size_small">Malá</string>
     <string name="floating_size_medium">Střední</string>

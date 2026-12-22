@@ -1312,10 +1312,8 @@
     <string name="floating_field_title">Tytuł</string>
     <string name="floating_title_reset">Użyj nazwy skrótu</string>
     <string name="floating_field_action">Skrót</string>
-    <string name="floating_field_location">Położenie</string>
-    <string name="floating_loc_screen">Na ekranie</string>
     <string name="floating_loc_bar">Górny pasek</string>
-    <string name="floating_size_bar">Dopasowany do wysokości górnego paska</string>
+    <string name="floating_size_bar">Na górnym pasku bańka przyjmuje wysokość paska.</string>
     <string name="floating_field_size">Rozmiar bańki</string>
     <string name="floating_size_small">Mały</string>
     <string name="floating_size_medium">Średni</string>

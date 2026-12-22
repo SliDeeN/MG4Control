@@ -68,6 +68,9 @@ class FloatingBarView(ctx: Context, val barre: FloatingBar) : FrameLayout(ctx) {
         habiller()
     }
 
+    /** Même allure que [autre], bascules comprises : le double montré pendant un déplacement. */
+    fun copierEtats(autre: FloatingBarView) { etats.putAll(autre.etats); habiller() }
+
     private fun habiller() {
         val couleur = FloatingButtonSettings.colorOf(context, allure)
         val fond = BubbleLook.paint(allure, couleur, null, enDeplacement)

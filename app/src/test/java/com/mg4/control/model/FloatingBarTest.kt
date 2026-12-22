@@ -22,17 +22,17 @@ class FloatingBarTest {
 
     @Test
     fun `sans place retenue, la derniere place sert partout`() {
-        assertEquals(FloatingPlace(0.3f, 0.1f), FloatingPlaces.of(0.3f, 0.1f, null, aa))
-        assertEquals(FloatingPlace(0.3f, 0.1f), FloatingPlaces.of(0.3f, 0.1f, mapOf(launcher to FloatingPlace(0f, 0f)), null))
+        assertEquals(FloatingPlace(0.3f, 0.1f), FloatingPlaces.of(FloatingPlace(0.3f, 0.1f), null, aa))
+        assertEquals(FloatingPlace(0.3f, 0.1f), FloatingPlaces.of(FloatingPlace(0.3f, 0.1f), mapOf(launcher to FloatingPlace(0f, 0f)), null))
     }
 
     @Test
     fun `chaque application garde la sienne, les autres prennent la derniere`() {
         var places = FloatingPlaces.moved(null, aa, FloatingPlace(0.9f, 0.1f))
         places = FloatingPlaces.moved(places, launcher, FloatingPlace(0.1f, 0.1f))
-        assertEquals(FloatingPlace(0.9f, 0.1f), FloatingPlaces.of(0.1f, 0.1f, places, aa))
-        assertEquals(FloatingPlace(0.1f, 0.1f), FloatingPlaces.of(0.1f, 0.1f, places, launcher))
-        assertEquals(FloatingPlace(0.1f, 0.1f), FloatingPlaces.of(0.1f, 0.1f, places, "com.waze"))
+        assertEquals(FloatingPlace(0.9f, 0.1f), FloatingPlaces.of(FloatingPlace(0.1f, 0.1f), places, aa))
+        assertEquals(FloatingPlace(0.1f, 0.1f), FloatingPlaces.of(FloatingPlace(0.1f, 0.1f), places, launcher))
+        assertEquals(FloatingPlace(0.1f, 0.1f), FloatingPlaces.of(FloatingPlace(0.1f, 0.1f), places, "com.waze"))
     }
 
     @Test
@@ -41,10 +41,31 @@ class FloatingBarTest {
     }
 
     @Test
-    fun `rien a surveiller tant que toutes les places sont les memes`() {
-        assertFalse(FloatingPlaces.varies(0.5f, 0.5f, null))
-        assertFalse(FloatingPlaces.varies(0.5f, 0.5f, mapOf(aa to FloatingPlace(0.5f, 0.5f))))
-        assertTrue(FloatingPlaces.varies(0.5f, 0.5f, mapOf(aa to FloatingPlace(0.9f, 0.1f))))
+    fun `entrer dans la barre du haut et en sortir`() {
+        // Entre au-dessus du milieu de la barre (36 px), n'en sort que sous elle : pas de va-et-vient.
+        assertFalse(FloatingButtons.inBarWhileMoving(20f, 36, inBar = false))
+        assertTrue(FloatingButtons.inBarWhileMoving(17f, 36, inBar = false))
+        assertTrue(FloatingButtons.inBarWhileMoving(30f, 36, inBar = true))
+        assertFalse(FloatingButtons.inBarWhileMoving(37f, 36, inBar = true))
+    }
+
+    @Test
+    fun `une bulle a une place, dans la barre ou sur l ecran`() {
+        val haut = FloatingPlace(0.4f, 0.02f, top = true)
+        val b = FloatingPlaces.at(icone("a"), haut)
+        assertEquals(true, b.topBar)
+        assertEquals(haut, FloatingPlaces.last(b))
+        assertNull(FloatingPlaces.at(b, FloatingPlace(0.4f, 0.5f)).topBar)
+        val barre = FloatingPlaces.at(barre(2), haut)
+        assertEquals(haut, FloatingPlaces.last(barre))
+    }
+
+    @Test
+    fun `largeur disponible, menu affiche ou masque`() {
+        assertEquals("menu affiché", 1760, FloatingButtons.usableWidth(1760, 1760, 1920))
+        assertEquals("plein écran", 1920, FloatingButtons.usableWidth(1920, 1760, 1920))
+        // Mesure absente ou impossible : la taille annoncée par Android.
+        for (faux in listOf(0, 900, 2_500)) assertEquals(1760, FloatingButtons.usableWidth(faux, 1760, 1920))
     }
 
     // ── Taille et place à l'écran ──

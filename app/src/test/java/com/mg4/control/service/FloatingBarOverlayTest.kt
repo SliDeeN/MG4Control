@@ -39,13 +39,19 @@ class FloatingBarOverlayTest {
     private val lecteur get() = FloatingButtonsOverlay::class.java.getDeclaredMethod("getLecteur")
         .apply { isAccessible = true }.invoke(FloatingButtonsOverlay) as Handler
 
+    private val lireCadre = FloatingButtonsOverlay.lireCadre
+
     @Before fun vider() {
         FloatingProfiles.editingId = null
         for (f in listOf("mg4_settings", "mg4_profiles")) ctx.getSharedPreferences(f, Context.MODE_PRIVATE).edit().clear().commit()
         FloatingButtonSettings.setHideInReverse(ctx, false)
+        // L'objet garde ses dernières mesures d'un test à l'autre.
+        for (c in listOf("derniereZone", "decalageBarre", "candidatBarre")) FloatingButtonsOverlay::class.java.getDeclaredField(c)
+            .apply { isAccessible = true }.set(FloatingButtonsOverlay, null)
     }
 
     @After fun retirer() {
+        FloatingButtonsOverlay.lireCadre = lireCadre
         ctx.getSharedPreferences("mg4_settings", Context.MODE_PRIVATE).edit().clear().commit()
         poser()
     }
@@ -152,6 +158,55 @@ class FloatingBarOverlayTest {
         assertEquals(un, fenetre(BARRE).let { params(it).x to params(it).y })
     }
 
+    /** Android annonce 1760 px (sans le menu), l'application plein écran en laisse 1920. */
+    @Suppress("DEPRECATION")
+    private fun menuMasque() {
+        val ecran = (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
+        // La limite vient de `appBounds`, comme sur la voiture.
+        val config = android.content.res.Resources::class.java.getMethod("getDisplayAdjustments").invoke(ctx.resources)
+            .let { it.javaClass.getMethod("getConfiguration").invoke(it) }
+        val fenetre = config.javaClass.getField("windowConfiguration").get(config)
+        fenetre.javaClass.getMethod("setAppBounds", android.graphics.Rect::class.java).invoke(fenetre, android.graphics.Rect(160, 0, 1920, 720))
+        val t = android.graphics.Point().also { ecran.getSize(it) }
+        val r = android.graphics.Point().also { ecran.getRealSize(it) }
+        assertEquals("simulation du menu", 1760 to 1920, t.x to r.x)
+    }
+
+    /** Ce qu'Android laisse aux fenêtres : Robolectric rend la taille annoncée, la voiture la vraie place. */
+    private fun laisser(cadre: android.graphics.Rect) { FloatingButtonsOverlay.lireCadre = { cadre } }
+
+    @Test
+    fun `en plein ecran, la barre va jusqu au bord droit`() {
+        menuMasque()
+        barre()
+        premierPlan("app.un")
+        poser()
+        val v = fenetre(BARRE)
+        laisser(android.graphics.Rect(0, 0, 1920, 720))
+        glisser(v, 2_000f, 0f)
+        assertEquals(1920 - v.width, params(v).x)
+        // Et y revient : place retenue sur toute la largeur.
+        premierPlan("app.deux"); attendre(1_100)
+        glisser(v, -900f, 0f)
+        premierPlan("app.un"); attendre(1_100)
+        assertEquals(1920 - v.width, params(v).x)
+        // Le menu revient : toujours collée à droite, dans ce qui reste.
+        laisser(android.graphics.Rect(160, 36, 1920, 720)); attendre(1_100)
+        assertEquals(1760 - v.width, params(v).x)
+    }
+
+    @Test
+    fun `en plein ecran, une bulle va jusqu au bord droit`() {
+        menuMasque()
+        FloatingButtonSettings.add(ctx, "HVAC_POPUP")
+        premierPlan("app.un")
+        poser()
+        val v = fenetre(BULLE)
+        laisser(android.graphics.Rect(0, 0, 1920, 720))
+        glisser(v, 2_000f, 0f)
+        assertEquals(1920 - v.width, params(v).x)
+    }
+
     @Test
     fun `une bulle aussi retrouve sa place`() {
         val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!
@@ -180,7 +235,124 @@ class FloatingBarOverlayTest {
         assertNotNull(v)
     }
 
+    private fun menusAffiches() { menuMasque(); laisser(android.graphics.Rect(160, 36, 1920, 720)) }
+
+    /** Un bouton créé avec l'ancienne option « Barre du haut » : rien ne change pour lui. */
+    @Test
+    fun `un bouton deja dans la barre du haut n y bouge pas`() {
+        menusAffiches()
+        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.copy(actionLabel = "Clim", x = 0.3f, topBar = true, size = 80)
+        FloatingButtonSettings.update(ctx, b)
+        premierPlan("app.un")
+        poser()
+        val v = fenetre(BULLE_HAUT)
+        fun etat() = listOf(params(v).type, v.height, params(v).y, params(v).x)
+        val attendu = listOf(2017, HAUTEUR_BARRE - 4, 2, Math.round(0.3f * 1920 - v.width / 2f) - 160)
+        assertEquals(attendu, etat())
+        premierPlan("app.deux"); attendre(3_000)
+        assertEquals(attendu, etat())
+        assertEquals(b, FloatingButtonSettings.buttons(ctx).single())
+    }
+
+    @Test
+    fun `lache sur la barre noire, un bouton en prend la hauteur, et la rend en sortant`() {
+        menusAffiches()
+        val b = FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.copy(actionLabel = "Clim", x = 0.5f, y = 0.5f)
+        FloatingButtonSettings.update(ctx, b)
+        premierPlan("app.un")
+        poser()
+        val avant = fenetre(BULLE)
+        val (h, x, y) = Triple(avant.height, params(avant).x, params(avant).y)
+        val nombre = fenetres().size
+        glisser(avant, 100f, -600f)
+        val v = fenetre(BULLE_HAUT)
+        assertEquals(listOf(2017, HAUTEUR_BARRE - 4, 2), listOf(params(v).type, v.height, params(v).y))
+        assertEquals("ni copie ni ancienne fenêtre", nombre, fenetres().size)
+        FloatingButtonSettings.buttons(ctx).single().let {
+            assertEquals(true, it.topBar)
+            assertEquals(true, it.places!!["app.un"]!!.top)
+            assertEquals("sa taille est gardée", b.size, it.size)
+        }
+        // Un petit écart vers le bas ne l'en sort pas ; un vrai glissé, si.
+        glisser(v, 50f, HAUTEUR_BARRE - 6f)
+        assertEquals(HAUTEUR_BARRE - 4, fenetre(BULLE_HAUT).height)
+        glisser(fenetre(BULLE_HAUT), 0f, 300f)
+        val sorti = fenetre(BULLE)
+        assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, params(sorti).type)
+        assertEquals(h, sorti.height)
+        assertNull(FloatingButtonSettings.buttons(ctx).single().topBar)
+        assertTrue(params(sorti).x in x..x + 200 && params(sorti).y in 200..y + 100)
+        assertEquals(nombre, fenetres().size)
+    }
+
+    @Test
+    fun `dans la barre pour une application, sur l ecran pour une autre`() {
+        menusAffiches()
+        FloatingButtonSettings.update(ctx, FloatingButtonSettings.add(ctx, "HVAC_POPUP")!!.copy(x = 0.5f, y = 0.5f,
+            topBar = true, places = mapOf("app.un" to FloatingPlace(0.5f, 0.5f), "app.deux" to FloatingPlace(0.5f, 0.02f, top = true))))
+        premierPlan("app.un")
+        poser()
+        fenetre(BULLE)
+        premierPlan("app.deux"); attendre(1_100)
+        assertEquals(HAUTEUR_BARRE - 4, fenetre(BULLE_HAUT).height)
+        premierPlan("app.un"); attendre(1_100)
+        assertTrue(fenetre(BULLE).height > HAUTEUR_BARRE)
+        assertTrue(fenetres().none { params(it).title == BULLE_HAUT })
+    }
+
+    @Test
+    fun `une barre flottante passe par-dessus la barre noire et garde sa taille`() {
+        menusAffiches()
+        barre()
+        premierPlan("app.un")
+        poser()
+        glisser(fenetre(BARRE), 0f, -600f)
+        val v = fenetre(BARRE_HAUT)
+        assertEquals(listOf(2017, 0, 88), listOf(params(v).type, params(v).y, v.height))
+        val x = params(v).x
+        // Toucher et place retenue valent aussi là-haut.
+        appuiCourt(v, 40f, 44f)
+        assertEquals("HVAC_POPUP", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
+        poser()
+        assertEquals(x to 0, fenetre(BARRE_HAUT).let { params(it).x to params(it).y })
+        glisser(fenetre(BARRE_HAUT), 0f, 300f)
+        assertEquals(300 - 36, params(fenetre(BARRE)).y)
+    }
+
+    @Test
+    fun `sans barre noire a l ecran, un bouton garde sa taille en haut`() {
+        menuMasque(); laisser(android.graphics.Rect(0, 0, 1920, 720))
+        FloatingButtonSettings.add(ctx, "HVAC_POPUP")
+        premierPlan("app.un")
+        poser()
+        val h = fenetre(BULLE).height
+        glisser(fenetre(BULLE), 0f, -600f)
+        assertEquals(listOf(h, 0), fenetre(BULLE).let { listOf(it.height, params(it).y) })
+    }
+
+    @Test
+    fun `boutons retires pendant un deplacement, rien ne reste a l ecran`() {
+        menusAffiches()
+        FloatingButtonSettings.add(ctx, "HVAC_POPUP")
+        poser()
+        val v = fenetre(BULLE)
+        toucher(v, MotionEvent.ACTION_DOWN, 20f, 20f)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        FloatingButtonSettings.setEnabled(ctx, false)
+        poser()
+        assertEquals(0, fenetres().size)
+        // Retirés avant même l'appui long : rien n'apparaît ensuite.
+        FloatingButtonSettings.setEnabled(ctx, true); poser()
+        toucher(fenetre(BULLE), MotionEvent.ACTION_DOWN, 20f, 20f)
+        FloatingButtonSettings.setEnabled(ctx, false); poser()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        assertEquals(0, fenetres().size)
+    }
+
     private companion object {
+        const val BARRE_HAUT = "MG4Control barre flottante (barre du haut)"
+        const val BULLE_HAUT = "MG4Control bouton flottant (barre du haut)"
+        val HAUTEUR_BARRE get() = ProjectionHvacZone.barreSysteme(ApplicationProvider.getApplicationContext())
         const val BARRE = "MG4Control barre flottante"
         const val BULLE = "MG4Control bouton flottant"
     }

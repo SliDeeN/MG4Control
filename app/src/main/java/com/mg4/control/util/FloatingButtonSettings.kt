@@ -111,20 +111,19 @@ object FloatingButtonSettings {
     fun remove(ctx: Context, id: String) = save(ctx, buttons(ctx).filter { it.id != id })
 
     /**
-     * Toutes les bulles reprennent leur place d'origine, en colonne sur la droite ; celles de la
-     * barre du haut, la première place libre de la barre, choisie à la pose. Les barres flottantes
-     * aussi, et les places retenues par application sont oubliées (issue #328).
+     * Toutes les bulles reprennent leur place d'origine, en colonne sur la droite, celles de la barre
+     * du haut comprises ; les barres flottantes aussi, et les places retenues par application sont
+     * oubliées (issue #328).
      */
     fun resetPositions(ctx: Context) {
         save(ctx, buttons(ctx).mapIndexed { i, b ->
-            if (FloatingButtons.inTopBar(b)) return@mapIndexed b.copy(x = FloatingButtons.TOP_AUTO)
             val (x, y) = FloatingButtons.defaultPosition(i)
-            b.copy(x = x, y = y, places = null)
+            b.copy(x = x, y = y, topBar = null, places = null)
         })
         val barres = bars(ctx)
         if (barres.isNotEmpty()) saveBars(ctx, barres.mapIndexed { i, b ->
             val p = FloatingBars.defaultPosition(i, FloatingBars.vertical(b))
-            b.copy(x = p.x, y = p.y, places = null)
+            b.copy(x = p.x, y = p.y, topBar = null, places = null)
         })
     }
 

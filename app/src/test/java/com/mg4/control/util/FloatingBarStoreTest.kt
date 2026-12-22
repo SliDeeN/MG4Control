@@ -72,6 +72,10 @@ class FloatingBarStoreTest {
         FloatingButtonSettings.updateBar(ctx, barre.copy(x = 0.1f, y = 0.1f, places = places))
         FloatingButtonSettings.resetPositions(ctx)
         assertNull(FloatingButtonSettings.buttons(ctx).single().places)
+        // Une bulle de la barre du haut revient sur l'écran, avec les autres.
+        FloatingButtonSettings.update(ctx, FloatingButtonSettings.buttons(ctx).single().copy(topBar = true, x = 0.1f))
+        FloatingButtonSettings.resetPositions(ctx)
+        assertNull(FloatingButtonSettings.buttons(ctx).single().topBar)
         assertEquals(0.92f, FloatingButtonSettings.buttons(ctx).single().x)
         val b = FloatingButtonSettings.bars(ctx).single()
         assertNull(b.places)

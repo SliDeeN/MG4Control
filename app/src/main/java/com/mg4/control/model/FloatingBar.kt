@@ -3,7 +3,15 @@ package com.mg4.control.model
 /**
  * Place d'une bulle ou d'une barre : son CENTRE, en proportion de l'écran, comme [FloatingButton.x].
  */
-data class FloatingPlace(val x: Float, val y: Float)
+data class FloatingPlace(
+    val x: Float,
+    val y: Float,
+    /**
+     * Sur la barre noire du haut (2026-12-22) : [x] et [y] sont alors en proportion de l'écran RÉEL,
+     * menu et barre compris. Déduit de l'endroit où l'utilisateur lâche ; `null` = sur l'écran.
+     */
+    val top: Boolean? = null,
+)
 
 /**
  * Place retenue par application (issue #328, 2026-12-22) : quand l'utilisateur lâche une bulle ou une
@@ -13,17 +21,21 @@ data class FloatingPlace(val x: Float, val y: Float)
  */
 object FloatingPlaces {
 
-    /** Où se met une bulle dans [app] : sa place retenue, sinon la dernière utilisée ([x], [y]). */
-    fun of(x: Float, y: Float, places: Map<String, FloatingPlace>?, app: String?): FloatingPlace =
-        app?.let { places?.get(it) } ?: FloatingPlace(x, y)
+    /** Où se met une bulle dans [app] : sa place retenue, sinon la dernière utilisée, [last]. */
+    fun of(last: FloatingPlace, places: Map<String, FloatingPlace>?, app: String?): FloatingPlace =
+        app?.let { places?.get(it) } ?: last
+
+    /** Dernière place utilisée d'une bulle, d'une barre. */
+    fun last(b: FloatingButton) = FloatingPlace(b.x, b.y, b.topBar.takeIf { it == true })
+    fun last(b: FloatingBar) = FloatingPlace(b.x, b.y, b.topBar.takeIf { it == true })
+
+    /** [b] mise en [place]. */
+    fun at(b: FloatingButton, place: FloatingPlace) = b.copy(x = place.x, y = place.y, topBar = place.top.takeIf { it == true })
+    fun at(b: FloatingBar, place: FloatingPlace) = b.copy(x = place.x, y = place.y, topBar = place.top.takeIf { it == true })
 
     /** Les places après un lâcher en [place] dans [app] ; application inconnue : inchangées. */
     fun moved(places: Map<String, FloatingPlace>?, app: String?, place: FloatingPlace): Map<String, FloatingPlace>? =
         if (app == null) places else places.orEmpty() + (app to place)
-
-    /** La place dépend de l'application : sinon, il n'y a pas à surveiller laquelle est à l'écran. */
-    fun varies(x: Float, y: Float, places: Map<String, FloatingPlace>?): Boolean =
-        places.orEmpty().values.any { it != FloatingPlace(x, y) }
 }
 
 /**
@@ -47,6 +59,8 @@ data class FloatingBar(
     /** Dernière place où la barre a été lâchée : son centre, en proportion de l'écran. */
     val x: Float = 0.5f,
     val y: Float = 0.5f,
+    /** Dernière place sur la barre noire du haut ([FloatingPlace.top]) ; la barre garde sa taille. */
+    val topBar: Boolean? = null,
     /** Place retenue par application (paquet), voir [FloatingPlaces]. */
     val places: Map<String, FloatingPlace>? = null,
     // Apparence de toute la barre, mêmes réglages que les bulles ([BubbleLook]).

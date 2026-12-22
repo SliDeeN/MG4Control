@@ -159,7 +159,7 @@ class FloatingButtonsPage {
         if (v == visible) return
         visible = v
         FloatingProfiles.editingId = if (v) profilRegle else null
-        FloatingButtonsOverlay.surPlace = if (v) { { barres?.majPlaces() } } else null
+        FloatingButtonsOverlay.surPlace = if (v) ::surPlaceRetenue else null
         val ctx = fragment?.context ?: return
         if (!v) FloatingProfiles.flush(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
@@ -168,6 +168,13 @@ class FloatingButtonsPage {
             construirePuces()
             peindreProfil(ctx)
         }
+    }
+
+    /** Une bulle ou une barre vient d'être déplacée : ce que la page dit de sa place suit. */
+    private fun surPlaceRetenue() {
+        barres?.majPlaces()
+        majLignes()
+        bouton(choisi)?.let { peindreEdition(it, false) }
     }
 
     /** Le nom de chaque raccourci, dans la langue de l'appli : le service ne connaît pas les libellés. */
@@ -486,18 +493,6 @@ class FloatingButtonsPage {
                 modifier(b.copy(action = action.name, actionLabel = nom, customId = perso))
             }
         }
-        // Emplacement (2026-10-24) : dans la barre du haut, la place se choisit à la pose — la
-        // première libre — puis au glissé ; de retour sur l'écran, la place d'origine de son rang.
-        racine.findViewById<View>(R.id.btn_floating_loc_screen).setOnClickListener {
-            val b = bouton(choisi)?.takeIf { FloatingButtons.inTopBar(it) } ?: return@setOnClickListener
-            val ctx = fragment?.context ?: return@setOnClickListener
-            val (x, y) = FloatingButtons.defaultPosition(FloatingButtonSettings.buttons(ctx).indexOfFirst { it.id == b.id }.coerceAtLeast(0))
-            modifier(b.copy(topBar = null, x = x, y = y, places = null))
-        }
-        racine.findViewById<View>(R.id.btn_floating_loc_bar).setOnClickListener {
-            val b = bouton(choisi)?.takeIf { !FloatingButtons.inTopBar(it) } ?: return@setOnClickListener
-            modifier(b.copy(topBar = true, places = null, x = FloatingButtons.TOP_AUTO, textSp = FloatingButtons.textFor(b.copy(topBar = true))))
-        }
         val taille = racine.findViewById<Slider>(R.id.slider_floating_size)
         taille.addOnChangeListener { s, valeur, parUtilisateur ->
             if (!parUtilisateur) return@addOnChangeListener
@@ -517,7 +512,7 @@ class FloatingButtonsPage {
             valueTo = FloatingButtons.TEXT_MAX.toFloat()
             addOnChangeListener { _, valeur, parUtilisateur ->
                 if (!parUtilisateur) return@addOnChangeListener
-                bouton(choisi)?.let { modifier(it.copy(textSp = FloatingButtons.textFor(it.copy(textSp = valeur.toInt())))) }
+                bouton(choisi)?.let { modifier(it.copy(textSp = FloatingButtons.clampText(valeur.toInt()))) }
             }
         }
         // Texte en gras (2026-10-24) : l'interrupteur est remis à l'état du bouton par le code.
@@ -859,23 +854,12 @@ class FloatingButtonsPage {
             couleurBulle?.peindre(b.color)
             majTitre = false
             racine.findViewById<Slider>(R.id.slider_floating_size).value = b.size.toFloat()
-            // Dans la barre, 14 sp au plus : la valeur d'abord ramenée sous la nouvelle borne, sinon
-            // le curseur refuse sa borne.
-            racine.findViewById<Slider>(R.id.slider_floating_text).apply {
-                val borne = (if (FloatingButtons.inTopBar(b)) FloatingButtons.TOP_TEXT_MAX else FloatingButtons.TEXT_MAX).toFloat()
-                value = value.coerceAtMost(borne)
-                valueTo = borne
-                value = FloatingButtons.textFor(b).toFloat()
-            }
+            racine.findViewById<Slider>(R.id.slider_floating_text).value = FloatingButtons.clampText(b.textSp).toFloat()
         }
         racine.findViewById<TextView>(R.id.tv_floating_size).text = nomTaille(b.size)
-        racine.findViewById<TextView>(R.id.tv_floating_text).text = ctx.getString(R.string.floating_text_value, FloatingButtons.textFor(b))
-        // Emplacement : la taille de la bulle est celle de la barre du haut, plus de curseur.
-        val enHaut = FloatingButtons.inTopBar(b)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_loc_screen), !enHaut)
-        ProfileChips.peindre(racine.findViewById(R.id.btn_floating_loc_bar), enHaut)
-        racine.findViewById<View>(R.id.row_floating_size).visibility = if (enHaut) View.GONE else View.VISIBLE
-        racine.findViewById<View>(R.id.row_floating_ticks).visibility = if (enHaut) View.GONE else View.VISIBLE
+        racine.findViewById<TextView>(R.id.tv_floating_text).text = ctx.getString(R.string.floating_text_value, FloatingButtons.clampText(b.textSp))
+        // Posée quelque part dans la barre du haut : la taille réglée ne s'y voit pas, c'est dit.
+        val enHaut = FloatingButtons.inTopBar(b) || b.places.orEmpty().values.any { it.top == true }
         racine.findViewById<View>(R.id.row_floating_size_bar).visibility = if (enHaut) View.VISIBLE else View.GONE
         // Le titre suit-il le raccourci ? ↺ n'a de sens que s'il a été modifié.
         racine.findViewById<View>(R.id.btn_floating_title_reset).alpha = if (b.customTitle == null) 0.4f else 1f

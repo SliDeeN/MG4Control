@@ -32,10 +32,10 @@ data class FloatingButton(
     val x: Float = 0.92f,
     val y: Float = 0.5f,
     /**
-     * Bouton de la barre noire du haut (2026-10-24) : à la hauteur de la barre, déplacé de gauche
-     * à droite seulement, jamais sur la languette de la clim. [x] est alors le centre en proportion
-     * de la largeur de la barre ([FloatingButtons.TOP_AUTO] : place à choisir à la pose), [y] ne
-     * sert plus. `null` = bouton sur l'écran (Gson : un bouton d'avant la fonction n'en a pas).
+     * Bouton de la barre noire du haut (2026-10-24) : à la hauteur de la barre. [x] est alors le
+     * centre en proportion de la largeur de l'écran réel ([FloatingButtons.TOP_AUTO] : place à choisir
+     * à la pose), [y] ne sert plus. `null` = bouton sur l'écran. Plus une option depuis le 2026-12-22 :
+     * c'est l'endroit où l'utilisateur lâche la bulle qui le décide.
      */
     val topBar: Boolean? = null,
     /** Texte en gras (2026-10-24, sa demande) ; `null` = normal. */
@@ -87,7 +87,7 @@ data class FloatingButton(
     val seconds: Boolean? = null,
     /**
      * Place retenue par application (issue #328, 2026-12-22), voir [FloatingPlaces] ; [x] et [y] restent
-     * la dernière place utilisée. `null` = la même partout, comme avant. Jamais dans la barre du haut.
+     * la dernière place utilisée. `null` = la même partout, comme avant.
      */
     val places: Map<String, FloatingPlace>? = null,
 )
@@ -145,6 +145,13 @@ object FloatingButtons {
     const val TOP_AUTO = -1f
 
     fun inTopBar(button: FloatingButton): Boolean = button.topBar == true
+
+    /**
+     * Bulle déplacée, haut à [top] px de l'écran réel : est-elle dans la barre noire de [barH] px ?
+     * Elle y entre au-dessus du milieu de la barre et n'en sort que sous elle : un glissé de côté un
+     * peu de travers ne l'en fait pas tomber.
+     */
+    fun inBarWhileMoving(top: Float, barH: Int, inBar: Boolean): Boolean = if (inBar) top <= barH else top < barH / 2f
 
     /** Taille du texte affichée : bornée, et [TOP_TEXT_MAX] au plus dans la barre. */
     fun textFor(button: FloatingButton): Int =
@@ -230,6 +237,14 @@ object FloatingButtons {
         val y = (cy * ecranH - h / 2f).toInt().coerceIn(0, (ecranH - h).coerceAtLeast(0))
         return x to y
     }
+
+    /**
+     * Largeur où une bulle peut aller, en px (2026-12-22) : celle que laisse l'application à l'écran,
+     * [frame], menu de gauche masqué compris. La taille annoncée par Android, [size], retire toujours
+     * ce menu : en plein écran, une bulle s'arrêtait à sa largeur du bord droit. Une mesure impossible
+     * (hors de [size]..[real]) est écartée.
+     */
+    fun usableWidth(frame: Int, size: Int, real: Int): Int = if (frame in size..real) frame else size
 
     /** Centre (proportions) d'une bulle posée en ([x], [y]) px — l'inverse de [topLeft]. */
     fun centre(x: Int, y: Int, w: Int, h: Int, ecranW: Int, ecranH: Int): Pair<Float, Float> =

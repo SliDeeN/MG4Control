@@ -1313,10 +1313,8 @@
     <string name="floating_field_title">Tittel</string>
     <string name="floating_title_reset">Bruk snarveisnavnet</string>
     <string name="floating_field_action">Snarvei</string>
-    <string name="floating_field_location">Plassering</string>
-    <string name="floating_loc_screen">På skjermen</string>
     <string name="floating_loc_bar">Toppstang</string>
-    <string name="floating_size_bar">Samsvarer med høyden på toppstangen</string>
+    <string name="floating_size_bar">På toppstangen får boblen samme høyde som stangen.</string>
     <string name="floating_field_size">Boblestørrelse</string>
     <string name="floating_size_small">Liten</string>
     <string name="floating_size_medium">Middels</string>

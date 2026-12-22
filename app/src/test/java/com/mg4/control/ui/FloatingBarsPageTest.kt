@@ -123,6 +123,31 @@ class FloatingBarsPageTest {
         defiler(a, barres, 560)
         capture(a, "page_3_apparence")
 
+        // Une bulle : plus de choix d'emplacement, et la barre du haut n'est mentionnée que si elle y est.
+        fun modifier(): View {
+            val b2 = FloatingButtonSettings.buttons(ctx).single()
+            puce("Route").performClick(); idle(); puce("Quotidien").performClick(); idle()
+            tous(a.findViewById(R.id.floating_list)).first { it.id == R.id.btn_floating_row_edit }.performClick(); idle()
+            // Ouvrir l'édition ne change rien, sauf le nom du raccourci, remis dans la langue.
+            assertEquals(b2, FloatingButtonSettings.buttons(ctx).single().copy(actionLabel = b2.actionLabel))
+            return a.findViewById(R.id.floating_edit)
+        }
+        val bulle = FloatingButtonSettings.add(ctx, "OPEN_APP")!!.copy(actionLabel = "MG4Control")
+        FloatingButtonSettings.update(ctx, bulle.copy(textSp = 30))
+        modifier().let { p ->
+            assertTrue(textes(p).none { it == "Emplacement" || it == "Sur l’écran" })
+            assertEquals(View.GONE, p.findViewById<View>(R.id.row_floating_size_bar).visibility)
+            assertEquals(View.VISIBLE, p.findViewById<View>(R.id.row_floating_size).visibility)
+            defiler(a, p); capture(a, "page_4_bouton")
+        }
+        FloatingButtonSettings.update(ctx, FloatingButtonSettings.buttons(ctx).single().copy(topBar = true, x = 0.3f))
+        modifier().let { p ->
+            assertEquals(View.VISIBLE, p.findViewById<View>(R.id.row_floating_size_bar).visibility)
+            assertEquals("la taille reste réglable pour l'écran", View.VISIBLE, p.findViewById<View>(R.id.row_floating_size).visibility)
+            assertEquals(30f, p.findViewById<com.google.android.material.slider.Slider>(R.id.slider_floating_text).value)
+            defiler(a, p); capture(a, "page_5_bouton_barre")
+        }
+
         // L'autre profil n'en a pas.
         puce("Route").performClick(); idle()
         assertEquals(0, FloatingButtonSettings.bars(ctx).size)

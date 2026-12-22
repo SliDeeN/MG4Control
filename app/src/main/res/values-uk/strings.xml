@@ -1214,10 +1214,8 @@
     <string name="floating_field_title">Назва</string>
     <string name="floating_title_reset">Використати назву ярлика</string>
     <string name="floating_field_action">Ярлик</string>
-    <string name="floating_field_location">Розташування</string>
-    <string name="floating_loc_screen">На екрані</string>
     <string name="floating_loc_bar">Верхня панель</string>
-    <string name="floating_size_bar">За висотою верхньої панелі</string>
+    <string name="floating_size_bar">На верхній панелі кнопка набуває висоти панелі.</string>
     <string name="floating_field_size">Розмір кнопки</string>
     <string name="floating_size_small">Малий</string>
     <string name="floating_size_medium">Середній</string>

@@ -1331,10 +1331,8 @@
     <string name="floating_field_title">Titre</string>
     <string name="floating_title_reset">Reprendre le nom du raccourci</string>
     <string name="floating_field_action">Raccourci</string>
-    <string name="floating_field_location">Emplacement</string>
-    <string name="floating_loc_screen">Sur l’écran</string>
     <string name="floating_loc_bar">Barre du haut</string>
-    <string name="floating_size_bar">Réglée sur la hauteur de la barre du haut</string>
+    <string name="floating_size_bar">Dans la barre du haut, la bulle prend la hauteur de la barre.</string>
     <string name="floating_field_size">Taille de la bulle</string>
     <string name="floating_size_small">Petit</string>
     <string name="floating_size_medium">Moyen</string>

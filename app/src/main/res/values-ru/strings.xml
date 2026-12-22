@@ -1214,10 +1214,8 @@
     <string name="floating_field_title">Название</string>
     <string name="floating_title_reset">Использовать название ярлыка</string>
     <string name="floating_field_action">Ярлык</string>
-    <string name="floating_field_location">Расположение</string>
-    <string name="floating_loc_screen">На экране</string>
     <string name="floating_loc_bar">Верхняя панель</string>
-    <string name="floating_size_bar">По высоте верхней панели</string>
+    <string name="floating_size_bar">На верхней панели кнопка принимает высоту панели.</string>
     <string name="floating_field_size">Размер кнопки</string>
     <string name="floating_size_small">Маленький</string>
     <string name="floating_size_medium">Средний</string>
