@@ -75,12 +75,12 @@ internal class FloatingButtonEditor(
             rows.carre(rows.tuile(ctx.getDrawable(R.drawable.ic_sym_add_circle), true, false, ctx.getString(R.string.floating_bar_icon_add)) { ajouter() }))
         rows.choix(carte, R.string.floating_shows, listOf(
             Triple(ctx.getString(R.string.floating_content_title), c == BubbleIcon.Content.TITLE) {
-                if (c != BubbleIcon.Content.TITLE) avecRaccourci(b) { it.copy(info = null, infoStyle = null, iconContent = null, iconTitle = null, icon = null) }
+                if (c != BubbleIcon.Content.TITLE) sansInfo { it.copy(info = null, infoStyle = null, iconContent = null, iconTitle = null, icon = null) }
             },
             // La valeur se choisit tout de suite ; sans choix, le bouton reste ce qu'il est.
             Triple(ctx.getString(R.string.floating_content_info), c == BubbleIcon.Content.INFO) { if (c != BubbleIcon.Content.INFO) choisirInfo(b) },
             Triple(ctx.getString(R.string.floating_content_icon), c == BubbleIcon.Content.ICON) {
-                if (c != BubbleIcon.Content.ICON) avecRaccourci(b) { it.copy(info = null, infoStyle = null, iconContent = true, icon = null) }
+                if (c != BubbleIcon.Content.ICON) sansInfo { it.copy(info = null, infoStyle = null, iconContent = true, icon = null) }
             },
         ))
         when (c) {
@@ -120,20 +120,23 @@ internal class FloatingButtonEditor(
         rows.ligne(carte, R.string.floating_field_tap, rows.large(rows.menu(
             if (agit) nomAction(b) else ctx.getString(R.string.floating_tap_none)) {
             choisirAction(b.action.takeIf { agit }, b.customId, { modifier(true) { it.copy(tapAction = false) } }) { action, nom, perso ->
-                modifier(true) { it.copy(action = action.name, actionLabel = nom, customId = perso, tapAction = null) }
+                modifier(true) { it.copy(action = action.name, actionLabel = nom, customId = perso, tapAction = null,
+                    // Une icône que le titre ne montre pas resterait celle d'avant dans une barre.
+                    icon = it.icon.takeIf { _ -> BubbleIcon.content(b) != BubbleIcon.Content.TITLE }) }
             }
         }, 1.3f, if (details(b) == null) 0f else 8f), *details(b).orEmpty().toTypedArray())
     }
 
     /**
-     * Un titre ou une icône annoncent un raccourci : un bouton créé pour une information n'en a pas
-     * encore, il se choisit d'abord. Sans choix, le bouton reste ce qu'il est.
+     * Titre ou icône à la place de l'information. Un bouton créé pour une information n'a pas de
+     * raccourci : il en prend le nom et l'icône, et ne fait toujours rien au toucher (retour d'essai du
+     * 2026-12-24 : une fenêtre de choix s'ouvrait ici).
      */
-    private fun avecRaccourci(b: FloatingButton, change: (FloatingButton) -> FloatingButton) {
-        if (b.action.isNotEmpty()) return modifier(true, change)
-        choisirAction(null, null, null) { action, nom, perso ->
-            modifier(true) { change(it).copy(action = action.name, actionLabel = nom, customId = perso, tapAction = null) }
-        }
+    private fun sansInfo(change: (FloatingButton) -> FloatingButton) = modifier(true) { b ->
+        val n = change(b)
+        if (b.action.isNotEmpty()) n
+        else n.copy(actionLabel = b.info?.let(::nomInfo) ?: b.actionLabel,
+            icon = b.icon ?: BubbleSymbols.byRes(InfoIcons.of(b.info))?.takeIf { b.info != null }?.let { BubbleIcon.symbol(it.name) })
     }
 
     /**

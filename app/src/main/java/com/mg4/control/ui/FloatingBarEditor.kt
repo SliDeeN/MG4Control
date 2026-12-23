@@ -125,12 +125,13 @@ internal class FloatingBarEditor(
 
     /** Le raccourci de l'icône choisie, son dessin, sa place dans la barre. */
     private fun iconeChoisie(carte: LinearLayout, i: FloatingButton, dernier: Int) = rows.ligne(carte, R.string.floating_field_tap,
-        rows.large(rows.menu(i.actionLabel.ifEmpty { ctx.getString(R.string.floating_unknown_action) }) {
-            choisirAction(i.action, i.customId, null) { action, nom, perso ->
+        // Venu d'un bouton réglé sur « Rien » au toucher : c'est dit, et un raccourci choisi le réveille.
+        rows.large(rows.menu(if (BubbleInfo.tapRuns(i)) infos.nomAction(i) else ctx.getString(R.string.floating_tap_none)) {
+            choisirAction(i.action.takeIf { BubbleInfo.tapRuns(i) }, i.customId, null) { action, nom, perso ->
                 // Autre raccourci : son icône à lui, sauf la même action (autre élément) déjà illustrée.
                 modifierElement { it.copy(action = action.name, actionLabel = nom, customId = perso, icon = it.icon.takeIf { _ -> action.name == i.action },
                     // Un titre d'avant la barre ne dit plus ce qu'il lance.
-                    customTitle = null) }
+                    customTitle = null, tapAction = null) }
             }
         }, 1f),
         rows.large(rows.menu(ctx.getString(R.string.floating_icon_pick_title)) {
