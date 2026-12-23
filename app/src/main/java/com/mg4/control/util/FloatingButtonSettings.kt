@@ -10,6 +10,7 @@ import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
+import com.mg4.control.model.FloatingMerge
 import java.util.UUID
 
 /**
@@ -222,6 +223,32 @@ object FloatingButtonSettings {
         saveBars(ctx, list.take(i + 1) + copie + list.drop(i + 1))
         return copie
     }
+
+    // ── Bouton ↔ barre (2026-12-24, [FloatingMerge]) ─────────────────────────
+
+    /** Identifiants des boutons et des barres, dans l'ordre de la page. */
+    fun order(ctx: Context): List<String> = FloatingMerge.order(buttons(ctx), bars(ctx))
+
+    /**
+     * Le bouton du même identifiant devient [b]. Chacun garde sa place dans la liste. La barre est
+     * enregistrée d'abord : interrompu entre les deux, un élément serait en double, jamais perdu.
+     */
+    fun buttonToBar(ctx: Context, b: FloatingBar) {
+        val (boutons, barres) = FloatingMerge.ranked(buttons(ctx).filter { it.id != b.id }, bars(ctx) + b, order(ctx))
+        saveBars(ctx, barres)
+        save(ctx, boutons)
+    }
+
+    /** La barre du même identifiant redevient [b]. */
+    fun barToButton(ctx: Context, b: FloatingButton) {
+        val (boutons, barres) = FloatingMerge.ranked(buttons(ctx) + b, bars(ctx).filter { it.id != b.id }, order(ctx))
+        save(ctx, boutons)
+        saveBars(ctx, barres)
+    }
+
+    /** Les barres d'un seul élément (possibles avant la fusion) deviennent des boutons. `true` s'il y en avait. */
+    fun mergeSingles(ctx: Context): Boolean =
+        bars(ctx).mapNotNull(FloatingMerge::toButton).onEach { barToButton(ctx, it) }.isNotEmpty()
 
     fun updateBar(ctx: Context, b: FloatingBar) = saveBars(ctx, bars(ctx).map { if (it.id == b.id) b else it })
 

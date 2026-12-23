@@ -10,6 +10,7 @@ import com.mg4.control.model.BubbleInfo
 import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
+import com.mg4.control.model.FloatingMerge
 import com.mg4.control.service.BarCells
 import com.mg4.control.service.FloatingButtonsOverlay
 import com.mg4.control.shortcut.ShortcutAction
@@ -22,12 +23,15 @@ import com.mg4.control.util.FloatingButtonSettings
  * Une barre qui ne tiendrait plus dans l'écran est refusée, avec un message ; sa place n'a pas de
  * réglage : elle se retient quand on la déplace.
  *
- * [barre] : la barre choisie, relue à l'instant ; [enregistrer] l'écrit, et repeint si demandé.
+ * [barre] : la barre choisie, relue à l'instant ; [enregistrer] l'écrit, et repeint si demandé. Elle a
+ * au moins deux éléments : quand il n'en reste qu'un, [seul] reçoit le bouton qu'elle devient.
  */
 internal class FloatingBarEditor(
     private val rows: FloatingRows,
     private val choisirAction: ChoixAction,
+    private val valeurs: ValeursLues,
     private val barre: () -> FloatingBar?,
+    private val seul: (FloatingButton) -> Unit,
     private val enregistrer: (repeindre: Boolean, FloatingBar) -> Unit,
 ) {
     private val ctx = rows.ctx
@@ -42,18 +46,10 @@ internal class FloatingBarEditor(
 
     /** Les réglages d'une information sont ceux d'un bouton : liste, période, unité, secondes. */
     private val infos = FloatingButtonEditor(rows, choisirAction) { _, change -> modifierElement(change) }
-    /** Dernières valeurs lues ([FloatingButtonsOverlay.surInfo]) et le texte qui les montre ici. */
-    private val valeurs = HashMap<String, String>()
-    private val textes = HashMap<String, TextView>()
 
-    fun valeurLue(id: String, valeur: String) {
-        valeurs[id] = valeur
-        textes[id]?.text = valeur
-    }
+    fun tient(b: FloatingBar): Boolean = FloatingButtonsOverlay.zoneDp(ctx).let { FloatingBars.fits(b, it.x, it.y, largeurs) }
 
-    private fun tient(b: FloatingBar): Boolean = FloatingButtonsOverlay.zoneDp(ctx).let { FloatingBars.fits(b, it.x, it.y, largeurs) }
-
-    private fun refuser() {
+    fun refuser() {
         // Un curseur tenu contre sa limite refuse à chaque pas : un seul message.
         val t = android.os.SystemClock.elapsedRealtime()
         if (dernierRefus != 0L && t - dernierRefus < REFUS_MS) return
@@ -74,7 +70,7 @@ internal class FloatingBarEditor(
         FloatingButtonSettings.barIcon(action.name).copy(actionLabel = nom, customId = perso)
 
     /** Un nouvel élément, du raccourci ou de l'information choisis ([FloatingButtonEditor.choisirNouveau]). */
-    fun choisirElement(titre: Int, surChoix: (FloatingButton) -> Unit) = infos.choisirNouveau(titre,
+    fun choisirElement(surChoix: (FloatingButton) -> Unit) = infos.choisirNouveau(R.string.floating_bar_icon_add,
         { action, nom, perso -> surChoix(icone(action, nom, perso)) }, { cle -> surChoix(FloatingButtonSettings.barInfo(cle)) })
 
     // ── Contenu ──────────────────────────────────────────────────────────────
@@ -87,13 +83,13 @@ internal class FloatingBarEditor(
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        textes.clear()
+        valeurs.oublierVues()
         // Chaque tuile et la place qu'elle prend : une information en vaut deux.
         val tuiles = icones.mapIndexed { i, x ->
             val ic = BubbleIcons.forBar(ctx, x)
             val choisir = { rang = i; barre()?.let { enregistrer(true, it) }; Unit }
-            if (BubbleInfo.isInfo(x)) rows.tuileInfo(ic.drawable, i == rang, infos.nomInfo(x.info), valeurs[x.id] ?: BubbleInfo.UNKNOWN, choisir)
-                .let { (tuile, texte) -> textes[x.id] = texte; tuile to 2 }
+            if (BubbleInfo.isInfo(x)) rows.tuileInfo(ic.drawable, i == rang, infos.nomInfo(x.info), valeurs.de(x.id), choisir)
+                .let { (tuile, texte) -> valeurs.suivre(x.id, texte); tuile to 2 }
             else rows.carre(rows.tuile(ic.drawable, ic.tint, i == rang, x.actionLabel, choisir)) to 1
         } + (rows.carre(rows.tuile(ctx.getDrawable(R.drawable.ic_sym_add_circle), true, false, ctx.getString(R.string.floating_bar_icon_add)) { ajouterElement() }) to 1)
         var ligne = rows.rangee()
@@ -116,7 +112,7 @@ internal class FloatingBarEditor(
         val b = barre() ?: return
         // Dit avant d'ouvrir la liste, pas après le choix. Une information, plus large, est revue après.
         if (!tient(b.copy(items = FloatingBars.items(b) + FloatingButton(id = "", action = "")))) return refuser()
-        choisirElement(R.string.floating_bar_add_title) { nouveau ->
+        choisirElement { nouveau ->
             val avant = rang
             structurer { x -> rang = FloatingBars.items(x).size; x.copy(items = FloatingBars.items(x) + nouveau) }
             // Refusée faute de place : l'élément réglé reste celui d'avant.
@@ -132,7 +128,9 @@ internal class FloatingBarEditor(
         rows.large(rows.menu(i.actionLabel.ifEmpty { ctx.getString(R.string.floating_unknown_action) }) {
             choisirAction(i.action, i.customId, null) { action, nom, perso ->
                 // Autre raccourci : son icône à lui, sauf la même action (autre élément) déjà illustrée.
-                modifierElement { it.copy(action = action.name, actionLabel = nom, customId = perso, icon = it.icon.takeIf { _ -> action.name == i.action }) }
+                modifierElement { it.copy(action = action.name, actionLabel = nom, customId = perso, icon = it.icon.takeIf { _ -> action.name == i.action },
+                    // Un titre d'avant la barre ne dit plus ce qu'il lance.
+                    customTitle = null) }
             }
         }, 1f),
         rows.large(rows.menu(ctx.getString(R.string.floating_icon_pick_title)) {
@@ -144,9 +142,9 @@ internal class FloatingBarEditor(
         rows.carre(fleche("←", R.string.floating_bar_icon_before, rang > 0) { deplacer(-1) }),
         rows.carre(fleche("→", R.string.floating_bar_icon_after, rang < dernier) { deplacer(1) }),
         rows.carre(rows.tuile(ctx.getDrawable(R.drawable.ic_sym_delete), true, false, ctx.getString(R.string.floating_bar_icon_remove)) {
-            val x = barre() ?: return@tuile
-            if (FloatingBars.without(x, rang) == null) Toast.makeText(ctx, R.string.floating_bar_last, Toast.LENGTH_SHORT).show()
-            else structurer { FloatingBars.without(it, rang) ?: it }
+            val reste = barre()?.let { FloatingBars.without(it, rang) } ?: return@tuile
+            FloatingMerge.toButton(reste)?.let { return@tuile seul(it) }
+            structurer { reste }
         }, 0f))
 
     private fun autresIcones(i: FloatingButton) =
@@ -157,7 +155,7 @@ internal class FloatingBarEditor(
         val style = FloatingBars.chosenStyle(i)
         rows.ligne(carte, R.string.floating_field_info, *listOfNotNull(
             rows.large(rows.menu(infos.nomInfo(i.info)) {
-                infos.choisirCle(i.info) { cle -> modifierElement { it.copy(info = cle, icon = it.icon?.takeIf { s -> BubbleIcon.symbolName(s) != null }) } }
+                infos.choisirCle(i.info) { cle -> modifierElement { it.copy(info = cle, customTitle = null, icon = it.icon?.takeIf { s -> BubbleIcon.symbolName(s) != null }) } }
             }, 1.3f),
             rows.large(rows.menu(R.string.floating_field_info_style, STYLES.map { ctx.getString(it.second) },
                 STYLES.indexOfFirst { it.first == style }) { n ->

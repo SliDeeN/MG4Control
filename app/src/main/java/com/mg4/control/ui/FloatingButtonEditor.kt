@@ -23,13 +23,34 @@ import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.util.DistanceSetting
 import com.mg4.control.util.FloatingButtonSettings
 
+/** Les dernières valeurs lues pour les informations, et le texte de la page qui montre chacune. */
+internal class ValeursLues {
+    private val valeurs = HashMap<String, String>()
+    private val vues = HashMap<String, android.widget.TextView>()
+
+    fun de(id: String): String = valeurs[id] ?: BubbleInfo.UNKNOWN
+    fun suivre(id: String, vue: android.widget.TextView) { vues[id] = vue }
+    fun oublierVues() = vues.clear()
+
+    /** Une valeur vient d'être lue ([com.mg4.control.service.FloatingButtonsOverlay.surInfo]). */
+    fun lue(id: String, valeur: String) {
+        valeurs[id] = valeur
+        vues[id]?.text = valeur
+    }
+}
+
 /**
  * Réglages d'un bouton flottant (2026-12-22) : onglets « Contenu » et « Taille » de la page à deux
  * colonnes. [modifier] change le bouton choisi, relu à l'instant, puis repeint le panneau si demandé.
+ *
+ * Un bouton est une barre à un seul élément (2026-12-24, [com.mg4.control.model.FloatingMerge]) : sa
+ * première ligne montre cet élément, et ⊕ ([ajouter]) en fait une barre ([FloatingBarEditor]).
  */
 internal class FloatingButtonEditor(
     private val rows: FloatingRows,
     private val choisirAction: ChoixAction,
+    private val valeurs: ValeursLues = ValeursLues(),
+    private val ajouter: () -> Unit = {},
     private val modifier: (repeindre: Boolean, (FloatingButton) -> FloatingButton) -> Unit,
 ) {
     private val ctx = rows.ctx
@@ -46,6 +67,12 @@ internal class FloatingButtonEditor(
 
     fun contenu(carte: LinearLayout, b: FloatingButton) {
         val c = BubbleIcon.content(b)
+        valeurs.oublierVues()
+        val ic = BubbleIcons.forBar(ctx, b)
+        rows.ligne(carte, R.string.floating_bar_icons,
+            if (c == BubbleIcon.Content.INFO) rows.tuileInfo(ic.drawable, true, nomInfo(b.info), valeurs.de(b.id)) {}.let { (tuile, texte) -> valeurs.suivre(b.id, texte); tuile }
+            else rows.carre(rows.tuile(ic.drawable, ic.tint, true, nomAction(b)) {}),
+            rows.carre(rows.tuile(ctx.getDrawable(R.drawable.ic_sym_add_circle), true, false, ctx.getString(R.string.floating_bar_icon_add)) { ajouter() }))
         rows.choix(carte, R.string.floating_shows, listOf(
             Triple(ctx.getString(R.string.floating_content_title), c == BubbleIcon.Content.TITLE) {
                 if (c != BubbleIcon.Content.TITLE) avecRaccourci(b) { it.copy(info = null, infoStyle = null, iconContent = null, iconTitle = null, icon = null) }
@@ -65,10 +92,11 @@ internal class FloatingButtonEditor(
                     rows.large(rows.menu(R.string.floating_field_info_style, styles.map { ctx.getString(it.second) },
                         styles.indexOfFirst { it.first == BubbleInfo.style(b) }) { i ->
                         modifier(true) { it.copy(infoStyle = styles[i].first.takeIf { s -> s != BubbleInfo.STYLE_LABEL }) }
-                    }, 1f, if (BubbleIcon.showsIcon(b)) 8f else 0f),
+                    }, 1f, if (BubbleInfo.style(b) == BubbleInfo.STYLE_VALUE) 0f else 8f),
                     if (BubbleIcon.showsIcon(b)) rows.carre(tuileIcone(b), 0f) else null,
+                    // Sur la même ligne : la page tient à l'écran. Son rôle est écrit dans le champ vide.
+                    if (BubbleInfo.style(b) == BubbleInfo.STYLE_LABEL) champTitre(b, ctx.getString(R.string.floating_field_title) + " : " + nomInfo(b.info)) else null,
                 ).toTypedArray())
-                details(b)?.let { rows.ligne(carte, R.string.floating_details, *it.toTypedArray()) }
                 // D'où vient le prix du coût (2026-12-11).
                 if (b.info == ClusterInfo.TRIP_COST) carte.addView(rows.note(ctx.getString(R.string.cluster_cost_price_note)), rows.dessus(4f))
             }
@@ -85,7 +113,7 @@ internal class FloatingButtonEditor(
         val titre = when (c) {
             BubbleIcon.Content.TITLE -> true
             BubbleIcon.Content.ICON -> BubbleIcon.showsTitle(b)
-            BubbleIcon.Content.INFO -> BubbleInfo.style(b) == BubbleInfo.STYLE_LABEL
+            BubbleIcon.Content.INFO -> false
         }
         if (titre) rows.ligne(carte, R.string.floating_field_title, champTitre(b))
         val agit = BubbleInfo.tapRuns(b)
@@ -94,7 +122,7 @@ internal class FloatingButtonEditor(
             choisirAction(b.action.takeIf { agit }, b.customId, { modifier(true) { it.copy(tapAction = false) } }) { action, nom, perso ->
                 modifier(true) { it.copy(action = action.name, actionLabel = nom, customId = perso, tapAction = null) }
             }
-        }, 1f, 0f))
+        }, 1.3f, if (details(b) == null) 0f else 8f), *details(b).orEmpty().toTypedArray())
     }
 
     /**
@@ -125,7 +153,7 @@ internal class FloatingButtonEditor(
         }
 
     /** Le titre ; vidé, il reprend le nom du raccourci ou de l'information, montré en gris. */
-    private fun champTitre(b: FloatingButton): View {
+    private fun champTitre(b: FloatingButton, vide: String = nomParDefaut(b)): View {
         val base = nomParDefaut(b)
         return EditText(ctx).apply {
             id = R.id.floating_title_field
@@ -136,7 +164,7 @@ internal class FloatingButtonEditor(
             textSize = 19f
             setTextColor(ctx.getColor(R.color.text_primary))
             setHintTextColor(ctx.getColor(R.color.dash_text_lo))
-            hint = base
+            hint = vide
             setText(b.customTitle.orEmpty())
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

@@ -44,6 +44,9 @@ class FloatingBarEditorTest {
     private val app: Context get() = ApplicationProvider.getApplicationContext()
     private lateinit var boite: LinearLayout
     private lateinit var editeur: FloatingBarEditor
+    private val valeurs = ValeursLues()
+    /** Le bouton qu'est devenue la barre, quand il n'en reste qu'un élément. */
+    private var seul: com.mg4.control.model.FloatingButton? = null
     private var prochaine = ShortcutAction.QUICK_SETTINGS to "Pop-up Réglages rapides"
 
     @Before fun vider() {
@@ -58,8 +61,8 @@ class FloatingBarEditorTest {
         val a = Robolectric.buildActivity(FragmentActivity::class.java).also { it.get().setTheme(R.style.Theme_MG4Control) }.setup().get()
         val c = android.view.ContextThemeWrapper(LocaleHelper.applyLocale(a), R.style.Theme_MG4Control)
         boite = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 14, 14, 14) }
-        editeur = FloatingBarEditor(FloatingRows(c), { _, _, _, choix -> choix(prochaine.first, prochaine.second, null) },
-            { FloatingButtonSettings.bars(app).firstOrNull() }) { repeindre, b ->
+        editeur = FloatingBarEditor(FloatingRows(c), { _, _, _, choix -> choix(prochaine.first, prochaine.second, null) }, valeurs,
+            { FloatingButtonSettings.bars(app).firstOrNull() }, { seul = it }) { repeindre, b ->
             FloatingButtonSettings.updateBar(app, b)
             if (repeindre) peindre()
         }
@@ -124,17 +127,16 @@ class FloatingBarEditorTest {
     fun `ajouter, deplacer et retirer une icone`() {
         barre(ShortcutAction.OPEN_APP to "Ouvrir MG4Control")
         peindre()
-        toucherDesc(R.string.floating_bar_icon_remove)
-        assertEquals(app.getString(R.string.floating_bar_last), ShadowToast.getTextOfLatestToast())
-        assertEquals(1, seule().items!!.size)
         toucherDesc(R.string.floating_bar_icon_add)
         dansFenetre("Raccourci")
         assertEquals(listOf("OPEN_APP", "QUICK_SETTINGS"), seule().items!!.map { it.action })
         // La nouvelle est choisie : on la recule d'un rang vers le début.
         toucherDesc(R.string.floating_bar_icon_before)
         assertEquals(listOf("QUICK_SETTINGS", "OPEN_APP"), seule().items!!.map { it.action })
+        // Il n'en reste qu'un : la barre redevient un bouton, à la page de l'enregistrer.
         toucherDesc(R.string.floating_bar_icon_remove)
-        assertEquals(listOf("OPEN_APP"), seule().items!!.map { it.action })
+        assertEquals("OPEN_APP", seul!!.action)
+        assertEquals(seule().id, seul!!.id)
     }
 
     @Test
@@ -186,7 +188,7 @@ class FloatingBarEditorTest {
         assertEquals("rien au toucher par défaut", false, i.tapAction)
         assertTrue(textes().toString(), textes().containsAll(listOf("Information", "Temp. extérieure  ▾", "Icône + valeur  ▾", "Au toucher", "Rien  ▾")))
         // La valeur lue s'écrit dans sa tuile, sans repeindre.
-        editeur.valeurLue(i.id, "8,5 °C")
+        valeurs.lue(i.id, "8,5 °C")
         assertTrue("8,5 °C" in textes())
 
         toucher("Icône + valeur  ▾"); dansFenetre("Icône au-dessus")

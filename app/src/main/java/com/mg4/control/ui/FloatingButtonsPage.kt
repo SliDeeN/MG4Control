@@ -25,6 +25,7 @@ import com.mg4.control.model.FloatingBar
 import com.mg4.control.model.FloatingBars
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
+import com.mg4.control.model.FloatingMerge
 import com.mg4.control.model.ShowIn
 import com.mg4.control.profile.ActiveProfile
 import com.mg4.control.profile.ProfileManager
@@ -45,9 +46,10 @@ internal typealias ChoixAction = (String?, String?, (() -> Unit)?, (ShortcutActi
 /**
  * Page « Boutons flottants » de l'onglet Raccourcis, à deux colonnes depuis le 2026-12-22 (maquette
  * validée) : à gauche la liste des boutons et des barres du profil réglé, en aperçu, puis « Style
- * commun » et « Options » ; à droite les réglages de ce qui est choisi — pour un élément, trois onglets,
- * les mêmes pour un bouton ([FloatingButtonEditor]) et une barre ([FloatingBarEditor]) : Contenu,
- * Taille, Style. Chaque changement est enregistré ; les bulles à l'écran suivent après un court délai,
+ * commun » et « Options » ; à droite les réglages de ce qui est choisi — trois onglets, les mêmes pour
+ * un bouton ([FloatingButtonEditor]) et une barre ([FloatingBarEditor]) : Contenu, Taille, Style. Un
+ * bouton devient une barre à son deuxième élément, et l'inverse (2026-12-24, maquette validée,
+ * [FloatingMerge]) : l'utilisateur n'a pas à choisir entre les deux. Chaque changement est enregistré ; les bulles à l'écran suivent après un court délai,
  * pour ne pas les reposer à chaque lettre tapée.
  *
  * Par profil depuis le 2026-10-24 : les puces du haut choisissent le profil réglé — à l'ouverture,
@@ -68,6 +70,7 @@ class FloatingButtonsPage {
     private lateinit var colonnes: LinearLayout
     private lateinit var editeurBouton: FloatingButtonEditor
     private lateinit var editeurBarre: FloatingBarEditor
+    private val valeurs = ValeursLues()
     private lateinit var actions: List<Pair<String, ShortcutAction>>
     private var choisirApp: ((String?, (String, String) -> Unit) -> Unit)? = null
 
@@ -110,10 +113,14 @@ class FloatingButtonsPage {
         // Page encore cachée : les bulles lues et écrites sont celles du profil à l'écran.
         profilRegle = FloatingProfiles.target(ctx)?.id
         relibeller(ctx)
-        editeurBouton = FloatingButtonEditor(rows, ::choisirAction) { repeindre, change ->
+        editeurBouton = FloatingButtonEditor(rows, ::choisirAction, valeurs, ::ajouterElement) { repeindre, change ->
             bouton(choisi)?.let { b -> FloatingButtonSettings.update(ctx, change(b)); change(repeindre) }
         }
-        editeurBarre = FloatingBarEditor(rows, ::choisirAction, { barre(choisi) }) { repeindre, b ->
+        editeurBarre = FloatingBarEditor(rows, ::choisirAction, valeurs, { barre(choisi) }, seul = { b ->
+            FloatingButtonSettings.barToButton(ctx, b)
+            editeurBarre.rang = 0
+            change(true)
+        }) { repeindre, b ->
             FloatingButtonSettings.updateBar(ctx, b)
             change(repeindre)
         }
@@ -194,10 +201,10 @@ class FloatingButtonsPage {
         FloatingProfiles.editingId = if (v) profilRegle else null
         // Une bulle ou une barre déplacée : ce que la page dit de sa place suit.
         FloatingButtonsOverlay.surPlace = if (v) ::peindrePanneau else null
-        // Les valeurs lues pour une barre s'écrivent aussi dans ses réglages.
-        FloatingButtonsOverlay.surInfo = if (v) { id, valeur -> editeurBarre.valeurLue(id, valeur) } else null
+        // Les valeurs lues s'écrivent aussi dans les réglages.
+        FloatingButtonsOverlay.surInfo = if (v) valeurs::lue else null
         val ctx = fragment?.context ?: return
-        if (!v) FloatingProfiles.flush(ctx)
+        if (!v) FloatingProfiles.flush(ctx) else FloatingButtonSettings.mergeSingles(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
         if (v) {
             applis = null
@@ -273,6 +280,7 @@ class FloatingButtonsPage {
         copieOuverte = false
         // Le style commun et les options restent ouverts ; un bouton, lui, est d'un seul profil.
         if (choisi != STYLE && choisi != OPTIONS) choisi = null
+        if (visible) FloatingButtonSettings.mergeSingles(ctx)
         relibeller(ctx)
         puces.forEach { (pid, btn) -> ProfileChips.peindre(btn, pid == profilRegle) }
         peindreProfil(ctx)
@@ -314,9 +322,7 @@ class FloatingButtonsPage {
 
     private fun peindreColonne() {
         val ctx = rows.ctx
-        val boutons = FloatingButtonSettings.buttons(ctx)
-        val barres = FloatingButtonSettings.bars(ctx)
-        val ids = boutons.map { it.id } + barres.map { it.id }
+        val ids = FloatingButtonSettings.order(ctx)
         if (choisi != STYLE && choisi != OPTIONS && choisi !in ids) choisi = ids.firstOrNull()
         majPuce(ctx)
         colonne.removeAllViews()
@@ -333,9 +339,7 @@ class FloatingButtonsPage {
             peindreApercu(case, id)
             colonne.addView(case, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rows.dp(64f)).also { if (i > 0) it.topMargin = rows.dp(8f) })
         }
-        colonne.addView(rows.rangee(
-            rows.large(rows.bouton(ctx.getString(R.string.floating_add_button), null) { ajouterBouton() }, 1f),
-            rows.large(rows.bouton(ctx.getString(R.string.floating_add_bar), null) { ajouterBarre() }, 1f, 0f)),
+        colonne.addView(rows.rangee(rows.large(rows.bouton(ctx.getString(R.string.floating_add), null) { ajouter() }, 1f, 0f)),
             rows.dessus(if (ids.isEmpty()) 0f else 8f))
         colonne.addView(View(ctx).apply { setBackgroundColor(ctx.getColor(R.color.dash_border)) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rows.dp(1f)).also { it.topMargin = rows.dp(12f); it.bottomMargin = rows.dp(4f) })
@@ -373,7 +377,7 @@ class FloatingButtonsPage {
         barre(id)?.let { b ->
             val style = FloatingButtonSettings.styled(ctx, FloatingBars.look(b))
             val p = BubbleLook.paint(style, style.color ?: BubbleColors.DEFAULT, null)
-            case.contentDescription = nomBarre(id)
+            case.contentDescription = nomBarre(b)
             case.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -397,17 +401,28 @@ class FloatingButtonsPage {
         }
     }
 
-    private fun nomBarre(id: String): String =
-        rows.ctx.getString(R.string.floating_bar_name, FloatingButtonSettings.bars(rows.ctx).indexOfFirst { it.id == id } + 1)
+    /** Une barre porte le nom de son premier élément, et le nombre des autres : « Android Auto / CarPlay + 2 ». */
+    private fun nomBarre(b: FloatingBar): String =
+        editeurBouton.nomParDefaut(FloatingBars.items(b).first()) + " + ${FloatingBars.items(b).size - 1}"
 
     /** Le raccourci ou l'information d'abord (2026-12-24) : le titre en découle, rien à taper. */
-    private fun ajouterBouton() = editeurBouton.choisirNouveau(R.string.floating_new_button, { action, nom, perso ->
+    private fun ajouter() = editeurBouton.choisirNouveau(R.string.floating_new_button, { action, nom, perso ->
         val b = FloatingButtonSettings.add(rows.ctx, action.name)
         FloatingButtonSettings.update(rows.ctx, b.copy(actionLabel = nom, customId = perso))
         ajoute(b.id)
     }, { cle -> ajoute(FloatingButtonSettings.addInfo(rows.ctx, cle).id) })
 
-    private fun ajouterBarre() = editeurBarre.choisirElement(R.string.floating_new_bar) { premier -> ajoute(FloatingButtonSettings.addBar(rows.ctx, premier).id) }
+    /** Un deuxième élément : le bouton choisi devient une barre, à sa place et avec son style. */
+    private fun ajouterElement() = editeurBarre.choisirElement { nouveau ->
+        val b = bouton(choisi) ?: return@choisirElement
+        // Un bouton-icône sans choix montre l'icône de son application, sinon un doigt : elle ne change pas.
+        val icone = BubbleIcon.resolve(b, BubbleIcons.apps(rows.ctx, b)).takeIf { BubbleIcon.isIcon(b) && BubbleIcon.symbolName(it) != null }
+        val r = FloatingMerge.toBar(b, nouveau, icone)
+        if (!editeurBarre.tient(r)) return@choisirElement editeurBarre.refuser()
+        FloatingButtonSettings.buttonToBar(rows.ctx, r)
+        editeurBarre.rang = 1
+        change(true)
+    }
 
     private fun ajoute(id: String) {
         onglet = 0
@@ -458,7 +473,7 @@ class FloatingButtonsPage {
                 }
             }
             r != null -> {
-                entete(nomBarre(r.id), r.showIn) { regle ->
+                entete(nomBarre(r), r.showIn) { regle ->
                     barre(choisi)?.let { FloatingButtonSettings.updateBar(rows.ctx, it.copy(showIn = regle)) }
                 }
                 when (onglet) {

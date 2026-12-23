@@ -152,12 +152,12 @@ class FloatingButtonsPageTest {
         toucher("Taille"); assertTrue(dansPanneau("Largeur") && dansPanneau("Moyen")); capture(a, "2_bouton_taille")
         // L'onglet reste le même d'un élément à l'autre.
         element(2)
-        assertTrue(dansPanneau("Barre 1") && dansPanneau("Taille des éléments"))
+        assertTrue(dansPanneau("Éteindre la voiture + 3") && dansPanneau("Taille des éléments"))
         capture(a, "3_barre_taille")
         toucher("Contenu"); assertTrue(dansPanneau("Sens") && textes(panneau).any { it.startsWith("Places retenues : ") }); capture(a, "4_barre_contenu")
         element(1)
         assertTrue("une valeur seule est nommée dans la liste", "Énergie consommée" in textes(liste))
-        assertTrue(dansPanneau("Énergie consommée") && dansPanneau("Détails") && dansPanneau("Rien  ▾"))
+        assertTrue(dansPanneau("Énergie consommée") && dansPanneau("Depuis READY  ▾") && dansPanneau("Rien  ▾"))
         capture(a, "5_information_contenu")
         toucher("Style"); assertTrue(dansPanneau("Couleur")); capture(a, "6_information_style")
         element(0); assertTrue(dansPanneau("Cet élément suit le style commun.")); capture(a, "7_bouton_style")
@@ -173,15 +173,23 @@ class FloatingButtonsPageTest {
     @Test
     fun `chaque onglet tient sur l ecran`() {
         profils("Quotidien", "Route")
-        pour("Quotidien") { FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4(); barreInfo() }
+        pour("Quotidien") { FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4(); barreInfo()
+            // La page la plus haute d'un bouton : libellé, période, unité et calcul.
+            FloatingButtonSettings.addInfo(ctx, ClusterInfo.TRIP_ENERGY) }
         ouvrir()
         val vue = generateSequence(page.parent) { it.parent }.first { it is ScrollView } as ScrollView
-        val hauteurs = sortedMapOf<String, Int>()
-        for ((i, nom) in listOf("bouton", "information", "barre", "barre et information").withIndex()) for (o in listOf("Contenu", "Taille", "Style")) {
-            element(i); toucher(o); hauteurs["$nom/$o"] = page.height
+        // Le panneau : la liste de gauche, elle, défile quand il y a beaucoup d'éléments.
+        fun bas(): Int {
+            val r = android.graphics.Rect(0, 0, panneau.width, panneau.height)
+            page.offsetDescendantRectToMyCoords(panneau, r)
+            return r.bottom + page.paddingBottom
         }
-        toucher("Style commun", liste); hauteurs["commun"] = page.height
-        toucher("Options", liste); hauteurs["options"] = page.height
+        val hauteurs = sortedMapOf<String, Int>()
+        for ((i, nom) in listOf("bouton", "information", "information et titre", "barre", "barre et information").withIndex()) for (o in listOf("Contenu", "Taille", "Style")) {
+            element(i); toucher(o); hauteurs["$nom/$o"] = bas()
+        }
+        toucher("Style commun", liste); hauteurs["commun"] = bas()
+        toucher("Options", liste); hauteurs["options"] = bas()
         for ((k, h) in hauteurs) assertTrue("$k : $h > ${vue.height}", h <= vue.height)
     }
 
@@ -251,7 +259,7 @@ class FloatingButtonsPageTest {
         val vue = generateSequence(page.parent) { it.parent }.first { it is ScrollView } as ScrollView
         fun haut(v: View) = IntArray(2).also { v.getLocationOnScreen(it) }[1]
         assertTrue("la liste dépasse l'écran", page.height > vue.height)
-        toucher("+ Bouton", liste)
+        toucher("+ Ajouter", liste)
         assertTrue("la liste des raccourcis s'ouvre, sans refus", org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing)
         org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
         vue.scrollTo(0, 400); idle()
@@ -309,23 +317,117 @@ class FloatingButtonsPageTest {
     private fun titreFenetre() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
         .findViewById<TextView>(R.id.choice_title).text.toString()
 
+    private fun toucherDesc(r: Int) { tous(panneau).first { it.contentDescription == ctx.getString(r) }.performClick(); idle() }
+    private fun barres() = FloatingButtonSettings.bars(ctx)
+
+    /** Bouton et barre fusionnés : les options suivent le nombre d'éléments, jamais les deux à la fois. */
     @Test
-    fun `une barre qui commence par une information`() {
+    fun `un bouton devient une barre au deuxieme element, et l inverse`() {
+        profils("Quotidien", "Route")
+        pour("Quotidien") {
+            FloatingButtonSettings.add(ctx, "OPEN_APP").let { FloatingButtonSettings.update(ctx, it.copy(actionLabel = "Ouvrir MG4Control", customTitle = "Accueil",
+                textSp = 24, bold = true, x = 0.2f, y = 0.3f, color = 0xFF22C55E.toInt(), places = mapOf("com.waze" to FloatingPlace(0.9f, 0.9f)),
+                showIn = ShowIn(only = true, apps = listOf("com.waze")))) }
+            FloatingButtonSettings.add(ctx, "HVAC_POPUP")
+        }
         ouvrir()
-        toucher("+ Barre", liste)
-        assertEquals("Nouvelle barre", titreFenetre())
-        dansFenetre("Information", "14_choix_1")
-        dansFenetre("Volume", "14_choix_2")
-        val i = FloatingButtonSettings.bars(ctx).single().items!!.single()
-        assertEquals("VOLUME", i.info)
-        assertTrue(textes(panneau).toString(), dansPanneau("Volume  ▾") && dansPanneau("Rien  ▾"))
-        capture(a, "15_nouvelle_barre")
+        val avant = boutons()[0]
+        val deBouton = listOf("Affiche", "Titre")
+        val deBarre = listOf("Sens", "Horizontal")
+        fun verifier(barre: Boolean) {
+            toucher("Contenu")
+            deBouton.forEach { assertEquals("$it (barre : $barre)", !barre, dansPanneau(it)) }
+            deBarre.forEach { assertEquals("$it (barre : $barre)", barre, dansPanneau(it)) }
+            toucher("Taille")
+            listOf("Texte", "Texte en gras", "Largeur").forEach { assertEquals("$it (barre : $barre)", !barre, dansPanneau(it)) }
+            assertEquals(barre, dansPanneau("Espacement"))
+            toucher("Contenu")
+        }
+        verifier(barre = false)
+        capture(a, "20_un_element")
+        toucherDesc(R.string.floating_bar_icon_add)
+        assertEquals("Ajouter une icône".replace("une icône", "un élément"), titreFenetre())
+        dansFenetre("Information"); dansFenetre("Volume")
+        // Une barre, à la même place dans la liste et à l'écran, avec le même style et les mêmes applications.
+        val b = barres().single()
+        assertEquals(listOf("OPEN_APP", ""), b.items!!.map { it.action })
+        assertEquals(listOf(avant.x, avant.y), listOf(b.x, b.y))
+        assertEquals(avant.places, b.places); assertEquals(avant.showIn, b.showIn); assertEquals(avant.color, b.color)
+        assertEquals(1, boutons().size)
+        assertEquals("toujours en premier", b.id, FloatingButtonSettings.order(ctx).first())
+        assertTrue(textes(panneau).toString(), dansPanneau("Ouvrir MG4Control + 1") && dansPanneau("Volume  ▾"))
+        verifier(barre = true)
+        capture(a, "21_deux_elements")
+        // Écrits ensemble dans le profil.
+        FloatingProfiles.flush(ctx)
+        val f = ProfileManager(ctx).getById("Quotidien")!!.floating!!
+        assertEquals(1 to 1, f.buttons!!.size to f.bars!!.size)
+        // L'information retirée : le bouton d'avant, à l'identique.
+        toucherDesc(R.string.floating_bar_icon_remove)
+        assertTrue(barres().isEmpty())
+        assertEquals(avant.copy(pos = 0), boutons().single { it.id == avant.id })
+        assertEquals(avant.id, FloatingButtonSettings.order(ctx).first())
+        assertTrue(textes(panneau).toString(), dansPanneau("Accueil"))
+        verifier(barre = false)
+    }
+
+    /** À la mise à jour, ouvrir la page ne change ni les boutons ni les vraies barres. */
+    @Test
+    fun `l existant ne bouge pas en ouvrant la page`() {
+        profils("Quotidien", "Route")
+        pour("Quotidien") { FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4() }
+        ouvrir()
+        fun etat() = FloatingProfiles.flush(ctx).let { com.google.gson.Gson().toJson(ProfileManager(ctx).getById("Quotidien")!!.floating) }
+        val avant = etat()
+        for (i in 0..2) for (o in listOf("Contenu", "Taille", "Style")) { element(i); toucher(o) }
+        toucher("Style commun", liste); toucher("Options", liste)
+        assertEquals(avant, etat())
+        assertEquals("un seul bouton pour ajouter", 1, textes(liste).count { it.startsWith("+ ") })
+    }
+
+    /** Une barre d'une seule icône (beta 6) devient un bouton-icône, dans le profil ouvert seulement. */
+    @Test
+    fun `une barre d un seul element devient un bouton`() {
+        profils("Quotidien", "Route")
+        fun seule() = FloatingButtonSettings.addBar(ctx, "HVAC_POPUP").let { b ->
+            FloatingButtonSettings.updateBar(ctx, b.copy(x = 0.4f, y = 0.8f, sizeDp = 80, ownStyle = false)) }
+        pour("Quotidien") { seule(); barre4() }
+        pour("Route") { seule() }
+        ouvrir()
+        val b = boutons().single()
+        assertTrue(com.mg4.control.model.BubbleIcon.isIcon(b))
+        assertEquals(0.4f to 0.8f, b.x to b.y)
+        assertTrue("sa taille suit : ${b.size}", b.size in 90..100)
+        assertEquals("HVAC_POPUP", b.action)
+        assertEquals("la vraie barre reste", 4, barres().single().items!!.size)
+        assertEquals("l'autre profil attend d'être ouvert", 1, ProfileManager(ctx).getById("Route")!!.floating!!.bars!!.size)
+        capture(a, "22_barre_seule")
+        tous(page).filterIsInstance<TextView>().first { it.text.startsWith("Route") }.performClick(); idle()
+        assertEquals(1 to 0, boutons().size to barres().size)
+    }
+
+    @Test
+    fun `un bouton icone garde son dessin en devenant une barre`() {
+        FloatingButtonSettings.add(ctx, "HVAC_POPUP").let { FloatingButtonSettings.update(ctx, it.copy(iconContent = true)) }
+        ouvrir()
+        toucherDesc(R.string.floating_bar_icon_add); dansFenetre("Raccourci"); dansFenetre("Ouvrir MG4Control")
+        assertEquals(listOf("sym:touch_app", null), barres().single().items!!.map { it.icon })
+        // Le premier retiré, l'autre reste une icône : celle de son raccourci, comme dans la barre.
+        val premier = barres().single().items!![0]
+        tous(panneau).first { it.contentDescription == premier.actionLabel && it.hasOnClickListeners() }.performClick(); idle()
+        toucherDesc(R.string.floating_bar_icon_remove)
+        val r = boutons().single()
+        assertEquals("OPEN_APP", r.action)
+        assertEquals(com.mg4.control.model.BubbleIcon.ACTION, r.icon)
+        val attendu = BubbleIcons.forBar(ctx, r); val montre = BubbleIcons.forBubble(ctx, r)!!
+        assertEquals(shadowOf(attendu.drawable).createdFromResId, shadowOf(montre.drawable).createdFromResId)
+        assertTrue(textes(panneau).toString(), dansPanneau("Affiche"))
     }
 
     @Test
     fun `un bouton cree avec une information, puis change en titre`() {
         ouvrir()
-        toucher("+ Bouton", liste)
+        toucher("+ Ajouter", liste)
         assertEquals("Nouveau bouton", titreFenetre())
         dansFenetre("Information", "16_choix_bouton_1")
         dansFenetre("Volume")
@@ -353,7 +455,7 @@ class FloatingButtonsPageTest {
     @Test
     fun `un bouton cree avec un raccourci, comme avant`() {
         ouvrir()
-        toucher("+ Bouton", liste)
+        toucher("+ Ajouter", liste)
         dansFenetre("Raccourci")
         dansFenetre("Ouvrir MG4Control")
         val b = boutons().single()

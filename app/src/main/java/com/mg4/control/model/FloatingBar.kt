@@ -79,6 +79,8 @@ data class FloatingBar(
     val ownStyle: Boolean? = null,
     /** Applications où elle s'affiche ([ShowApps]) ; `null` = partout. */
     val showIn: ShowIn? = null,
+    /** Voir [FloatingButton.pos]. */
+    val pos: Int? = null,
 )
 
 /**

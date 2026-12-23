@@ -94,6 +94,8 @@ data class FloatingButton(
     val ownStyle: Boolean? = null,
     /** Applications où elle s'affiche ([ShowApps]) ; `null` = partout. */
     val showIn: ShowIn? = null,
+    /** Rang dans la liste de la page, boutons et barres mêlés ([FloatingMerge.order]) ; `null` = à la suite. */
+    val pos: Int? = null,
 )
 
 object FloatingButtons {

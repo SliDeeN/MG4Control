@@ -1178,18 +1178,18 @@ object FloatingButtonsOverlay {
     }
 
     /**
-     * La page de réglage, prévenue de chaque valeur lue pour une barre (identifiant, texte) ; `null` = pas
+     * La page de réglage, prévenue de chaque valeur lue (identifiant, texte) ; `null` = pas
      * à l'écran. Fil principal.
      */
     var surInfo: ((String, String) -> Unit)? = null
 
     /** Nouvelle valeur de l'information [id], une bulle ou un élément de barre. Fil principal. */
     private fun montrerInfo(id: String, texte: String, etat: Boolean?) {
+        surInfo?.invoke(id, texte)
         bulles[id]?.let { return majInfo(it, texte, etat) }
         val vue = barres.values.firstOrNull { it.vue.porte(id) }?.vue ?: return
         vue.info(id, texte, etat)
         (glisse?.vue as? FloatingBarView)?.takeIf { it !== vue && it.porte(id) }?.info(id, texte, etat)
-        surInfo?.invoke(id, texte)
     }
 
     /** Nouvelle valeur : le texte (sauf pendant un déplacement ou une valeur affichée), et la couleur d'un oui / non. */

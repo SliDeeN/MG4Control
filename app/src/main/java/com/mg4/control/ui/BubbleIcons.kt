@@ -60,6 +60,7 @@ object BubbleIcons {
      */
     fun forBubble(ctx: Context, b: FloatingButton): Icone? {
         if (!BubbleIcon.showsIcon(b)) return null
+        if (BubbleIcon.isIcon(b) && b.icon == BubbleIcon.ACTION) return forBar(ctx, b)
         val ref = BubbleIcon.resolve(b, apps(ctx, b))
             ?: return runCatching { ctx.getDrawable(InfoIcons.of(b.info)) }.getOrNull()?.let { Icone(it.mutate(), tint = true) }
         return of(ctx, ref)
