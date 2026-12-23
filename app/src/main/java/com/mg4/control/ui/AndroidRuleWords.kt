@@ -76,7 +76,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
     override fun value(s: RuleSignal, text: String): String = when (s) {
         RuleSignal.GEAR -> if (text == RuleSignal.GEAR_OTHER) t(R.string.rule_gear_other) else text
         RuleSignal.PROFILE -> profils[text] ?: text
-        RuleSignal.BT_DEVICE -> telephones[text.uppercase()] ?: text
+        RuleSignal.BT_DEVICE, RuleSignal.PROJECTION_PHONE -> telephones[text.uppercase()] ?: text
         RuleSignal.DRIVE_MODE -> DriveMode.entries.firstOrNull { it.name.equals(text, true) }?.let { driveMode(it) } ?: text
         RuleSignal.REGEN -> RegenLevel.entries.firstOrNull { it.name.equals(text, true) }?.let { regen(it) } ?: text
         RuleSignal.RECIRC -> recircRes(text)?.let { t(it) } ?: text
@@ -325,7 +325,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.PLUGGED -> R.string.rule_sig_plugged
             RuleSignal.CHARGE_DC -> R.string.rule_sig_charge_dc
             RuleSignal.FIRMWARE -> R.string.rule_sig_firmware
-            RuleSignal.PROJECTION -> R.string.rule_sig_projection
+            RuleSignal.PROJECTION, RuleSignal.PROJECTION_PHONE -> R.string.rule_sig_projection
             RuleSignal.WIFI_ON -> R.string.rule_sig_wifi_on
             RuleSignal.WIFI_SSID -> R.string.rule_sig_wifi_ssid
             RuleSignal.BT_ON -> R.string.rule_sig_bt_on

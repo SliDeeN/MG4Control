@@ -1930,6 +1930,8 @@
     <string name="rule_sig_overspeed">Предупреждение о превышении скорости</string>
     <string name="rule_sig_plugged">Подключено к зарядке</string>
     <string name="rule_sig_projection">Android Auto / CarPlay</string>
+    <string name="rule_projection_with">С телефоном…</string>
+    <string name="rule_projection_without">Не с телефоном…</string>
     <string name="rule_sig_sun_up">Солнце взошло</string>
     <string name="rule_sig_altitude">Высота</string>
     <string name="rule_sig_odometer">Одометр</string>

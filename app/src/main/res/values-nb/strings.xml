@@ -2009,6 +2009,8 @@
     <string name="rule_sig_overspeed">Fartsvarsel</string>
     <string name="rule_sig_plugged">Tilkoblet lader</string>
     <string name="rule_sig_projection">Android Auto / CarPlay</string>
+    <string name="rule_projection_with">Med telefonen…</string>
+    <string name="rule_projection_without">Ikke med telefonen…</string>
     <string name="rule_sig_sun_up">Solen er oppe</string>
     <string name="rule_sig_altitude">Høyde</string>
     <string name="rule_sig_odometer">Kilometerteller</string>

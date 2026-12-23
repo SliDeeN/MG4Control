@@ -82,7 +82,7 @@ object InfoIcons {
             RuleSignal.VOLUME -> R.drawable.ic_sym_volume_up
             RuleSignal.MEDIA_PLAYING -> R.drawable.ic_sym_play_circle
             RuleSignal.IN_CALL -> R.drawable.ic_sym_call
-            RuleSignal.PROJECTION -> R.drawable.ic_source_projection
+            RuleSignal.PROJECTION, RuleSignal.PROJECTION_PHONE -> R.drawable.ic_source_projection
             // Connexions et divers
             RuleSignal.BT_ON -> R.drawable.ic_sym_bluetooth
             RuleSignal.BT_DEVICE -> R.drawable.ic_sym_smartphone

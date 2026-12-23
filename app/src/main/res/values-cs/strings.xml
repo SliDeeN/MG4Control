@@ -1930,6 +1930,8 @@
     <string name="rule_sig_overspeed">Upozornění na překročení rychlosti</string>
     <string name="rule_sig_plugged">Připojeno k nabíječce</string>
     <string name="rule_sig_projection">Android Auto / CarPlay</string>
+    <string name="rule_projection_with">S telefonem…</string>
+    <string name="rule_projection_without">Ne s telefonem…</string>
     <string name="rule_sig_sun_up">Slunce nad obzorem</string>
     <string name="rule_sig_altitude">Nadmořská výška</string>
     <string name="rule_sig_odometer">Počítadlo kilometrů</string>

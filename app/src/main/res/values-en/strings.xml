@@ -2008,6 +2008,8 @@
     <string name="rule_sig_overspeed">Overspeed alert</string>
     <string name="rule_sig_plugged">Plugged in</string>
     <string name="rule_sig_projection">Android Auto / CarPlay</string>
+    <string name="rule_projection_with">With the phone…</string>
+    <string name="rule_projection_without">Not with the phone…</string>
     <string name="rule_sig_sun_up">Sun up</string>
     <string name="rule_sig_altitude">Altitude</string>
     <string name="rule_sig_odometer">Odometer</string>

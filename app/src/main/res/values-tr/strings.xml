@@ -2008,6 +2008,8 @@
     <string name="rule_sig_overspeed">Aşırı hız uyarısı</string>
     <string name="rule_sig_plugged">Fiş takılı</string>
     <string name="rule_sig_projection">Android Auto / CarPlay</string>
+    <string name="rule_projection_with">Şu telefonla…</string>
+    <string name="rule_projection_without">Şu telefonla değil…</string>
     <string name="rule_sig_sun_up">Güneş doğmuş</string>
     <string name="rule_sig_altitude">Rakım</string>
     <string name="rule_sig_odometer">Kilometre sayacı</string>

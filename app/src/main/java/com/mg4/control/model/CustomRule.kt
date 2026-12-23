@@ -43,7 +43,7 @@ data class CustomRule(
  * - BOOL : vrai / faux ;
  * - NUMBER : au-dessus / en dessous d'un nombre ;
  * - TEXT : égal / différent d'un texte (rapport `P`, `D` ; mode de conduite ; id de profil) ;
- * - TEXT_SET : contient / ne contient pas (adresses des téléphones Bluetooth connectés).
+ * - TEXT_SET : contient / ne contient pas (adresses des téléphones connectés, en Bluetooth ou en projection).
  */
 enum class RuleSignal(val kind: Kind) {
     READY(Kind.BOOL),
@@ -106,6 +106,11 @@ enum class RuleSignal(val kind: Kind) {
     /** Nom de la génération de firmware (`SWI133`…). */
     FIRMWARE(Kind.TEXT),
     PROJECTION(Kind.BOOL),
+    /**
+     * Adresse du téléphone en Android Auto / CarPlay (issue #320) ; vide sans session. L'éditeur la propose
+     * dans l'entrée de [PROJECTION], pas comme un capteur à part.
+     */
+    PROJECTION_PHONE(Kind.TEXT_SET),
 
     // ── Lot 2 : Android ──
     WIFI_ON(Kind.BOOL),

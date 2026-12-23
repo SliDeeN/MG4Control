@@ -521,7 +521,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         }
         val capteurs = signaux().map { sig ->
             tuile(mots.signal(sig), catSignal(sig), "cond:${sig.name}",
-                operations(sig).map { (libelle, op) -> libelle to { valeurPour(sig, op, null, ok) } })
+                comparaisons(sig).map { (libelle, c) -> libelle to { valeurPour(c.first, c.second, null, ok) } })
         }
         entrees(R.string.rule_choose_condition, autres.map { (res, action) ->
             Entree(s(res), catCondition(res), resources.getResourceEntryName(res), action)
@@ -540,6 +540,19 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.Kind.NUMBER -> listOf(s(R.string.rule_op_above) to RuleOp.ABOVE, s(R.string.rule_op_below) to RuleOp.BELOW)
         RuleSignal.Kind.TEXT, RuleSignal.Kind.TEXT_SET -> listOf(s(R.string.rule_op_is) to RuleOp.EQUALS, s(R.string.rule_op_is_not) to RuleOp.NOT_EQUALS)
     }
+
+    /**
+     * Les comparaisons proposées dans l'entrée de [sig], avec le signal que chacune enregistre : celle
+     * d'Android Auto / CarPlay ajoute un téléphone précis (issue #320), un autre signal sous le même nom.
+     */
+    private fun comparaisons(sig: RuleSignal): List<Pair<String, Pair<RuleSignal, RuleOp>>> =
+        operations(sig).map { (libelle, op) -> libelle to (sig to op) } +
+            if (sig != RuleSignal.PROJECTION) emptyList() else listOf(
+                s(R.string.rule_projection_with) to (RuleSignal.PROJECTION_PHONE to RuleOp.EQUALS),
+                s(R.string.rule_projection_without) to (RuleSignal.PROJECTION_PHONE to RuleOp.NOT_EQUALS))
+
+    /** L'entrée de la liste qui porte [sig] : un téléphone en projection se modifie dans « Android Auto / CarPlay ». */
+    private fun entreeDe(sig: RuleSignal?): RuleSignal? = if (sig == RuleSignal.PROJECTION_PHONE) RuleSignal.PROJECTION else sig
 
     // ── Capteurs d'abord (2026-11-12) ─────────────────────────────────────────
 
@@ -618,7 +631,10 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             val remplaces = siens.mapNotNull { RACCOURCIS_CAPTEUR.getValue(it.first).second }.toSet()
             tuile(mots.signal(sig), catSignal(sig), "trg:${sig.name}",
                 siens.map { (res, action) -> s(res) to action } +
-                    modes(sig).filter { it !in remplaces }.map { m -> s(m.libelle) to { declencherSur(sig, m, ok) } })
+                    modes(sig).filter { it !in remplaces }.map { m -> s(m.libelle) to { declencherSur(sig, m, ok) } } +
+                    if (sig != RuleSignal.PROJECTION) emptyList() else listOf(
+                        s(R.string.rule_trg_phone) to { declencherSur(RuleSignal.PROJECTION_PHONE, Mode.DEVIENT, ok) },
+                        s(R.string.rule_trg_phone_off) to { declencherSur(RuleSignal.PROJECTION_PHONE, Mode.N_EST_PLUS, ok) }))
         }
         val autres = raccourcis.filter { it.first !in RACCOURCIS_CAPTEUR }.map { (res, action) ->
             Entree(s(res), catDeclencheur(res), resources.getResourceEntryName(res), action)
@@ -843,7 +859,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.SEAT_HEAT_LEFT, RuleSignal.SEAT_HEAT_RIGHT, RuleSignal.STEERING_HEAT, RuleSignal.KEY_AWAY -> Cat.COMFORT
         RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.OVERSPEED_ALARM -> Cat.ADAS
         RuleSignal.BRIGHTNESS, RuleSignal.VOLUME, RuleSignal.MEDIA_PLAYING, RuleSignal.SUN_UP -> Cat.SCREEN_SOUND
-        RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON, RuleSignal.PROJECTION,
+        RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON, RuleSignal.PROJECTION, RuleSignal.PROJECTION_PHONE,
         RuleSignal.IN_CALL, RuleSignal.DATA_TODAY_MB, RuleSignal.DATA_MONTH_MB -> Cat.CONNECTIONS
         else -> Cat.SYSTEM
     }
@@ -929,7 +945,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.TURN_SIGNAL -> TurnSignal.TEXTES.map { mots.value(sig, it) to it }
         RuleSignal.CHARGE_CURRENT -> ChargeCurrent.TEXTES.map { mots.value(sig, it) to it }
         RuleSignal.FIRMWARE -> com.mg4.control.util.FirmwareInfo.Gen.entries.map { it.name to it.name }
-        RuleSignal.BT_DEVICE -> runCatching { BluetoothProfileManager.getBondedDevices(ctx) }.getOrNull().orEmpty()
+        RuleSignal.BT_DEVICE, RuleSignal.PROJECTION_PHONE -> runCatching { BluetoothProfileManager.getBondedDevices(ctx) }.getOrNull().orEmpty()
             .map { it.name to it.mac.uppercase() }
         RuleSignal.WIFI_SSID -> null
         else -> emptyList()
@@ -937,9 +953,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
 
     /** Une comparaison : le signal, puis comment le comparer, puis la valeur. */
     private fun comparer(actuelle: RuleCondition?, ok: (RuleCondition) -> Unit) {
-        valeurs(s(R.string.rule_choose_signal), signaux().map { mots.signal(it) to it }, actuelle?.signal,
+        valeurs(s(R.string.rule_choose_signal), signaux().map { mots.signal(it) to it }, entreeDe(actuelle?.signal),
             rangement = ::catSignal, recents = "sig") { sig ->
-            comparerSignal(sig, actuelle?.takeIf { it.signal == sig }, ok)
+            comparerSignal(sig, actuelle?.takeIf { entreeDe(it.signal) == sig }, ok)
         }
     }
 
@@ -952,7 +968,10 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 return
             }
         }
-        valeurs(mots.signal(sig), operations(sig), meme?.op) { op -> valeurPour(sig, op, meme, ok) }
+        val deja = meme?.signal?.let { s0 -> meme.op?.let { s0 to it } }
+        valeurs(mots.signal(sig), comparaisons(sig), deja) { (choisi, op) ->
+            valeurPour(choisi, op, meme?.takeIf { it.signal == choisi }, ok)
+        }
     }
 
     /** La valeur à comparer, la comparaison [op] choisie : rien pour oui / non, un nombre, ou un texte. */
@@ -971,7 +990,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             RuleSignal.Kind.TEXT, RuleSignal.Kind.TEXT_SET -> {
                 val choix = choixTexte(sig)
                 if (choix != null && choix.isEmpty()) {
-                    Toast.makeText(ctx, s(if (sig == RuleSignal.BT_DEVICE) R.string.rule_no_phones else R.string.rule_no_profiles), Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, s(if (sig == RuleSignal.BT_DEVICE || sig == RuleSignal.PROJECTION_PHONE) R.string.rule_no_phones else R.string.rule_no_profiles), Toast.LENGTH_LONG).show()
                     return
                 }
                 if (choix == null) RuleValueDialogs.texte(ctx, mots.signal(sig), meme?.text ?: AndroidControls.wifiSsid(ctx).orEmpty()) { v ->

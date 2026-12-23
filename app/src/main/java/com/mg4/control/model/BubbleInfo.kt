@@ -38,7 +38,7 @@ object BubbleInfo {
     val FIRST = listOf(RuleSignal.SOC.name, RuleSignal.RANGE.name, RuleSignal.OUTSIDE_TEMP.name, TIME,
         RuleSignal.SPEED.name, RuleSignal.HVAC_TEMP.name, RuleSignal.DRIVE_MODE.name, RuleSignal.REGEN.name,
         RuleSignal.PROFILE.name, RuleSignal.VOLUME.name, RuleSignal.CHARGE_LIMIT.name)
-    private val EXCLUS = setOf(RuleSignal.FIRMWARE, RuleSignal.WIFI_SSID, RuleSignal.BT_DEVICE, RuleSignal.DATA_TODAY_MB,
+    private val EXCLUS = setOf(RuleSignal.FIRMWARE, RuleSignal.WIFI_SSID, RuleSignal.BT_DEVICE, RuleSignal.PROJECTION_PHONE, RuleSignal.DATA_TODAY_MB,
         RuleSignal.DATA_MONTH_MB, RuleSignal.SUN_UP,
         // Retirée des automatisations (lecture non fiable) : nulle part ailleurs non plus (2026-11-12).
         RuleSignal.KEY_AWAY,

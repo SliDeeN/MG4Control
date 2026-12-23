@@ -2020,6 +2020,8 @@
     <string name="rule_sig_overspeed">Alerta de exceso de velocidad</string>
     <string name="rule_sig_plugged">Enchufado</string>
     <string name="rule_sig_projection">Android Auto / CarPlay</string>
+    <string name="rule_projection_with">Con el teléfono…</string>
+    <string name="rule_projection_without">No con el teléfono…</string>
     <string name="rule_sig_sun_up">Sol salido</string>
     <string name="rule_sig_altitude">Altitud</string>
     <string name="rule_sig_odometer">Cuentakilómetros</string>

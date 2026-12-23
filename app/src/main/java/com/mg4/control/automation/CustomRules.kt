@@ -761,6 +761,7 @@ object CustomRules {
         RuleSignal.CHARGE_DC -> EnergyReader.plugged()?.let { it && EnergyReader.plugType() == ChargeType.DC }
         RuleSignal.FIRMWARE -> FirmwareInfo.getGeneration().name
         RuleSignal.PROJECTION -> (ProjectionReader.appareilActif(ctx) as? ProjectionReader.Lecture.Lue)?.let { it.appareil != null }
+        RuleSignal.PROJECTION_PHONE -> ProjectionReader.telephones(ProjectionReader.appareilActif(ctx))
         RuleSignal.WIFI_ON -> AndroidControls.wifiOn(ctx)
         RuleSignal.WIFI_SSID -> AndroidControls.wifiSsid(ctx)
         RuleSignal.BT_ON -> AndroidControls.bluetoothOn()

@@ -96,6 +96,15 @@ object ProjectionReader {
         object Injoignable : Lecture()
     }
 
+    /**
+     * Issue #320 : l'adresse du téléphone en projection, pour les automatisations. Vide sans session ;
+     * `null` (on ne sait pas, rien ne part) si AllGo ne répond pas ou ne donne pas l'adresse.
+     */
+    internal fun telephones(lecture: Lecture): Set<String>? {
+        val a = (lecture as? Lecture.Lue ?: return null).appareil ?: return emptySet()
+        return a.adresse?.let { setOf(it.uppercase()) }
+    }
+
     @Volatile private var binder: IBinder? = null
     @Volatile private var attente: CountDownLatch? = null
 
