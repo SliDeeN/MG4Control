@@ -19,6 +19,7 @@ import com.mg4.control.model.DistanceUnit
 import com.mg4.control.model.FloatingButton
 import com.mg4.control.model.FloatingButtons
 import com.mg4.control.model.TripPeriod
+import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.util.DistanceSetting
 import com.mg4.control.util.FloatingButtonSettings
 
@@ -47,12 +48,12 @@ internal class FloatingButtonEditor(
         val c = BubbleIcon.content(b)
         rows.choix(carte, R.string.floating_shows, listOf(
             Triple(ctx.getString(R.string.floating_content_title), c == BubbleIcon.Content.TITLE) {
-                if (c != BubbleIcon.Content.TITLE) modifier(true) { it.copy(info = null, infoStyle = null, iconContent = null, iconTitle = null, icon = null) }
+                if (c != BubbleIcon.Content.TITLE) avecRaccourci(b) { it.copy(info = null, infoStyle = null, iconContent = null, iconTitle = null, icon = null) }
             },
             // La valeur se choisit tout de suite ; sans choix, le bouton reste ce qu'il est.
             Triple(ctx.getString(R.string.floating_content_info), c == BubbleIcon.Content.INFO) { if (c != BubbleIcon.Content.INFO) choisirInfo(b) },
             Triple(ctx.getString(R.string.floating_content_icon), c == BubbleIcon.Content.ICON) {
-                if (c != BubbleIcon.Content.ICON) modifier(true) { it.copy(info = null, infoStyle = null, iconContent = true, icon = null) }
+                if (c != BubbleIcon.Content.ICON) avecRaccourci(b) { it.copy(info = null, infoStyle = null, iconContent = true, icon = null) }
             },
         ))
         when (c) {
@@ -96,6 +97,33 @@ internal class FloatingButtonEditor(
         }, 1f, 0f))
     }
 
+    /**
+     * Un titre ou une icône annoncent un raccourci : un bouton créé pour une information n'en a pas
+     * encore, il se choisit d'abord. Sans choix, le bouton reste ce qu'il est.
+     */
+    private fun avecRaccourci(b: FloatingButton, change: (FloatingButton) -> FloatingButton) {
+        if (b.action.isNotEmpty()) return modifier(true, change)
+        choisirAction(null, null, null) { action, nom, perso ->
+            modifier(true) { change(it).copy(action = action.name, actionLabel = nom, customId = perso, tapAction = null) }
+        }
+    }
+
+    /**
+     * Un nouveau bouton, une nouvelle barre ou un élément de plus (maquettes du 2026-12-24) :
+     * « Raccourci » ou « Information », puis la liste, dans la même fenêtre — « Retour » ramène au choix.
+     */
+    fun choisirNouveau(titre: Int, surRaccourci: (ShortcutAction, String, String?) -> Unit, surInfo: (String) -> Unit) =
+        Assistant.dans(Assistant(ctx)) {
+            AppDialog.choisir(ctx, titre = ctx.getString(titre), choix = listOf(
+                AppDialog.Choix(ctx.getString(R.string.floating_new_shortcut), icone = ctx.getDrawable(R.drawable.ic_sym_touch_app),
+                    sousLibelle = ctx.getString(R.string.floating_new_shortcut_hint), teinte = true),
+                AppDialog.Choix(ctx.getString(R.string.floating_content_info), icone = ctx.getDrawable(R.drawable.ic_sym_info),
+                    sousLibelle = ctx.getString(R.string.floating_new_info_hint), teinte = true),
+            ), annuler = ctx.getString(R.string.profile_cancel), colonnes = 2) { rang ->
+                if (rang == 0) choisirAction(null, null, null, surRaccourci) else choisirCle(null, surInfo)
+            }
+        }
+
     /** Le titre ; vidé, il reprend le nom du raccourci ou de l'information, montré en gris. */
     private fun champTitre(b: FloatingButton): View {
         val base = nomParDefaut(b)
@@ -125,16 +153,19 @@ internal class FloatingButtonEditor(
         return rows.tuile(icone?.drawable, icone?.tint != false, false, ctx.getString(R.string.floating_icon_pick_title)) { choisirIcone(b) }
     }
 
-    private fun choisirInfo(b: FloatingButton) {
+    private fun choisirInfo(b: FloatingButton) = choisirCle(b.info) { cle ->
+        modifier(true) {
+            it.copy(info = cle, iconContent = null,
+                icon = it.icon?.takeIf { i -> !BubbleIcon.isIcon(it) && BubbleIcon.symbolName(i) != null })
+        }
+    }
+
+    /** La liste des informations que la voiture sait lire, [actuelle] marquée. */
+    fun choisirCle(actuelle: String?, surChoix: (String) -> Unit) {
         val cles = BubbleInfo.choices { InfoIcons.readable(it) }
         AppDialog.choisir(ctx, titre = ctx.getString(R.string.floating_info_pick_title),
-            choix = cles.map { AppDialog.Choix(nomInfo(it)) }, annuler = ctx.getString(R.string.profile_cancel),
-            choisi = cles.indexOf(b.info)) { rang ->
-            modifier(true) {
-                it.copy(info = cles[rang], iconContent = null,
-                    icon = it.icon?.takeIf { i -> !BubbleIcon.isIcon(it) && BubbleIcon.symbolName(i) != null })
-            }
-        }
+            choix = cles.map { AppDialog.Choix(nomInfo(it), icone = ctx.getDrawable(InfoIcons.of(it)), teinte = true) },
+            annuler = ctx.getString(R.string.profile_cancel), choisi = cles.indexOf(actuelle), compact = true) { rang -> surChoix(cles[rang]) }
     }
 
     /** « Récentes » = les icônes choisies pour les autres boutons du profil. */

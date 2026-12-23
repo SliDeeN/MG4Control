@@ -44,11 +44,17 @@ object FloatingPlaces {
  * entre deux icônes, un toucher ne déclenche rien. Pas de limite d'icônes ni de barres, mais une
  * barre doit tenir dans l'écran ([FloatingBars.fits]).
  *
+ * Informations (2026-12-24, maquette A validée) : un élément est un raccourci, ou une information
+ * comme celles des bulles ([BubbleInfo]) — sa case est aussi haute, mais plus large.
+ *
  * Tout est facultatif, pour Gson ; `null` = la valeur par défaut.
  */
 data class FloatingBar(
     val id: String,
-    /** Les icônes, dans l'ordre : des bulles-icônes dont seuls l'action, l'icône et le nom servent. */
+    /**
+     * Les éléments, dans l'ordre : des bulles-icônes dont seuls l'action, l'icône et le nom servent, ou
+     * des bulles d'information ([FloatingButton.info]) avec leurs réglages.
+     */
     val items: List<FloatingButton>? = null,
     /** Icônes les unes sous les autres ; `null` = côte à côte. */
     val vertical: Boolean? = null,
@@ -75,7 +81,16 @@ data class FloatingBar(
     val showIn: ShowIn? = null,
 )
 
+/**
+ * Largeur, en dp, de la case d'une information dans sa barre : celle de sa plus longue valeur, mesurée
+ * par l'écran ([com.mg4.control.service.BarCells]), pour que la barre ne bouge pas avec la valeur.
+ */
+typealias CellWidth = (FloatingBar, FloatingButton) -> Int
+
 object FloatingBars {
+
+    /** Sans mesure : toutes les cases carrées, comme une barre de raccourcis. */
+    val SQUARE: CellWidth = { b, _ -> size(b) }
 
     /** Côté d'une icône, en dp : les mêmes bornes que la hauteur d'une bulle. */
     const val SIZE_MIN = 44
@@ -95,36 +110,63 @@ object FloatingBars {
     fun size(b: FloatingBar): Int = (b.sizeDp ?: SIZE_DEFAULT).coerceIn(SIZE_MIN, SIZE_MAX)
     fun gap(b: FloatingBar): Int = (b.gapDp ?: GAP_DEFAULT).coerceIn(GAP_MIN, GAP_MAX)
 
+    /** Largeur de la case de [i], en dp : carrée pour un raccourci, jamais moins pour une information. */
+    fun cellDp(b: FloatingBar, i: FloatingButton, w: CellWidth): Int =
+        if (BubbleInfo.isInfo(i)) maxOf(size(b), w(b, i)) else size(b)
+
+    /** Ce que [i] occupe dans le sens de la barre : sa largeur, ou sa hauteur si la barre est verticale. */
+    private fun along(b: FloatingBar, i: FloatingButton, w: CellWidth): Int = if (vertical(b)) size(b) else cellDp(b, i, w)
+
+    /** Largeur (barre verticale) ou hauteur (horizontale) des cases, en dp : celle de la plus grande. */
+    fun acrossDp(b: FloatingBar, w: CellWidth = SQUARE): Int =
+        if (vertical(b)) items(b).maxOfOrNull { cellDp(b, it, w) } ?: size(b) else size(b)
+
     /** Longueur de la barre, dans son sens, en dp. */
-    fun lengthDp(b: FloatingBar): Int {
-        val n = items(b).size
-        return n * size(b) + (n - 1).coerceAtLeast(0) * gap(b) + 2 * PAD
+    fun lengthDp(b: FloatingBar, w: CellWidth = SQUARE): Int {
+        val l = items(b)
+        return l.sumOf { along(b, it, w) } + (l.size - 1).coerceAtLeast(0) * gap(b) + 2 * PAD
     }
 
     /** L'autre côté de la barre, en dp. */
-    fun thicknessDp(b: FloatingBar): Int = size(b) + 2 * PAD
+    fun thicknessDp(b: FloatingBar, w: CellWidth = SQUARE): Int = acrossDp(b, w) + 2 * PAD
+
+    /**
+     * Affichage d'une information : [BubbleInfo.STYLE_ICON] par défaut, [BubbleInfo.STYLE_STACK] ou
+     * [BubbleInfo.STYLE_VALUE]. À la verticale, l'icône passe au-dessus : la barre reste étroite.
+     */
+    fun infoStyle(b: FloatingBar, i: FloatingButton): String = when (chosenStyle(i)) {
+        BubbleInfo.STYLE_ICON -> if (vertical(b)) BubbleInfo.STYLE_STACK else BubbleInfo.STYLE_ICON
+        else -> chosenStyle(i)
+    }
+
+    /** Le réglage choisi pour [i], quel que soit le sens de la barre. */
+    fun chosenStyle(i: FloatingButton): String =
+        i.infoStyle?.takeIf { it == BubbleInfo.STYLE_VALUE || it == BubbleInfo.STYLE_STACK } ?: BubbleInfo.STYLE_ICON
 
     private fun room(b: FloatingBar, screenW: Int, screenH: Int) = (if (vertical(b)) screenH else screenW) - MARGIN
 
     /** La barre tient dans un écran de [screenW] × [screenH] dp. */
-    fun fits(b: FloatingBar, screenW: Int, screenH: Int): Boolean = lengthDp(b) <= room(b, screenW, screenH)
+    fun fits(b: FloatingBar, screenW: Int, screenH: Int, w: CellWidth = SQUARE): Boolean = lengthDp(b, w) <= room(b, screenW, screenH)
 
-    /** Nombre d'icônes que l'écran permet à cette taille, cet écart et dans ce sens. */
-    fun maxIcons(b: FloatingBar, screenW: Int, screenH: Int): Int =
-        ((room(b, screenW, screenH) - 2 * PAD + gap(b)) / (size(b) + gap(b))).coerceAtLeast(0)
+    /** Nombre d'éléments que l'écran permet à cette taille, cet écart et dans ce sens : ceux-ci, plus des raccourcis. */
+    fun maxItems(b: FloatingBar, screenW: Int, screenH: Int, w: CellWidth = SQUARE): Int =
+        (items(b).size + Math.floorDiv(room(b, screenW, screenH) - lengthDp(b, w), size(b) + gap(b))).coerceAtLeast(0)
 
-    /** Début de l'icône de rang [index] dans le sens de la barre, en dp. */
-    fun offsetDp(b: FloatingBar, index: Int): Int = PAD + index * (size(b) + gap(b))
+    /** Début de l'élément de rang [index] dans le sens de la barre, en dp. */
+    fun offsetDp(b: FloatingBar, index: Int, w: CellWidth = SQUARE): Int =
+        PAD + items(b).take(index).sumOf { along(b, it, w) + gap(b) }
 
     /**
-     * Rang de l'icône touchée en ([x], [y]) dp depuis le coin de la barre ; `null` dans l'écart entre
-     * deux icônes ou sur le bord : rien ne se déclenche.
+     * Rang de l'élément touché en ([x], [y]) dp depuis le coin de la barre ; `null` dans l'écart entre
+     * deux éléments ou sur le bord : rien ne se déclenche.
      */
-    fun hit(b: FloatingBar, x: Float, y: Float): Int? {
+    fun hit(b: FloatingBar, x: Float, y: Float, w: CellWidth = SQUARE): Int? {
         val (long, travers) = if (vertical(b)) y to x else x to y
-        val cote = size(b)
-        if (travers < PAD || travers >= PAD + cote) return null
-        return items(b).indices.firstOrNull { long >= offsetDp(b, it) && long < offsetDp(b, it) + cote }
+        if (travers < PAD || travers >= PAD + acrossDp(b, w)) return null
+        return items(b).indices.firstOrNull { i ->
+            val debut = offsetDp(b, i, w)
+            long >= debut && long < debut + along(b, items(b)[i], w)
+        }
     }
 
     /** L'icône [index] avancée (-1) ou reculée (+1) d'un rang ; inchangée au bout. */

@@ -118,6 +118,34 @@ internal class FloatingRows(val ctx: Context) {
     }
 
     /**
+     * Une information dans la ligne des éléments d'une barre : son icône et [valeur], large de deux tuiles.
+     * Le texte est rendu à part, pour suivre la valeur sans repeindre la ligne.
+     */
+    fun tuileInfo(image: Drawable?, on: Boolean, nom: String, valeur: CharSequence, action: () -> Unit): Pair<View, TextView> {
+        val couleur = ctx.getColor(if (on) R.color.dash_accent else R.color.text_primary)
+        val texte = TextView(ctx).apply {
+            text = valeur
+            textSize = 17f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(couleur)
+        }
+        return rangee(ImageView(ctx).apply {
+            setImageDrawable(image)
+            imageTintList = ColorStateList.valueOf(couleur)
+            layoutParams = LinearLayout.LayoutParams(dp(30f), dp(30f)).also { it.marginEnd = dp(6f) }
+        }, texte).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8f), 0, dp(8f), 0)
+            OverlayKit.fond(this, ctx.getColor(if (on) R.color.dash_accent_dim else R.color.dash_btn),
+                ctx.getColor(if (on) R.color.dash_accent else R.color.dash_border), dp(if (on) 2f else 1f), rayon = dp(14f).toFloat())
+            contentDescription = nom
+            setOnClickListener { action() }
+            layoutParams = LinearLayout.LayoutParams(dp(136f), dp(64f)).also { it.marginEnd = dp(8f) }
+        } to texte
+    }
+
+    /**
      * Un curseur et sa valeur écrite. [surValeur] reçoit la valeur de l'utilisateur et rend celle qui est
      * retenue (aimantée, ou ramenée à ce qui tient) : le curseur s'y met.
      */

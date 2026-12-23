@@ -17,6 +17,8 @@ object BubbleInfo {
     const val STYLE_VALUE = "value"
     const val STYLE_LABEL = "label"
     const val STYLE_ICON = "icon"
+    /** Icône au-dessus de la valeur : dans une barre flottante seulement ([FloatingBars.infoStyle], 2026-12-24). */
+    const val STYLE_STACK = "stack"
 
     /** Relecture : toutes les secondes pour ce qui bouge vite, toutes les [SLOW_EVERY] secondes sinon. */
     const val TICK_MS = 1_000L

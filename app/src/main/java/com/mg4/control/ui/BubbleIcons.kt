@@ -67,9 +67,12 @@ object BubbleIcons {
 
     /**
      * L'icône d'une barre flottante (issue #328) : jamais de titre, donc toujours une icône — celle
-     * choisie, l'appli lancée, sinon le pictogramme du raccourci dans la liste des actions.
+     * choisie, l'appli lancée, sinon le pictogramme du raccourci dans la liste des actions. Une
+     * information a la sienne, ou un symbole choisi.
      */
     fun forBar(ctx: Context, b: FloatingButton): Icone {
+        if (com.mg4.control.model.BubbleInfo.isInfo(b)) return of(ctx, BubbleIcon.resolve(b, emptyList()))
+            ?: Icone(ctx.getDrawable(InfoIcons.of(b.info))!!.mutate(), tint = true)
         of(ctx, b.icon)?.let { return it }
         apps(ctx, b).firstNotNullOfOrNull { of(ctx, BubbleIcon.app(it)) }?.let { return it }
         val action = com.mg4.control.shortcut.ShortcutAction.entries.firstOrNull { it.name == b.action }

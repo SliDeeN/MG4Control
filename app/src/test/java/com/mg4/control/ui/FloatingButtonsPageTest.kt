@@ -132,6 +132,11 @@ class FloatingButtonsPageTest {
                 .mapIndexed { i, x -> FloatingButtonSettings.barIcon(x.name).copy(actionLabel = noms[i]) }))
     }
 
+    /** Une barre dont le premier élément est l'information la plus réglable : période, unité et calcul. */
+    private fun barreInfo() = FloatingButtonSettings.addBar(ctx, FloatingButtonSettings.barInfo(ClusterInfo.TRIP_ENERGY)).let { b ->
+        FloatingButtonSettings.updateBar(ctx, b.copy(items = b.items!! + FloatingButtonSettings.barIcon("OPEN_APP").copy(actionLabel = "Ouvrir MG4Control") +
+            FloatingButtonSettings.barInfo("OUTSIDE_TEMP") + FloatingButtonSettings.barInfo("VOLUME"))) }
+
     // ── Tests ──
 
     @Test
@@ -147,7 +152,7 @@ class FloatingButtonsPageTest {
         toucher("Taille"); assertTrue(dansPanneau("Largeur") && dansPanneau("Moyen")); capture(a, "2_bouton_taille")
         // L'onglet reste le même d'un élément à l'autre.
         element(2)
-        assertTrue(dansPanneau("Barre 1") && dansPanneau("Taille des icônes"))
+        assertTrue(dansPanneau("Barre 1") && dansPanneau("Taille des éléments"))
         capture(a, "3_barre_taille")
         toucher("Contenu"); assertTrue(dansPanneau("Sens") && textes(panneau).any { it.startsWith("Places retenues : ") }); capture(a, "4_barre_contenu")
         element(1)
@@ -168,11 +173,11 @@ class FloatingButtonsPageTest {
     @Test
     fun `chaque onglet tient sur l ecran`() {
         profils("Quotidien", "Route")
-        pour("Quotidien") { FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4() }
+        pour("Quotidien") { FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4(); barreInfo() }
         ouvrir()
         val vue = generateSequence(page.parent) { it.parent }.first { it is ScrollView } as ScrollView
         val hauteurs = sortedMapOf<String, Int>()
-        for ((i, nom) in listOf("bouton", "information", "barre").withIndex()) for (o in listOf("Contenu", "Taille", "Style")) {
+        for ((i, nom) in listOf("bouton", "information", "barre", "barre et information").withIndex()) for (o in listOf("Contenu", "Taille", "Style")) {
             element(i); toucher(o); hauteurs["$nom/$o"] = page.height
         }
         toucher("Style commun", liste); hauteurs["commun"] = page.height
@@ -264,7 +269,7 @@ class FloatingButtonsPageTest {
     /** Aucun libellé de bouton coupé, dans aucune langue. */
     @Test
     fun `les textes tiennent dans les douze langues`() {
-        FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4()
+        FloatingButtonSettings.add(ctx, "OPEN_APP"); energie(); barre4(); barreInfo()
         val coupes = mutableListOf<String>()
         for (l in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             LocaleHelper.setLanguage(ctx, l)
@@ -274,12 +279,87 @@ class FloatingButtonsPageTest {
                 if ((0 until t.lineCount).any { t.getEllipsisCount(it) > 0 }) coupes += "$l/$ou : ${b.text}"
             }
             val loc = LocaleHelper.applyLocale(ctx)
-            for (i in 0..2) for (o in listOf(R.string.floating_field_content, R.string.floating_tab_size, R.string.floating_tab_style)) {
+            for (i in 0..3) for (o in listOf(R.string.floating_field_content, R.string.floating_tab_size, R.string.floating_tab_style)) {
                 element(i); toucher(loc.getString(o)); verifier("$i/${loc.getString(o)}")
                 if (l == "de" && i == 1) capture(a, "de_$o")
+                if (l in listOf("en", "ru") && i == 3 && o == R.string.floating_field_content) capture(a, "13_barre_info_$l")
             }
             toucher(loc.getString(R.string.floating_options), liste); verifier("options")
         }
         assertEquals(emptyList<String>(), coupes)
+    }
+
+    // ── « Raccourci » ou « Information » dès la création (2026-12-24) ──
+
+    /** Touche [texte] dans la fenêtre ouverte ; [nom] : sa capture. */
+    private fun dansFenetre(texte: String, nom: String? = null) {
+        idle()
+        val v = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        if (nom != null) System.getenv("CAPTURE_DIR")?.let { d ->
+            v.measure(View.MeasureSpec.makeMeasureSpec(if (nom.endsWith("1")) 1040 else 1632, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(660, View.MeasureSpec.AT_MOST))
+            v.layout(0, 0, v.measuredWidth, v.measuredHeight); idle()
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+            File(d, "$nom.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        var t: View? = tous(v).filterIsInstance<TextView>().firstOrNull { it.text.toString().substringBefore('\n') == texte }
+            ?: throw AssertionError("« $texte » absent de ${textes(v)}")
+        while (t != null && !t.hasOnClickListeners()) t = t.parent as? View
+        t!!.performClick(); idle()
+    }
+    private fun titreFenetre() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        .findViewById<TextView>(R.id.choice_title).text.toString()
+
+    @Test
+    fun `une barre qui commence par une information`() {
+        ouvrir()
+        toucher("+ Barre", liste)
+        assertEquals("Nouvelle barre", titreFenetre())
+        dansFenetre("Information", "14_choix_1")
+        dansFenetre("Volume", "14_choix_2")
+        val i = FloatingButtonSettings.bars(ctx).single().items!!.single()
+        assertEquals("VOLUME", i.info)
+        assertTrue(textes(panneau).toString(), dansPanneau("Volume  ▾") && dansPanneau("Rien  ▾"))
+        capture(a, "15_nouvelle_barre")
+    }
+
+    @Test
+    fun `un bouton cree avec une information, puis change en titre`() {
+        ouvrir()
+        toucher("+ Bouton", liste)
+        assertEquals("Nouveau bouton", titreFenetre())
+        dansFenetre("Information", "16_choix_bouton_1")
+        dansFenetre("Volume")
+        var b = boutons().single()
+        assertEquals("VOLUME", b.info)
+        assertEquals("rien au toucher", false, b.tapAction)
+        assertTrue(textes(panneau).toString(), dansPanneau("Volume  ▾") && dansPanneau("Libellé + valeur  ▾") && dansPanneau("Rien  ▾"))
+        capture(a, "17_nouveau_bouton_info")
+        // Un titre annonce un raccourci : il se choisit d'abord ; annulé, rien ne change.
+        toucher("Titre")
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().cancel(); idle()
+        assertEquals("VOLUME", boutons().single().info)
+        toucher("Titre")
+        dansFenetre("Ouvrir MG4Control")
+        b = boutons().single()
+        assertNull(b.info)
+        assertEquals("OPEN_APP", b.action)
+        assertNull("le raccourci choisi part au toucher", b.tapAction)
+        // Les deux ensemble ensuite : l'information garde le raccourci, comme avant.
+        toucher("Information"); dansFenetre("Batterie")
+        assertEquals("OPEN_APP", boutons().single().action)
+        assertTrue(dansPanneau("Ouvrir MG4Control  ▾"))
+    }
+
+    @Test
+    fun `un bouton cree avec un raccourci, comme avant`() {
+        ouvrir()
+        toucher("+ Bouton", liste)
+        dansFenetre("Raccourci")
+        dansFenetre("Ouvrir MG4Control")
+        val b = boutons().single()
+        assertEquals("OPEN_APP", b.action)
+        assertEquals("Ouvrir MG4Control", b.actionLabel)
+        assertNull(b.info); assertNull(b.tapAction)
+        assertEquals("un bouton d'avant se relit à l'identique", b, com.google.gson.Gson().fromJson(com.google.gson.Gson().toJson(b), b.javaClass))
     }
 }

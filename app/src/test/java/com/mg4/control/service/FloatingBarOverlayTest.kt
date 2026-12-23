@@ -463,4 +463,54 @@ class FloatingBarOverlayTest {
         const val BARRE = "MG4Control barre flottante"
         const val BULLE = "MG4Control bouton flottant"
     }
+
+    // ── Informations dans une barre (2026-12-24) ──
+
+    private fun avecInfo(change: (com.mg4.control.model.FloatingButton) -> com.mg4.control.model.FloatingButton = { it }): FloatingBar {
+        val b = barre()
+        return b.copy(items = listOf(b.items!![0], change(FloatingButtonSettings.barInfo("TIME")), b.items!![1]))
+            .also { FloatingButtonSettings.updateBar(ctx, it) }
+    }
+
+    private fun textes(v: View): List<String> = when (v) {
+        is android.widget.TextView -> listOf(v.text.toString())
+        is android.view.ViewGroup -> (0 until v.childCount).flatMap { textes(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test
+    fun `la valeur s affiche et se relit, sans rien lancer au toucher`() {
+        SystemClock.setCurrentTimeMillis(1_798_000_000_000L)
+        val b = avecInfo()
+        val recues = mutableListOf<Pair<String, String>>()
+        FloatingButtonsOverlay.surInfo = { id, t -> recues += id to t }
+        poser(); attendre(1_100)
+        val v = fenetre(BARRE)
+        val lue = textes(v).single()
+        assertTrue("« $lue »", Regex("\\d{1,2}:\\d{2}.*").matches(lue))
+        assertEquals("la page de réglage aussi", b.items!![1].id to lue, recues.last())
+        FloatingButtonsOverlay.surInfo = null
+        val milieu = v.width / 2f
+        appuiCourt(v, milieu, 44f)
+        assertNull(shadowOf(ctx).nextStartedService)
+        // Les raccourcis de part et d'autre gardent leur place et leur action.
+        appuiCourt(v, 40f, 44f)
+        assertEquals("HVAC_POPUP", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
+        appuiCourt(v, v.width - 40f, 44f)
+        assertEquals("QUICK_SETTINGS", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
+        // Déplacée, elle garde sa valeur et sa taille.
+        val l = v.width
+        glisser(v, 100f, -50f)
+        assertEquals(lue, textes(fenetre(BARRE)).single())
+        assertEquals(l, fenetre(BARRE).width)
+    }
+
+    @Test
+    fun `au toucher, le raccourci choisi`() {
+        avecInfo { it.copy(action = "OPEN_APP", tapAction = null) }
+        poser()
+        val v = fenetre(BARRE)
+        appuiCourt(v, v.width / 2f, 44f)
+        assertEquals("OPEN_APP", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
+    }
 }

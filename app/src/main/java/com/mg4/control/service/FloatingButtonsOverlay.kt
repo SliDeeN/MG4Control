@@ -175,7 +175,7 @@ object FloatingButtonsOverlay {
 
     private class Barre(override val vue: FloatingBarView, params: WindowManager.LayoutParams, var barre: FloatingBar) : Flottante(params) {
         override val id get() = barre.id
-        override val nom get() = "barre de ${barre.items.orEmpty().size} icône(s)"
+        override val nom get() = "barre de ${barre.items.orEmpty().size} élément(s)"
         override val allure get() = FloatingBars.look(barre)
         override val derniere get() = FloatingPlaces.last(barre)
         override val places get() = barre.places
@@ -292,7 +292,7 @@ object FloatingButtonsOverlay {
             action(b)?.takeIf { FloatingButtonStyle.kind(it) == FloatingKind.TOGGLE }?.let { b.id to it }
         }
         mots = com.mg4.control.ui.AndroidRuleWords(ctx)
-        infosPosees = boutons.filter { BubbleInfo.isInfo(it) }.map { it.id to it }
+        infosPosees = (boutons + nouvellesBarres.flatMap { it.items.orEmpty() }).filter { BubbleInfo.isInfo(it) }.map { it.id to it }
         if (infosPosees.isNotEmpty()) {
             val tour = infoTour + 1
             infoTour = tour
@@ -356,13 +356,7 @@ object FloatingButtonsOverlay {
         // Bulle d'information : la valeur relue peu après (l'action a pu la changer) ; pas d'éclair,
         // c'est la valeur elle-même qui s'affiche.
         if (BubbleInfo.isInfo(bulle.bouton)) {
-            val b = bulle.bouton
-            listOf(FloatingButtonStyle.READBACK_MS, VALEUR_RELUE_MS).forEach { delai ->
-                lecteur.postDelayed({
-                    val (texte, etat) = lireInfo(ctx, b)
-                    main.post { bulles[id]?.let { majInfo(it, texte, etat) } }
-                }, delai)
-            }
+            relireInfo(ctx, bulle.bouton)
             return
         }
         val a = action(bulle.bouton) ?: return
@@ -379,6 +373,14 @@ object FloatingButtonsOverlay {
             }
             FloatingKind.NONE -> {}
         }
+    }
+
+    /** Information relue deux fois après un appui : son action a pu la changer. */
+    private fun relireInfo(ctx: Context, b: FloatingButton) = listOf(FloatingButtonStyle.READBACK_MS, VALEUR_RELUE_MS).forEach { delai ->
+        lecteur.postDelayed({
+            val (texte, etat) = lireInfo(ctx, b)
+            main.post { montrerInfo(b.id, texte, etat) }
+        }, delai)
     }
 
     /** Bascule relue deux fois après un appui : certaines commandes mettent du temps à se refléter. */
@@ -811,8 +813,11 @@ object FloatingButtonsOverlay {
             apresAppui(ctx, f)
         } else if (f is Barre && rang != null) {
             val b = f.barre.items?.getOrNull(rang) ?: return
+            // Une information ne fait rien au toucher, sauf raccourci choisi (2026-12-24).
+            if (!BubbleInfo.tapRuns(b)) return
             halo(ctx, f, f.vue.getChildAt(rang))
             declencher(ctx, b)
+            if (BubbleInfo.isInfo(b)) return relireInfo(ctx, b)
             action(b)?.takeIf { FloatingButtonStyle.kind(it) == FloatingKind.TOGGLE }?.let { relireBientot(b.id, it) }
         }
     }
@@ -1130,55 +1135,26 @@ object FloatingButtonsOverlay {
         }
     }
 
-    /** Valeur lue d'une information (fil mg4-float) ; le texte et l'état oui / non. */
+    /** Valeur lue d'une information (fil mg4-float) ; le texte ([InfoTexts]) et l'état oui / non. */
     private fun lireInfo(ctx: Context, b: FloatingButton): Pair<String, Boolean?> {
         val cle = b.info
-        val m = mots ?: com.mg4.control.ui.AndroidRuleWords(ctx).also { mots = it }
-        val periode = com.mg4.control.model.TripPeriod.of(b.period)
-        // Compteurs de trajet (2026-11-22) : comme une case de l'écran conducteur, sur la période choisie.
-        if (cle in com.mg4.control.model.ClusterInfo.TRIP_KEYS) {
-            val bloc = com.mg4.control.model.ClusterBlock(cle, unit = b.unit, net = b.net)
-            val v = com.mg4.control.model.ClusterInfo.tripValue(bloc, TripMeter.trip(periode, null),
-                com.mg4.control.util.DistanceSetting.unit(ctx), ctx.resources.configuration.locales[0],
-                com.mg4.control.stats.TripCostPrice.get(ctx))
-                ?: return BubbleInfo.UNKNOWN to null
-            val unite = com.mg4.control.ui.widget.ClusterBlocks.unite(ctx, v.second)
-            return (if (unite.isNullOrEmpty() || v.first == BubbleInfo.UNKNOWN) v.first else "${v.first} $unite") to null
-        }
-        // Consommation en direct (2026-12-14) : le calcul de la jauge de l’écran conducteur ; des kW sous 5 km/h (2026-12-20).
+        val periode = InfoTexts.period(b)
+        // Compteurs de trajet (2026-11-22) : sur la période choisie.
+        if (cle in com.mg4.control.model.ClusterInfo.TRIP_KEYS)
+            return InfoTexts.trip(ctx, b, TripMeter.trip(periode, null), com.mg4.control.stats.TripCostPrice.get(ctx)) to null
         if (cle == com.mg4.control.model.ClusterInfo.LIVE_CONSUMPTION) {
             val kw = puissanceDirecte.add(runCatching { com.mg4.control.hardware.EnergyReader.dischargeKw() }.getOrNull(),
                 android.os.SystemClock.elapsedRealtime())
-            val kmh = runCatching { com.mg4.control.hardware.MG4Hardware.getVehicleSpeedKmh() }.getOrNull()?.takeIf { it in 0f..300f }
-            val (texte, unite) = com.mg4.control.model.ClusterInfo.liveConsumption(
-                com.mg4.control.model.ClusterBlock(cle, unit = b.unit), kw, kmh,
-                com.mg4.control.util.DistanceSetting.unit(ctx), ctx.resources.configuration.locales[0])
-            return (if (unite == null) texte else "$texte $unite") to null
+            val kmh = runCatching { MG4Hardware.getVehicleSpeedKmh() }.getOrNull()?.takeIf { it in 0f..300f }
+            return InfoTexts.live(ctx, b, kw, kmh) to null
         }
-        if (cle == BubbleInfo.TIME) {
-            val maintenant = System.currentTimeMillis()
-            // Horloge d'usine au réveil (~2019) : pas d'heure plutôt qu'une heure fausse.
-            if (!com.mg4.control.model.StatsTracker.clockPlausible(maintenant)) return BubbleInfo.UNKNOWN to null
-            // Décalage de l'heure affichée (issue #311) : l'information seulement, jamais l'horloge.
-            return android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(
-                com.mg4.control.util.ClockOffsetSetting.shown(ctx, maintenant))) to null
-        }
+        if (cle == BubbleInfo.TIME) return InfoTexts.now(ctx) to null
         val s = BubbleInfo.signal(cle) ?: return BubbleInfo.UNKNOWN to null
         val lu = if (s == RuleSignal.DRIVE_MINUTES && periode != com.mg4.control.model.TripPeriod.READY)
             TripMeter.totals(periode).minutes else com.mg4.control.automation.CustomRules.readSignal(ctx, s)
-        // Temps depuis READY : en chronomètre, ou en minutes sans les secondes (issue #329).
-        BubbleInfo.duration(s, lu, b.seconds)?.let { (texte, unite) -> return (if (unite == null) texte else "$texte $unite") to null }
-        // Pression des pneus : dans l'unité choisie (bar, PSI, kPa).
-        BubbleInfo.pressure(s, lu, com.mg4.control.util.TyreUnitSetting.unit(ctx), ctx.resources.configuration.locales[0])
-            ?.let { (texte, unite) -> return "$texte $unite" to null }
-        // Sièges chauffants : Arrêt / Faible / Moyen / Fort plutôt que 0–3 (2026-11-24).
-        BubbleInfo.seatLevel(s, lu)?.let { n -> m.seatLevel(n)?.let { return it to BubbleInfo.toggleState(lu) } }
-        // Vitesse et autonomie dans l'unité générale ; en Auto, relue dans la voiture (ce fil, binder).
-        val converti = BubbleInfo.inDistanceUnit(s, lu, com.mg4.control.util.DistanceSetting.unitReading(ctx))
-        val v = converti?.first ?: lu
-        val unite = converti?.second ?: m.unit(s).ifEmpty { BubbleInfo.extraUnit(s) }
-        return BubbleInfo.format(v, unite, ctx.getString(R.string.common_on), ctx.getString(R.string.common_off),
-            { m.value(s, it) }, decimal = BubbleInfo.oneDecimal(s)) to BubbleInfo.toggleState(v)
+        // Unité de distance : en Auto, relue dans la voiture (ce fil, binder).
+        return InfoTexts.of(ctx, mots ?: com.mg4.control.ui.AndroidRuleWords(ctx).also { mots = it }, b, s, lu,
+            com.mg4.control.util.DistanceSetting.unitReading(ctx))
     }
 
     /** Puissance lissée de la « Consommation en direct » (fil mg4-float seulement). */
@@ -1196,9 +1172,24 @@ object FloatingButtonsOverlay {
         if (ctx != null && !marcheArriere) {
             val lus = infosPosees.filter { (_, b) -> tic % BubbleInfo.SLOW_EVERY == 0 || BubbleInfo.fast(b.info) }
                 .map { (id, b) -> lireInfo(ctx, b).let { (texte, etat) -> Triple(id, texte, etat) } }
-            if (lus.isNotEmpty()) main.post { lus.forEach { (id, texte, etat) -> bulles[id]?.let { majInfo(it, texte, etat) } } }
+            if (lus.isNotEmpty()) main.post { lus.forEach { (id, texte, etat) -> montrerInfo(id, texte, etat) } }
         }
         lecteur.postDelayed({ lireInfos(tour, tic + 1) }, BubbleInfo.TICK_MS)
+    }
+
+    /**
+     * La page de réglage, prévenue de chaque valeur lue pour une barre (identifiant, texte) ; `null` = pas
+     * à l'écran. Fil principal.
+     */
+    var surInfo: ((String, String) -> Unit)? = null
+
+    /** Nouvelle valeur de l'information [id], une bulle ou un élément de barre. Fil principal. */
+    private fun montrerInfo(id: String, texte: String, etat: Boolean?) {
+        bulles[id]?.let { return majInfo(it, texte, etat) }
+        val vue = barres.values.firstOrNull { it.vue.porte(id) }?.vue ?: return
+        vue.info(id, texte, etat)
+        (glisse?.vue as? FloatingBarView)?.takeIf { it !== vue && it.porte(id) }?.info(id, texte, etat)
+        surInfo?.invoke(id, texte)
     }
 
     /** Nouvelle valeur : le texte (sauf pendant un déplacement ou une valeur affichée), et la couleur d'un oui / non. */

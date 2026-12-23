@@ -87,12 +87,12 @@ class FloatingBarTest {
         assertEquals(88, FloatingBars.thicknessDp(barre(4)))
         val l = 1820; val h = 684
         for (b in listOf(barre(4), barre(4, vertical = true), barre(4, taille = 96, ecart = 64))) {
-            val n = FloatingBars.maxIcons(b, l, h)
+            val n = FloatingBars.maxItems(b, l, h)
             assertTrue(FloatingBars.fits(b.copy(items = (1..n).map { icone("$it") }), l, h))
             assertFalse(FloatingBars.fits(b.copy(items = (1..n + 1).map { icone("$it") }), l, h))
         }
         // En vertical, la hauteur commande.
-        assertEquals(7, FloatingBars.maxIcons(barre(1, vertical = true), l, h))
+        assertEquals(7, FloatingBars.maxItems(barre(1, vertical = true), l, h))
     }
 
     // ── Toucher ──
@@ -167,5 +167,57 @@ class FloatingBarTest {
         assertNotEquals(source.id, copie.id)
         assertTrue(copie.items!!.none { c -> source.items!!.any { it.id == c.id } })
         assertEquals(source.items!!.map { it.action }, copie.items!!.map { it.action })
+    }
+
+    // ── Informations (2026-12-24) ──
+
+    private fun info(id: String, style: String? = null) = FloatingButton(id = id, action = "", info = "SOC", infoStyle = style, tapAction = false)
+    /** Une information large de 130 dp ; les raccourcis restent carrés, quoi que dise la mesure. */
+    private val large: CellWidth = { _, _ -> 130 }
+    private fun mixte(vertical: Boolean? = null) = FloatingBar(id = "b", items = listOf(icone("a"), info("i"), icone("z")), vertical = vertical)
+
+    @Test
+    fun `une information elargit la barre horizontale, et le toucher suit`() {
+        val b = mixte()
+        // 60 + 130 + 60 + 2 × 32 + 2 × 14
+        assertEquals(342, FloatingBars.lengthDp(b, large))
+        assertEquals(88, FloatingBars.thicknessDp(b, large))
+        assertEquals(listOf(14, 106, 268), (0..2).map { FloatingBars.offsetDp(b, it, large) })
+        assertEquals(0, FloatingBars.hit(b, 20f, 40f, large))
+        assertNull("écart", FloatingBars.hit(b, 90f, 40f, large))
+        assertEquals("bord droit de l'information", 1, FloatingBars.hit(b, 235f, 40f, large))
+        assertNull(FloatingBars.hit(b, 237f, 40f, large))
+        assertEquals(2, FloatingBars.hit(b, 270f, 40f, large))
+    }
+
+    @Test
+    fun `a la verticale, elle elargit la barre sans l allonger`() {
+        val b = mixte(vertical = true)
+        assertEquals(FloatingBars.lengthDp(barre(3, vertical = true)), FloatingBars.lengthDp(b, large))
+        assertEquals(158, FloatingBars.thicknessDp(b, large))
+        assertEquals("toute la largeur répond", 1, FloatingBars.hit(b, 140f, 110f, large))
+    }
+
+    @Test
+    fun `une valeur courte garde une case carree`() {
+        assertEquals(60, FloatingBars.cellDp(mixte(), info("i")) { _, _ -> 24 })
+    }
+
+    @Test
+    fun `la place restante compte la largeur des informations`() {
+        val sans = FloatingBars.maxItems(barre(3), 1820, 684)
+        assertEquals(sans - 1, FloatingBars.maxItems(mixte(), 1820, 684, large))
+        assertTrue(FloatingBars.fits(mixte(), 358, 684, large))
+        assertFalse(FloatingBars.fits(mixte(), 357, 684, large))
+    }
+
+    @Test
+    fun `affichages d une information`() {
+        assertEquals("icon", FloatingBars.infoStyle(mixte(), info("i")))
+        assertEquals("un style de bulle retombe sur le défaut", "icon", FloatingBars.infoStyle(mixte(), info("i", "label")))
+        assertEquals("stack", FloatingBars.infoStyle(mixte(), info("i", "stack")))
+        assertEquals("value", FloatingBars.infoStyle(mixte(true), info("i", "value")))
+        assertEquals("verticale : l'icône au-dessus", "stack", FloatingBars.infoStyle(mixte(true), info("i")))
+        assertEquals("le réglage, lui, ne change pas", "icon", FloatingBars.chosenStyle(info("i")))
     }
 }

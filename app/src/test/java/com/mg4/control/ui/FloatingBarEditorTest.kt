@@ -78,6 +78,19 @@ class FloatingBarEditorTest {
     private fun textes() = tous(boite).filterIsInstance<TextView>().map { it.text.toString() }
     private fun toucher(texte: String) = tous(boite).filterIsInstance<MaterialButton>().first { it.text.toString() == texte }.performClick()
     private fun toucherDesc(r: Int) = tous(boite).first { it.contentDescription == app.getString(r) }.performClick()
+    /** Touche [texte] dans la fenêtre ouverte (première ligne d'une tuile). */
+    private fun dansFenetre(texte: String) {
+        shadowOf(Looper.getMainLooper()).idle()
+        val v = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        v.measure(View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(660, View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, 1600, 660)
+        shadowOf(Looper.getMainLooper()).idle()
+        var t: View? = tous(v).filterIsInstance<TextView>().firstOrNull { it.text.toString().substringBefore('\n') == texte }
+            ?: throw AssertionError("« $texte » absent de ${tous(v).filterIsInstance<TextView>().map { it.text.toString() }}")
+        while (t != null && !t.hasOnClickListeners()) t = t.parent as? View
+        t!!.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
     private fun seule() = FloatingButtonSettings.bars(app).single()
 
     private fun image(v: View, nom: String, l: Int) {
@@ -115,6 +128,7 @@ class FloatingBarEditorTest {
         assertEquals(app.getString(R.string.floating_bar_last), ShadowToast.getTextOfLatestToast())
         assertEquals(1, seule().items!!.size)
         toucherDesc(R.string.floating_bar_icon_add)
+        dansFenetre("Raccourci")
         assertEquals(listOf("OPEN_APP", "QUICK_SETTINGS"), seule().items!!.map { it.action })
         // La nouvelle est choisie : on la recule d'un rang vers le début.
         toucherDesc(R.string.floating_bar_icon_before)
@@ -153,4 +167,124 @@ class FloatingBarEditorTest {
         image(FloatingBarView(boite.context, noire).also { it.etat(b.items!![1].id, true) }, "barre_verticale", 0)
         shadowOf(Looper.getMainLooper()).idle()
     }
+
+    // ── Informations (2026-12-24) ──
+
+    private fun info(cle: String, style: String? = null) = FloatingButtonSettings.barInfo(cle).copy(infoStyle = style)
+
+    @Test
+    fun `ajouter une information, avec retour au choix`() {
+        barre(ShortcutAction.OPEN_APP to "Ouvrir MG4Control")
+        peindre()
+        toucherDesc(R.string.floating_bar_icon_add)
+        dansFenetre("Information")
+        dansFenetre("‹  " + app.getString(R.string.dialog_back))
+        dansFenetre("Information")
+        dansFenetre("Temp. extérieure")
+        val i = seule().items!!.last()
+        assertEquals("OUTSIDE_TEMP", i.info)
+        assertEquals("rien au toucher par défaut", false, i.tapAction)
+        assertTrue(textes().toString(), textes().containsAll(listOf("Information", "Temp. extérieure  ▾", "Icône + valeur  ▾", "Au toucher", "Rien  ▾")))
+        // La valeur lue s'écrit dans sa tuile, sans repeindre.
+        editeur.valeurLue(i.id, "8,5 °C")
+        assertTrue("8,5 °C" in textes())
+
+        toucher("Icône + valeur  ▾"); dansFenetre("Icône au-dessus")
+        assertEquals("stack", seule().items!!.last().infoStyle)
+        toucher("Icône au-dessus  ▾"); dansFenetre("Icône + valeur")
+        assertNull("le défaut ne s'enregistre pas", seule().items!!.last().infoStyle)
+        toucher("Rien  ▾")
+        seule().items!!.last().let { assertEquals("QUICK_SETTINGS", it.action); assertNull(it.tapAction) }
+        assertTrue("Pop-up Réglages rapides  ▾" in textes())
+    }
+
+    @Test
+    fun `une information trop large est refusee, et rien d autre ne change`() {
+        // Les réglages d'un compteur : sa période, son unité et son calcul, sur la même ligne.
+        val b = quatre()
+        FloatingButtonSettings.updateBar(app, b.copy(items = listOf(info("TRIP_ENERGY"))))
+        peindre()
+        assertTrue(textes().toString(), textes().containsAll(listOf("Depuis READY  ▾", "kWh  ▾", "Brute  ▾")))
+        // De la place pour un raccourci de plus, pas pour une information.
+        val z = com.mg4.control.service.FloatingButtonsOverlay.zoneDp(app)
+        val n = FloatingBars.maxItems(FloatingBar(id = "x", items = listOf(b.items!![0])), z.x, z.y)
+        FloatingButtonSettings.updateBar(app, b.copy(items = (1 until n).map { b.items!![it % 4].copy(id = "i$it") }))
+        peindre()
+        toucherDesc(R.string.floating_bar_icon_add); dansFenetre("Information"); dansFenetre("Odomètre")
+        assertEquals(n - 1, seule().items!!.size)
+        assertEquals(app.getString(R.string.floating_bar_no_room), ShadowToast.getTextOfLatestToast())
+        assertEquals("le premier reste réglé", 0, editeur.rang)
+    }
+
+    @Test
+    fun `la case garde sa largeur, et aucune valeur n en deborde`() {
+        com.mg4.control.util.FirmwareInfo.forceGeneration(app, com.mg4.control.util.FirmwareInfo.Gen.SWI133)
+        val valeurs = mapOf("SOC" to listOf("9 %", "100 %"), "OUTSIDE_TEMP" to listOf("8,0 °C", "-12,5 °C"), "SPEED" to listOf("0 km/h", "130 km/h"),
+            "VOLUME" to listOf("9", "28"), "TIME" to listOf("00:00", "20:48"), "RANGE" to listOf("9 km", "488 km"),
+            "TRIP_ENERGY" to listOf("0,00 kWh", "46,08 kWh"), "LIVE_CONSUMPTION" to listOf("0 kW", "-28,6 kWh/100 km"))
+        for (vertical in listOf(null, true)) for (style in listOf(null, "stack", "value")) {
+            val b = quatre().copy(items = valeurs.keys.map { info(it, style) }, vertical = vertical)
+            val v = FloatingBarView(boite.context, b)
+            fun mesurer() { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); v.layout(0, 0, v.measuredWidth, v.measuredHeight) }
+            mesurer()
+            val avant = v.width to v.height
+            for (rang in 0..1) {
+                b.items!!.forEach { v.info(it.id, valeurs.getValue(it.info!!)[rang], null) }
+                mesurer()
+                assertEquals(avant, v.width to v.height)
+                for (i in 0 until v.childCount) {
+                    val c = v.getChildAt(i) as ViewGroup
+                    val t = (0 until c.childCount).map { c.getChildAt(it) }.filterIsInstance<TextView>().single()
+                    assertEquals("${b.items!![i].info} $style « ${t.text} » entier", 0, t.layout.getEllipsisCount(0))
+                    assertEquals("à sa taille normale : ${t.text}", 60 * (if (style == "stack" || vertical == true && style == null) 0.3f else 0.38f), t.textSize, 0.6f)
+                    assertTrue("${t.text} dans sa case", t.left >= 0 && t.right <= c.width && t.top >= 0 && t.bottom <= c.height)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `barre mixte telle qu elle s affiche`() {
+        val r = quatre().items!!
+        for ((nom, style, vertical) in listOf(Triple("info_cote", null, null), Triple("info_dessus", "stack", null), Triple("info_valeur", "value", null), Triple("info_verticale", null, true))) {
+            val b = FloatingBar(id = "b", items = listOf(r[1], info("OUTSIDE_TEMP", style), info("VOLUME", style), info("SOC", style), r[3]), vertical = vertical)
+            val v = FloatingBarView(boite.context, b)
+            listOf("8,5 °C", "12", "74 %").forEachIndexed { i, t -> v.info(b.items!![i + 1].id, t, null) }
+            image(v, nom, 0)
+        }
+        // Un oui / non allumé est plein, comme une bascule.
+        val clim = FloatingBar(id = "b", items = listOf(r[1], info("HVAC_ON"), info("PROFILE")))
+        val v = FloatingBarView(boite.context, clim)
+        v.info(clim.items!![1].id, app.getString(R.string.common_on), true)
+        v.info(clim.items!![2].id, "Un nom de profil vraiment très long", null)
+        image(v, "info_oui", 0)
+        assertTrue(v.getChildAt(1).background != null)
+        assertNull(v.getChildAt(2).background)
+    }
+
+    /** Un nom de profil très long ne prend pas toute la barre : il rétrécit, puis se coupe. */
+    @Test
+    fun `un nom tres long reste dans une case raisonnable`() {
+        fun profil(nom: String) = com.mg4.control.profile.ProfileManager(app).save(com.mg4.control.model.DrivingProfile(id = "p", name = nom,
+            driveMode = com.mg4.control.model.DriveMode.NORMAL, regenLevel = com.mg4.control.model.RegenLevel.MEDIUM))
+        val b = quatre().copy(items = listOf(info("PROFILE")))
+        fun montrer(nom: String): Pair<View, TextView> {
+            profil(nom)
+            val v = FloatingBarView(boite.context, b).also { it.info(b.items!![0].id, nom, null) }
+            v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+            return v.getChildAt(0) to tous(v).filterIsInstance<TextView>().single()
+        }
+        val (court, texteCourt) = montrer("Quotidien")
+        assertEquals(0, texteCourt.layout.getEllipsisCount(0))
+        val (moyen, texteMoyen) = montrer("Quotidien en ville avec bébé")
+        assertTrue("${court.width} < ${moyen.width}", court.width < moyen.width)
+        assertEquals("entier, en plus petit", 0, texteMoyen.layout.getEllipsisCount(0))
+        val (long, texteLong) = montrer("Quotidien en ville avec bébé et la régénération au plus fort")
+        assertEquals("pas plus large que cinq icônes", 300, long.width, 2)
+        assertTrue("coupé", texteLong.layout.getEllipsisCount(0) > 0)
+        assertTrue(texteLong.right <= long.width)
+    }
+
+    private fun assertEquals(message: String, attendu: Int, lu: Int, marge: Int) =
+        assertTrue("$message : $lu au lieu de $attendu", kotlin.math.abs(attendu - lu) <= marge)
 }

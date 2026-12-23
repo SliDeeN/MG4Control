@@ -126,13 +126,18 @@ object FloatingButtonSettings {
         emptyList()
     }
 
-    /** Nouveau bouton pour [action], posé sous les précédents . */
-    fun add(ctx: Context, action: String): FloatingButton {
+    /** Nouveau bouton pour [action], posé sous les précédents. */
+    fun add(ctx: Context, action: String): FloatingButton =
+        add(ctx, FloatingButton(id = UUID.randomUUID().toString(), action = action))
+
+    /** Nouveau bouton pour l'information [cle] ; au toucher, rien, comme dans une barre (2026-12-24). */
+    fun addInfo(ctx: Context, cle: String): FloatingButton =
+        add(ctx, FloatingButton(id = UUID.randomUUID().toString(), action = "", info = cle, tapAction = false))
+
+    private fun add(ctx: Context, nouveau: FloatingButton): FloatingButton {
         val list = buttons(ctx)
         val (x, y) = FloatingButtons.defaultPosition(list.size)
-        val b = FloatingButton(id = UUID.randomUUID().toString(), action = action, x = x, y = y)
-        save(ctx, list + b)
-        return b
+        return nouveau.copy(x = x, y = y).also { save(ctx, list + it) }
     }
 
     fun update(ctx: Context, b: FloatingButton) = save(ctx, buttons(ctx).map { if (it.id == b.id) b else it })
@@ -189,11 +194,17 @@ object FloatingButtonSettings {
     fun barIcon(action: String): FloatingButton =
         FloatingButton(id = UUID.randomUUID().toString(), action = action, iconContent = true)
 
+    /** Un élément de barre pour l'information [cle] ; au toucher, rien (sa décision, 2026-12-24). */
+    fun barInfo(cle: String): FloatingButton =
+        FloatingButton(id = UUID.randomUUID().toString(), action = "", info = cle, tapAction = false)
+
     /** Nouvelle barre, avec une première icône pour [action]. */
-    fun addBar(ctx: Context, action: String): FloatingBar {
+    fun addBar(ctx: Context, action: String): FloatingBar = addBar(ctx, barIcon(action))
+
+    fun addBar(ctx: Context, premier: FloatingButton): FloatingBar {
         val liste = bars(ctx)
         val p = FloatingBars.defaultPosition(liste.size, vertical = false)
-        val b = FloatingBar(id = UUID.randomUUID().toString(), items = listOf(barIcon(action)), x = p.x, y = p.y)
+        val b = FloatingBar(id = UUID.randomUUID().toString(), items = listOf(premier), x = p.x, y = p.y)
         saveBars(ctx, liste + b)
         return b
     }

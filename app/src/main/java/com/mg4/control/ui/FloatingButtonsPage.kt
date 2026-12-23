@@ -194,6 +194,8 @@ class FloatingButtonsPage {
         FloatingProfiles.editingId = if (v) profilRegle else null
         // Une bulle ou une barre déplacée : ce que la page dit de sa place suit.
         FloatingButtonsOverlay.surPlace = if (v) ::peindrePanneau else null
+        // Les valeurs lues pour une barre s'écrivent aussi dans ses réglages.
+        FloatingButtonsOverlay.surInfo = if (v) { id, valeur -> editeurBarre.valeurLue(id, valeur) } else null
         val ctx = fragment?.context ?: return
         if (!v) FloatingProfiles.flush(ctx)
         FloatingButtonsOverlay.suivreProfil(ctx)
@@ -398,18 +400,14 @@ class FloatingButtonsPage {
     private fun nomBarre(id: String): String =
         rows.ctx.getString(R.string.floating_bar_name, FloatingButtonSettings.bars(rows.ctx).indexOfFirst { it.id == id } + 1)
 
-    /** Le raccourci d'abord : le titre et l'icône en découlent, rien à taper. */
-    private fun ajouterBouton() = choisirAction(null, null, null) { action, nom, perso ->
+    /** Le raccourci ou l'information d'abord (2026-12-24) : le titre en découle, rien à taper. */
+    private fun ajouterBouton() = editeurBouton.choisirNouveau(R.string.floating_new_button, { action, nom, perso ->
         val b = FloatingButtonSettings.add(rows.ctx, action.name)
         FloatingButtonSettings.update(rows.ctx, b.copy(actionLabel = nom, customId = perso))
         ajoute(b.id)
-    }
+    }, { cle -> ajoute(FloatingButtonSettings.addInfo(rows.ctx, cle).id) })
 
-    private fun ajouterBarre() = choisirAction(null, null, null) { action, nom, perso ->
-        val b = FloatingButtonSettings.addBar(rows.ctx, action.name)
-        FloatingButtonSettings.updateBar(rows.ctx, b.copy(items = listOf(editeurBarre.icone(action, nom, perso))))
-        ajoute(b.id)
-    }
+    private fun ajouterBarre() = editeurBarre.choisirElement(R.string.floating_new_bar) { premier -> ajoute(FloatingButtonSettings.addBar(rows.ctx, premier).id) }
 
     private fun ajoute(id: String) {
         onglet = 0
