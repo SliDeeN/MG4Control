@@ -190,8 +190,10 @@ Up to eight settings of your choice, in a window that opens with a button.
 ### Floating buttons
 
 Bubbles on top of every app, as many as you like for each profile. A bubble runs an action, or shows a
-piece of information: temperature, range, consumption, a tyre's pressure… A **floating bar** brings
-several icons together, each with its own shortcut.
+piece of information: temperature, range, consumption, a tyre's pressure…
+
+Add a second item to a bubble and it becomes a **floating bar**: shortcuts and information side by side,
+for instance Android Auto, the climate, the outside temperature and the volume.
 
 Move them with a long press: their position is remembered for each app. And with *Show in*, choose the
 apps in which each item appears, for instance a bar for Android Auto only.
@@ -266,7 +268,7 @@ save it.
 <br>
 
 - **Triggers**: car sensors, time, sunrise and sunset, READY, doors, charging, turn signal, phone,
-  profile change…
+  Android Auto or CarPlay with a given phone, profile change…
 - **Conditions**: some sixty values, days, a season, a place, a variable, and *All*, *At least one* or
   *None* groups.
 - **Actions**: car settings, climate, windows, volume, sounds, apps, navigation, charging, Yes / No

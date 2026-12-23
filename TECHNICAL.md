@@ -566,16 +566,28 @@ regeneration…) shows briefly after the press, and a halo confirms the tap. **E
 items**, which can be copied to other profiles, and the page's switch belongs to the chosen profile. They
 hide in reverse, in Garage mode and while Car keeper is running.
 
-The page has two columns: the list of bubbles and bars on the left, with their real look, then *Common
-style* and *Options*; the settings of the chosen item on the right, in three tabs — *Content*, *Size* and
-*Style* —, the same for a bubble and a bar. *Duplicate* copies an item with its settings to the first free
-spot. The panel follows the scrolling of a long list.
+The page has two columns: the list of bubbles and bars on the left, with their real look, then *+ Add*,
+*Common style* and *Options*; the settings of the chosen one on the right, in three tabs — *Content*, *Size*
+and *Style*. *+ Add* asks for a *Shortcut* or an *Information*, then which one. *Duplicate* copies a bubble
+or a bar with its settings to the first free spot. The panel follows the scrolling of a long list.
 
-- **Floating bars** (#328, `FloatingBar`): several icons on one background, each with its own shortcut;
-  any number of bars, horizontal or vertical. Icons 44 to 96 dp (60 by default), spacing 12 to 64 dp (32).
-  A touch between two icons does nothing; a long press anywhere moves the bar. An icon shows the one
-  chosen, otherwise the opened app's own, otherwise the shortcut's symbol; a toggle that is on has a
-  filled circle. A bar that would not fit on the screen is refused, with a message
+- **A bubble is a bar with a single item** (`FloatingMerge`): ⊕, on the *Items* row, adds a second one and
+  the bubble becomes a bar — same place, positions per app, style and *Show in*, icons sized after the
+  bubble. The settings that only suit a bubble (*Shows*, title, text size, width) give way to those of a bar
+  (direction, icon size, spacing). When a single item is left, the bubble comes back with its settings. Both
+  stay stored as two types, `FloatingButton` and `FloatingBar`, with their rank in the list (`pos`); a bar
+  that already had a single icon becomes an icon bubble when the page opens
+
+- **Floating bars** (#328, `FloatingBar`): several items on one background, each one a shortcut or a piece
+  of information; any number of bars, horizontal or vertical. Items 44 to 96 dp (60 by default), spacing 12
+  to 64 dp (32). A touch between two items does nothing; a long press anywhere moves the bar. An icon shows
+  the one chosen, otherwise the opened app's own, otherwise the shortcut's symbol; a toggle that is on has
+  a filled circle. A bar that would not fit on the screen is refused, with a message
+- **Information in a bar** (`BarCells`, `InfoTexts`): the same values as the information bubbles, as *Icon +
+  value* (default), *Icon above* or *Value*; on a vertical bar, the icon always goes above. Nothing on tap by
+  default, or a shortcut. Each cell has a **fixed width**, measured on the longest value it can show, in the
+  current language and unit, so the bar never moves; capped at five times the size of an icon, beyond which
+  the text shrinks, then is cut
 - **Free placement**: an item stays where it is dropped, up to the right edge in a full screen app (the
   space really left by the menu is measured on an invisible one-pixel window). Dropped on the **black
   bar at the top** (#222), a bubble takes its height and gets its own size back when taken out; a bar goes
@@ -596,7 +608,9 @@ spot. The panel follows the scrolling of a long list.
   time since READY as a stopwatch ("12:34", then "1:02:03"; without the seconds as an option, #329:
   "10 min", then "1:02 h"), the six **trip counters** (average, distance, average speed, energy used, energy recovered, trip cost, with their unit, gross / net energy and period — see the
   driver display)… —, as *Value*, *Label + value* or *Icon + value*. On tap: run the action, or nothing
-  (display only; a long press still moves the bubble). A yes / no value colours it like a toggle;
+  (display only; a long press still moves the bubble). A bubble created for an information has no shortcut:
+  switched to *Title* or *Icon*, it takes that information's name and symbol, and still does nothing on tap
+  until a shortcut is chosen. A yes / no value colours it like a toggle;
   the time, the speed, the power, the live consumption and the trip counters are read every second, the rest every 5 s, "—" when the value is unreadable
 - **Common style** (`BubbleStyle`), for every profile: colour (nine swatches or the hue picker, blue by
   default), background opacity (0 to 100 %), dark, tinted, light or black background, border or none, and
@@ -735,13 +749,18 @@ of Home Assistant. The automations above stay separate, as they are.
   (± offset), screen start-up, going READY or leaving READY, shifting to P or D, front door opened
   or front doors closed (where the car reports it), charging, plug, lock, **turn signal** (off,
   left, right, hazard — read every 250 ms while a rule uses it), phone connected or
-  disconnected, active profile changing, manual run…
+  disconnected, **a given phone** starting or leaving Android Auto / CarPlay (#320), active profile
+  changing, manual run…
 - **And if**: *All* / *At least one* / *None* groups, nested three levels deep — time, days,
   season, random, variables, places (GPS) and some sixty vehicle and Android values
   (**battery power** in kW, negative when regenerating, −150 to 320 kW, also a trigger and an information
   bubble but not on the driver display (#309); regeneration, ADAS, climate, seats, lock, brightness, volume, Wi-Fi, Bluetooth, Android Auto /
   CarPlay, media, call, sun up, altitude, **odometer** (0 to 500,000 km in steps of 500), tyre
-  pressures and temperatures, tyre alert, AC charging current, turn signal…)
+  pressures and temperatures, tyre alert, AC charging current, turn signal…). *Android Auto / CarPlay*
+  also offers *With the phone…* and *Not with the phone…* (#320, `PROJECTION_PHONE` signal): the address of
+  the phone being projected, asked to the car's AllGo service (`ProjectionReader`) and compared with the
+  paired phones, without waiting for the Bluetooth connection. If the service does not answer or gives no
+  address, the value is unknown and the automation does not run
 - **Then**: vehicle and climate settings (also to a variable's value, `$NAME`), brightness,
   volume, media (including play and pause), windows, sound (beep with its volume, or your own
   sounds imported from a USB drive, 12 at most, at the chosen volume), open an app, custom
@@ -1515,7 +1534,8 @@ MG4Control/
 │   │   │   ├── AbrpTelemetry.kt       # ABRP: reading sent and cadence
 │   │   │   ├── BubbleColors.kt        # Floating buttons: colour swatches, text contrast
 │   │   │   ├── BubbleStyle.kt         # Floating buttons and bars: common style, or their own
-│   │   │   ├── FloatingBar.kt         # Floating bars: icons, size, fit; position per app (FloatingPlaces)
+│   │   │   ├── FloatingBar.kt         # Floating bars: items, size, fit; position per app (FloatingPlaces)
+│   │   │   ├── FloatingMerge.kt       # A bubble that becomes a bar, and back; order of the list
 │   │   │   ├── ShowApps.kt            # "Show in": rules and list of apps
 │   │   │   ├── PowerSmoother.kt       # Car keeper: smoothed power drawn from the battery
 │   │   │   ├── CustomRule.kt          # My automations: model (+ CustomRuleLogic, CustomRuleText, CustomRuleTemplates)
@@ -1651,6 +1671,8 @@ MG4Control/
 │   │   │   ├── DashcamRemote.kt       # Surveillance: camera app START / STOP, REC state, drive test
 │   │   │   ├── KeeperEventsPopup.kt   # Car keeper: end summary, camera events
 │   │   │   ├── FloatingButtonsOverlay.kt # Bubbles and bars on top of every app (+ FloatingBarView, FloatingButtonState, FloatingHalo)
+│   │   │   ├── BarCells.kt            # Information in a floating bar: cell of fixed width
+│   │   │   ├── InfoTexts.kt           # Text of an information (bubbles and bars), longest possible values
 │   │   │   ├── CustomShortcutRunner.kt # Runs a custom shortcut
 │   │   │   ├── QuickSettingsOverlay.kt # Quick settings pop-up (+ QuickTiles, reading and writing the tiles)
 │   │   │   ├── VehicleCommands.kt     # Writes shared by the external API and the automations
@@ -2758,17 +2780,31 @@ un instant après l'appui, et un halo confirme le toucher. **Chaque profil a ses
 copiables vers d'autres profils, et l'interrupteur de la page vaut pour le profil choisi. Ils se cachent
 en marche arrière, en Mode Garage et pendant le Garde-voiture.
 
-La page a deux colonnes : à gauche, la liste des bulles et des barres avec leur vrai style, puis *Style
-commun* et *Options* ; à droite, les réglages de l'élément choisi en trois onglets — *Contenu*, *Taille* et
-*Style* —, les mêmes pour une bulle et une barre. *Dupliquer* copie un élément avec ses réglages, à la
-première place libre. Le panneau suit le défilement d'une longue liste.
+La page a deux colonnes : à gauche, la liste des bulles et des barres avec leur vrai style, puis
+*+ Ajouter*, *Style commun* et *Options* ; à droite, les réglages de celle qui est choisie en trois onglets —
+*Contenu*, *Taille* et *Style*. *+ Ajouter* demande un *Raccourci* ou une *Information*, puis lequel ou
+laquelle. *Dupliquer* copie une bulle ou une barre avec ses réglages, à la première place libre. Le panneau
+suit le défilement d'une longue liste.
 
-- **Barres flottantes** (#328, `FloatingBar`) : plusieurs icônes sur un même fond, chacune avec son
-  raccourci ; autant de barres que vous voulez, à l'horizontale ou à la verticale. Icônes de 44 à 96 dp
-  (60 par défaut), espacement de 12 à 64 dp (32). Toucher entre deux icônes ne lance rien ; un appui long
-  n'importe où déplace la barre. Une icône montre celle choisie, sinon celle de l'application ouverte,
+- **Une bulle est une barre à un seul élément** (`FloatingMerge`) : ⊕, sur la ligne *Éléments*, en ajoute un
+  deuxième et la bulle devient une barre — même place, mêmes places par application, même style et même
+  *Afficher dans*, icônes à la taille de la bulle. Les réglages propres à une bulle (*Affiche*, titre, taille du
+  texte, largeur) laissent la place à ceux d'une barre (sens, taille des éléments, espacement). Quand il ne
+  reste qu'un élément, la bulle revient avec ses réglages. Les deux restent enregistrées sous deux types,
+  `FloatingButton` et `FloatingBar`, avec leur rang dans la liste (`pos`) ; une barre qui n'avait déjà qu'une
+  icône devient une bulle-icône à l'ouverture de la page
+
+- **Barres flottantes** (#328, `FloatingBar`) : plusieurs éléments sur un même fond, chacun un raccourci ou
+  une information ; autant de barres que vous voulez, à l'horizontale ou à la verticale. Éléments de 44 à
+  96 dp (60 par défaut), espacement de 12 à 64 dp (32). Toucher entre deux éléments ne lance rien ; un appui
+  long n'importe où déplace la barre. Une icône montre celle choisie, sinon celle de l'application ouverte,
   sinon le symbole du raccourci ; une bascule activée a un rond plein. Une barre qui ne tiendrait pas à
   l'écran est refusée, avec un message
+- **Des informations dans une barre** (`BarCells`, `InfoTexts`) : les mêmes valeurs que les bulles
+  d'information, en *Icône + valeur* (par défaut), *Icône au-dessus* ou *Valeur* ; à la verticale, l'icône
+  passe toujours au-dessus. Rien au toucher par défaut, ou un raccourci. Chaque case a une **largeur fixe**,
+  mesurée sur la plus longue valeur qu'elle peut montrer, dans la langue et l'unité du moment : la barre ne
+  bouge jamais ; cinq fois la taille d'une icône au plus, au-delà le texte rétrécit, puis se coupe
 - **Placement libre** : un élément reste là où il est lâché, jusqu'au bord droit dans une application en
   plein écran (la place vraiment laissée par le menu est mesurée sur une fenêtre invisible d'un pixel).
   Lâchée sur la **barre noire du haut** (#222), une bulle en prend la hauteur et retrouve sa taille quand
@@ -2792,7 +2828,9 @@ première place libre. Le panneau suit le défilement d'une longue liste.
   trajet** (moyenne, distance, vitesse moyenne, énergie consommée, énergie
   récupérée, coût du trajet, avec leur unité, l'énergie brute ou nette et la période — cf. écran conducteur)… —, en
   *Valeur*, *Libellé + valeur* ou *Icône + valeur*. Au toucher : lancer l'action, ou rien (affichage seul ; l'appui long déplace toujours la
-  bulle). Une valeur oui / non la colore comme une bascule ; l'heure, la vitesse, la puissance, la consommation en direct et les
+  bulle). Une bulle créée pour une information n'a pas de raccourci : passée à *Titre* ou *Icône*, elle prend
+  le nom et le symbole de cette information, et ne fait toujours rien au toucher tant qu'aucun raccourci
+  n'est choisi. Une valeur oui / non la colore comme une bascule ; l'heure, la vitesse, la puissance, la consommation en direct et les
   compteurs de trajet sont relus chaque seconde, le reste toutes les 5 s, « — » quand la valeur est illisible
 - **Style commun** (`BubbleStyle`), pour tous les profils : couleur (neuf pastilles ou le sélecteur de
   teinte, bleue par défaut), opacité du fond (0 à 100 %), fond sombre, teinté, clair ou noir, bordure ou
@@ -2936,15 +2974,19 @@ colonne, façon Home Assistant. Les automatisations ci-dessus restent à part, t
   la durée de votre choix (« Tout de suite » par défaut) —, une heure, toutes les X minutes, lever ou coucher du soleil (± décalage), démarrage de l'écran, passage en READY ou sortie
   de READY, passage en P ou en D, porte avant ouverte ou portes avant refermées (là où la voiture le
   signale), charge, prise, verrouillage, **clignotant** (éteint, gauche, droit, warnings — relu toutes
-  les 250 ms tant qu'une automatisation s'en sert), téléphone connecté ou déconnecté, changement de
-  profil actif, lancement manuel…
+  les 250 ms tant qu'une automatisation s'en sert), téléphone connecté ou déconnecté, **un téléphone
+  précis** qui ouvre ou quitte Android Auto / CarPlay (#320), changement de profil actif, lancement
+  manuel…
 - **Et si** : groupes *Toutes* / *Au moins une* / *Aucune*, imbriqués sur trois niveaux — heure,
   jours, saison, hasard, variables, lieux (GPS) et une soixantaine de valeurs du véhicule et
   d'Android (**puissance de la batterie** en kW, négative en récupération, de −150 à 320 kW, aussi
   déclencheur et bulle d'information mais pas sur l'écran conducteur, #309 ; récupération, ADAS, clim, sièges, verrouillage, luminosité, volume, Wi-Fi, Bluetooth,
   Android Auto / CarPlay, média, appel, soleil levé, altitude, **compteur kilométrique** (0 à
   500 000 km par pas de 500), pressions et températures des pneus, alerte pneu, courant de charge AC,
-  clignotant…)
+  clignotant…). *Android Auto / CarPlay* propose aussi *Avec le téléphone…* et *Pas avec le téléphone…*
+  (#320, signal `PROJECTION_PHONE`) : l'adresse du téléphone en projection, demandée au service AllGo de la
+  voiture (`ProjectionReader`) et comparée aux téléphones appairés, sans attendre la connexion Bluetooth. Si
+  le service ne répond pas ou ne donne pas l'adresse, la valeur est inconnue et l'automatisation ne part pas
 - **Alors** : réglages du véhicule et de la clim (aussi à la valeur d'une variable, `$NOM`),
   luminosité, volume, média (dont lecture et pause), vitres, son (bip avec son volume, ou vos sons
   importés d'une clé USB, 12 au plus, au volume choisi), ouvrir une application, raccourci perso, lancer,
@@ -3760,7 +3802,8 @@ MG4Control/
 │   │   │   ├── AbrpTelemetry.kt       # ABRP : relevé envoyé et cadence
 │   │   │   ├── BubbleColors.kt        # Boutons flottants : pastilles de couleur, contraste du texte
 │   │   │   ├── BubbleStyle.kt         # Boutons et barres flottants : style commun, ou le leur
-│   │   │   ├── FloatingBar.kt         # Barres flottantes : icônes, taille, encombrement ; place par application (FloatingPlaces)
+│   │   │   ├── FloatingBar.kt         # Barres flottantes : éléments, taille, encombrement ; place par application (FloatingPlaces)
+│   │   │   ├── FloatingMerge.kt       # Une bulle qui devient une barre, et l'inverse ; ordre de la liste
 │   │   │   ├── ShowApps.kt            # « Afficher dans » : règles et liste des applications
 │   │   │   ├── PowerSmoother.kt       # Garde-voiture : puissance tirée de la batterie, lissée
 │   │   │   ├── CustomRule.kt          # Mes automatisations : modèle (+ CustomRuleLogic, CustomRuleText, CustomRuleTemplates)
@@ -3896,6 +3939,8 @@ MG4Control/
 │   │   │   ├── DashcamRemote.kt       # Surveillance : START / STOP de l'application caméra, état REC, test de la clé
 │   │   │   ├── KeeperEventsPopup.kt   # Garde-voiture : bilan de fin, événements caméra
 │   │   │   ├── FloatingButtonsOverlay.kt # Bulles et barres par-dessus les applications (+ FloatingBarView, FloatingButtonState, FloatingHalo)
+│   │   │   ├── BarCells.kt            # Informations d'une barre flottante : case de largeur fixe
+│   │   │   ├── InfoTexts.kt           # Texte d'une information (bulles et barres), plus longues valeurs possibles
 │   │   │   ├── CustomShortcutRunner.kt # Exécution d'un raccourci perso
 │   │   │   ├── QuickSettingsOverlay.kt # Pop-up Réglages rapides (+ QuickTiles, lecture et écriture des tuiles)
 │   │   │   ├── VehicleCommands.kt     # Écritures partagées par l'API externe et les automatisations

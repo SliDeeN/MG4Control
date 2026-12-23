@@ -193,7 +193,10 @@ Jusqu'à huit réglages choisis par vous, dans une fenêtre qui s'ouvre d'un bou
 
 Des bulles posées par-dessus toutes les applications, autant que vous voulez pour chaque profil. Une
 bulle lance une action, ou affiche une information : température, autonomie, consommation, pression
-d'un pneu… Une **barre flottante** réunit plusieurs icônes, chacune avec son raccourci.
+d'un pneu…
+
+Ajoutez un deuxième élément à une bulle : elle devient une **barre flottante**, avec des raccourcis et
+des informations côte à côte, par exemple Android Auto, la clim, la température extérieure et le volume.
 
 Déplacez-les d'un appui long : leur place est retenue pour chaque application. Et avec *Afficher dans*,
 choisissez les applications où chaque élément apparaît, par exemple une barre réservée à Android Auto.
@@ -271,7 +274,8 @@ l'enregistrer.
 <br>
 
 - **Déclencheurs** : capteurs de la voiture, heure, lever et coucher du soleil, READY, portes,
-  charge, clignotant, téléphone, changement de profil…
+  charge, clignotant, téléphone, Android Auto ou CarPlay avec un téléphone précis, changement de
+  profil…
 - **Conditions** : une soixantaine de valeurs, des jours, une saison, un lieu, une variable, et des
   groupes *Toutes*, *Au moins une* ou *Aucune*.
 - **Actions** : réglages de la voiture, clim, vitres, volume, sons, applications, navigation, charge,

@@ -26,7 +26,7 @@ sitemap.xml             Plan du site pour les moteurs de recherche (généré)
 assets/css/site.css     Mise en page commune (thème clair/sombre, cartes, widgets)
 assets/css/explorer.css Explorateur : maquette collée, barre de thèmes, liste des fonctionnalités
 assets/css/sim.css      Maquette de l'app : palette et dimensions de res/values*/colors.xml
-assets/js/strings.js    Libellés de l'app en 9 langues (pluriels compris : clé « nom#one »…), générés depuis res/values*/strings.xml
+assets/js/strings.js    Libellés de l'app en 12 langues (pluriels compris : clé « nom#one »…), générés depuis res/values*/strings.xml
 assets/js/sim.js        Simulateur : écrans, règles par firmware, raccourcis, automatisations, API
 assets/js/site.js       Lien de langue, thème, liens fonctionnalités → maquette, widgets
 assets/js/explorer.js   Maquette épinglée, barre de thèmes, filtre des nouveautés, retour aux explications
@@ -157,7 +157,7 @@ Régénérer ensuite les pages.
 
 ## Mettre à jour les libellés de l'app
 
-`assets/js/strings.js` est une copie des `strings.xml` de l'application (9 langues, avec les `<plurals>` lus
+`assets/js/strings.js` est une copie des `strings.xml` de l'application (12 langues, avec les `<plurals>` lus
 en clés « nom#one », « nom#few »…, que `P()` de `sim.js` choisit comme Android). Après une
 modification des traductions, le régénérer depuis la racine du dépôt, puis régénérer les pages :
 
