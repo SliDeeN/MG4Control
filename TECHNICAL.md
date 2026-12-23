@@ -200,9 +200,9 @@ remembering their own: the user also acts from the stock screen, so a remembered
 immediately. An unreadable state means doing nothing — nothing is ever written blind.
 
 The **One Pedal**, **Energy saving**, **Traffic signs (TSR)**, **Overspeed alert**, **Speed limit
-change alert** and **Sound** toggles also re-read the real state: a One Pedal switched on by the
-start-up profile is switched off on the very first press. Where that state cannot be read
-reliably, they fall back on their last command and alternate as before; only the forward
+change alert** and **Lane departure sound** toggles also re-read the real state: a One Pedal
+switched on by the start-up profile is switched off on the very first press. Where that state cannot
+be read reliably, they fall back on their last command and alternate as before; only the forward
 collision A/B cycle still follows a remembered state.
 
 **Shortcuts that open an app toggle back**: when the app (Open MG4Control, Launch an app, a custom
@@ -2369,10 +2369,10 @@ de mémoriser le leur : l'utilisateur agit aussi depuis l'écran d'origine, un �
 dériverait dès le premier usage. Un état illisible vaut abstention — rien n'est écrit à l'aveugle.
 
 Les bascules **1 Pédale**, **Éco. énergie**, **Panneaux (TSR)**, **Alerte survitesse**, **Alerte
-changement de limite** et **Son** relisent elles aussi l'état réel : un mode 1 Pédale activé par
-le profil au démarrage est coupé dès le premier appui. Là où cet état ne se lit pas de façon sûre,
-elles retombent sur leur dernière consigne et alternent comme avant ; seul le cycle anticollision
-A/B suit encore un état mémorisé.
+changement de limite** et **Son de sortie de voie** relisent elles aussi l'état réel : un mode
+1 Pédale activé par le profil au démarrage est coupé dès le premier appui. Là où cet état ne se lit
+pas de façon sûre, elles retombent sur leur dernière consigne et alternent comme avant ; seul le
+cycle anticollision A/B suit encore un état mémorisé.
 
 **Les raccourcis qui ouvrent une application font l'aller-retour** : quand l'application (Ouvrir
 MG4Control, Lancer une application, un raccourci perso de type application ou fonction
