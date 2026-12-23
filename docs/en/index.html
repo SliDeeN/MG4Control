@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css?v=6d7a1e7c">
-  <link rel="stylesheet" href="../assets/css/sim.css?v=1fcf4c99">
+  <link rel="stylesheet" href="../assets/css/sim.css?v=65ed13c5">
   <link rel="stylesheet" href="../assets/css/explorer.css?v=4173a27a">
   <script>
     /* Thème et maquette épinglée appliqués avant l'affichage pour éviter un flash. Langue : chaque
@@ -138,11 +138,12 @@
     <div class="whatsnew">
       <div class="wn-head">
         <span class="badge-new"><span data-l="en">New</span> · 2.7.2</span>
-        <b><span data-l="en">29 new things in this release</span></b>
+        <b><span data-l="en">31 new things in this release</span></b>
         <button type="button" class="wn-all" data-new-link><span data-l="en">Show only what's new</span></button>
       </div>
       <div class="wn-list">
         <a href="#f-floatbars" data-feature="f-floatbars"><span data-l="en">🧩 Floating bars with several icons</span></a>
+        <a href="#f-barinfo" data-feature="f-barinfo"><span data-l="en">🌡️ Information in floating bars</span></a>
         <a href="#f-showin" data-feature="f-showin"><span data-l="en">👁️ Each floating button in its own apps</span></a>
         <a href="#f-commonstyle" data-feature="f-commonstyle"><span data-l="en">🖌️ A common style for floating buttons</span></a>
         <a href="#f-quickcustom" data-feature="f-quickcustom"><span data-l="en">⚡ Your custom shortcuts in Quick settings</span></a>
@@ -162,6 +163,7 @@
         <a href="#f-cluster-press" data-feature="f-cluster-press"><span data-l="en">🕹️ Joystick centre press on modules</span></a>
         <a href="#f-cluster-native" data-feature="f-cluster-native"><span data-l="en">🗺️ The car's own page among your modules</span></a>
         <a href="#f-mg4link" data-feature="f-mg4link"><span data-l="en">🧭 MG4Link makes room for your modules</span></a>
+        <a href="#f-projphone" data-feature="f-projphone"><span data-l="en">📱 Android Auto with a given phone</span></a>
         <a href="#f-battery-power" data-feature="f-battery-power"><span data-l="en">⚡ Battery power in automations</span></a>
         <a href="#f-confirm-block" data-feature="f-confirm-block"><span data-l="en">❓ A question with three branches</span></a>
         <a href="#f-webhook-ask" data-feature="f-webhook-ask"><span data-l="en">🌐 Webhook: a value asked when sent</span></a>
@@ -776,9 +778,16 @@
     </div>
     <div class="pt is-new" id="f-floatbars" data-hl-key="fl-bar" data-demo="floatingBars">
       <h3><span data-l="en">Floating bars</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
-      <p data-l="en">Several icons on a single bar, each with its own shortcut, horizontal or vertical (#328).</p>
+      <p data-l="en">Add an item to a floating button and it becomes a bar, horizontal or vertical, where each icon has its own shortcut (#328).</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">“+ Bar” in Shortcuts › Floating buttons, as many bars as you like. Icon size and spacing can be set; a touch between two icons does nothing, to avoid mistakes, and a long press anywhere moves the whole bar. An icon that opens an app takes that app's own icon, and you can choose another one. A toggle that is on has a filled circle behind its icon. A bar that would no longer fit on the screen is refused. Like a bubble, it remembers its position for each app.</p>
+        <p data-l="en">In Shortcuts › Floating buttons, “+ Add” creates a button, from a shortcut or a piece of information. The round + of the “Items” row adds more: the button becomes a bar, in the same place and with the same style, and its direction and spacing appear. When a single item is left, the button comes back with its settings. A touch between two items does nothing, to avoid mistakes, and a long press anywhere moves the whole bar. An icon that opens an app takes that app's own icon, and you can choose another one. A toggle that is on has a filled circle behind its icon. A bar that would no longer fit on the screen is refused. Like a bubble, it remembers its position for each app.</p>
+      </details>
+    </div>
+    <div class="pt is-new" id="f-barinfo" data-hl-key="fl-bar" data-demo="barInfo">
+      <h3><span data-l="en">Information in a bar</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">Temperature, volume, battery, consumption… next to your shortcuts, on the same bar (#328).</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">The same information as the bubbles, as “Icon + value”, “Icon above” or “Value”. Each one keeps the width of its longest value, so the bar does not move when a figure changes. On a vertical bar, the icon goes above and the bar stays narrow. On tap: nothing by default, or the shortcut of your choice. The period and the unit are set as for a bubble.</p>
       </details>
     </div>
     <div class="pt is-new" id="f-showin" data-hl-key="fl-show" data-demo="showIn">
@@ -805,7 +814,7 @@
       <h3><span data-l="en">Information bubbles</span></h3>
       <p data-l="en">A bubble can show a piece of information instead of a title: battery, range, outside temperature, speed, climate setpoint, drive mode, regeneration, profile, volume, time, altitude, trip counters, odometer… (#236).</p>
       <details class="more"><summary><span data-l="en">Learn more</span></summary>
-        <p data-l="en">In a bubble's Content tab, “Shows”: Title, Information or Icon. For a piece of information: value, label + value (the typed title, otherwise the value's name) or icon + value. On tap: run the action, or nothing (display only; a long press still moves the bubble). A yes / no value colours the bubble like a toggle; the time and the speed are read every second, the rest every 5 s; “—” when the value is unreadable. Existing bubbles don't change.</p>
+        <p data-l="en">In a bubble's Content tab, “Shows”: Title, Information or Icon. For a piece of information: value, label + value (the typed title, otherwise the value's name) or icon + value. On tap: nothing, or the shortcut of your choice; a long press still moves the bubble. A yes / no value colours the bubble like a toggle; the time and the speed are read every second, the rest every 5 s; “—” when the value is unreadable. Existing bubbles don't change.</p>
       </details>
     </div>
     <div class="pt" id="f-bubblelook" data-hl-key="fl-edit" data-demo="bubbleLook">
@@ -1151,6 +1160,13 @@
       </details>
     </div>
 
+    <div class="pt is-new" id="f-projphone" data-hl-key="rule-mode" data-demo="projPhone">
+      <h3><span data-l="en">Android Auto with a given phone</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
+      <p data-l="en">An automation can target the phone that is projecting: handy when several people use the car (#320).</p>
+      <details class="more"><summary><span data-l="en">Learn more</span></summary>
+        <p data-l="en">In “Android Auto / CarPlay”: “With the phone…” or “Not with the phone…” as a condition; as a trigger, when that phone connects or disconnects. Also useful when Bluetooth connects after the projection. If the car does not say which phone is projecting, the automation does not run.</p>
+      </details>
+    </div>
     <div class="pt is-new" id="f-battery-power" data-hl-key="rule-pick" data-demo="batteryPower">
       <h3><span data-l="en">Battery power</span><span class="badge-new"><span data-l="en">New</span> · 2.7.2</span></h3>
       <p data-l="en">A new value, in kW, negative while regenerating, as a condition or a trigger (#309), and in the information bubbles.</p>
@@ -2116,8 +2132,8 @@
 <div class="dock" aria-label="Virtual vehicle"></div>
 <button type="button" class="to-top" aria-label="Back to the top of the page" title="Back to the top of the page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
-<script src="../assets/js/strings.js?v=f1745bcb"></script>
-<script src="../assets/js/sim.js?v=e45dc08f"></script>
+<script src="../assets/js/strings.js?v=1fa35970"></script>
+<script src="../assets/js/sim.js?v=5c1eec21"></script>
 <script src="../assets/js/site.js?v=a3c1886a"></script>
 <script src="../assets/js/explorer.js?v=16d44a4f"></script>
 </body>

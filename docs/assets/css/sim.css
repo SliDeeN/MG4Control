@@ -1317,11 +1317,12 @@
 .mw-prof { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; background: var(--dash-btn); border: 1px solid var(--dash-border); }
 .mw-prof b { display: block; margin-top: 8px; font-size: calc(18px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Grille de choix (une application, un profil) */
-.mw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dash-border) transparent; }
+.mw-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dash-border) transparent; }
 .mw-grid.long { flex: none; height: 394px; }
 .mw-choice { height: 104px; padding: 0 8px; border-radius: 12px; background: var(--dash-btn); border: 1px solid var(--dash-border); color: var(--text-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .mw-choice.on { background: var(--dash-accent-dim); border: 2px solid var(--dash-accent); }
-.mw-choice b { max-width: 100%; font-size: calc(15px * var(--ts, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Deux lignes au plus, comme dans l'application (item_dialog_choice). */
+.mw-choice b { max-width: 100%; font-size: calc(15px * var(--ts, 1)); line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .mw-appico { width: 44px; height: 44px; border-radius: 11px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; font-weight: 700; }
 /* Modifier un raccourci : deux listes à choix unique */
 .mw-opt { flex: none; width: 100%; height: 52px; margin-bottom: 6px; padding: 0 14px; border-radius: 12px; background: var(--dash-btn); border: 1px solid var(--dash-border); color: var(--text-secondary); text-align: left; font-size: calc(16px * var(--ts, 1)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1849,7 +1850,7 @@
 .rp-cat.on { background: var(--dash-accent); color: var(--dash-on-accent); border-color: var(--dash-accent); }
 .rp-cat.on small { color: inherit; }
 .rp-cat.dis { opacity: .4; }
-.rp-grid { flex: 1; min-width: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.rp-grid { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--dash-border) transparent; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
 .mw-choice small { display: block; font-size: 12px; color: var(--text-secondary); font-weight: 400; }
 .mw-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Fenêtre de valeur (RuleValueDialogs) */
@@ -2283,8 +2284,12 @@
 .act-pick i { font-style: normal; color: var(--text-secondary); }
 .mw-grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 330px; }
 .mw-choice.cp { height: 56px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; text-align: left; }
-.mw-choice.cp b { font-size: calc(15px * var(--ts, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mw-choice.cp .ico { width: 24px; height: 24px; color: var(--dash-accent); }
+.mw-choice.cp b { font-size: calc(15px * var(--ts, 1)); font-weight: 500; }
+.mw-choice.cp .ico { flex: none; width: 24px; height: 24px; color: var(--dash-accent); }
+.mw-choice > .ico { flex: none; width: 36px; height: 36px; color: var(--text-secondary); }
+.mw-choice.cp > .ico { width: 24px; height: 24px; }
+.mw-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rp-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* ── Couleurs de la consommation en direct (2026-12-20) : barre à deux poignées, trois couleurs ── */
 .cc-box { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--dash-border); }
 .cc-mode .lbl { flex: none; }
@@ -2328,9 +2333,14 @@
 .a-flbar.dimmed:hover { opacity: 1; }
 .a-fli { flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .a-fli.lit { background: var(--fl, var(--dash-accent)); color: #0B1220; }
+/* Une information (2026-12-24) : icône et valeur, dans une case de largeur fixe. */
+.a-fli.inf { display: flex; align-items: center; justify-content: center; border-radius: 14px; font-family: inherit; font-weight: 500; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.a-fli.inf.stack { flex-direction: column; }
+.a-fli .ico { flex: none; }
 .a-fli.halo { animation: flhalo .55s ease-out; }
 .a-fli .mw-appico, .fl-dot .mw-appico, .fl-tile .mw-appico { margin: 0; }
-.sc-pages .fl-page { padding: 12px; }
+/* De la place sous la page : elle défile au-dessus des boutons posés en bas de l'écran. */
+.sc-pages .fl-page { padding: 12px 12px 110px; }
 .fl-top { display: flex; align-items: center; gap: 14px; }
 .fl-top .fl-ptiles { flex: 1; margin: 0; }
 .fl-top > .lbl { flex: none; font-size: calc(19px * var(--ts, 1)); color: var(--text-primary); }
@@ -2338,7 +2348,6 @@
 .fl-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .fl-list hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--dash-border); }
 .fl-list > .b { flex: none; width: 100%; }
-.fl-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fl-case { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--dash-border); background: var(--dash-btn); overflow: hidden; font: inherit; cursor: pointer; }
 .fl-case.on { border: 2px solid var(--dash-accent); background: var(--dash-accent-dim); padding: 0 11px; }
 .fl-dot {
@@ -2346,6 +2355,9 @@
   display: inline-flex; align-items: center; gap: 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fl-dot.bold { font-weight: 800; }
+/* Libellé au-dessus de la valeur. */
+.fl-lab { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.fl-lab small { font-size: .62em; font-weight: 400; opacity: .85; }
 .fl-dot.bars { gap: 12px; padding: 0 14px; }
 .fl-mute { min-width: 0; font-size: calc(16px * var(--ts, 1)); color: var(--text-secondary); text-align: left; overflow: hidden; text-overflow: ellipsis; }
 /* Une longue liste défile : le panneau reste sous les yeux. */
@@ -2364,6 +2376,13 @@
 .fl-r .fl-sw { width: 44px; height: 44px; }
 .fl-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
 .fl-tile { flex: none; width: 64px; height: 64px; padding: 0; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--dash-border); background: var(--dash-btn); color: var(--text-primary); font-size: 30px; cursor: pointer; }
+.fl-tile .ico { width: 36px; height: 36px; }
+.fl-tile.inf { width: 136px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; font: inherit; font-size: calc(17px * var(--ts, 1)); }
+.fl-tile.inf .ico { flex: none; width: 30px; height: 30px; }
+.fl-tile.inf span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-r .b.sq .ico { width: 28px; height: 28px; }
+.fl-menu { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.fl-menu span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-tile.on { border: 2px solid var(--dash-accent); background: var(--dash-accent-dim); color: var(--dash-accent); }
 .fls-top { display: flex; gap: 10px; margin-top: 14px; }
 .fls-top .mw-imsearch { flex: 1; min-width: 0; margin: 0; }
