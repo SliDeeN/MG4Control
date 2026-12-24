@@ -1,6 +1,7 @@
 package com.mg4.control.model
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Boutons de raccourci flottants (2026-10-23) — les règles, sans Android.
@@ -175,10 +176,8 @@ object FloatingButtons {
     fun topBarExact(want: Float, w: Float, barW: Float): Float = want.coerceIn(0f, (barW - w).coerceAtLeast(0f))
 
     /**
-     * Origine possible des fenêtres de la barre (issue #266, 2026-11-22) : 0 (menu caché, ou à droite
-     * en conduite à droite) ou la largeur du menu affiché à gauche, [railPx]. Toute autre mesure vient
-     * d'une fenêtre qu'Android a ramenée dans sa zone : la suivre décalait toutes les bulles, qui se
-     * faisaient ramener à leur tour — elles filaient vers la droite, un pas par seconde.
+     * Ce que le menu de la voiture peut prendre d'un côté de l'écran : rien (caché, ou de l'autre côté), ou
+     * sa largeur, [railPx]. Toute autre mesure est écartée (issue #266, 2026-11-22).
      */
     fun plausibleTopOffset(measured: Int, railPx: Int): Boolean = measured == 0 || measured == railPx
 
@@ -253,18 +252,11 @@ object FloatingButtons {
      * gardée entière dans un écran de [ecranW]×[ecranH].
      */
     fun topLeft(cx: Float, cy: Float, w: Int, h: Int, ecranW: Int, ecranH: Int): Pair<Int, Int> {
-        val x = (cx * ecranW - w / 2f).toInt().coerceIn(0, (ecranW - w).coerceAtLeast(0))
-        val y = (cy * ecranH - h / 2f).toInt().coerceIn(0, (ecranH - h).coerceAtLeast(0))
+        // Arrondi, pas tronqué : une bulle revenait un pixel plus haut que là où elle avait été lâchée.
+        val x = (cx * ecranW - w / 2f).roundToInt().coerceIn(0, (ecranW - w).coerceAtLeast(0))
+        val y = (cy * ecranH - h / 2f).roundToInt().coerceIn(0, (ecranH - h).coerceAtLeast(0))
         return x to y
     }
-
-    /**
-     * Largeur où une bulle peut aller, en px (2026-12-22) : celle que laisse l'application à l'écran,
-     * [frame], menu de gauche masqué compris. La taille annoncée par Android, [size], retire toujours
-     * ce menu : en plein écran, une bulle s'arrêtait à sa largeur du bord droit. Une mesure impossible
-     * (hors de [size]..[real]) est écartée.
-     */
-    fun usableWidth(frame: Int, size: Int, real: Int): Int = if (frame in size..real) frame else size
 
     /** Centre (proportions) d'une bulle posée en ([x], [y]) px — l'inverse de [topLeft]. */
     fun centre(x: Int, y: Int, w: Int, h: Int, ecranW: Int, ecranH: Int): Pair<Float, Float> =

@@ -60,14 +60,6 @@ class FloatingBarTest {
         assertEquals(haut, FloatingPlaces.last(barre))
     }
 
-    @Test
-    fun `largeur disponible, menu affiche ou masque`() {
-        assertEquals("menu affiché", 1760, FloatingButtons.usableWidth(1760, 1760, 1920))
-        assertEquals("plein écran", 1920, FloatingButtons.usableWidth(1920, 1760, 1920))
-        // Mesure absente ou impossible : la taille annoncée par Android.
-        for (faux in listOf(0, 900, 2_500)) assertEquals(1760, FloatingButtons.usableWidth(faux, 1760, 1920))
-    }
-
     // ── Taille et place à l'écran ──
 
     @Test

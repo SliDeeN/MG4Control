@@ -46,8 +46,8 @@ class FloatingBarOverlayTest {
         for (f in listOf("mg4_settings", "mg4_profiles")) ctx.getSharedPreferences(f, Context.MODE_PRIVATE).edit().clear().commit()
         FloatingButtonSettings.setHideInReverse(ctx, false)
         // L'objet garde ses dernières mesures d'un test à l'autre.
-        for (c in listOf("derniereZone")) FloatingButtonsOverlay::class.java.getDeclaredField(c)
-            .apply { isAccessible = true }.set(FloatingButtonsOverlay, null)
+        FloatingButtonsOverlay::class.java.getDeclaredField("dernierCadre").apply { isAccessible = true }.set(FloatingButtonsOverlay, null)
+        FloatingButtonsOverlay::class.java.getDeclaredField("menuADroite").apply { isAccessible = true }.setBoolean(FloatingButtonsOverlay, false)
         (FloatingButtonsOverlay::class.java.getDeclaredField("cadres").apply { isAccessible = true }.get(FloatingButtonsOverlay) as MutableMap<*, *>).clear()
     }
 
@@ -67,7 +67,8 @@ class FloatingBarOverlayTest {
         if (ms > 0) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
     }
 
-    private fun poser() { FloatingButtonsOverlay.refresh(ctx); attendre() }
+    /** Posées, et l'écran mesuré une première fois. */
+    private fun poser() { FloatingButtonsOverlay.refresh(ctx); attendre(); attendre(1_100) }
 
     @Suppress("DEPRECATION")
     private fun premierPlan(paquet: String) {
@@ -81,6 +82,9 @@ class FloatingBarOverlayTest {
     }
 
     private fun params(v: View) = v.layoutParams as WindowManager.LayoutParams
+    /** Bord gauche sur l'écran réel : la fenêtre est accrochée au bord que le menu ne touche pas. */
+    private fun bord(v: View): Int = params(v).let { p ->
+        if (p.gravity and android.view.Gravity.RIGHT == android.view.Gravity.RIGHT) 1920 - p.x - v.measuredWidth else p.x }
 
     /** Vue posée et mise en page : Robolectric n'affiche pas la fenêtre lui-même. */
     private fun fenetre(titre: String): View = fenetres().last { params(it).title.toString() == titre }.also {
@@ -139,26 +143,26 @@ class FloatingBarOverlayTest {
         poser()
         val v = fenetre(BARRE)
         glisser(v, -300f, -200f)
-        val un = params(v).x to params(v).y
+        val un = bord(v) to params(v).y
         assertNull("un déplacement ne lance rien", shadowOf(ctx).nextStartedService?.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
 
         premierPlan("app.deux"); attendre(1_100)
-        assertEquals("jamais déplacée ici : la dernière place", un, params(v).x to params(v).y)
+        assertEquals("jamais déplacée ici : la dernière place", un, bord(v) to params(v).y)
         glisser(v, 500f, 300f)
-        val deux = params(v).x to params(v).y
+        val deux = bord(v) to params(v).y
         assertTrue(deux != un)
 
         premierPlan("app.un"); attendre(1_100)
-        assertEquals(un, params(v).x to params(v).y)
+        assertEquals(un, bord(v) to params(v).y)
         premierPlan("app.trois"); attendre(1_100)
-        assertEquals(deux, params(v).x to params(v).y)
+        assertEquals(deux, bord(v) to params(v).y)
 
         // Retenues dans les réglages, et reprises à la pose suivante.
         val lue = FloatingButtonSettings.bars(ctx).single()
         assertEquals(setOf("app.un", "app.deux"), lue.places!!.keys)
         premierPlan("app.un")
         poser()
-        assertEquals(un, fenetre(BARRE).let { params(it).x to params(it).y })
+        assertEquals(un, fenetre(BARRE).let { bord(it) to params(it).y })
     }
 
     /** Android annonce 1760 px (sans le menu), l'application plein écran en laisse 1920. */
@@ -187,15 +191,15 @@ class FloatingBarOverlayTest {
         val v = fenetre(BARRE)
         laisser(android.graphics.Rect(0, 0, 1920, 720))
         glisser(v, 2_000f, 0f)
-        assertEquals(1920 - v.width, params(v).x)
+        assertEquals(1920 - v.width, bord(v))
         // Et y revient : place retenue sur toute la largeur.
         premierPlan("app.deux"); attendre(1_100)
         glisser(v, -900f, 0f)
         premierPlan("app.un"); attendre(1_100)
-        assertEquals(1920 - v.width, params(v).x)
+        assertEquals(1920 - v.width, bord(v))
         // Le menu revient : toujours collée à droite, dans ce qui reste.
         laisser(android.graphics.Rect(160, 36, 1920, 720)); attendre(1_100)
-        assertEquals(1760 - v.width, params(v).x)
+        assertEquals(1920 - v.width, bord(v))
     }
 
     @Test
@@ -207,7 +211,7 @@ class FloatingBarOverlayTest {
         val v = fenetre(BULLE)
         laisser(android.graphics.Rect(0, 0, 1920, 720))
         glisser(v, 2_000f, 0f)
-        assertEquals(1920 - v.width, params(v).x)
+        assertEquals(1920 - v.width, bord(v))
     }
 
     @Test
@@ -217,11 +221,11 @@ class FloatingBarOverlayTest {
         premierPlan("app.un")
         poser()
         val v = fenetre(BULLE)
-        val un = params(v).x
+        val un = bord(v)
         premierPlan("app.deux"); attendre(1_100)
-        assertTrue(params(v).x > un + 400)
+        assertTrue(bord(v) > un + 400)
         premierPlan("app.un"); attendre(1_100)
-        assertEquals(un, params(v).x)
+        assertEquals(un, bord(v))
     }
 
     @Test
@@ -267,8 +271,8 @@ class FloatingBarOverlayTest {
         premierPlan("app.un")
         poser()
         val v = fenetre(BULLE_HAUT)
-        fun etat() = listOf(params(v).type, v.height, params(v).y, params(v).x)
-        val attendu = listOf(2017, HAUTEUR_BARRE - 4, 2, Math.round(0.3f * 1920 - v.width / 2f) - 160)
+        fun etat() = listOf(params(v).type, v.height, params(v).y, bord(v))
+        val attendu = listOf(2017, HAUTEUR_BARRE - 4, 2, Math.round(0.3f * 1920 - v.width / 2f))
         assertEquals(attendu, etat())
         premierPlan("app.deux"); attendre(3_000)
         assertEquals(attendu, etat())
@@ -283,7 +287,7 @@ class FloatingBarOverlayTest {
         premierPlan("app.un")
         poser()
         val avant = fenetre(BULLE)
-        val (h, x, y) = Triple(avant.height, params(avant).x, params(avant).y)
+        val (h, x, y) = Triple(avant.height, bord(avant), params(avant).y)
         val nombre = fenetres().size
         glisser(avant, 100f, -600f)
         val v = fenetre(BULLE_HAUT)
@@ -302,7 +306,7 @@ class FloatingBarOverlayTest {
         assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, params(sorti).type)
         assertEquals(h, sorti.height)
         assertNull(FloatingButtonSettings.buttons(ctx).single().topBar)
-        assertTrue(params(sorti).x in x..x + 200 && params(sorti).y in 200..y + 100)
+        assertTrue(bord(sorti) in x..x + 200 && params(sorti).y in 200..y + 100)
         assertEquals(nombre, fenetres().size)
     }
 
@@ -330,14 +334,14 @@ class FloatingBarOverlayTest {
         glisser(fenetre(BARRE), 0f, -600f)
         val v = fenetre(BARRE_HAUT)
         assertEquals(listOf(2017, 0, 88), listOf(params(v).type, params(v).y, v.height))
-        val x = params(v).x
+        val x = bord(v)
         // Toucher et place retenue valent aussi là-haut.
         appuiCourt(v, 40f, 44f)
         assertEquals("HVAC_POPUP", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
         poser()
-        assertEquals(x to 0, fenetre(BARRE_HAUT).let { params(it).x to params(it).y })
+        assertEquals(x to 0, fenetre(BARRE_HAUT).let { bord(it) to params(it).y })
         glisser(fenetre(BARRE_HAUT), 0f, 300f)
-        assertEquals(300 - 36, params(fenetre(BARRE)).y)
+        assertEquals(300, params(fenetre(BARRE)).y)
     }
 
     @Test
@@ -377,7 +381,7 @@ class FloatingBarOverlayTest {
         shadowOf(lecteur.looper).idleFor(Duration.ofMillis(10))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
         val v = fenetres().lastOrNull { w -> params(w).title.startsWith(BARRE) } ?: return@map null
-        if (v.visibility == View.VISIBLE && v.alpha > 0.02f) params(v).x else null
+        if (v.visibility == View.VISIBLE && v.alpha > 0.02f) bord(v) else null
     }
 
     /** Les places vues l'une après l'autre, `null` quand rien ne se voit. */
@@ -392,10 +396,10 @@ class FloatingBarOverlayTest {
     fun `d une application a l autre, la barre s efface puis reparait a sa place`() {
         deuxPlaces()
         val v = fenetre(BARRE)
-        val un = params(v).x
+        val un = bord(v)
         premierPlan("app.deux")
         val vues = suite(regarder(2_000))
-        val deux = params(v).x
+        val deux = bord(v)
         assertTrue(deux > un + 500)
         assertEquals("jamais un saut sous les yeux", listOf(un, null, deux), vues)
         assertEquals(1f, v.alpha, 0.01f)
@@ -405,7 +409,7 @@ class FloatingBarOverlayTest {
     fun `un raccourci qui change d ecran l efface des l appui`() {
         deuxPlaces()
         val v = fenetre(BARRE)
-        val un = params(v).x
+        val un = bord(v)
         appuiCourt(v, 40f, 44f)
         assertEquals("OPEN_APP", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
         val avant = regarder(200)
@@ -415,15 +419,15 @@ class FloatingBarOverlayTest {
         assertNull(shadowOf(ctx).nextStartedService)
         premierPlan("app.deux")
         val vues = regarder(700)
-        assertEquals("revenue sans attendre la relecture de chaque seconde", listOf(null, params(v).x), suite(vues))
-        assertTrue(params(v).x > un + 500)
+        assertEquals("revenue sans attendre la relecture de chaque seconde", listOf(null, bord(v)), suite(vues))
+        assertTrue(bord(v) > un + 500)
     }
 
     @Test
     fun `l application ne s ouvre pas, la barre revient`() {
         deuxPlaces()
         val v = fenetre(BARRE)
-        val un = params(v).x
+        val un = bord(v)
         appuiCourt(v, 40f, 44f)
         assertEquals(listOf(un, null, un), suite(listOf(un) + regarder(3_500)))
         assertEquals(1f, v.alpha, 0.01f)
@@ -435,12 +439,12 @@ class FloatingBarOverlayTest {
         deuxPlaces()
         var v = fenetre(BARRE)
         appuiCourt(v, 130f, 44f)
-        assertEquals(listOf<Int?>(params(v).x), suite(regarder(1_500)))
+        assertEquals(listOf<Int?>(bord(v)), suite(regarder(1_500)))
         // La même place dans les deux applications.
         FloatingButtonSettings.bars(ctx).forEach { FloatingButtonSettings.removeBar(ctx, it.id) }
         deuxPlaces(deux = FloatingPlace(0.2f, 0.8f))
         v = fenetre(BARRE)
-        val x = params(v).x
+        val x = bord(v)
         appuiCourt(v, 40f, 44f)
         premierPlan("app.deux")
         assertEquals(listOf<Int?>(x), suite(regarder(2_500)))
@@ -461,10 +465,37 @@ class FloatingBarOverlayTest {
         val menu = android.graphics.Rect(160, 36, 1920, 720)
         // La première fois, le menu de cette application n'est pas connu.
         aller("app.deux", plein)
-        val deux = params(v).x
+        val deux = bord(v)
         aller("app.un", menu)
-        val un = params(v).x
+        val un = bord(v)
         assertEquals(listOf(un, null, deux), aller("app.deux", plein))
+    }
+
+    /** Bord gauche de [v] sur l'écran réel, là où Android la met quand les barres du système laissent [cadre]. */
+    private fun bordReel(v: View, cadre: android.graphics.Rect): Int = params(v).let { p ->
+        if (p.gravity and android.view.Gravity.RIGHT == android.view.Gravity.RIGHT) cadre.right - p.x - v.measuredWidth else cadre.left + p.x }
+    private fun hautReel(v: View, cadre: android.graphics.Rect): Int = params(v).let { p ->
+        if (p.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN != 0) p.y else cadre.top + p.y }
+
+    /**
+     * Retour d'essai en voiture (2026-12-24) : le menu apparaît ou disparaît AVANT que l'application soit
+     * lue, et Android déplaçait la barre encore visible. À gauche d'habitude, à droite en conduite à droite.
+     */
+    @Test
+    fun `le menu qui change ne deplace pas une barre encore visible`() {
+        val plein = android.graphics.Rect(0, 0, 1920, 720)
+        for (menu in listOf(android.graphics.Rect(160, 36, 1920, 720), android.graphics.Rect(0, 36, 1760, 720))) {
+            vider()
+            menusAffiches()
+            laisser(menu)
+            deuxPlaces()
+            attendre(1_100)
+            val v = fenetre(BARRE)
+            for ((paquet, avant, apres) in listOf(Triple("app.deux", menu, plein), Triple("app.un", plein, menu))) {
+                assertEquals("menu $menu, vers $paquet", bordReel(v, avant) to hautReel(v, avant), bordReel(v, apres) to hautReel(v, apres))
+                premierPlan(paquet); laisser(apres); attendre(1_100)
+            }
+        }
     }
 
     /** La caméra de recul n'est jamais recouverte, et la barre revient nette ensuite. */
@@ -485,7 +516,7 @@ class FloatingBarOverlayTest {
         arriere(false)
         assertEquals(View.VISIBLE, v.visibility)
         assertEquals(1f, v.alpha, 0.01f)
-        assertEquals(listOf<Int?>(params(v).x), suite(regarder(500)))
+        assertEquals(listOf<Int?>(bord(v)), suite(regarder(500)))
     }
 
     // ── Enchaînements rapides d'écrans (2026-12-22, bug vu en voiture) ──
@@ -526,13 +557,13 @@ class FloatingBarOverlayTest {
                 val champ = infos.javaClass.getDeclaredField("mWindowLeft").apply { isAccessible = true }
                 // De quoi être lue là où le système la met, quoi que Robolectric ait déjà compté.
                 val lue = IntArray(2).also { v.getLocationOnScreen(it) }[0]
-                champ.setInt(infos, champ.getInt(infos) + params(v).x + cadreSysteme.left - lue)
+                champ.setInt(infos, champ.getInt(infos) + (if (v.measuredWidth == 1) cadreSysteme.left else bord(v)) - lue)
             }
         }
     }
 
     /** Centre horizontal de la barre visible, en px de l'écran réel. */
-    private fun centre(v: View, e: Ecran) = params(v).x + e.cadre.left + v.measuredWidth / 2
+    private fun centre(v: View) = bord(v) + v.measuredWidth / 2
 
     private fun attendu(p: FloatingPlace, e: Ecran) =
         if (p.top == true) Math.round(p.x * 1920) else e.cadre.left + Math.round(p.x * e.cadre.width())
@@ -541,10 +572,10 @@ class FloatingBarOverlayTest {
         val vues = fenetres().filter { params(it).title.startsWith(BARRE) && it.visibility == View.VISIBLE }
         assertEquals("$quoi : une seule barre", 1, vues.size)
         val p = places.getValue(e.paquet)
-        val haut = if (dessus(vues[0])) Math.round(p.y * 720 - vues[0].measuredHeight / 2f).coerceAtLeast(0) else Math.round(p.y * 720 - vues[0].measuredHeight / 2f)
+        val haut = if (dessus(vues[0])) Math.round(p.y * 720 - vues[0].measuredHeight / 2f).coerceAtLeast(0) else (e.cadre.top + Math.round(p.y * 720 - vues[0].measuredHeight / 2f)).coerceAtMost(720 - vues[0].measuredHeight)
         assertEquals("$quoi, hauteur, dessus=${dessus(vues[0])}", haut.toFloat(), params(vues[0]).y.toFloat(), 1.5f)
         // À un pixel près : les places sont arrondies.
-        assertEquals("$quoi, dessus=${dessus(vues[0])}", attendu(places.getValue(e.paquet), e).toFloat(), centre(vues[0], e).toFloat(), 1.5f)
+        assertEquals("$quoi, dessus=${dessus(vues[0])}", attendu(places.getValue(e.paquet), e).toFloat(), centre(vues[0]).toFloat(), 1.5f)
     }
 
     /** Des enchaînements tirés au hasard (graine fixe) : à l'arrivée, la barre visible est à sa place. */

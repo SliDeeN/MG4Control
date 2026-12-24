@@ -200,6 +200,27 @@ class FloatingBarEditorTest {
         assertTrue("Pop-up Réglages rapides  ▾" in textes())
     }
 
+    /** Retour d'essai (2026-12-24) : à la verticale, « Icône + valeur » et « Icône au-dessus » étaient identiques. */
+    @Test
+    fun `a la verticale, un seul affichage avec icone`() {
+        val b = quatre()
+        FloatingButtonSettings.updateBar(app, b.copy(items = listOf(info("VOLUME"), b.items!![1]), vertical = true))
+        peindre()
+        toucher("Icône au-dessus  ▾")
+        shadowOf(Looper.getMainLooper()).idle()
+        val choix = tous(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).filterIsInstance<TextView>().map { it.text.toString() }
+        assertTrue(choix.toString(), "Valeur" in choix && "Icône au-dessus" in choix && "Icône + valeur" !in choix)
+        dansFenetre("Valeur")
+        assertEquals("value", seule().items!![0].infoStyle)
+        toucher("Valeur  ▾"); dansFenetre("Icône au-dessus")
+        assertEquals("stack", seule().items!![0].infoStyle)
+        // Jamais choisi : l'affichage suit le sens de la barre.
+        FloatingButtonSettings.updateBar(app, b.copy(items = listOf(info("VOLUME"), b.items!![1]), vertical = true))
+        peindre()
+        toucher("Horizontal")
+        assertTrue(textes().toString(), "Icône + valeur  ▾" in textes())
+    }
+
     @Test
     fun `une information trop large est refusee, et rien d autre ne change`() {
         // Les réglages d'un compteur : sa période, son unité et son calcul, sur la même ligne.

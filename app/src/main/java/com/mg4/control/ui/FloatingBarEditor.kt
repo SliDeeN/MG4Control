@@ -153,14 +153,17 @@ internal class FloatingBarEditor(
 
     /** L'information choisie : laquelle, son affichage et son icône ; puis ce qu'elle fait au toucher et ses détails. */
     private fun infoChoisie(carte: LinearLayout, i: FloatingButton, dernier: Int) {
-        val style = FloatingBars.chosenStyle(i)
+        // À la verticale, l'icône est toujours au-dessus : « Icône + valeur » y ferait double emploi.
+        val b = barre() ?: return
+        val style = FloatingBars.infoStyle(b, i)
+        val styles = STYLES.filter { it.first != BubbleInfo.STYLE_ICON || !FloatingBars.vertical(b) }
         rows.ligne(carte, R.string.floating_field_info, *listOfNotNull(
             rows.large(rows.menu(infos.nomInfo(i.info)) {
                 infos.choisirCle(i.info) { cle -> modifierElement { it.copy(info = cle, customTitle = null, icon = it.icon?.takeIf { s -> BubbleIcon.symbolName(s) != null }) } }
             }, 1.3f),
-            rows.large(rows.menu(R.string.floating_field_info_style, STYLES.map { ctx.getString(it.second) },
-                STYLES.indexOfFirst { it.first == style }) { n ->
-                modifierElement { it.copy(infoStyle = STYLES[n].first.takeIf { s -> s != BubbleInfo.STYLE_ICON }) }
+            rows.large(rows.menu(R.string.floating_field_info_style, styles.map { ctx.getString(it.second) },
+                styles.indexOfFirst { it.first == style }) { n ->
+                modifierElement { it.copy(infoStyle = styles[n].first.takeIf { s -> s != BubbleInfo.STYLE_ICON }) }
             }, 1f),
             if (style == BubbleInfo.STYLE_VALUE) null else {
                 val ic = BubbleIcons.forBar(ctx, i)
