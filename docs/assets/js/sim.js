@@ -3060,8 +3060,17 @@
       // Sur leur page de réglage, tout reste visible pour pouvoir le placer.
       const page = app === 'MG4Control' && u.screen === 'shortcuts' && String(u.tabs.sc) === 'floating';
       const l = set.list.filter((b) => page || flShown(b, app));
+      // Changement d'application : ce qui n'a pas la même place s'efface, puis reparaît à la nouvelle (#328).
+      if (this._flApp !== app) {
+        const avant = this._flApp, t = Date.now(), at = (b, a) => { const p = flPlace(b, a); return p.x + ':' + p.y + ':' + !!p.bar; };
+        this._flApp = app;
+        this._flBack = avant ? l.filter((b) => !flShown(b, avant) || at(b, avant) !== at(b, app)).reduce((o, b) => ({ ...o, [b.id]: t }), {}) : {};
+        if (Object.keys(this._flBack).length) setTimeout(() => this.render(), 750);
+      }
       return l.length ? '<div class="a-floats">' + l.map((b) => (flIsBar(b) ? this.flBarHtml(b, app) : this.flBtnHtml(b, app))).join('') + '</div>' : '';
     }
+    /** Retour en fondu ; le décalage garde l'animation où elle en est quand l'écran se redessine. */
+    flBackStyle(id) { const d = Date.now() - ((this._flBack || {})[id] || 0); return d < 700 ? 'animation:flback .7s linear -' + d + 'ms both;' : ''; }
     flBtnHtml(b, app) {
       const look = flLook(b), p = flPlace(b, app), info = b.content === 'info' && b.info;
       const on = info ? flInfoBool(b.info) : flKind(b.action) === 'toggle' ? flState(b.action) : null;
@@ -3082,7 +3091,7 @@
         inner = flIconHtml(flIconRef(b), Math.round(h * (p.bar ? 0.7 : 0.55))) + (b.iconTitle ? '<span>' + esc(flTitle(b)) + '</span>' : '');
       }
       return '<button class="a-fl' + (p.bar ? ' bar' : '') + (on === true ? ' lit' : on === false ? ' off' : '') + (flash ? ' flash' : '') + (b.bold ? ' bold' : '') + (this._flHalo === b.id ? ' halo' : '') +
-        (look.dim && this._flHalo !== b.id ? ' dimmed' : '') + '" data-fl="' + b.id + '" style="--fl:' + (look.color || COLOR_PALETTE[0]) + ';' + pos + ';height:' + h + 'px;font-size:' + fs + 'px;' + (b.width ? 'width:' + b.width + 'px;min-width:' + b.width + 'px;max-width:' + b.width + 'px;' : '') + flLookStyle(look, on === true) + (inner ? ';display:inline-flex;align-items:center;justify-content:center;gap:6px' : '') + '">' + (inner || esc(text)) + '</button>';
+        (look.dim && this._flHalo !== b.id ? ' dimmed' : '') + '" data-fl="' + b.id + '" style="--fl:' + (look.color || COLOR_PALETTE[0]) + ';' + pos + ';' + this.flBackStyle(b.id) + 'height:' + h + 'px;font-size:' + fs + 'px;' + (b.width ? 'width:' + b.width + 'px;min-width:' + b.width + 'px;max-width:' + b.width + 'px;' : '') + flLookStyle(look, on === true) + (inner ? ';display:inline-flex;align-items:center;justify-content:center;gap:6px' : '') + '">' + (inner || esc(text)) + '</button>';
     }
     /** Barre flottante (#328) : une seule boîte, une icône par raccourci ; entre deux icônes, un toucher ne lance rien. */
     flBarHtml(b, app) {
@@ -3098,7 +3107,7 @@
           (info ? ';gap:' + (st === 'icon' ? (z * 0.1).toFixed(1) : 0) + 'px' : '') + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + inner + '</button>';
       };
       return '<div class="a-flbar' + (b.vertical ? ' v' : '') + (look.dim ? ' dimmed' : '') + '" data-fl="' + b.id + '" data-hl="fl-bar" style="--fl:' + (look.color || COLOR_PALETTE[0]) +
-        ';left:' + clamp(p.x * 1280, w, 1280 - w).toFixed(1) + 'px;top:' + clamp(p.y * 480, h, 480 - h).toFixed(1) + 'px;gap:' + Math.round(flBarGap(b) * FL_K) + 'px;' + flLookStyle(look, false) + '">' +
+        ';left:' + clamp(p.x * 1280, w, 1280 - w).toFixed(1) + 'px;top:' + clamp(p.y * 480, h, 480 - h).toFixed(1) + 'px;' + this.flBackStyle(b.id) + 'gap:' + Math.round(flBarGap(b) * FL_K) + 'px;' + flLookStyle(look, false) + '">' +
         b.items.map(cell).join('') + '</div>';
     }
     /** Appui court : le raccourci ; halo au relâchement, et la valeur un instant pour un réglage pas à pas. */
@@ -4203,7 +4212,7 @@
       const order = arrow(-1, 'floating_bar_icon_before', i > 0) + arrow(1, 'floating_bar_icon_after', i < b.items.length - 1) + '<button class="b sq" data-a="flIcDel" aria-label="' + esc(S('floating_bar_icon_remove')) + '">' + FL_TRASH + '</button>';
       return this.flItems(b.items, i) + (flIsInfo(x)
         ? this.flRow('floating_field_info', this.flMenu(flInfoName(x.info), 'flInfoPick', '', 1.3) +
-            this.flPick('flInfoStyle', flChosen(x), ['icon', 'stack', 'value'].map((k) => [k, S('floating_info_style_' + k)])) + (flChosen(x) === 'value' ? '' : this.flIconTile(x)) + order) + this.flTapRow(x)
+            this.flPick('flInfoStyle', flBarStyle(b, x), (b.vertical ? ['stack', 'value'] : ['icon', 'stack', 'value']).map((k) => [k, S('floating_info_style_' + k)])) + (flChosen(x) === 'value' ? '' : this.flIconTile(x)) + order) + this.flTapRow(x)
         : this.flRow('floating_field_tap', this.flMenu(flTapRuns(x) ? flActionName(x) : S('floating_tap_none'), 'flPickAct', 'icon', 1) + this.flMenu(S('floating_icon_pick_title'), 'flIconPick', '', 0.7) + order)) +
         this.flRow('floating_bar_direction', this.flSeg('flVert', b.vertical ? 1 : 0, [[0, S('floating_bar_horizontal')], [1, S('floating_bar_vertical')]])) +
         '<div class="a-desc">' + esc(places.length ? S('floating_bar_places', places.map(flAppName).join(', ')) : S('floating_bar_places_none')) + '</div>';

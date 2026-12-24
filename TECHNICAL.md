@@ -584,7 +584,7 @@ or a bar with its settings to the first free spot. The panel follows the scrolli
   the one chosen, otherwise the opened app's own, otherwise the shortcut's symbol; a toggle that is on has
   a filled circle. A bar that would not fit on the screen is refused, with a message
 - **Information in a bar** (`BarCells`, `InfoTexts`): the same values as the information bubbles, as *Icon +
-  value* (default), *Icon above* or *Value*; on a vertical bar, the icon always goes above. Nothing on tap by
+  value* (default), *Icon above* or *Value*; only the last two on a vertical bar. Nothing on tap by
   default, or a shortcut. Each cell has a **fixed width**, measured on the longest value it can show, in the
   current language and unit, so the bar never moves; capped at five times the size of an icon, beyond which
   the text shrinks, then is cut
@@ -601,6 +601,14 @@ or a bar with its settings to the first free spot. The panel follows the scrolli
   at the first start (`FloatingProfiles.migrateHideApps`)
 - The app in front is read every second, and only when a position or *Show in* depends on it: a change
   can take up to a second
+- **From one position to the next** (#328): an item that has another position in the new app fades out, then
+  back in at its place once the screen has settled — the car's menu can follow the app a little late; its state
+  is remembered for each app, otherwise 0.4 s without a change, 1 s at most. A shortcut that opens an app fades
+  the items out right away and has the app checked every 100 ms; if nothing opens, they come back after 2 s.
+  Faded out, an item does not react to touch
+- **Anchoring**: Android places a window from the free edge of the screen, which moves when the car's menu or
+  the black bar shows or hides. Windows are therefore placed in the real screen (`FLAG_LAYOUT_IN_SCREEN`) and
+  anchored to the side the menu never touches: the right, or the left when the menu is on the right
 - **Information bubbles** (#236): instead of a title, a bubble can show a value read from the car —
   battery, range, outside temperature, speed, battery power, **live consumption** (same calculation and unit
   as on the driver display, the power in kW below 5 km/h), climate setpoint, drive mode, regeneration, profile,
@@ -2801,8 +2809,8 @@ suit le défilement d'une longue liste.
   sinon le symbole du raccourci ; une bascule activée a un rond plein. Une barre qui ne tiendrait pas à
   l'écran est refusée, avec un message
 - **Des informations dans une barre** (`BarCells`, `InfoTexts`) : les mêmes valeurs que les bulles
-  d'information, en *Icône + valeur* (par défaut), *Icône au-dessus* ou *Valeur* ; à la verticale, l'icône
-  passe toujours au-dessus. Rien au toucher par défaut, ou un raccourci. Chaque case a une **largeur fixe**,
+  d'information, en *Icône + valeur* (par défaut), *Icône au-dessus* ou *Valeur* ; les deux derniers seulement
+  à la verticale. Rien au toucher par défaut, ou un raccourci. Chaque case a une **largeur fixe**,
   mesurée sur la plus longue valeur qu'elle peut montrer, dans la langue et l'unité du moment : la barre ne
   bouge jamais ; cinq fois la taille d'une icône au plus, au-delà le texte rétrécit, puis se coupe
 - **Placement libre** : un élément reste là où il est lâché, jusqu'au bord droit dans une application en
@@ -2819,6 +2827,15 @@ suit le défilement d'une longue liste.
   premier démarrage (`FloatingProfiles.migrateHideApps`)
 - L'application au premier plan est lue chaque seconde, et seulement si une place ou *Afficher dans* en
   dépend : un changement peut prendre jusqu'à une seconde
+- **D'une place à l'autre** (#328) : un élément qui a une autre place dans la nouvelle application s'efface, puis
+  réapparaît à la sienne une fois l'écran établi — le menu de la voiture suit parfois l'application avec un peu
+  de retard ; son état est retenu pour chaque application, sinon 0,4 s sans changement, 1 s au plus. Un raccourci
+  qui ouvre une application efface les éléments dès l'appui et fait relire l'application toutes les 100 ms ; si
+  rien ne s'ouvre, ils reviennent après 2 s. Effacé, un élément ne réagit pas au toucher
+- **Accrochage** : Android place une fenêtre par rapport au bord libre de l'écran, qui bouge quand le menu de la
+  voiture ou la barre noire apparaît ou disparaît. Les fenêtres sont donc placées dans l'écran réel
+  (`FLAG_LAYOUT_IN_SCREEN`) et accrochées au côté que le menu ne touche jamais : le droit, ou le gauche si le
+  menu est à droite
 - **Bulles d'information** (#236) : au lieu d'un titre, une bulle peut afficher une valeur lue sur
   la voiture — batterie, autonomie, température extérieure, vitesse, puissance de la batterie, **consommation en
   direct** (même calcul et mêmes unités que sur l'écran conducteur, la puissance en kW sous 5 km/h), consigne de clim, mode de
