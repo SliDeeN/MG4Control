@@ -48,6 +48,7 @@ class FloatingBarOverlayTest {
         // L'objet garde ses dernières mesures d'un test à l'autre.
         for (c in listOf("derniereZone")) FloatingButtonsOverlay::class.java.getDeclaredField(c)
             .apply { isAccessible = true }.set(FloatingButtonsOverlay, null)
+        (FloatingButtonsOverlay::class.java.getDeclaredField("cadres").apply { isAccessible = true }.get(FloatingButtonsOverlay) as MutableMap<*, *>).clear()
     }
 
     @After fun retirer() {
@@ -62,6 +63,8 @@ class FloatingBarOverlayTest {
             shadowOf(lecteur.looper).idleFor(Duration.ofMillis(if (it == 0) ms else 0))
             shadowOf(Looper.getMainLooper()).idle()
         }
+        // Un changement d'écran prend un instant : effacée, puis montrée à sa place.
+        if (ms > 0) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
     }
 
     private fun poser() { FloatingButtonsOverlay.refresh(ctx); attendre() }
@@ -365,6 +368,124 @@ class FloatingBarOverlayTest {
         FloatingButtonSettings.setEnabled(ctx, false); poser()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertEquals(0, fenetres().size)
+    }
+
+    // ── Passage d'une place à l'autre (2026-12-24, idée de nostr4duckus, #328) ──
+
+    /** Ce que voit l'utilisateur, toutes les 20 ms pendant [ms] : la place de la barre, `null` si elle ne se voit pas. */
+    private fun regarder(ms: Long): List<Int?> = (1..ms / 20).map {
+        shadowOf(lecteur.looper).idleFor(Duration.ofMillis(10))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+        val v = fenetres().lastOrNull { w -> params(w).title.startsWith(BARRE) } ?: return@map null
+        if (v.visibility == View.VISIBLE && v.alpha > 0.02f) params(v).x else null
+    }
+
+    /** Les places vues l'une après l'autre, `null` quand rien ne se voit. */
+    private fun suite(vues: List<Int?>) = vues.filterIndexed { i, x -> i == 0 || x != vues[i - 1] }
+
+    private fun deuxPlaces(vararg actions: String = arrayOf("OPEN_APP", "HVAC_POPUP"), deux: FloatingPlace = FloatingPlace(0.8f, 0.3f)): FloatingBar =
+        barre().let { b -> b.copy(items = actions.map { FloatingButtonSettings.barIcon(it) },
+            places = mapOf("app.un" to FloatingPlace(0.2f, 0.8f), "app.deux" to deux), x = 0.2f, y = 0.8f) }
+            .also { FloatingButtonSettings.updateBar(ctx, it); premierPlan("app.un"); poser() }
+
+    @Test
+    fun `d une application a l autre, la barre s efface puis reparait a sa place`() {
+        deuxPlaces()
+        val v = fenetre(BARRE)
+        val un = params(v).x
+        premierPlan("app.deux")
+        val vues = suite(regarder(2_000))
+        val deux = params(v).x
+        assertTrue(deux > un + 500)
+        assertEquals("jamais un saut sous les yeux", listOf(un, null, deux), vues)
+        assertEquals(1f, v.alpha, 0.01f)
+    }
+
+    @Test
+    fun `un raccourci qui change d ecran l efface des l appui`() {
+        deuxPlaces()
+        val v = fenetre(BARRE)
+        val un = params(v).x
+        appuiCourt(v, 40f, 44f)
+        assertEquals("OPEN_APP", shadowOf(ctx).nextStartedService.getStringExtra(MG4ControlService.EXTRA_ADV_ACTION))
+        val avant = regarder(200)
+        assertEquals("effacée avant que l'écran change", listOf(un, null), suite(listOf(un) + avant))
+        // Effacée, elle ne se touche pas.
+        appuiCourt(v, 130f, 44f)
+        assertNull(shadowOf(ctx).nextStartedService)
+        premierPlan("app.deux")
+        val vues = regarder(700)
+        assertEquals("revenue sans attendre la relecture de chaque seconde", listOf(null, params(v).x), suite(vues))
+        assertTrue(params(v).x > un + 500)
+    }
+
+    @Test
+    fun `l application ne s ouvre pas, la barre revient`() {
+        deuxPlaces()
+        val v = fenetre(BARRE)
+        val un = params(v).x
+        appuiCourt(v, 40f, 44f)
+        assertEquals(listOf(un, null, un), suite(listOf(un) + regarder(3_500)))
+        assertEquals(1f, v.alpha, 0.01f)
+    }
+
+    @Test
+    fun `rien ne s efface si rien ne bouge`() {
+        // Un raccourci qui ne change pas d'écran.
+        deuxPlaces()
+        var v = fenetre(BARRE)
+        appuiCourt(v, 130f, 44f)
+        assertEquals(listOf<Int?>(params(v).x), suite(regarder(1_500)))
+        // La même place dans les deux applications.
+        FloatingButtonSettings.bars(ctx).forEach { FloatingButtonSettings.removeBar(ctx, it.id) }
+        deuxPlaces(deux = FloatingPlace(0.2f, 0.8f))
+        v = fenetre(BARRE)
+        val x = params(v).x
+        appuiCourt(v, 40f, 44f)
+        premierPlan("app.deux")
+        assertEquals(listOf<Int?>(x), suite(regarder(2_500)))
+    }
+
+    @Test
+    fun `le menu qui part apres l application ne la fait pas reparaitre deux fois`() {
+        menusAffiches()
+        deuxPlaces()
+        val v = fenetre(BARRE)
+        fun aller(paquet: String, cadre: android.graphics.Rect): List<Int?> {
+            premierPlan(paquet)
+            val debut = regarder(1_100)
+            laisser(cadre)
+            return suite(debut + regarder(1_900))
+        }
+        val plein = android.graphics.Rect(0, 0, 1920, 720)
+        val menu = android.graphics.Rect(160, 36, 1920, 720)
+        // La première fois, le menu de cette application n'est pas connu.
+        aller("app.deux", plein)
+        val deux = params(v).x
+        aller("app.un", menu)
+        val un = params(v).x
+        assertEquals(listOf(un, null, deux), aller("app.deux", plein))
+    }
+
+    /** La caméra de recul n'est jamais recouverte, et la barre revient nette ensuite. */
+    @Test
+    fun `marche arriere pendant le passage`() {
+        deuxPlaces()
+        val v = fenetre(BARRE)
+        fun arriere(oui: Boolean) {
+            val o = FloatingButtonsOverlay::class.java
+            o.getDeclaredField("marcheArriere").apply { isAccessible = true }.setBoolean(FloatingButtonsOverlay, oui)
+            o.getDeclaredMethod("appliquerVisibilite").apply { isAccessible = true }.invoke(FloatingButtonsOverlay)
+        }
+        appuiCourt(v, 40f, 44f)
+        premierPlan("app.deux")
+        regarder(200)
+        arriere(true)
+        assertEquals(listOf<Int?>(null), suite(regarder(2_500)))
+        arriere(false)
+        assertEquals(View.VISIBLE, v.visibility)
+        assertEquals(1f, v.alpha, 0.01f)
+        assertEquals(listOf<Int?>(params(v).x), suite(regarder(500)))
     }
 
     // ── Enchaînements rapides d'écrans (2026-12-22, bug vu en voiture) ──

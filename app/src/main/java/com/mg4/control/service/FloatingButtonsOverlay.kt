@@ -38,6 +38,9 @@ import com.mg4.control.model.FloatingPlaces
 import com.mg4.control.model.ShowApps
 import com.mg4.control.model.ShowIn
 import com.mg4.control.shortcut.ShortcutAction
+import com.mg4.control.model.CustomKind
+import com.mg4.control.model.CustomShortcuts
+import com.mg4.control.util.CustomShortcutSettings
 import com.mg4.control.util.FloatingButtonSettings
 import com.mg4.control.util.GarageMode
 import kotlin.math.hypot
@@ -93,6 +96,11 @@ import kotlin.math.roundToInt
  * une barre flottante passe par-dessus sans changer de taille. Le type d'une fenêtre ne change pas :
  * pendant le glissé, un double ([Glisse]) au-dessus de la barre noire remplace la fenêtre d'origine,
  * reposée au lâcher dans la bonne couche. Le menu de gauche, lui, reste au-dessus des bulles.
+ *
+ * D'une place à l'autre (2026-12-24, issue #328) : ce qui change de place s'efface, puis reparaît
+ * directement à la nouvelle, une fois l'écran établi ([etablir]) — jamais un saut sous les yeux. Un
+ * raccourci qui change d'écran efface dès l'appui ([avantChangement]) et fait guetter l'application, au
+ * lieu d'attendre la relecture de chaque seconde.
  */
 object FloatingButtonsOverlay {
 
@@ -120,6 +128,17 @@ object FloatingButtonsOverlay {
     private const val ATTENUATION_MS = 400L
     /** Seconde lecture de la valeur : si la voiture n'avait pas encore suivi à la première. */
     private const val VALEUR_RELUE_MS = 1_600L
+
+    /** Passage d'une place à l'autre : disparition et retour. */
+    private const val EFFACE_MS = 120L
+    private const val REVIENT_MS = 180L
+    /** Relecture de l'écran et de l'application pendant ce passage. */
+    private const val PAS_MS = 100L
+    /** Écran établi : le menu et la barre noire n'ont plus changé depuis… ; attente au plus. */
+    private const val ETABLI_MS = 400L
+    private const val ETABLI_MAX_MS = 1_000L
+    /** Après un raccourci qui change d'écran : au-delà, rien ne s'est ouvert. */
+    private const val OUVERTURE_MAX_MS = 2_000L
 
     private val main = Handler(Looper.getMainLooper())
     private val lecteur: Handler by lazy { Handler(HandlerThread("mg4-float").also { it.start() }.looper) }
@@ -171,6 +190,9 @@ object FloatingButtonsOverlay {
         var taille: Point? = null
         /** Au-dessus de la barre du haut : bord gauche de la fenêtre sur l'écran réel (le rail affiché). */
         var decalage = 0
+        /** Change de place : s'efface, puis [partie] (plus de fenêtre à l'écran) jusqu'à [revenir]. */
+        var effacee = false
+        var partie = false
     }
 
     private class Barre(override val vue: FloatingBarView, params: WindowManager.LayoutParams, var barre: FloatingBar) : Flottante(params) {
@@ -418,6 +440,8 @@ object FloatingButtonsOverlay {
         glisse = null
         bulles.clear()
         barres.clear()
+        attenteTour = 0
+        main.removeCallbacks(etablissement)
         main.removeCallbacks(recalage)
     }
 
@@ -598,7 +622,7 @@ object FloatingButtonsOverlay {
         val vue = TextView(ctx)
         peindre(vue, montre, texte(ctx, montre, avant?.infoValeur), deplacement = false, etat = avant?.etat)
         val bulle = poserVue(ctx, wm, vue, place, b.places, "MG4Control bouton flottant") { params ->
-            Bulle(vue, params, b).also { it.etat = avant?.etat; it.infoValeur = avant?.infoValeur }
+            Bulle(vue, params, b).also { it.etat = avant?.etat; it.infoValeur = avant?.infoValeur; suivreEffacement(it, avant) }
         } as Bulle? ?: return
         bulles[b.id] = bulle
         // Seule une bulle neuve enregistre sa place à la pose (avant le 2026-11-21, toute place
@@ -615,7 +639,7 @@ object FloatingButtonsOverlay {
         val place = FloatingPlaces.of(FloatingPlaces.last(b), b.places, appliDevant)
         val vue = FloatingBarView(ctx, b)
         avant?.let { vue.copierEtats(it.vue) }
-        val barre = poserVue(ctx, wm, vue, place, b.places, "MG4Control barre flottante") { Barre(vue, it, b) } as Barre? ?: return
+        val barre = poserVue(ctx, wm, vue, place, b.places, "MG4Control barre flottante") { params -> Barre(vue, params, b).also { suivreEffacement(it, avant) } } as Barre? ?: return
         barres[b.id] = barre
     }
 
@@ -770,6 +794,9 @@ object FloatingButtonsOverlay {
         return View.OnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    // En train de partir : ce qui ne se voit plus ne lance rien, lâcher compris (Android
+                    // l'envoie à la fenêtre même si l'appui est refusé).
+                    if (f.effacee) { annule = true; rang = null; return@OnTouchListener true }
                     departX = ev.rawX
                     departY = ev.rawY
                     annule = false
@@ -809,6 +836,7 @@ object FloatingButtonsOverlay {
     private fun lancer(ctx: Context, f: Flottante, rang: Int?) {
         if (f is Bulle && BubbleInfo.tapRuns(f.bouton)) {
             halo(ctx, f, f.vue)
+            avantChangement(ctx, f.bouton)
             declencher(ctx, f.bouton)
             apresAppui(ctx, f)
         } else if (f is Barre && rang != null) {
@@ -816,6 +844,7 @@ object FloatingButtonsOverlay {
             // Une information ne fait rien au toucher, sauf raccourci choisi (2026-12-24).
             if (!BubbleInfo.tapRuns(b)) return
             halo(ctx, f, f.vue.getChildAt(rang))
+            avantChangement(ctx, b)
             declencher(ctx, b)
             if (BubbleInfo.isInfo(b)) return relireInfo(ctx, b)
             action(b)?.takeIf { FloatingButtonStyle.kind(it) == FloatingKind.TOGGLE }?.let { relireBientot(b.id, it) }
@@ -958,7 +987,8 @@ object FloatingButtonsOverlay {
 
     /**
      * Chaque bulle et chaque barre à sa place dans l'application au premier plan. Une place retenue
-     * est aussi recalculée si l'écran disponible a changé (menu affiché ou caché) entre-temps.
+     * est aussi recalculée si l'écran disponible a changé (menu affiché ou caché) entre-temps. Ce qui se
+     * voit s'efface d'abord, et sera mis à sa place une fois parti.
      */
     private fun replacer() {
         val wm = fenetres ?: return
@@ -969,19 +999,141 @@ object FloatingButtonsOverlay {
             if (f.enDeplacement || glisse?.f === f || f.places.isNullOrEmpty()) return@forEach
             val place = FloatingPlaces.of(f.derniere, f.places, appliDevant)
             if (place == f.place && f.taille == taille) return@forEach
+            val visible = f.vue.visibility == View.VISIBLE
             if ((place.top == true) != (f.place.top == true)) {
-                reposer(ctx, wm, f)
+                if (visible) effacer(f) else reposer(ctx, wm, f)
                 return@forEach
             }
-            f.place = place
-            f.taille = taille
             val (l, h) = taille(f.vue)
             val (x, y) = if (dansLaBarre(f)) placeEnHaut(ctx, wm, f.vue, l, h, place, f.decalage)
                 else FloatingButtons.topLeft(place.x, place.y, l, h, taille.x, taille.y)
-            if (x == f.params.x && y == f.params.y) return@forEach
+            val bouge = x != f.params.x || y != f.params.y
+            if (bouge && visible) return@forEach effacer(f)
+            f.place = place
+            f.taille = taille
+            if (!bouge) return@forEach
             f.params.x = x
             f.params.y = y
             runCatching { wm.updateViewLayout(f.vue, f.params) }
+        }
+    }
+
+    // ── D'une place à l'autre ────────────────────────────────────────────────
+
+    /** Guet de l'application qu'ouvre un raccourci ; 0 = aucun. */
+    @Volatile private var attenteTour = 0
+    /** Le menu et la barre noire tels qu'ils sont dans chaque application, une fois l'écran établi. */
+    private val cadres = HashMap<String, Rect>()
+
+    /** Ce raccourci ouvre une autre application, ou ramène à celle d'avant. */
+    private fun changeEcran(ctx: Context, b: FloatingButton): Boolean = when (action(b)) {
+        ShortcutAction.PROJECTION, ShortcutAction.OPEN_APP, ShortcutAction.OPEN_CUSTOM_APP, ShortcutAction.ANDROID_SETTINGS -> true
+        ShortcutAction.CUSTOM -> CustomShortcutSettings.get(ctx, b.customId)?.let(CustomShortcuts::kindOf) in
+            setOf(CustomKind.APP, CustomKind.APP_SHORTCUT, CustomKind.LINK)
+        else -> false
+    }
+
+    /**
+     * Appui sur un raccourci qui change d'écran : ce qui a une autre place ailleurs s'efface tout de
+     * suite, et l'application est relue toutes les [PAS_MS] au lieu de chaque seconde. Rien ne s'ouvre :
+     * tout revient.
+     */
+    private fun avantChangement(ctx: Context, b: FloatingButton) {
+        if (!changeEcran(ctx, b)) return
+        val mobiles = flottantes().filter { f -> !f.places.isNullOrEmpty() && (f.places.orEmpty().values + f.derniere).any { it != f.place } }
+        if (mobiles.isEmpty()) return
+        val depuis = premierPlan(ctx) ?: appliDevant
+        mobiles.forEach(::effacer)
+        val tour = ++numeroTour
+        attenteTour = tour
+        val limite = android.os.SystemClock.uptimeMillis() + OUVERTURE_MAX_MS
+        lecteur.postDelayed({ guetter(ctx, tour, depuis, limite) }, PAS_MS)
+    }
+
+    /** Fil mg4-float. */
+    private fun guetter(ctx: Context, tour: Int, depuis: String?, limite: Long) {
+        if (attenteTour != tour) return
+        val devant = premierPlan(ctx)
+        val ouverte = devant != null && devant != depuis
+        if (!ouverte && android.os.SystemClock.uptimeMillis() < limite) {
+            lecteur.postDelayed({ guetter(ctx, tour, depuis, limite) }, PAS_MS)
+            return
+        }
+        main.post {
+            if (attenteTour != tour) return@post
+            attenteTour = 0
+            if (ouverte) applicationLue(devant!!) else etablir()
+        }
+    }
+
+    private fun effacer(f: Flottante) {
+        if (f.effacee || f.enDeplacement || glisse?.f === f) return
+        f.effacee = true
+        f.vue.animate().alpha(0f).setDuration(EFFACE_MS).start()
+        main.postDelayed({ if (f.effacee) { f.partie = true; appliquerVisibilite() } }, EFFACE_MS)
+    }
+
+    /** Une fenêtre remplacée ([reposer]) : la nouvelle est aussi peu visible que l'ancienne. */
+    private fun suivreEffacement(f: Flottante, avant: Flottante?) {
+        f.effacee = avant?.effacee == true
+        f.partie = avant?.partie == true
+    }
+
+    /** De retour, nette ou atténuée comme avant. */
+    private fun revenir(f: Flottante) {
+        f.effacee = false
+        f.partie = false
+        f.vue.animate().cancel()
+        f.vue.scaleX = 1f
+        f.vue.scaleY = 1f
+        val nette = f.attenuer != null || !BubbleLook.dims(FloatingButtonSettings.styled(f.vue.context, f.allure))
+        val alpha = if (nette) 1f else BubbleLook.DIM_ALPHA
+        if (cachee(f)) { f.vue.alpha = alpha; return }
+        f.vue.alpha = 0f
+        f.vue.animate().alpha(alpha).setDuration(REVIENT_MS).start()
+    }
+
+    private var etablirDepuis = 0L
+    private var cadreVu: Rect? = null
+    private var cadreDepuis = 0L
+
+    /** Attend que l'écran soit établi pour tout remettre en place ; relancé à chaque changement. */
+    private fun etablir() {
+        etablirDepuis = android.os.SystemClock.uptimeMillis()
+        cadreVu = null
+        main.removeCallbacks(etablissement)
+        etablissement.run()
+    }
+
+    /**
+     * Le menu de la voiture suit parfois l'application avec un peu de retard. Établi : le cadre déjà vu
+     * dans cette application, ou pour une nouvelle, un cadre inchangé depuis [ETABLI_MS].
+     */
+    private val etablissement = object : Runnable {
+        override fun run() {
+            val ctx = app ?: return
+            val wm = fenetres ?: return
+            if (attenteTour != 0 || flottantes().none { it.effacee }) return
+            val maintenant = android.os.SystemClock.uptimeMillis()
+            val cadre = cadre(ctx, wm)
+            if (cadre != cadreVu) { cadreVu = Rect(cadre); cadreDepuis = maintenant }
+            val connu = cadres[appliDevant]
+            val etabli = if (connu != null) cadre == connu else maintenant - cadreDepuis >= ETABLI_MS
+            val duree = maintenant - etablirDepuis
+            // Tout doit être parti avant de bouger.
+            if (flottantes().any { it.effacee && !it.partie } || !etabli && duree < ETABLI_MAX_MS) {
+                main.postDelayed(this, PAS_MS)
+                return
+            }
+            appliDevant?.let { cadres[it] = Rect(cadre) }
+            recalerBarre()
+            replacer()
+            val deRetour = flottantes().filter { it.partie }
+            deRetour.forEach(::revenir)
+            appliquerVisibilite()
+            AppLogger.i(TAG, "${deRetour.size} élément(s) de retour à leur place dans $appliDevant, en $duree ms" + if (etabli) "" else " (écran encore changeant)")
+            // Un autre élément vient de s'effacer à son tour.
+            if (flottantes().any { it.effacee }) etablir()
         }
     }
 
@@ -1229,18 +1381,20 @@ object FloatingButtonsOverlay {
     private fun reveiller(bulle: Flottante) {
         bulle.attenuer?.let(main::removeCallbacks)
         bulle.attenuer = null
-        bulle.vue.alpha = 1f
+        if (!bulle.effacee) bulle.vue.alpha = 1f
         if (!BubbleLook.dims(FloatingButtonSettings.styled(bulle.vue.context, bulle.allure))) return
         val r = Runnable {
             bulle.attenuer = null
-            if (!bulle.enDeplacement) bulle.vue.animate().alpha(BubbleLook.DIM_ALPHA).setDuration(ATTENUATION_MS).start()
+            if (!bulle.enDeplacement && !bulle.effacee) bulle.vue.animate().alpha(BubbleLook.DIM_ALPHA).setDuration(ATTENUATION_MS).start()
         }
         bulle.attenuer = r
         main.postDelayed(r, BubbleLook.DIM_AFTER_MS)
     }
 
-    /** Masquée : marche arrière, ou application à l'écran où elle ne s'affiche pas. Fil principal. */
-    private fun cachee(f: Flottante): Boolean {
+    /** Masquée : marche arrière, application où elle ne s'affiche pas, ou changement de place. Fil principal. */
+    private fun cachee(f: Flottante): Boolean = f.partie || horsEcran(f)
+
+    private fun horsEcran(f: Flottante): Boolean {
         val reglage = surPlace != null && appliDevant == f.vue.context.packageName
         return marcheArriere || !reglage && !ShowApps.visible(f.showIn, appliDevant)
     }
@@ -1266,17 +1420,34 @@ object FloatingButtonsOverlay {
     private fun lirePremierPlan(ctx: Context, tour: Int) {
         if (appliTour != tour) return
         val devant = premierPlan(ctx)
-        if (devant != null) main.post {
-            if (appliTour != tour) return@post
-            val change = devant != appliDevant
-            appliDevant = devant
-            // Le rail d'abord : la place d'une barre qui réapparaît en dépend.
-            recalerBarre()
-            replacer()
-            appliquerVisibilite()
-            suivreReleves(change)
-        }
+        if (devant != null) main.post { if (appliTour == tour) applicationLue(devant) }
         lecteur.postDelayed({ lirePremierPlan(ctx, tour) }, ShowApps.SONDE_MS)
+    }
+
+    /** L'application au premier plan vient d'être lue. Fil principal. */
+    private fun applicationLue(devant: String) {
+        val change = devant != appliDevant
+        appliDevant = devant
+        if (change) {
+            attenteTour = 0
+            // Ce qui apparaît dans cette application attend aussi que l'écran soit établi.
+            flottantes().filter { !it.effacee && it.vue.visibility != View.VISIBLE && !horsEcran(it) }
+                .forEach { it.effacee = true; it.partie = true }
+        }
+        val enCours = !change && flottantes().any { it.effacee }
+        // Le rail d'abord : la place d'une barre qui réapparaît en dépend.
+        recalerBarre()
+        replacer()
+        appliquerVisibilite()
+        if (!enCours) {
+            if (flottantes().any { it.effacee }) {
+                // Le menu a changé dans la même application (plein écran…) : son cadre connu ne vaut plus.
+                if (!change) cadres.remove(devant)
+                etablir()
+            }
+            else fenetres?.let { wm -> app?.let { ctx -> cadres[devant] = Rect(cadre(ctx, wm)) } }
+        }
+        suivreReleves(change)
     }
 
     /** Dernière lecture brute de la fenêtre témoin, pour n'en noter que les changements. */
