@@ -1,7 +1,6 @@
 package com.mg4.control.service
 
 import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -86,7 +85,7 @@ object ProjectionHvacZone {
     /** Fil mg4-zone : la projection est-elle devant ? La zone suit, sur le fil principal. */
     private fun sonder(ctx: Context, t: Int) {
         if (tour != t) return
-        val devant = premierPlan(ctx)
+        val devant = CentralTasks.front(ctx)
         val projection = ProjectionKind.isProjection(devant)
         if (projection != enProjection) {
             enProjection = projection
@@ -96,12 +95,6 @@ object ProjectionHvacZone {
         }
         lecteur.postDelayed({ sonder(ctx, t) }, SONDE_MS)
     }
-
-    @Suppress("DEPRECATION")
-    private fun premierPlan(ctx: Context): String? = runCatching {
-        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
-            .getRunningTasks(1).firstOrNull()?.topActivity?.packageName
-    }.getOrNull()
 
     @SuppressLint("ClickableViewAccessibility")
     private fun poser(ctx: Context) {

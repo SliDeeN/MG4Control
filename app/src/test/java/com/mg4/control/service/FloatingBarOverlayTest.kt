@@ -71,9 +71,9 @@ class FloatingBarOverlayTest {
     private fun poser() { FloatingButtonsOverlay.refresh(ctx); attendre(); attendre(1_100) }
 
     @Suppress("DEPRECATION")
-    private fun premierPlan(paquet: String) {
-        val t = ActivityManager.RunningTaskInfo().apply { topActivity = ComponentName(paquet, "$paquet.Main") }
-        shadowOf(ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).setTasks(listOf(t))
+    private fun premierPlan(vararg paquets: String) {
+        val t = paquets.map { p -> ActivityManager.RunningTaskInfo().apply { topActivity = ComponentName(p, "$p.Main") } }
+        shadowOf(ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).setTasks(t)
     }
 
     private fun fenetres(): List<View> {
@@ -240,6 +240,22 @@ class FloatingBarOverlayTest {
         assertEquals(View.GONE to View.VISIBLE, vus())
         premierPlan("app.un"); attendre(1_100)
         assertEquals(View.VISIBLE to View.GONE, vus())
+    }
+
+    /**
+     * Démarrage à froid (2026-12-25) : SystemUI lance l'application du combiné, sur l'autre écran, parfois
+     * après l'accueil. Android la donne alors comme la plus récente ; l'écran central montre l'accueil.
+     */
+    @Test
+    fun `l application du combine ne cache pas la barre de l accueil`() {
+        barre().let { FloatingButtonSettings.updateBar(ctx, it.copy(showIn = ShowIn(only = true, apps = listOf("accueil")))) }
+        premierPlan("com.android.settings")
+        poser()
+        assertEquals("accueil pas encore là", View.GONE, fenetre(BARRE).visibility)
+        premierPlan("com.saicmotor.hmi.clusterprojection", "accueil", "com.android.settings"); attendre(1_100)
+        assertEquals("arrivée ensuite", View.VISIBLE, fenetre(BARRE).visibility)
+        poser()
+        assertEquals("dès la pose", View.VISIBLE, fenetre(BARRE).visibility)
     }
 
     @Test

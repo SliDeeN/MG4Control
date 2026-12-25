@@ -930,11 +930,7 @@ internal object ClusterModuleOverlay {
     /** Au premier plan, MG4Link vient de démarrer : on le voit à chaque relevé, tant qu'une page lui est demandée. */
     private fun surveillerMG4Link(ctx: Context) {
         if (cedeParMG4Link.page == null) { mg4linkDevant = false; return }
-        @Suppress("DEPRECATION")
-        val devant = runCatching {
-            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
-                .getRunningTasks(1).firstOrNull()?.topActivity?.packageName == MG4LinkYield.PACKAGE
-        }.getOrDefault(false)
+        val devant = CentralTasks.front(ctx) == MG4LinkYield.PACKAGE
         if (devant && !mg4linkDevant) relancer(ctx, "MG4Link au premier plan")
         mg4linkDevant = devant
     }

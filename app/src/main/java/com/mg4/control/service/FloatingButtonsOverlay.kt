@@ -887,11 +887,7 @@ object FloatingButtonsOverlay {
     // ── Place par application (issue #328) ───────────────────────────────────
 
     /** Paquet de l'application au premier plan ; `null` si illisible. */
-    private fun premierPlan(ctx: Context): String? = runCatching {
-        @Suppress("DEPRECATION")
-        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
-            .getRunningTasks(1).firstOrNull()?.topActivity?.packageName
-    }.getOrNull()
+    private fun premierPlan(ctx: Context): String? = CentralTasks.front(ctx)
 
     /**
      * Surveille l'application au premier plan si quelque chose en dépend : un bouton ou une barre qui
