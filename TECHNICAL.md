@@ -600,7 +600,12 @@ or a bar with its settings to the first free spot. The panel follows the scrolli
   replaces the global *hide in chosen apps* option (#261), whose apps are unticked on every existing item
   at the first start (`FloatingProfiles.migrateHideApps`)
 - The app in front is read every second, and only when a position or *Show in* depends on it: a change
-  can take up to a second
+  can take up to a second. It is read through `CentralTasks`: Android 9 lists the tasks of every
+  display, last active first, so the SAIC cluster app (`ClusterModuleSettings.IMAGE_APPS`), started on the
+  other display during boot, is left out. Otherwise it was taken for the app on screen after a cold start,
+  and an item limited to the home screen stayed hidden until another app was opened. The climate area over
+  Android Auto / CarPlay, the MG4Link request and the shortcuts that go back to the previous screen
+  read it the same way
 - **From one position to the next** (#328): an item that has another position in the new app fades out, then
   back in at its place once the screen has settled — the car's menu can follow the app a little late; its state
   is remembered for each app, otherwise 0.4 s without a change, 1 s at most. A shortcut that opens an app fades
@@ -974,7 +979,7 @@ there, and the card does not appear in the settings.
   MG4Control sends `com.allgo.app.androidauto.CLUSTER_YIELD` (package `com.allgo.app.androidauto`,
   extras `hidden` = true and `page` = `navigation` or `media`) for that page only. A request lasts 60 s
   on MG4Link's side; it is repeated every 25 s, and at once when MG4Link comes to the foreground
-  (`getRunningTasks`, read each tick only while a page is requested) or an Android Auto session starts
+  (`CentralTasks`, read each tick only while a page is requested) or an Android Auto session starts
   (`ProjectionReader`) — MG4Link only listens while its Android Auto service runs, so a request sent
   before was lost. Changing tab gives the old page back; showing nothing (the tab's page, Garage mode,
   module off, window removed, service stopped) gives the place back at once with `hidden` = false.
@@ -988,6 +993,11 @@ there, and the card does not appear in the settings.
   automatic entry as a greyed dashed chip, with a line under each tab, and a switch in the common
   settings (*Add the tab's page during MG4Link*, key `cluster_mg4link_page`, on by default, hidden
   without MG4Link). MG4Link's version and the page being added are logged
+- **MG4Radio** (1.6.6-beta.6 or later, package `com.saicmotor.radio`) puts the station's artwork on the
+  cluster's music page the same way, and obeys the same request (`MG4LinkYield.cibles`): the *media* page
+  is asked of MG4Link and MG4Radio, one broadcast addressed to each, *navigation* of MG4Link only. Same
+  60 s, same repeat, and at once when the radio comes to the foreground; if it starts in the background,
+  its artwork can cover the module for 25 s at most. The stock radio, same package, ignores the request
 - **Graph module** (#217): 10 to 50 points (50 by default, each at least 200 m) over the last 20, 50
   or 100 km, the latest on the right, as bars or a rounded line (monotone smoothing, never beyond the
   minimum or maximum): consumption (the module's unit, blue below zero), regeneration, average speed,
@@ -1507,7 +1517,7 @@ MG4Control/
 │   │   │   ├── TripPeriod.kt          # Trip counters: since READY, start-up or last charge
 │   │   │   ├── ClockOffset.kt         # Displayed clock offset (#311)
 │   │   │   ├── ConsumptionColors.kt   # Driver display: low / medium / high consumption thresholds and colours
-│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link, repeat, versions (#327)
+│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link and MG4Radio, repeat, versions (#327)
 │   │   │   ├── SetpointOffset.kt      # Set temperature offset sent to the car
 │   │   │   ├── VolumeDisplay.kt       # Volume display: pill or none, display time (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / -: which sound is being played
@@ -1691,6 +1701,7 @@ MG4Control/
 │   │   │   ├── TripMeter.kt           # Trip counters since start-up and since the last charge
 │   │   │   ├── VolumeOverlay.kt       # Volume pill at the top of the screen
 │   │   │   ├── AppToggleRunner.kt     # Back to the previous screen when the app is already in front
+│   │   │   ├── CentralTasks.kt        # App in front and recent tasks on the central screen, without the cluster app
 │   │   │   ├── SaicHvacPanel.kt       # Stock HVAC panel: dismissal and replacement by the pop-up
 │   │   │   └── ClusterModuleOverlay.kt # Module window on the cluster display, readings and tab
 │   │   │
@@ -2826,7 +2837,12 @@ suit le défilement d'une longue liste.
   certaines applications* (#261), dont les applications sont décochées sur chaque élément existant au
   premier démarrage (`FloatingProfiles.migrateHideApps`)
 - L'application au premier plan est lue chaque seconde, et seulement si une place ou *Afficher dans* en
-  dépend : un changement peut prendre jusqu'à une seconde
+  dépend : un changement peut prendre jusqu'à une seconde. Elle est lue par `CentralTasks` : Android 9
+  donne les tâches de tous les écrans, la dernière active d'abord, et l'application SAIC du combiné
+  (`ClusterModuleSettings.IMAGE_APPS`), lancée sur l'autre écran pendant le démarrage, est donc écartée.
+  Sinon, elle passait pour l'application à l'écran après un démarrage à froid, et un élément réservé à
+  l'accueil restait caché jusqu'à l'ouverture d'une autre application. La zone clim par-dessus Android
+  Auto / CarPlay, la demande à MG4Link et les raccourcis qui ramènent à l'écran d'avant la lisent de même
 - **D'une place à l'autre** (#328) : un élément qui a une autre place dans la nouvelle application s'efface, puis
   réapparaît à la sienne une fois l'écran établi — le menu de la voiture suit parfois l'application avec un peu
   de retard ; son état est retenu pour chaque application, sinon 0,4 s sans changement, 1 s au plus. Un raccourci
@@ -3225,7 +3241,7 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   s'affiche sur Navigation ou Musique, MG4Control envoie `com.allgo.app.androidauto.CLUSTER_YIELD`
   (paquet `com.allgo.app.androidauto`, extras `hidden` = true et `page` = `navigation` ou `media`) pour
   cette page seulement. Une demande vaut 60 s côté MG4Link ; elle est répétée toutes les 25 s, et tout
-  de suite quand MG4Link passe au premier plan (`getRunningTasks`, lu à chaque relevé seulement quand
+  de suite quand MG4Link passe au premier plan (`CentralTasks`, lu à chaque relevé seulement quand
   une page est demandée) ou qu'une session Android Auto commence (`ProjectionReader`) — MG4Link n'écoute
   que pendant que son service Android Auto tourne, une demande envoyée avant était perdue. Changer
   d'onglet rend l'ancienne page ; ne plus rien afficher (page de l'onglet, mode Garage, module coupé,
@@ -3241,6 +3257,12 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   chaque onglet, et un interrupteur des réglages communs (*Ajouter la page de l'onglet pendant MG4Link*,
   clé `cluster_mg4link_page`, activé par défaut, masqué sans MG4Link). La version de MG4Link et la page
   ajoutée sont journalisées
+- **MG4Radio** (1.6.6-beta.6 ou plus récent, paquet `com.saicmotor.radio`) pose de la même façon la
+  pochette de la station sur la page musique du combiné, et obéit à la même demande
+  (`MG4LinkYield.cibles`) : la page *media* est demandée à MG4Link et à MG4Radio, une diffusion adressée
+  à chacun, *navigation* à MG4Link seul. Même durée de 60 s, même répétition, et tout de suite quand la
+  radio passe au premier plan ; si elle démarre en arrière-plan, sa pochette peut couvrir le module 25 s
+  au plus. La radio d'origine, même paquet, ignore la demande
 - **Module Graphique** (#217) : 10 à 50 points (50 par défaut, chacun d'au moins 200 m) sur les
   derniers 20, 50 ou 100 km, le plus récent à droite, en barres ou en courbe arrondie (lissage
   monotone, jamais au-delà du minimum ou du maximum) : consommation (unité du module, en bleu sous
@@ -3784,7 +3806,7 @@ MG4Control/
 │   │   │   ├── TripPeriod.kt          # Compteurs de trajet : depuis READY, le démarrage ou la dernière charge
 │   │   │   ├── ClockOffset.kt         # Décalage de l'heure affichée (#311)
 │   │   │   ├── ConsumptionColors.kt   # Écran conducteur : seuils et couleurs de la consommation faible / moyenne / élevée
-│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link, relance, versions (#327)
+│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link et MG4Radio, relance, versions (#327)
 │   │   │   ├── SetpointOffset.kt      # Décalage de la consigne de température envoyée à la voiture
 │   │   │   ├── VolumeDisplay.kt       # Affichage du volume : pastille ou rien, durée (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / - : quel son est en cours
@@ -3968,6 +3990,7 @@ MG4Control/
 │   │   │   ├── TripMeter.kt           # Compteurs de trajet depuis le démarrage et depuis la dernière charge
 │   │   │   ├── VolumeOverlay.kt       # Pastille du volume en haut de l'écran
 │   │   │   ├── AppToggleRunner.kt     # Retour à l'écran d'avant quand l'application est déjà devant
+│   │   │   ├── CentralTasks.kt        # Application à l'écran et tâches récentes de l'écran central, sans celle du combiné
 │   │   │   ├── SaicHvacPanel.kt       # Panneau clim d'origine : fermeture et remplacement par le pop-up
 │   │   │   └── ClusterModuleOverlay.kt # Fenêtre du module sur l'écran du combiné, relevés et onglet
 │   │   │
