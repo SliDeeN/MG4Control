@@ -57,7 +57,14 @@ class FloatingBarOverlayTest {
         poser()
     }
 
+    /**
+     * Le fil de lecture finit le relevé en cours : avancer l'horloge pendant celui-ci repousserait le
+     * suivant au-delà de l'attente, et l'application qui arrive ne serait pas lue (échec 1 fois sur 3).
+     */
+    private fun finirLecture() = shadowOf(lecteur.looper).idle()
+
     private fun attendre(ms: Long = 0) {
+        finirLecture()
         // Les deux fils se répondent : quelques allers-retours.
         repeat(3) {
             shadowOf(lecteur.looper).idleFor(Duration.ofMillis(if (it == 0) ms else 0))
@@ -72,6 +79,7 @@ class FloatingBarOverlayTest {
 
     @Suppress("DEPRECATION")
     private fun premierPlan(vararg paquets: String) {
+        finirLecture()
         val t = paquets.map { p -> ActivityManager.RunningTaskInfo().apply { topActivity = ComponentName(p, "$p.Main") } }
         shadowOf(ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).setTasks(t)
     }

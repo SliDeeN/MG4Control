@@ -22,6 +22,13 @@ class MG4LinkYieldTest {
     }
 
     @Test
+    fun `MG4Radio n a que la page musique`() {
+        assertEquals(listOf("com.allgo.app.androidauto", "com.saicmotor.radio"), MG4LinkYield.cibles("media"))
+        assertEquals(listOf("com.allgo.app.androidauto"), MG4LinkYield.cibles("navigation"))
+        assertEquals(emptyList<String>(), MG4LinkYield.cibles(null))
+    }
+
+    @Test
     fun `un module affiche demande la place, une fois`() {
         val (e, envois) = MG4LinkYield.suivant(MG4LinkYield.Etat(), "navigation", 1_000L)
         assertEquals(listOf(nav), envois)

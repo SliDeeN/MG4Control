@@ -4,20 +4,32 @@ package com.mg4.control.model
  * Céder le combiné à MG4Control, pour MG4Link (issue #327, 2026-12-19).
  *
  * La carte et la page musique de MG4Link sont, comme nos modules, des fenêtres posées sur le combiné :
- * la dernière ouverte passe devant. Depuis sa 2.3.1-beta17, MG4Link s'efface sur demande — une
+ * la dernière ouverte passe devant. Depuis sa 2.3.1-beta16, MG4Link s'efface sur demande — une
  * diffusion [ACTION] adressée à [PACKAGE], `hidden` (vrai : s'effacer, faux : reprendre la place) et
  * `page` (« navigation » : sa carte et son guidage, « media » : sa page musique). Une demande vaut 60 s :
  * elle est répétée toutes les [RELANCE_MS] tant que notre module reste affiché ; si MG4Control s'arrête,
  * MG4Link revient de lui-même. MG4Link n'écoute que quand son service Android Auto tourne : une demande
  * faite avant son démarrage se perd, d'où [relance] dès qu'on le voit arriver (2026-12-20).
+ * MG4Radio ([RADIO], depuis sa 1.6.6-beta.6) pose de même la pochette de la station sur la page musique, et
+ * obéit à la même demande, sans écouter avant que sa radio ait démarré (2026-12-26) : elle lui est adressée
+ * aussi, que MG4Link soit là ou non.
  * Kotlin pur ; l'envoi est dans `ClusterModuleOverlay`.
  */
 object MG4LinkYield {
 
     const val ACTION = "com.allgo.app.androidauto.CLUSTER_YIELD"
     const val PACKAGE = "com.allgo.app.androidauto"
+    /** MG4Radio, et la radio d'origine (même paquet), qui n'écoute pas cette demande. */
+    const val RADIO = "com.saicmotor.radio"
     /** 25 s (2026-12-20, son choix) : large marge sous les 60 s de MG4Link, même avec un renvoi en retard. */
     const val RELANCE_MS = 25_000L
+
+    /** Les applications qui peuvent recouvrir [page] : MG4Radio n'a que la page musique. */
+    fun cibles(page: String?): List<String> = when (page) {
+        null -> emptyList()
+        "media" -> listOf(PACKAGE, RADIO)
+        else -> listOf(PACKAGE)
+    }
 
     data class Envoi(val hidden: Boolean, val page: String)
 

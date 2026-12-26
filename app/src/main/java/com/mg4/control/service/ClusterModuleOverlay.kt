@@ -901,12 +901,12 @@ internal object ClusterModuleOverlay {
         }
     }
 
-    // ── MG4Link (issue #327) ─────────────────────────────────────────────────
+    // ── MG4Link (issue #327) et MG4Radio ─────────────────────────────────────────────────
 
     /** La page que MG4Link nous a cédée ; fil du lecteur. */
     private var cedeParMG4Link = MG4LinkYield.Etat()
-    /** MG4Link était-il au premier plan au dernier relevé (2026-12-20) ; fil du lecteur. */
-    private var mg4linkDevant = false
+    /** MG4Link ou MG4Radio au premier plan au dernier relevé (2026-12-20), `null` sinon ; fil du lecteur. */
+    private var cedantDevant: String? = null
 
     /**
      * MG4Link vient d'arriver (session Android Auto, [com.mg4.control.hardware.ProjectionReader]) :
@@ -923,28 +923,34 @@ internal object ClusterModuleOverlay {
         val (suite, envois) = MG4LinkYield.relance(cedeParMG4Link, SystemClock.elapsedRealtime())
         if (envois.isEmpty()) return
         cedeParMG4Link = suite
-        envois.forEach { envoyerMG4Link(ctx, it) }
-        AppLogger.i(TAG, "MG4Link : demande renvoyée sur « ${suite.page} » ($origine)")
+        envois.forEach { envoyerCession(ctx, it) }
+        AppLogger.i(TAG, "${noms(suite.page)} : demande renvoyée sur « ${suite.page} » ($origine)")
     }
 
-    /** Au premier plan, MG4Link vient de démarrer : on le voit à chaque relevé, tant qu'une page lui est demandée. */
+    /** Au premier plan, MG4Link ou MG4Radio vient de démarrer : vu à chaque relevé, tant qu'une page lui est demandée. */
     private fun surveillerMG4Link(ctx: Context) {
-        if (cedeParMG4Link.page == null) { mg4linkDevant = false; return }
-        val devant = CentralTasks.front(ctx) == MG4LinkYield.PACKAGE
-        if (devant && !mg4linkDevant) relancer(ctx, "MG4Link au premier plan")
-        mg4linkDevant = devant
+        val cibles = MG4LinkYield.cibles(cedeParMG4Link.page)
+        if (cibles.isEmpty()) { cedantDevant = null; return }
+        val devant = CentralTasks.front(ctx)?.takeIf { it in cibles }
+        if (devant != null && devant != cedantDevant)
+            relancer(ctx, (if (devant == MG4LinkYield.RADIO) "la radio" else "MG4Link") + " au premier plan")
+        cedantDevant = devant
     }
 
-    private fun envoyerMG4Link(ctx: Context, e: MG4LinkYield.Envoi) {
+    /** Une diffusion par application visée ([MG4LinkYield.cibles]) : les autres n'en reçoivent aucune. */
+    internal fun envoyerCession(ctx: Context, e: MG4LinkYield.Envoi) = MG4LinkYield.cibles(e.page).forEach { paquet ->
         runCatching {
-            ctx.sendBroadcast(android.content.Intent(MG4LinkYield.ACTION).setPackage(MG4LinkYield.PACKAGE)
+            ctx.sendBroadcast(android.content.Intent(MG4LinkYield.ACTION).setPackage(paquet)
                 .putExtra("hidden", e.hidden).putExtra("page", e.page))
-        }.onFailure { AppLogger.w(TAG, "MG4Link : envoi impossible (${it.javaClass.simpleName})") }
+        }.onFailure { AppLogger.w(TAG, "$paquet : envoi impossible (${it.javaClass.simpleName})") }
     }
+
+    /** Pour le journal : à qui la demande s'adresse, installés ou non. */
+    private fun noms(page: String?) = if (MG4LinkYield.RADIO in MG4LinkYield.cibles(page)) "MG4Link / MG4Radio" else "MG4Link"
 
     /**
-     * Demande à MG4Link de s'effacer de la page [page] (`null` : rendre celle qu'il nous a cédée),
-     * répétée toutes les 30 s tant qu'elle reste la même ([MG4LinkYield]). Sans MG4Link, la diffusion
+     * Demande à MG4Link et MG4Radio de s'effacer de la page [page] (`null` : rendre celle qu'ils nous ont
+     * cédée), répétée toutes les 25 s tant qu'elle reste la même ([MG4LinkYield]). Sans eux, la diffusion
      * ne trouve personne. Fil du lecteur.
      */
     private fun cederAMG4Link(ctx: Context, page: String?, maintenant: Long) {
@@ -952,9 +958,9 @@ internal object ClusterModuleOverlay {
         val nouvelle = suite.page != cedeParMG4Link.page
         cedeParMG4Link = suite
         envois.forEach { e ->
-            envoyerMG4Link(ctx, e)
+            envoyerCession(ctx, e)
             // Un mot par changement, pas à chaque répétition.
-            if (nouvelle) AppLogger.i(TAG, "MG4Link : " + (if (e.hidden) "s'efface" else "reprend sa place") + " sur « ${e.page} »")
+            if (nouvelle) AppLogger.i(TAG, "${noms(e.page)} : " + (if (e.hidden) "s'efface" else "reprend sa place") + " sur « ${e.page} »")
         }
     }
 
