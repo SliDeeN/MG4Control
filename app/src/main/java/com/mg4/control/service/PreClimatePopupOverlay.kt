@@ -837,6 +837,7 @@ object PreClimatePopupOverlay {
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             })
         }
+        v.racine.findViewById<View>(R.id.preclim_camp_warn_scroll).scrollTo(0, 0)
         v.avertCamping.visibility = View.VISIBLE
         AppLogger.i(TAG, "Pop-up — mode camping choisi, avertissement affiché")
     }
@@ -1160,6 +1161,7 @@ object PreClimatePopupOverlay {
 
     /** Rappel avant le départ, par-dessus la carte. */
     private fun montrerRappel(v: Vues) {
+        v.racine.findViewById<View>(R.id.preclim_unlock_scroll).scrollTo(0, 0)
         v.rappel.visibility = View.VISIBLE
         AppLogger.i(TAG, "Rappel avant le départ affiché")
     }
