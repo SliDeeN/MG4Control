@@ -1272,6 +1272,11 @@ class SettingsFragment : Fragment() {
 
         // Bouton Diagnostic débloqué via 5 clics sur le logo (cf. MainActivity)
         btnDiagnostic.visibility = if (MainActivity.diagnosticUnlocked) View.VISIBLE else View.GONE
+        // Appui long : l'animation de bonne année, pour l'essayer à tout moment (2026-12-26).
+        btnDiagnostic.setOnLongClickListener {
+            NewYearDialog.show(requireActivity() as androidx.appcompat.app.AppCompatActivity, trial = true)
+            true
+        }
 
         btnUpdate.setOnClickListener {
             btnUpdate.isEnabled = false

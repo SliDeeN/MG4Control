@@ -2530,4 +2530,7 @@
     <string name="cluster_layout_seconds">Saniyeler</string>
     <string name="cluster_layout_seconds_note">Hayır: “10 min”, bir saatten sonra “1:02 h”.</string>
     <string name="cluster_avg_speed_note">Mesafenin READY süresine bölümü, duraklamalar dâhil.</string>
+    <string name="new_year_title">Mutlu yıllar %1$d!</string>
+    <string name="new_year_thanks">MG4Control’ü kullandığınız için teşekkürler. İyi yolculuklar!</string>
+    <string name="new_year_touch">Devam etmek için ekrana dokunun</string>
 </resources>

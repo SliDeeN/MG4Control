@@ -2444,4 +2444,7 @@
     <string name="cluster_layout_seconds">Секунди</string>
     <string name="cluster_layout_seconds_note">Ні: «10 min», а після години «1:02 h».</string>
     <string name="cluster_avg_speed_note">Відстань, поділена на час у READY, із зупинками.</string>
+    <string name="new_year_title">З Новим %1$d роком!</string>
+    <string name="new_year_thanks">Дякуємо, що користуєтеся MG4Control. Щасливої дороги!</string>
+    <string name="new_year_touch">Торкніться екрана, щоб продовжити</string>
 </resources>

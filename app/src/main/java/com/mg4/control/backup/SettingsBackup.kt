@@ -45,6 +45,8 @@ object SettingsBackup {
         "forced_firmware_gen",
         // Message « raccourci retiré » encore à montrer sur CET écran.
         com.mg4.control.util.RemovedShortcuts.KEY_NOTICE,
+        // Animation de bonne année déjà vue sur CET écran.
+        com.mg4.control.ui.NewYearDialog.KEY_SEEN,
     )
 
     /** Date du dernier export (ms), montrée sous les boutons. */

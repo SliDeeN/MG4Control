@@ -2444,4 +2444,7 @@
     <string name="cluster_layout_seconds">Sekundy</string>
     <string name="cluster_layout_seconds_note">Ne: „10 min“, po hodině „1:02 h“.</string>
     <string name="cluster_avg_speed_note">Vzdálenost dělená časem v READY, včetně zastávek.</string>
+    <string name="new_year_title">Šťastný nový rok %1$d!</string>
+    <string name="new_year_thanks">Děkujeme, že používáte MG4Control. Šťastnou cestu!</string>
+    <string name="new_year_touch">Pokračujte klepnutím na obrazovku</string>
 </resources>

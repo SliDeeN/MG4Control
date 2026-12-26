@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setDefaultNightMode(target)
         }
         FullScreen.apply(window, FullScreen.isEnabled(this))
+        com.mg4.control.ui.NewYearDialog.offer(this)
     }
 
     /** Réglage « Plein écran » : une fenêtre de dialogue peut avoir fait revenir les barres. */

@@ -2556,4 +2556,7 @@
     <string name="cluster_layout_seconds">Sekundy</string>
     <string name="cluster_layout_seconds_note">Nie: „10 min”, a po godzinie „1:02 h”.</string>
     <string name="cluster_avg_speed_note">Dystans podzielony przez czas w READY, łącznie z postojami.</string>
+    <string name="new_year_title">Szczęśliwego Nowego Roku %1$d!</string>
+    <string name="new_year_thanks">Dziękujemy za korzystanie z MG4Control. Szerokiej drogi!</string>
+    <string name="new_year_touch">Dotknij ekranu, aby kontynuować</string>
 </resources>

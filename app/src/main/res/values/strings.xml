@@ -2569,4 +2569,7 @@
     <string name="cluster_layout_seconds">Secondes</string>
     <string name="cluster_layout_seconds_note">Non : « 10 min », puis « 1:02 h » au-delà d’une heure.</string>
     <string name="cluster_avg_speed_note">Distance divisée par le temps passé en READY, arrêts compris.</string>
+    <string name="new_year_title">Bonne année %1$d !</string>
+    <string name="new_year_thanks">Merci d’utiliser MG4Control. Bonne route !</string>
+    <string name="new_year_touch">Touchez l’écran pour continuer</string>
 </resources>
