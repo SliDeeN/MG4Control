@@ -25,7 +25,7 @@ class FireworksTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<Application>()
 
     private fun image(t: Float, quality: Float = 1f): Bitmap {
-        val f = Fireworks(960, 298, "2027")
+        val f = Fireworks(960, 298, NewYearShow.LAKE_2027)
         return f.newFrame().also { f.draw(it, t, quality) }.sky
     }
 
@@ -61,7 +61,7 @@ class FireworksTest {
     @Test
     fun `chaque instant se dessine, a toute qualite et a toute taille`() {
         for ((l, h) in listOf(960 to 298, 889 to 265, 400 to 400)) {
-            val f = Fireworks(l, h, "2027")
+            val f = Fireworks(l, h, NewYearShow.LAKE_2027)
             val b = f.newFrame()
             var t = 0f
             while (t < 21f) { f.draw(b, t, if ((t * 2).toInt() % 2 == 0) 1f else .3f); t += .37f }
@@ -92,7 +92,7 @@ class FireworksTest {
     @Test
     fun `la lueur d un eclat naissant n est pas un carre`() {
         // La pivoine bleue d'ouverture, 0,1 s après l'éclat : saturés, les points de la petite image feraient un carré.
-        val f = Fireworks(960, 298, "2027")
+        val f = Fireworks(960, 298, NewYearShow.LAKE_2027)
         val b = f.newFrame().also { f.draw(it, 2.45f) }.glow
         var satures = 0
         for (y in 0 until b.height) for (x in 0 until b.width) if (Color.red(b.getPixel(x, y)) > 250) satures++
@@ -101,7 +101,7 @@ class FireworksTest {
 
     @Test
     fun `un eclat eclaire le paysage de sa couleur, la nuit non`() {
-        val f = Fireworks(960, 298, "2027")
+        val f = Fireworks(960, 298, NewYearShow.LAKE_2027)
         val b = f.newFrame()
         f.draw(b, .1f)
         assertEquals(0f, b.light, 0f)
@@ -113,7 +113,7 @@ class FireworksTest {
     @Test
     fun `le decor couvre l ecran a toute taille, l eau a sa place`() {
         for ((l, h) in listOf(1920 to 720, 1920 to 640, 1778 to 640, 1280 to 480, 800 to 800)) {
-            val v = FireworksView(ctx, "2027", "", "", "")
+            val v = FireworksView(ctx, NewYearShow.LAKE_2027, "", "", "")
             v.measure(View.MeasureSpec.makeMeasureSpec(l, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
             v.layout(0, 0, l, h)
             v.montrer(.1f)
@@ -138,7 +138,7 @@ class FireworksTest {
         assertTrue("$ecart", ecart < 12)
     }
 
-    private fun vue(titre: String, merci: String, toucher: String) = FireworksView(ctx, "2027", titre, merci, toucher).also {
+    private fun vue(titre: String, merci: String, toucher: String) = FireworksView(ctx, NewYearShow.LAKE_2027, titre, merci, toucher).also {
         it.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY))
         it.layout(0, 0, 1920, 720)
     }
@@ -165,7 +165,7 @@ class FireworksTest {
         val dossier = System.getenv("CAPTURE_DIR") ?: return
         for (t in listOf(.9f, 1.6f, 2.6f, 3.7f, 4.6f, 7.5f, 10.9f, 13.4f, 15.5f, 18f))
             File(dossier, "nouvel_an_%04.1f.png".format(java.util.Locale.US, t)).outputStream().use { capture(v, t).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val f = Fireworks(960, 298, "2027")
+        val f = Fireworks(960, 298, NewYearShow.LAKE_2027)
         val c = f.newFrame()
         for (q in listOf(1f, .56f, .3f)) {
             val couts = (0 until 200).map { i -> val d = System.nanoTime(); f.draw(c, i * .1f, q); (System.nanoTime() - d) / 1e6 }.drop(20)

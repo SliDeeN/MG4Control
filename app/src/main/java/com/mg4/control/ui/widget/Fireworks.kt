@@ -25,8 +25,8 @@ import kotlin.math.sqrt
 
 /**
  * Feu d'artifice de bonne année (2026-12-26, maquette « réaliste » choisie) : les étoiles seules, sur du
- * noir, dans une image de [width] × [height] px que [FireworksView] ajoute au ciel. Le décor (collines et
- * village au bord du lac, choisi le 2026-12-28), le reflet et les textes sont là-bas.
+ * noir, dans une image de [width] × [height] px que le décor ([NewYearDecor]) ajoute au ciel. Ce qui change
+ * d'une année à l'autre est dans [show] ; les textes, dans [FireworksView].
  *
  * Aucun état d'une image à l'autre : chaque étoile est placée par la formule d'un corps freiné par l'air
  * et tiré par la pesanteur (e = 1 − exp(−k·u)), à tout instant. Une image lente ou sautée ne change donc
@@ -40,7 +40,12 @@ import kotlin.math.sqrt
  *
  * Unités : 480 de haut, quelle que soit la taille ; l'horizon est à [HORIZON]. Un seul fil à la fois.
  */
-class Fireworks(val width: Int, val height: Int, private val year: String) {
+class Fireworks(val width: Int, val height: Int, private val show: NewYearShow) {
+
+    private val year = show.year.toString()
+    /** Tirages au sort fixés d'avance : le même spectacle à chaque fois, et une simple lecture. */
+    private val hasard = java.util.Random(show.seed).let { r -> FloatArray(8192) { r.nextFloat() } }
+    private fun alea(i: Int): Float = hasard[(i * -1640531527 ushr 19) and 8191]
 
     private val echelle = height / HORIZON
     private val large = width / echelle
@@ -68,6 +73,10 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
             internal set
         var tint = Color.BLACK
             internal set
+        /** Lumière reçue de gauche, de droite et de tout le ciel : force, puis rouge, vert, bleu (0 à 1). */
+        val sides = Array(3) { FloatArray(4) }
+        /** Les lueurs renversées dans le sol mouillé, très étalées en hauteur : [RANGS] rangs suffisent. */
+        val ground: Bitmap = Bitmap.createBitmap(glow.width, RANGS, Bitmap.Config.ARGB_8888)
         internal val surSky = Canvas(sky)
         internal val surGlow = Canvas(glow)
     }
@@ -133,6 +142,9 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         chiffres(c, g, t)
         c.restore()
         g.restore()
+        if (!show.terrace) return
+        for (k in 0 until 3) eclairerCote(f.sides[k], tirs, k, t)
+        mouiller(f)
     }
 
     /** Lumière des éclats encore vifs, et la moyenne de leurs couleurs. */
@@ -151,6 +163,70 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         }
         f.light = min(1.6f, total)
         f.tint = if (total > 0f) Color.rgb((r / total).toInt(), (v / total).toInt(), (b / total).toInt()) else Color.BLACK
+    }
+
+    /** Ce que reçoit une face de la voiture, à droite de la scène : [k] 0, de gauche ; 1, de droite ; 2, de partout. */
+    private fun eclairerCote(s: FloatArray, tirs: List<Tir>, k: Int, t: Float) {
+        s.fill(0f)
+        fun ajouter(col: Int, p: Float) {
+            s[0] += p
+            s[1] += p * Color.red(col) / 255f
+            s[2] += p * Color.green(col) / 255f
+            s[3] += p * Color.blue(col) / 255f
+        }
+        for (q in tirs) {
+            val u = t - q.t
+            if (u <= 0f) continue
+            val x = ((q.x / large - .3f) / .55f).coerceIn(0f, 1f)
+            val part = when (k) { 0 -> 1f - .78f * x; 1 -> .22f + .78f * x; else -> 1f }
+            // L'éclair, bref et presque blanc, puis la boule, qui s'éteint.
+            ajouter(melange(q.a, BLANC, .55f), part * .55f * exp(-9f * u))
+            ajouter(if (u > q.genre.vie * .5f) q.b else q.a, part * .85f * exp(-1.7f * u) * (u / .05f).coerceAtMost(1f))
+        }
+        // L'année, à gauche, éclaire en or tant qu'elle brille.
+        val an = ((t - ANNEE_S) / 1.2f).coerceIn(0f, 1f) * (1f - (t - PLUIE_S) / 1.8f).coerceIn(0f, 1f) * (.9f + .1f * sin(t * 13f))
+        ajouter(OR, an * when (k) { 0 -> .34f; 1 -> .05f; else -> .16f })
+        if (s[0] > 0f) for (i in 1..3) s[i] /= s[0]
+    }
+
+    private var lueurs = IntArray(0)
+    private var sol = IntArray(0)
+    private var poids = emptyArray<FloatArray>()
+
+    /** [Frame.ground] : colonne par colonne, la lueur du ciel à la hauteur que le sol renvoie. */
+    private fun mouiller(f: Frame) {
+        val w = f.glow.width
+        val h = f.glow.height
+        if (lueurs.size != w * h) {
+            lueurs = IntArray(w * h)
+            sol = IntArray(w * RANGS)
+            poids = Array(RANGS) { j ->
+                val bas = j / (RANGS - 1f)
+                val p = FloatArray(h) { y -> val d = (y - h * (.72f - .55f * bas)) / (h * .24f); exp(-d * d) }
+                val total = p.sum() / (7.8f - 2.7f * bas)
+                FloatArray(h) { p[it] / total }
+            }
+        }
+        f.glow.getPixels(lueurs, 0, w, 0, 0, w, h)
+        for (j in 0 until RANGS) {
+            val p = poids[j]
+            for (x in 0 until w) {
+                var r = 0f
+                var v = 0f
+                var b = 0f
+                for (y in 0 until h) {
+                    val c = lueurs[y * w + x]
+                    r += p[y] * (c shr 16 and 255)
+                    v += p[y] * (c shr 8 and 255)
+                    b += p[y] * (c and 255)
+                }
+                // Plafonné sans changer de couleur : saturé, un reflet rouge deviendrait blanc.
+                val fort = max(r, max(v, b))
+                val k = if (fort > 0f) 235f * (1f - exp(-fort / 235f)) / fort else 0f
+                sol[j * w + x] = Color.rgb((r * k).toInt(), (v * k).toInt(), (b * k).toInt())
+            }
+        }
+        f.ground.setPixels(sol, 0, w, 0, 0, w, RANGS)
     }
 
     private fun fumee(c: Canvas, f: Tir, u: Float, lumiere: Float, n: Int) {
@@ -296,7 +372,7 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         for (i in 0 until n) {
             val x = centre(i)
             val u = t - (ANNEE_S + i * ECART_S)
-            if (u < 0f) fusee(c, x, ANNEE_Y, 950 + i, u, t) else if (u < 1f) eclair(petit, x, ANNEE_Y, 230f, OR, exp(-5f * u))
+            if (u < 0f) fusee(c, x, show.yearY, 950 + i, u, t) else if (u < 1f) eclair(petit, x, show.yearY, 230f, OR, exp(-5f * u))
         }
         if (t < ANNEE_S || t > PLUIE_S + 4f) return
         val clignote = floor(t * 20f).toInt()
@@ -315,21 +391,21 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
             val v = 3.6f * (.85f + .3f * p)
             val e = 1f - exp(-v * u)
             var x = cx + dx * e
-            var y = ANNEE_Y + dy * e
+            var y = show.yearY + dy * e
             var o = .72f + .28f * sin(t * (8f + 7f * p) + p * 50f)
             var x0 = x
             var y0 = y
             if (u < 1.1f) {
                 val e0 = 1f - exp(-v * max(0f, u - .13f))
                 x0 = cx + dx * e0
-                y0 = ANNEE_Y + dy * e0
+                y0 = show.yearY + dy * e0
             }
             val w = t - (PLUIE_S + rang * .12f + p * 1.1f)
             if (w > 0f) {
                 x += (p - .5f) * 16f * (1f - exp(-1.3f * w)) / 1.3f
                 y += tombe(w)
                 x0 = x
-                y0 = ANNEE_Y + dy + tombe(max(0f, w - .32f))
+                y0 = show.yearY + dy + tombe(max(0f, w - .32f))
                 o *= (1f - w / (1.5f + .7f * p)).coerceIn(0f, 1f) * if (alea(i + clignote) > .25f) 1f else .35f
             }
             if (o < .03f || y > HORIZON) continue
@@ -357,7 +433,7 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
     }
 
     private fun tombe(w: Float) = 73f * (w - (1f - exp(-1.3f * w)) / 1.3f)
-    private fun centre(rang: Int) = large / 2f + (rang - (year.length - 1) / 2f) * 146f
+    private fun centre(rang: Int) = large * show.centre + (rang - (year.length - 1) / 2f) * show.yearStep
 
     /** Les chiffres, relevés point par point dans un texte. */
     private fun lireAnnee(): FloatArray {
@@ -385,8 +461,8 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
                 while (x < cote) {
                     if (Color.alpha(px[y.toInt() * cote + x.toInt()]) > 130) {
                         val k = r.size
-                        r += x - cote / 2f + (alea(k) - .5f) * 2.4f
-                        r += y - cote / 2f + (alea(k + 5000) - .5f) * 2.4f
+                        r += show.yearScale * (x - cote / 2f) + (alea(k) - .5f) * 2.4f
+                        r += show.yearScale * (y - cote / 2f) + (alea(k + 5000) - .5f) * 2.4f
                         r += alea(k + 900)
                         r += rang.toFloat()
                     }
@@ -409,9 +485,11 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
     private fun tirs(t: Float): List<Tir> {
         val l = ArrayList<Tir>(24)
         fun ajouter(f: Tir) { if (t > f.t - MONTEE_S - .05f && t < f.t + FUMEE_S) l += f }
-        ajouter(Tir(1.35f, large / 2f - 340f, 150f, 165f, Genre.PIVOINE, ROUGE, OR, 901))
-        ajouter(Tir(1.8f, large / 2f + 345f, 138f, 185f, Genre.SAULE, OR, OR, 902))
-        ajouter(Tir(2.35f, large / 2f, 150f, 185f, Genre.PIVOINE, BLEU, ARGENT, 903))
+        fun ouvrir(i: Int, t: Float, genre: Genre, a: Int, b: Int) =
+            show.opening[i].let { ajouter(Tir(t, large * it.part + it.shift, it.y, it.r, genre, a, b, 901 + i)) }
+        ouvrir(0, 1.35f, Genre.PIVOINE, ROUGE, OR)
+        ouvrir(1, 1.8f, Genre.SAULE, OR, OR)
+        ouvrir(2, 2.35f, Genre.PIVOINE, BLEU, ARGENT)
         var t0 = 4.3f
         var n = 1
         while (t0 < DERNIER_S && t0 < t + 2f) {
@@ -419,14 +497,11 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
             val r = alea(n + 50)
             val genre = SUITE[(alea(n + 30) * SUITE.size).toInt() % SUITE.size]
             val (a, b) = PAIRES[(alea(n + 70) * PAIRES.size).toInt() % PAIRES.size]
-            val x = when {
-                final -> 170f + (large - 340f) * r
-                n % 2 == 1 -> large - 330f + 215f * r
-                else -> 115f + 215f * r
-            }
-            ajouter(Tir(t0 + (alea(n) - .5f) * .3f, x, 78f + 118f * alea(n + 90), (if (final) 150f else 112f) + 48f * alea(n + 110), genre,
+            val x = if (final) 170f + (large - 340f) * r
+                else show.sides[n % 2].let { large * it.part + it.shift + (large * it.spanPart + it.span) * r }
+            ajouter(Tir(t0 + (alea(n) - .5f) * .3f, x, show.burstTop + show.burstSpan * alea(n + 90), (if (final) show.finaleRadius else show.burstRadius) + 48f * alea(n + 110), genre,
                 if (genre.dore) OR else a, if (genre.dore) (if (alea(n + 12) > .5f) OR else ARGENT) else b, n))
-            t0 += if (final) .36f else .62f
+            t0 += if (final) show.finaleEvery else show.burstEvery
             n++
         }
         return l
@@ -475,19 +550,21 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
     }
 
     companion object {
+        /** Hauteur de la scène, l'unité de tout le spectacle. */
+        const val SCENE = 480f
         /** Hauteur du ciel dans la scène de 480 : le lac commence là. */
         const val HORIZON = 398f
         private const val MONTEE_S = 1.25f
         private const val FUMEE_S = 5f
         private const val ANNEE_S = 3.45f
         private const val ECART_S = .3f
-        private const val ANNEE_Y = 172f
         private const val PLUIE_S = 10f
         /** Dernier tir : tout est retombé quand la fenêtre se ferme. */
         private const val DERNIER_S = 17.4f
         private const val PAS = 7.6f
         /** Réduction de [Frame.glow]. */
         private const val PETIT = 8
+        private const val RANGS = 8
 
         private const val OR = 0xFFC469
         private const val BLANC = 0xFFFAEE
@@ -500,10 +577,6 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         private const val FUMEE = 0x96A4BE
         private val PAIRES = listOf(ROUGE to OR, BLEU to ARGENT, VERT to OR, VIOLET to ARGENT, ORANGE to ROUGE, ARGENT to BLEU)
         private val SUITE = arrayOf(Genre.PIVOINE, Genre.SAULE, Genre.CREPITE, Genre.ANNEAU, Genre.PIVOINE, Genre.PALMIER, Genre.CREPITE, Genre.PIVOINE)
-
-        /** Tirages au sort fixés d'avance : le même spectacle à chaque fois, et une simple lecture. */
-        private val HASARD = java.util.Random(2027).let { r -> FloatArray(8192) { r.nextFloat() } }
-        private fun alea(i: Int): Float = HASARD[(i * -1640531527 ushr 19) and 8191]
 
         private fun melange(a: Int, b: Int, k: Float): Int {
             val q = k.coerceIn(0f, 1f)

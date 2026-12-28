@@ -4,12 +4,16 @@ import java.time.LocalDate
 
 /**
  * Animation de bonne année (2026-12-26, sa demande) : quand la montrer, et ce qu'elle peut coûter. Une
- * seule fois, à l'ouverture de l'application en janvier [YEAR], voiture à l'arrêt. Kotlin pur ; le dessin
- * est dans `ui/widget/Fireworks`, la fenêtre dans `ui/NewYearDialog`.
+ * seule fois par édition, à l'ouverture de l'application en janvier, voiture à l'arrêt. Deux éditions : 2027
+ * (le village au bord du lac), gardée pour qui met à jour en janvier 2027 sans l'avoir vue, et 2028 (la MG4
+ * devant la ville, 2026-12-28). Kotlin pur ; le dessin est dans `ui/widget/Fireworks` et `NewYearShow`, la
+ * fenêtre dans `ui/NewYearDialog`.
  */
 object NewYear {
 
-    const val YEAR = 2027
+    private val EDITIONS = 2027..2028
+    /** Celle que montre l'essai (appui long sur « Diagnostic »). */
+    const val LATEST = 2028
     /** Au-delà, la voiture roule : elle ne s'ouvre pas, et se ferme si elle l'était. */
     const val MAX_KMH = 3f
     /** Se ferme toute seule. */
@@ -18,10 +22,13 @@ object NewYear {
     const val SEEN_AFTER_MS = 4_000L
 
     /**
-     * À montrer le [today] ? [seen] : l'année déjà fêtée. L'horloge d'usine du boîtier (2019, au réveil)
-     * n'est pas en janvier [YEAR].
+     * L'édition du [today], ou null hors de janvier et sans édition cette année-là. L'horloge d'usine du
+     * boîtier (2019, au réveil) n'en a pas.
      */
-    fun due(today: LocalDate, seen: Int): Boolean = today.year == YEAR && today.monthValue == 1 && seen < YEAR
+    fun edition(today: LocalDate): Int? = today.year.takeIf { it in EDITIONS && today.monthValue == 1 }
+
+    /** À montrer le [today] ? [seen] : la dernière année fêtée. */
+    fun due(today: LocalDate, seen: Int): Boolean = edition(today)?.let { seen < it } ?: false
 
     /** À l'ouverture : seulement si la voiture est connue à l'arrêt. */
     fun mayOpen(kmh: Float?): Boolean = kmh != null && kmh <= MAX_KMH

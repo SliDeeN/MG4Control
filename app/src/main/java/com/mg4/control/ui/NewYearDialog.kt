@@ -15,12 +15,13 @@ import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.model.NewYear
 import com.mg4.control.ui.widget.FireworksView
+import com.mg4.control.ui.widget.NewYearShow
 import com.mg4.control.util.FullScreen
 import java.time.LocalDate
 
 /**
  * Animation de bonne année (2026-12-26), en plein écran par-dessus l'application : proposée à chaque retour
- * de l'écran principal ([offer]), montrée une seule fois ([NewYear.due]), voiture à l'arrêt. Un toucher la
+ * de l'écran principal ([offer]), montrée une seule fois par édition ([NewYear.due]), voiture à l'arrêt. Un toucher la
  * ferme ; sinon elle part d'elle-même, comme si la voiture roule ou si l'on quitte l'application. Une fenêtre
  * déjà ouverte (mise à jour, firmware inconnu…) passe avant : ce sera pour la prochaine ouverture.
  *
@@ -68,7 +69,7 @@ object NewYearDialog {
             main.post {
                 when {
                     !libre(activity) -> Unit
-                    NewYear.mayOpen(kmh) -> show(activity, trial = false)
+                    NewYear.mayOpen(kmh) -> show(activity, trial = false, NewYear.edition(today()) ?: NewYear.LATEST)
                     kmh == null && reste > 1 -> {
                         val r = Runnable { lireVitesse(activity, reste - 1) }
                         enAttente = r
@@ -84,10 +85,10 @@ object NewYearDialog {
     private fun libre(a: AppCompatActivity) =
         !isShown && !a.isFinishing && a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && a.hasWindowFocus()
 
-    /** [trial] : lancée à la main, quelle que soit la date ; ne compte pas comme vue. */
-    fun show(activity: AppCompatActivity, trial: Boolean) {
+    /** [trial] : lancée à la main, quelle que soit la date ; ne compte pas comme vue. [year] : l'édition. */
+    fun show(activity: AppCompatActivity, trial: Boolean, year: Int = NewYear.LATEST) {
         if (isShown || activity.isFinishing || activity.isDestroyed) return
-        val vue = FireworksView(activity, NewYear.YEAR.toString(), activity.getString(R.string.new_year_title, NewYear.YEAR),
+        val vue = FireworksView(activity, NewYearShow.of(year), activity.getString(R.string.new_year_title, year),
             activity.getString(R.string.new_year_thanks), activity.getString(R.string.new_year_touch))
         val d = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
         val debut = SystemClock.uptimeMillis()
@@ -102,7 +103,7 @@ object NewYearDialog {
             if (ferme) return
             ferme = true
             if (!trial && (vue2 || SystemClock.uptimeMillis() - debut >= NewYear.SEEN_AFTER_MS))
-                prefs(activity).edit().putInt(KEY_SEEN, NewYear.YEAR).apply()
+                prefs(activity).edit().putInt(KEY_SEEN, year).apply()
             AppLogger.i(TAG, "fermée : $raison")
             if (!fondu) return partir(d)
             vue.animate().alpha(0f).setDuration(FONDU_MS).withEndAction { partir(d) }.start()
@@ -137,7 +138,7 @@ object NewYearDialog {
             return
         }
         fenetre = d
-        AppLogger.i(TAG, if (trial) "affichée (essai)" else "affichée")
+        AppLogger.i(TAG, if (trial) "$year affichée (essai)" else "$year affichée")
         vue.animate().alpha(1f).setDuration(FONDU_MS).start()
         activity.lifecycle.addObserver(cycle)
         main.postDelayed(finTemps, NewYear.DURATION_MS)
