@@ -51,7 +51,9 @@ class ChargeModuleTest {
     fun `les etats en charge sont ceux relevés en voiture`() {
         assertEquals(true, ChargeDisplay.enCharge(1))    // alternatif, 2026-09-19
         assertEquals(true, ChargeDisplay.enCharge(10))   // continu, 2026-10-16
-        for (e in listOf(11, 12)) assertEquals(true, ChargeDisplay.enCharge(e))
+        assertEquals(true, ChargeDisplay.enCharge(12))
+        // 11 : un adaptateur V2L (2026-12-28), compté à tort en charge jusque-là.
+        assertEquals(false, ChargeDisplay.enCharge(11))
         assertEquals(false, ChargeDisplay.enCharge(0))
         assertEquals(false, ChargeDisplay.enCharge(5))   // branché sur borne rapide, pas encore lancée
         assertNull(ChargeDisplay.enCharge(null))

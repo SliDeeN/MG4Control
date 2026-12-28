@@ -33,8 +33,10 @@ object ChargeDisplay {
      * la charge — sa décision pour 3, et 2 suit forcément : compté seul, il faisait « reprendre » la
      * charge juste après l'équilibrage. `EnergyManager.isCharging` de SaicAdapterService, d'où
      * venait l'ancien ensemble, compte les deux : on s'en écarte exprès.
+     *
+     * 11 n'en est pas non plus (2026-12-28) : c'est un adaptateur V2L branché ([V2l]).
      */
-    private val ETATS_EN_CHARGE = setOf(1, 10, 11, 12)
+    private val ETATS_EN_CHARGE = setOf(1, 10, 12)
 
     /** La voiture charge-t-elle ? `null` si l'état est illisible. */
     fun enCharge(statut: Int?): Boolean? = statut?.let { it in ETATS_EN_CHARGE }

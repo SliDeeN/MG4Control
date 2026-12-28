@@ -39,6 +39,9 @@
     <!-- Danger -->
     <color name="dash_danger">#FFF43F5E</color>
     <color name="dash_danger_dim">#FF4C0519</color>
+    <!-- V2L (2026-12-28) : la charge est en bleu, la décharge en violet. -->
+    <color name="dash_v2l">#FFB79CFF</color>
+    <color name="dash_v2l_dim">#FF33285A</color>
 
     <!-- Pop-up HVAC : cadre de la zone pilotée au joystick. Le fond reste bien plus discret que
          dash_accent_dim, réservé aux boutons ALLUMÉS — sinon la case AUTO ne ressortirait plus. -->

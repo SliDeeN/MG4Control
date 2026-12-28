@@ -48,6 +48,13 @@ class ChargeCurveView @JvmOverloads constructor(
         val heureFin: String?,
         /** Langue du pop-up, pour les graduations décimales (« 3,6 »). */
         val locale: Locale,
+        /** Couleur de la puissance ; `null` = celle de la charge. */
+        val accent: Int? = null,
+        /** V2L : la batterie descend, l'estimation va du niveau actuel au seuil, plus bas. */
+        val decharge: Boolean = false,
+        /** V2L : le seuil d'arrêt et son libellé, en ligne grise ([limitePct] ne sert qu'à l'estimation). */
+        val seuilPct: Int? = null,
+        val libelleSeuil: String? = null,
     )
 
     var donnees: Donnees? = null
@@ -81,6 +88,7 @@ class ChargeCurveView @JvmOverloads constructor(
 
         val totalMs = (d.ecouleMs + (d.restantMs ?: 0L)).coerceAtLeast(60_000L)
         val kwMax = ChargeCurveScale.hautKw(d.kwMax, d.points)
+        val cPuissance = d.accent ?: cAccent
         fun x(t: Long) = gauche + l * (t.toFloat() / totalMs).coerceIn(0f, 1f)
         fun yKw(k: Float) = bas - h * (k / kwMax).coerceIn(0f, 1f)
         fun ySoc(s: Float) = bas - h * (s / 100f).coerceIn(0f, 1f)
@@ -115,15 +123,16 @@ class ChargeCurveView @JvmOverloads constructor(
 
         // Limite : pointillé gris et son libellé, à droite — pas vert, pour ne pas se confondre avec
         // la batterie et son estimation (demande du 2026-10-17).
-        d.limitePct?.takeIf { d.afficherLimite }?.let { lim ->
+        (d.seuilPct ?: d.limitePct?.takeIf { d.afficherLimite })?.let { lim ->
             trait.color = cTexte2
             trait.strokeWidth = dp(1.5f)
             trait.pathEffect = DashPathEffect(floatArrayOf(dp(6f), dp(5f)), 0f)
             canvas.drawLine(gauche, ySoc(lim.toFloat()), droite, ySoc(lim.toFloat()), trait)
-            d.libelleCible?.let {
+            (d.libelleSeuil ?: d.libelleCible)?.let {
                 texte.color = cTexte2
                 texte.textAlign = Paint.Align.RIGHT
-                canvas.drawText(it, droite - dp(4f), ySoc(lim.toFloat()) - dp(6f), texte)
+                // V2L : la batterie descend jusqu'à cette ligne ; le libellé dessous, elle ne le barre pas.
+                canvas.drawText(it, droite - dp(4f), ySoc(lim.toFloat()) + if (d.decharge) dp(16f) else -dp(6f), texte)
             }
         }
         trait.pathEffect = null
@@ -136,11 +145,11 @@ class ChargeCurveView @JvmOverloads constructor(
             pts.forEach { p -> chemin.lineTo(x(p.tMs), yKw(p.kw ?: 0f)) }
             chemin.lineTo(x(pts.last().tMs), bas)
             chemin.close()
-            plein.color = Color.argb(52, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))
+            plein.color = Color.argb(52, Color.red(cPuissance), Color.green(cPuissance), Color.blue(cPuissance))
             canvas.drawPath(chemin, plein)
             chemin.reset()
             pts.forEachIndexed { i, p -> if (i == 0) chemin.moveTo(x(p.tMs), yKw(p.kw ?: 0f)) else chemin.lineTo(x(p.tMs), yKw(p.kw ?: 0f)) }
-            trait.color = cAccent
+            trait.color = cPuissance
             trait.strokeWidth = dp(2.5f)
             canvas.drawPath(chemin, trait)
             // Batterie.
@@ -158,7 +167,7 @@ class ChargeCurveView @JvmOverloads constructor(
         // Estimation : du niveau actuel à la limite, à l'heure de fin.
         val soc = d.socActuel
         val lim = d.limitePct
-        if (!d.finie && d.restantMs != null && soc != null && lim != null && lim > soc) {
+        if (!d.finie && d.restantMs != null && soc != null && lim != null && (if (d.decharge) lim < soc else lim > soc)) {
             trait.color = cVert
             trait.alpha = 140
             trait.strokeWidth = dp(2f)

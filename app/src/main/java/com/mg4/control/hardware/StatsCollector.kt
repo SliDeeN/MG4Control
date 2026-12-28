@@ -144,7 +144,7 @@ object StatsCollector {
     /** Temps monotone : l'horloge du boîtier peut sauter, voire se réveiller en 2019. */
     private fun integrer() {
         val t = SystemClock.elapsedRealtime()
-        runCatching { integrator.add(t, EnergyReader.dischargeKw()) }
+        runCatching { integrator.add(t, if (ChargeMonitor.v2lEnMarche) 0f else EnergyReader.dischargeKw()) }
         // Déjà en km/h chez SAIC : voir MG4Hardware.getVehicleSpeedKmh().
         runCatching { vitesses.add(t, MG4Hardware.getVehicleSpeedKmh()?.takeIf { it in 0f..300f }) }
     }

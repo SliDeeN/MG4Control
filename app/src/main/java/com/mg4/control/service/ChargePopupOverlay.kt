@@ -21,10 +21,12 @@ import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.model.ChargeControl
 import com.mg4.control.model.ChargeCurrent
+import com.mg4.control.model.ChargeLimit
 import com.mg4.control.model.ChargePortLock
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.PriceStepper
 import com.mg4.control.model.StatsTracker
+import com.mg4.control.model.V2l
 import com.mg4.control.ui.AppDialog
 import com.mg4.control.ui.widget.ChargeCurveView
 import com.mg4.control.ui.widget.ChargeLimitSliderView
@@ -45,6 +47,10 @@ import kotlin.math.roundToInt
  * À gauche la batterie et le curseur de la limite de charge, au centre la courbe depuis le début
  * de la charge, à droite puissance, énergie, autonomie gagnée, coût (prix du kWh modifiable pour
  * cette charge) et durée.
+ *
+ * Adaptateur V2L branché (2026-12-28, version A de la maquette) : le même pop-up, en violet, montre ce que la
+ * voiture fournit — marche et arrêt, niveau où s'arrêter (au curseur, à la place de la limite), autonomie gardée,
+ * raison d'un arrêt ([peindreV2l]).
  *
  * S'ouvre à chaque début de charge ([ChargeMonitor]), se ferme à la demande ou au passage en READY,
  * jamais tout seul. Le raccourci « Pop-up de charge » le rouvre ([toggle]). Fil principal seulement.
@@ -224,6 +230,10 @@ object ChargePopupOverlay {
         var verrouVise: Int? = null
         val courbeVide: View = racine.findViewById(R.id.charge_idle)
         val courbeVideIcone: ImageView = racine.findViewById(R.id.charge_idle_icon)
+        val courbeVideTexte: TextView = racine.findViewById(R.id.charge_idle_text)
+        val courbeVideAide: TextView = racine.findViewById(R.id.charge_idle_hint)
+        /** Le pop-up est habillé pour le V2L ([habiller]). */
+        var enV2l = false
         val courantTitre: TextView = racine.findViewById(R.id.charge_current_title)
         val courant: LinearLayout = racine.findViewById(R.id.charge_current)
         /** Les quatre cases du courant AC, codes 1..4. */
@@ -234,6 +244,7 @@ object ChargePopupOverlay {
         val cAccent = themed.getColor(R.color.dash_accent)
         val cVert = themed.getColor(R.color.dash_eco)
         val cWarn = themed.getColor(R.color.dash_warn)
+        val cV2l = themed.getColor(R.color.dash_v2l)
         val cTexteBas = themed.getColor(R.color.dash_text_lo)
         val cTexte = themed.getColor(R.color.text_primary)
         val cTexte2 = themed.getColor(R.color.text_secondary)
@@ -248,24 +259,25 @@ object ChargePopupOverlay {
     private fun brancher(v: Vues) {
         v.racine.findViewById<View>(R.id.charge_backdrop).setOnClickListener { fermer("toucher hors de la carte") }
         v.fermer.setOnClickListener { fermer("bouton de fermeture") }
-        v.puissance.libelle.text = v.s(R.string.charge_popup_power)
-        v.energie.libelle.text = v.s(R.string.charge_popup_energy)
-        v.autonomie.libelle.text = v.s(R.string.charge_popup_range)
-        v.cout.libelle.text = v.s(R.string.charge_popup_cost)
-        v.duree.libelle.text = v.s(R.string.charge_popup_duration)
+        habiller(v, v2l = false)
         v.cout.crayon.visibility = View.VISIBLE
         v.cout.crayon.setColorFilter(v.cAccent)
         v.cout.vue.setOnClickListener { ouvrirEditeur(v) }
-        v.legendePuissance.text = puce(v.s(R.string.charge_popup_legend_power), v.cAccent)
         v.legendeBatterie.text = puce(v.s(R.string.charge_popup_legend_battery), v.cVert)
-        v.icone.setColorFilter(v.cAccent)
 
         v.curseur.surGlisse = { pct ->
             vise = pct
-            aide(v, dernier)
+            dernier?.v2l?.let { aideV2l(v, dernier, it) } ?: aide(v, dernier)
         }
-        v.curseur.surRelache = { pct ->
+        v.curseur.surRelache = relache@{ pct ->
             vise = null
+            if (dernier?.v2l != null) {
+                AppLogger.i(TAG, "Pop-up de charge — arrêt du V2L demandé à $pct %")
+                ChargeMonitor.demanderSeuilV2l(pct)
+                v.aide.text = v.s(R.string.v2l_hint_sending, pct)
+                v.aide.setTextColor(v.cV2l)
+                return@relache
+            }
             AppLogger.i(TAG, "Pop-up de charge — limite demandée : $pct %")
             ChargeMonitor.demanderLimite(pct)
             v.aide.text = v.s(R.string.charge_popup_hint_sending, pct)
@@ -276,6 +288,16 @@ object ChargePopupOverlay {
         v.controle.setOnClickListener { bouton ->
             val e = dernier ?: return@setOnClickListener
             if (!bouton.isEnabled) return@setOnClickListener
+            e.v2l?.let { s ->
+                val code = if (ChargeControl.proposeArret(s.control, s.phase == V2l.Phase.RUNNING)) ChargeControl.STOP else ChargeControl.START
+                // Le message sous le curseur dit déjà pourquoi : la voiture refuserait.
+                if (code == ChargeControl.START && !V2l.canStart(s.stopPct, e.soc)) return@setOnClickListener
+                AppLogger.i(TAG, "Pop-up de charge — ${if (code == ChargeControl.STOP) "arrêt" else "démarrage"} du V2L demandé")
+                v.controleVise = code
+                ChargeMonitor.demanderControleV2l(code)
+                peindreControle(v, e)
+                return@setOnClickListener
+            }
             val code = if (ChargeControl.proposeArret(e.controle, e.enCharge)) ChargeControl.STOP else ChargeControl.START
             AppLogger.i(TAG, "Pop-up de charge — ${if (code == ChargeControl.STOP) "arrêt" else "démarrage"} de la charge demandé")
             v.controleVise = code
@@ -352,6 +374,8 @@ object ChargePopupOverlay {
 
     private fun peindre(v: Vues, e: ChargeMonitor.Etat) {
         dernier = e
+        if (v.enV2l != (e.v2l != null)) habiller(v, e.v2l != null)
+        e.v2l?.let { return peindreV2l(v, e, it) }
         val couleur = if (e.finie) v.cVert else v.cAccent
         v.titre.text = v.s(titre(e))
         v.icone.setColorFilter(couleur)
@@ -437,6 +461,166 @@ object ChargePopupOverlay {
         if (prixEdite != null) peindreEditeur(v)
     }
 
+    // ── V2L ──────────────────────────────────────────────────────────────────
+
+    /** Ce qui ne change qu'en passant d'une charge au V2L, et retour : libellés, couleurs, crans, blocs cachés. */
+    private fun habiller(v: Vues, v2l: Boolean) {
+        v.enV2l = v2l
+        v.controleVise = null
+        v.verrouVise = null
+        if (v2l && prixEdite != null) fermerEditeur(v)
+        v.puissance.libelle.text = v.s(R.string.charge_popup_power)
+        v.energie.libelle.text = v.s(if (v2l) R.string.v2l_energy else R.string.charge_popup_energy)
+        v.autonomie.libelle.text = v.s(if (v2l) R.string.v2l_battery_used else R.string.charge_popup_range)
+        v.cout.libelle.text = v.s(if (v2l) R.string.v2l_range_kept else R.string.charge_popup_cost)
+        v.duree.libelle.text = v.s(R.string.charge_popup_duration)
+        v.legendePuissance.text = puce(v.s(R.string.charge_popup_legend_power), if (v2l) v.cV2l else v.cAccent)
+        v.courbeVideTexte.text = v.s(if (v2l) R.string.v2l_ready else R.string.charge_popup_idle)
+        v.courbeVideAide.text = v.s(if (v2l) R.string.v2l_ready_hint else R.string.charge_popup_idle_hint)
+        v.courbeVideIcone.setImageResource(if (v2l) R.drawable.ic_sym_power else R.drawable.ic_info_chart)
+        v.courbeVideIcone.setColorFilter(if (v2l) v.cV2l else v.cTexteBas)
+        v.icone.setImageResource(if (v2l) R.drawable.ic_sym_power else R.drawable.ic_cluster_bolt)
+        v.icone.setColorFilter(if (v2l) v.cV2l else v.cAccent)
+        v.pastille.setTextColor(if (v2l) v.cV2l else v.cAccent)
+        if (v2l) OverlayKit.fond(v.pastille, v.themed.getColor(R.color.dash_v2l_dim), rayon = 15f * v.themed.resources.displayMetrics.density)
+        else v.pastille.setBackgroundResource(R.drawable.bg_dialog_pill_accent)
+        v.curseur.crans = if (v2l) V2l.CRANS else ChargeLimit.CRANS
+        v.curseur.accent = if (v2l) v.cV2l else null
+        v.curseur.reglable = v2l || !v.limiteFixe
+        v.aide.visibility = if (v2l || !v.limiteFixe) View.VISIBLE else View.GONE
+        // Le courant AC laisse sa place : l'aide, qui dit aussi pourquoi la voiture a coupé, est plus grande.
+        v.aide.maxLines = if (v2l) 5 else 2
+        v.aide.textSize = if (v2l) 14f else 12f
+        v.aide.setPadding(0, if (v2l) (4 * v.themed.resources.displayMetrics.density).roundToInt() else 0, 0, 0)
+        v.noteLfp.visibility = if (!v2l && v.limiteFixe) View.VISIBLE else View.GONE
+        v.courantTitre.visibility = if (v2l) View.GONE else View.VISIBLE
+        v.courant.visibility = if (v2l) View.GONE else View.VISIBLE
+        if (v2l) v.cout.crayon.visibility = View.GONE
+    }
+
+    private fun peindreV2l(v: Vues, e: ChargeMonitor.Etat, s: V2l.State) {
+        val enMarche = s.phase == V2l.Phase.RUNNING
+        v.titre.text = v.s(when (s.phase) {
+            V2l.Phase.CONNECTED -> R.string.v2l_title_connected
+            V2l.Phase.RUNNING -> R.string.v2l_title_running
+            V2l.Phase.STOPPED -> R.string.v2l_title_stopped
+            V2l.Phase.DONE -> R.string.v2l_title_done
+        })
+        v.pastille.visibility = View.VISIBLE
+        v.pastille.text = "V2L"
+        v.soc.text = e.soc?.let { decimale(v.locale).format(it) + " %" } ?: "–"
+        if (!v.curseur.enGlissement()) v.curseur.limite = s.stopPct
+        v.curseur.niveau = e.soc
+        v.curseur.enCharge = false
+        v.curseur.finie = e.finie
+        aideV2l(v, e, s)
+        peindreControle(v, e)
+        peindreVerrou(v, e)
+
+        // Bas de la colonne : l'heure d'arrêt estimée, celle de l'arrêt, ou l'autonomie avant de démarrer.
+        val fiable = StatsTracker.clockPlausible(e.horlogeMs)
+        val distance = com.mg4.control.util.DistanceSetting.unit(v.loc)
+        fun km(k: Int) = kotlin.math.round(distance.fromKm(k.toFloat())).toInt().toString()
+        val restant = e.restantMin
+        val finMs = e.debutHorlogeMs?.let { it + e.ecouleMs }
+        when {
+            enMarche -> {
+                // Au-delà d'un jour, une heure seule tromperait : la durée.
+                val lointain = restant != null && restant >= 24 * 60
+                v.finTitre.text = v.s(R.string.v2l_end_label)
+                v.finHeure.text = when {
+                    restant == null -> "–"
+                    fiable && !lointain -> heure(v, e.horlogeMs + restant * 60_000L)
+                    else -> duree(v, restant)
+                }
+                v.finReste.text = when {
+                    s.stopPct == null -> ""
+                    restant != null && fiable && !lointain -> v.s(R.string.v2l_end_left, duree(v, restant), s.stopPct)
+                    else -> v.s(R.string.v2l_at_level, s.stopPct)
+                }
+            }
+            s.started -> {
+                v.finTitre.text = v.s(R.string.v2l_stopped_at)
+                v.finHeure.text = finMs?.let { heure(v, it) } ?: "–"
+                v.finReste.text = ""
+            }
+            else -> {
+                v.finTitre.text = v.s(R.string.charge_popup_range_now)
+                v.finHeure.text = e.autonomieKm?.let { "${km(it)} ${distance.short}" } ?: "–"
+                v.finReste.text = ""
+            }
+        }
+
+        // Au centre : la courbe, ou « prêt » tant que rien n'a démarré.
+        v.courbeVide.visibility = if (s.started) View.GONE else View.VISIBLE
+        val vis = if (s.started) View.VISIBLE else View.INVISIBLE
+        v.courbe.visibility = vis
+        v.legendePuissance.visibility = vis
+        v.legendeBatterie.visibility = vis
+        val debut = e.debutHorlogeMs
+        v.depuis.text = when {
+            !s.started -> ""
+            debut != null -> v.s(R.string.v2l_since, heure(v, debut))
+            else -> v.s(R.string.v2l_since_plain)
+        }
+        if (s.started) {
+            // À faible puissance, des heures restent : la courbe garde au moins le quart de la largeur.
+            val restantMs = if (enMarche) restant?.let { minOf(it * 60_000L, maxOf(e.ecouleMs, 60_000L) * 3) } else null
+            val coupe = restantMs != null && restantMs < restant!! * 60_000L
+            val totalMs = e.ecouleMs + (restantMs ?: 0L)
+            v.courbe.donnees = ChargeCurveView.Donnees(
+                points = e.points, ecouleMs = e.ecouleMs, restantMs = restantMs, socActuel = e.soc, kwMax = e.kwMax,
+                limitePct = if (coupe && e.soc != null && s.stopPct != null)
+                    (e.soc - (e.soc - s.stopPct) * restantMs!! / (restant * 60_000f)).roundToInt() else s.stopPct,
+                afficherLimite = false, finie = e.finie, libelleCible = null,
+                heureDebut = debut?.let { heure(v, it) } ?: duree(v, 0),
+                heureMilieu = if (totalMs >= 10 * 60_000L) (debut?.let { heure(v, it + totalMs / 2) } ?: duree(v, (totalMs / 120_000L).toInt())) else null,
+                heureFin = debut?.let { heure(v, it + totalMs) } ?: duree(v, (totalMs / 60_000L).toInt()),
+                locale = v.locale, accent = v.cV2l, decharge = true, seuilPct = s.stopPct,
+                libelleSeuil = s.stopPct?.let { v.s(R.string.v2l_target, it) },
+            )
+        }
+
+        ligne(v.puissance, e.kw?.takeIf { enMarche }?.let { decimale(v.locale).format(it.coerceAtLeast(0f)) } ?: "–", if (enMarche) "kW" else "",
+            e.kwMax?.takeIf { s.started }?.let { v.s(R.string.charge_popup_power_max, decimale(v.locale).format(it)) })
+        ligne(v.energie, if (s.started) decimale(v.locale).format(e.energieKwh) else "–", if (s.started) "kWh" else "", null)
+        ligne(v.autonomie, s.usedPct?.let { decimale(v.locale).format(it) } ?: "–", if (s.usedPct != null) "%" else "", null)
+        // Seuil au-dessus du niveau : rien ne sera consommé, la prévision n'a pas de sens.
+        val gardee = s.rangeKeptKm?.takeIf { V2l.canStart(s.stopPct, e.soc) }
+        ligne(v.cout, gardee?.let { km(it) } ?: "–", if (gardee != null) distance.short else "",
+            s.stopPct?.let { v.s(R.string.v2l_at_level, it) })
+        ligne(v.duree, if (s.started) duree(v, e.dureeMin) else "–", "",
+            debut?.takeIf { s.started }?.let { v.s(R.string.charge_popup_since_time, heure(v, it)) })
+    }
+
+    /** Sous le curseur : ce que fait le doigt, un refus, la raison d'un arrêt, ou ce qui se passera. */
+    private fun aideV2l(v: Vues, e: ChargeMonitor.Etat?, s: V2l.State) {
+        val soc = e?.soc
+        val enMarche = s.phase == V2l.Phase.RUNNING
+        val niveau = vise ?: s.stopPct
+        val (texte, couleur) = when {
+            niveau != null && !V2l.canStart(niveau, soc) ->
+                v.s(if (enMarche) R.string.v2l_hint_above_running else R.string.v2l_hint_above, niveau) to v.cWarn
+            vise != null -> v.s(R.string.v2l_hint_release, vise!!) to v.cV2l
+            s.stopRefused != null -> v.s(R.string.v2l_hint_refused, s.stopRefused) to v.cWarn
+            s.stopPending && s.stopPct != null -> v.s(R.string.v2l_hint_sending, s.stopPct) to v.cV2l
+            s.reason != null -> v.s(when (s.reason) {
+                V2l.Reason.FAULT -> R.string.v2l_reason_fault
+                V2l.Reason.NOT_CONNECTED -> R.string.v2l_reason_not_connected
+                V2l.Reason.OVERLOAD -> R.string.v2l_reason_overload
+                V2l.Reason.OVERHEAT -> R.string.v2l_reason_overheat
+                V2l.Reason.LOCK -> R.string.v2l_reason_lock
+                V2l.Reason.FAILED -> R.string.v2l_reason_failed
+            }) to v.cWarn
+            s.stopPct == null -> v.s(R.string.v2l_hint_unknown) to v.cTexteBas
+            // La voiture dit « terminé » et le niveau est au seuil : elle s'est arrêtée là.
+            s.phase == V2l.Phase.DONE && soc != null && soc <= s.stopPct + 1f -> v.s(R.string.v2l_hint_reached, s.stopPct) to v.cTexteBas
+            else -> v.s(R.string.v2l_hint, s.stopPct) to v.cTexteBas
+        }
+        v.aide.text = texte
+        v.aide.setTextColor(couleur)
+    }
+
     /** Ouvert sans charge suivie : rien à tracer ni à compter ; le tarif du kWh reste indiqué. */
     private fun peindreSansCharge(v: Vues, e: ChargeMonitor.Etat) {
         v.courbe.visibility = View.INVISIBLE
@@ -506,22 +690,27 @@ object ChargePopupOverlay {
      */
     private fun peindreControle(v: Vues, e: ChargeMonitor.Etat?) {
         val vise = v.controleVise
-        if (vise != null && e != null && (e.controleEnAttente || e.controleRefuse != null || ChargeControl.pris(vise, e.controle)))
+        // V2L : le même bouton, sur son propre interrupteur.
+        val s = e?.v2l
+        val lu = if (s != null) s.control else e?.controle
+        val enAttente = if (s != null) s.controlPending else e?.controleEnAttente == true
+        val refuse = if (s != null) s.controlRefused else e?.controleRefuse
+        val enMarche = if (s != null) s.phase == V2l.Phase.RUNNING else e?.enCharge == true
+        if (vise != null && e != null && (enAttente || refuse != null || ChargeControl.pris(vise, lu)))
             v.controleVise = null
-        if (e == null || (v.controleVise == null && !ChargeControl.visible(e.enCharge, e.branchee))) {
+        if (e == null || (v.controleVise == null && !ChargeControl.visible(enMarche, e.branchee))) {
             v.controle.visibility = View.GONE
             return
         }
         v.controle.visibility = View.VISIBLE
         val ctx = v.themed
-        val attente = v.controleVise != null || e.controleEnAttente || e.controle == ChargeControl.PREPARING
-        val refuse = e.controleRefuse
-        val arreter = ChargeControl.proposeArret(e.controle, e.enCharge)
+        val attente = v.controleVise != null || enAttente || lu == ChargeControl.PREPARING
+        val arreter = ChargeControl.proposeArret(lu, enMarche)
         val (texte, icone, couleur, fond) = when {
             attente -> Quadruple(R.string.charge_control_preparing, null, v.cTexte2, ctx.getColor(R.color.dash_btn))
             refuse != null -> Quadruple(R.string.charge_control_refused, null, v.cWarn, ctx.getColor(R.color.dash_warn_dim))
-            arreter -> Quadruple(R.string.charge_control_stop, R.drawable.ic_charge_stop, ctx.getColor(R.color.dash_danger), ctx.getColor(R.color.dash_danger_dim))
-            else -> Quadruple(R.string.charge_control_start, R.drawable.ic_charge_start, v.cVert, ctx.getColor(R.color.dash_eco_dim))
+            arreter -> Quadruple(if (s != null) R.string.v2l_stop else R.string.charge_control_stop, R.drawable.ic_charge_stop, ctx.getColor(R.color.dash_danger), ctx.getColor(R.color.dash_danger_dim))
+            else -> Quadruple(if (s != null) R.string.v2l_start else R.string.charge_control_start, R.drawable.ic_charge_start, v.cVert, ctx.getColor(R.color.dash_eco_dim))
         }
         v.controle.text = v.s(texte)
         v.controle.setTextColor(couleur)
@@ -659,7 +848,7 @@ object ChargePopupOverlay {
 
     private fun ouvrirEditeur(v: Vues) {
         val e = dernier ?: return
-        if (e.sansCharge) return
+        if (e.sansCharge || e.v2l != null) return
         prixEdite = e.prix
         pas = PriceStepper.steps(if (e.prixDefaut > 0f) e.prixDefaut else e.prix)
         rangPas = PAS_PAR_DEFAUT.coerceAtMost(pas.lastIndex)

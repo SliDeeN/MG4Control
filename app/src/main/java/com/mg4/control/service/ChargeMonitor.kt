@@ -19,6 +19,8 @@ import com.mg4.control.model.ChargePoint
 import com.mg4.control.model.ChargeSession
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.StatsTracker
+import com.mg4.control.model.V2l
+import com.mg4.control.model.V2lTracker
 import com.mg4.control.stats.StatsStore
 import com.mg4.control.util.ChargePopupSettings
 import com.mg4.control.util.FirmwareInfo
@@ -39,6 +41,9 @@ import com.mg4.control.util.FirmwareInfo
  *  - Une charge qui reprend moins de [REPRISE_MS] après s'être arrêtée reste la même session : une
  *    borne rapide marque parfois une pause.
  *  - Au passage en READY, le pop-up se ferme ([ReadyWatcher]).
+ *
+ * V2L (2026-12-28) : un adaptateur branché ([V2l]) prend la place d'une charge ([V2lTracker]). Le pop-up s'ouvre
+ * dès le branchement, READY compris — la voiture doit rester allumée —, et se ferme quand on retire l'adaptateur.
  *
  * Écritures véhicule : la limite de charge, demandée par le curseur du pop-up ([demanderLimite]),
  * le courant de charge AC (#215, [demanderCourant]) et la marche / l'arrêt de la charge
@@ -116,6 +121,8 @@ object ChargeMonitor {
         val verrouEnAttente: Boolean = false,
         /** Demande que la voiture n'a pas prise, montrée quelques secondes. */
         val verrouRefuse: Int? = null,
+        /** Adaptateur V2L branché : le pop-up montre le V2L ; la puissance et l'énergie sont celles fournies. */
+        val v2l: V2l.State? = null,
     )
 
     /** Instantané d'attente, avant le premier relevé d'un pop-up ouvert sans charge suivie. */
@@ -165,6 +172,10 @@ object ChargeMonitor {
     private var statutHorsCharge: Int? = null
     /** Prise signalée sans charge : la charge peut commencer d'un instant à l'autre. */
     private var priseBranchee = false
+    /** Adaptateur V2L branché : son suivi ; `null` sinon. */
+    @Volatile private var v2l: V2lTracker? = null
+    /** La batterie alimente des appareils : cette énergie n'est pas de la conduite ([TripMeter], Statistiques). */
+    val v2lEnMarche: Boolean get() = v2l?.phase == V2l.Phase.RUNNING
     /** Tranches de 1 % apprises pendant la charge en cours, pour le journal de fin de charge. */
     private var tranchesApprises = 0
 
@@ -176,7 +187,8 @@ object ChargeMonitor {
     @Volatile var ecouteur: ((Etat) -> Unit)? = null
 
     private val readyListener = ReadyWatcher.Listener { ready, firstRead ->
-        if (ready && !firstRead) ChargePopupOverlay.fermer("passage en READY")
+        // Le V2L, lui, ne marche que voiture allumée : son pop-up reste.
+        if (ready && !firstRead && v2l == null) ChargePopupOverlay.fermer("passage en READY")
     }
 
     /** Démarre ou arrête le suivi selon le réglage. Appelable de n'importe quel fil. */
@@ -204,6 +216,7 @@ object ChargeMonitor {
                 log = null
                 etat = null
                 enCharge = false
+                v2l = null
                 AppLogger.i(TAG, "suivi de charge arrêté")
                 main.post { ChargePopupOverlay.fermer("option désactivée") }
             }
@@ -279,7 +292,26 @@ object ChargeMonitor {
                 verrouRefus = code
                 verrouRefusMs = SystemClock.elapsedRealtime()
             }
-            publier(SystemClock.elapsedRealtime())
+            val maintenant = SystemClock.elapsedRealtime()
+            v2l?.let { publierV2l(it, maintenant) } ?: publier(maintenant)
+        }
+    }
+
+    /** V2L : le niveau où s'arrêter, réglé au curseur du pop-up ; écrit, puis suivi comme la limite. */
+    fun demanderSeuilV2l(pct: Int) {
+        worker.post {
+            val v = v2l ?: return@post
+            v.askStop(pct, runCatching { EnergyReader.setV2lStopPercent(pct) }.getOrDefault(false), SystemClock.elapsedRealtime())
+            publierV2l(v, SystemClock.elapsedRealtime())
+        }
+    }
+
+    /** V2L : bouton « Démarrer / Arrêter » du pop-up. */
+    fun demanderControleV2l(code: Int) {
+        worker.post {
+            val v = v2l ?: return@post
+            v.askControl(code, runCatching { EnergyReader.setV2lControl(code) }.getOrDefault(false), SystemClock.elapsedRealtime())
+            publierV2l(v, SystemClock.elapsedRealtime())
         }
     }
 
@@ -355,8 +387,8 @@ object ChargeMonitor {
                 .onFailure { AppLogger.w(TAG, "relevé manqué : ${it.javaClass.simpleName} ${it.message}") }
             val visible = ChargePopupOverlay.isShowing()
             worker.postDelayed(this, when {
-                enCharge && visible -> VISIBLE_MS
-                enCharge -> CHARGE_MS
+                (enCharge || v2l != null) && visible -> VISIBLE_MS
+                enCharge || v2l != null -> CHARGE_MS
                 // Branchée sans charger : le début de la charge se voit à deux secondes près.
                 priseBranchee -> CHARGE_MS
                 visible -> VISIBLE_HORS_CHARGE_MS
@@ -367,7 +399,11 @@ object ChargeMonitor {
 
     private fun releve(maintenant: Long) {
         // Lecture ratée : l'état d'avant, plutôt qu'une fin de charge suivie d'une « reprise ».
-        val charge = EnergyReader.charging() ?: enCharge
+        val statut = EnergyReader.chargeStatus()
+        val phase = V2l.phase(statut)
+        if (phase != null || (statut == null && v2l != null)) return releveV2l(maintenant, phase)
+        if (v2l != null) finV2l(statut)
+        val charge = ChargeDisplay.enCharge(statut) ?: enCharge
         var nouvelle = false
         val l0 = log
         if (charge) {
@@ -465,6 +501,78 @@ object ChargeMonitor {
         }
     }
 
+    /** Un relevé avec un adaptateur V2L branché. [phase] `null` : statut illisible, celle d'avant. */
+    private fun releveV2l(maintenant: Long, phase: V2l.Phase?) {
+        val nouveau = v2l == null
+        val v = v2l ?: V2lTracker { t ->
+            (System.currentTimeMillis() - (SystemClock.elapsedRealtime() - t)).takeIf { StatsTracker.clockPlausible(it) }
+        }.also {
+            v2l = it
+            if (enCharge) { enCharge = false; log?.terminer(maintenant) }
+        }
+        val avant = v.phase
+        val raw = EnergyReader.v2lRaw()
+        val sortie = EnergyReader.dischargeKw()
+        EnergyReader.soc()?.let { soc = it }
+        EnergyReader.rangeKm()?.let { autonomie = it }
+        kw = sortie
+        branchee = true
+        v.read(maintenant, raw, soc, sortie)
+        if (nouveau || (phase != null && phase != avant)) AppLogger.i(TAG, "V2L : ${if (nouveau) "adaptateur branché, " else "$avant → "}${v.phase} — $raw, " +
+            "${soc ?: "?"} %, ${sortie ?: "?"} kW" + (v.log?.let { ", ${"%.2f".format(java.util.Locale.US, it.energieKwh)} kWh fournis" } ?: ""))
+        publierV2l(v, maintenant)
+        val ctx = appContext
+        if (nouveau && ctx != null && ChargePopupSettings.isEnabled(ctx))
+            main.post { ChargePopupOverlay.ouvrir(ctx, "adaptateur V2L branché") }
+    }
+
+    /** L'adaptateur est retiré : ses totaux s'en vont avec lui. */
+    private fun finV2l(statut: Int?) {
+        val l = v2l?.log
+        AppLogger.i(TAG, "V2L : adaptateur retiré (statut $statut)" + (l?.let {
+            " — ${"%.2f".format(java.util.Locale.US, it.energieKwh)} kWh fournis en ${it.dureeMinutes(SystemClock.elapsedRealtime())} min, ${it.socDebut ?: "?"} → ${soc ?: "?"} %" } ?: ""))
+        v2l = null
+        etat = null
+        kw = null
+        main.post { ChargePopupOverlay.fermer("adaptateur V2L retiré") }
+    }
+
+    private fun publierV2l(v: V2lTracker, maintenant: Long) {
+        suivreVerrou(maintenant)
+        val l = v.log
+        val s = v.state()
+        val e = vide().copy(
+            finie = s.phase == V2l.Phase.STOPPED || s.phase == V2l.Phase.DONE,
+            soc = soc, kw = kw, kwMax = l?.kwMax, energieKwh = l?.energieKwh ?: 0f,
+            dureeMin = l?.dureeMinutes(maintenant) ?: 0, restantMin = s.minutesLeft, autonomieKm = autonomie,
+            debutHorlogeMs = l?.debutHorlogeMs, horlogeMs = System.currentTimeMillis(),
+            ecouleMs = l?.let { (it.finMs ?: maintenant) - it.debutMs } ?: 0L, points = l?.courbe() ?: emptyList(),
+            branchee = true, sansCharge = !s.started,
+            verrou = verrouConsigne ?: verrouLu, verrouEnAttente = verrouConsigne != null, verrouRefuse = verrouRefus,
+            v2l = s,
+        )
+        etat = e
+        main.post { ecouteur?.invoke(e) }
+    }
+
+    /** Verrou de la prise : relu quand le pop-up le montre, ou qu'une demande attend. */
+    private fun suivreVerrou(maintenant: Long) {
+        if (ChargePopupOverlay.isShowing() || verrouConsigne != null) verrouLu = EnergyReader.portLock()
+        val vc = verrouConsigne
+        if (vc != null) {
+            if (ChargePortLock.pris(vc, verrouLu)) {
+                AppLogger.i(TAG, "verrou de la prise ($vc) pris par la voiture après ${maintenant - verrouConsigneMs} ms")
+                verrouConsigne = null
+            } else if (maintenant - verrouConsigneMs > CONSIGNE_MS) {
+                AppLogger.w(TAG, "verrou de la prise ($vc) toujours pas pris (lu : ${verrouLu ?: "?"}) : refusé")
+                verrouConsigne = null
+                verrouRefus = vc
+                verrouRefusMs = maintenant
+            }
+        }
+        if (verrouRefus != null && maintenant - verrouRefusMs > REFUS_MS) verrouRefus = null
+    }
+
     /** Construit l'instantané et le passe au pop-up (fil du suivi). */
     private fun publier(maintenant: Long) {
         val l = log
@@ -514,21 +622,7 @@ object ChargeMonitor {
             }
         }
         if (controleRefus != null && maintenant - controleRefusMs > REFUS_MS) controleRefus = null
-        // Verrou de la prise : relu comme l'interrupteur de charge.
-        if (ChargePopupOverlay.isShowing() || verrouConsigne != null) verrouLu = EnergyReader.portLock()
-        val vc = verrouConsigne
-        if (vc != null) {
-            if (ChargePortLock.pris(vc, verrouLu)) {
-                AppLogger.i(TAG, "verrou de la prise ($vc) pris par la voiture après ${maintenant - verrouConsigneMs} ms")
-                verrouConsigne = null
-            } else if (maintenant - verrouConsigneMs > CONSIGNE_MS) {
-                AppLogger.w(TAG, "verrou de la prise ($vc) toujours pas pris (lu : ${verrouLu ?: "?"}) : refusé")
-                verrouConsigne = null
-                verrouRefus = vc
-                verrouRefusMs = maintenant
-            }
-        }
-        if (verrouRefus != null && maintenant - verrouRefusMs > REFUS_MS) verrouRefus = null
+        suivreVerrou(maintenant)
         // Hors charge, la session garde son type ; la prise relue ne le dirait plus une fois débranchée.
         val typeLu = r?.let { ChargeDisplay.type(it.ac, it.dc) }
         val type = if (enCharge) typeLu else l?.type ?: typeLu

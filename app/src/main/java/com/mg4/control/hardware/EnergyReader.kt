@@ -10,6 +10,7 @@ import com.mg4.control.model.ChargeType
 import com.mg4.control.model.EnergySnapshot
 import com.mg4.control.model.PowerIntegrator
 import com.mg4.control.model.StatsSettings
+import com.mg4.control.model.V2l
 
 /**
  * Lecture des grandeurs énergétiques du véhicule, **en lecture seule**.
@@ -62,6 +63,16 @@ object EnergyReader {
     // Sonde seulement (2026-10-16) : position de la trappe et validité du signal continu
     // (`CCU_OFFBD_CHRG_PLUG_ON_V`, true = invalide comme les autres drapeaux « V »).
     private const val PROP_CHARGE_DOOR = 0x2140f43b
+    // V2L ([V2l]), même gestionnaire que la charge.
+    private const val PROP_V2L_CONTROL = 0x2140f430
+    private const val PROP_V2L_STOP = 0x2140f42f
+    private const val PROP_V2L_STOP_RESPONSE = 0x2140f432
+    private const val PROP_V2L_RESULT = 0x2140f431
+    private const val PROP_V2L_REASON = 0x2140f441
+    private const val PROP_V2L_TIME = 0x2140f42b
+    private const val PROP_V2L_TIME_INVALID = 0x2140f42c
+    private const val PROP_V2L_RANGE = 0x2140f42d
+    private const val PROP_V2L_RANGE_INVALID = 0x2140f42e
     private const val PROP_PLUG_DC_INVALID = 0x2140f456
     private const val PROP_PACK_VOLTAGE = 0x2160f406
     private const val PROP_PACK_CURRENT = 0x2160f407
@@ -201,6 +212,39 @@ object EnergyReader {
         val quoi = if (code == ChargeControl.START) "démarrage de la charge (1)" else "arrêt de la charge (2)"
         if (!VehicleWriteGate.allow(quoi)) return false
         return ecrireBms(PROP_CHARGE_CONTROL, code, quoi)
+    }
+
+    /** Statut brut de la prise de charge : charge ([ChargeDisplay]) ou V2L ([V2l.phase]). Une seule lecture. */
+    fun chargeStatus(): Int? = int(PROP_CHARGE_STATUS)
+
+    /** Tout ce que la voiture dit du V2L. Dix lectures : hors du fil principal, et seulement pendant un V2L. */
+    fun v2lRaw(): V2l.Raw = V2l.Raw(
+        statut = int(PROP_CHARGE_STATUS),
+        control = int(PROP_V2L_CONTROL)?.takeIf { it in 0..ChargeControl.PREPARING },
+        stopCode = int(PROP_V2L_STOP),
+        response = int(PROP_V2L_STOP_RESPONSE),
+        reason = int(PROP_V2L_REASON),
+        controlResult = int(PROP_V2L_RESULT),
+        minutes = int(PROP_V2L_TIME),
+        minutesInvalid = int(PROP_V2L_TIME_INVALID),
+        range = int(PROP_V2L_RANGE),
+        rangeInvalid = int(PROP_V2L_RANGE_INVALID),
+    )
+
+    /** Démarre ([ChargeControl.START]) ou arrête ([ChargeControl.STOP]) le V2L. Vrai si une voie a accepté : relire. */
+    fun setV2lControl(code: Int): Boolean {
+        if (code != ChargeControl.START && code != ChargeControl.STOP) return false
+        val quoi = if (code == ChargeControl.START) "démarrage du V2L (1)" else "arrêt du V2L (2)"
+        if (!VehicleWriteGate.allow(quoi)) return false
+        return ecrireBms(PROP_V2L_CONTROL, code, quoi)
+    }
+
+    /** Niveau de batterie où le V2L s'arrête, 20 à 80 %. Vrai si une voie a accepté : relire. */
+    fun setV2lStopPercent(pct: Int): Boolean {
+        val code = V2l.code(pct)
+        val quoi = "arrêt du V2L à ${V2l.pct(code)} % (code $code)"
+        if (!VehicleWriteGate.allow(quoi)) return false
+        return ecrireBms(PROP_V2L_STOP, code, quoi)
     }
 
     /** Verrou de la prise lu ([ChargePortLock]) : 1 verrouillée, 2 déverrouillée, 0 indisponible ; `null` si illisible. */

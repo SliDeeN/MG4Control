@@ -44,6 +44,12 @@ class ChargeLimitSliderView @JvmOverloads constructor(
         set(v) { field = v; invalidate() }
     var finie = false
         set(v) { field = v; invalidate() }
+    /** Crans du curseur : ceux de la limite de charge, ou du seuil du V2L (2026-12-28). */
+    var crans: List<Int> = ChargeLimit.CRANS
+        set(v) { field = v; invalidate() }
+    /** Couleur du niveau et de la poignée ; `null` = celle de la charge. */
+    var accent: Int? = null
+        set(v) { field = v; invalidate() }
     /** Faux : limite non réglable sur cette voiture — barre de niveau seule, inerte. */
     var reglable = true
         set(v) { field = v; invalidate() }
@@ -80,7 +86,7 @@ class ChargeLimitSliderView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val couleur = if (finie) cVert else cAccent
+        val couleur = accent ?: if (finie) cVert else cAccent
         val y0 = hautPiste
         val y1 = y0 + epaisseur
         val rayon = epaisseur / 2f
@@ -128,7 +134,7 @@ class ChargeLimitSliderView @JvmOverloads constructor(
         trait.strokeWidth = dp(1.5f)
         trait.color = cTexte2
         texte.textSize = sp(13f)
-        ChargeLimit.CRANS.forEach { c ->
+        crans.forEach { c ->
             val xc = x(c.toFloat())
             canvas.drawLine(xc, y1 + dp(6f), xc, y1 + dp(11f), trait)
             val choisi = c == cible
@@ -176,7 +182,7 @@ class ChargeLimitSliderView @JvmOverloads constructor(
 
     private fun viser(xDoigt: Float) {
         val pct = (xDoigt - marge) / (width - 2 * marge).coerceAtLeast(1f) * 100f
-        val cran = ChargeLimit.cran(pct)
+        val cran = crans.minByOrNull { kotlin.math.abs(it - pct) } ?: return
         if (cran != visee) {
             visee = cran
             surGlisse?.invoke(cran)

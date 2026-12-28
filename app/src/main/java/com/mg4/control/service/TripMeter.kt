@@ -81,7 +81,8 @@ object TripMeter {
         override fun run() {
             if (enReady) {
                 val t = SystemClock.elapsedRealtime()
-                val kw = runCatching { EnergyReader.dischargeKw() }.getOrNull()
+                // En V2L, ce qui sort de la batterie part dans les appareils branchés.
+                val kw = if (ChargeMonitor.v2lEnMarche) 0f else runCatching { EnergyReader.dischargeKw() }.getOrNull()
                 val kmh = runCatching { MG4Hardware.getVehicleSpeedKmh() }.getOrNull()?.takeIf { it in 0f..300f }
                 synchronized(verrou) {
                     energie.add(t, kw)
