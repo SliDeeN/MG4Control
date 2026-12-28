@@ -152,6 +152,8 @@ object FloatingButtonsOverlay {
     private var dernierCadre: Rect? = null
     /** Le menu de la voiture est à droite de l'écran (conduite à droite). Vu sur les mesures. */
     private var menuADroite = false
+    /** [menuADroite] a été mesuré, menu affiché (ou il n'y en a pas) : jusque-là, il est supposé à gauche. */
+    private var coteVu = false
     /** Application au premier plan, pour la place des bulles et des barres (fil principal). */
     private var appliDevant: String? = null
     /**
@@ -406,7 +408,9 @@ object FloatingButtonsOverlay {
         val fin = Runnable {
             bulle.eclair = null
             peindre(vue, bulle.montre, titre(bulle), deplacement = false, etat = bulle.etat)
+            recentrer(bulle)
         }
+        recentrer(bulle)
         bulle.eclair = fin
         main.postDelayed(fin, FloatingButtonStyle.FLASH_MS)
     }
@@ -481,12 +485,16 @@ object FloatingButtonsOverlay {
             dernierCadre = Rect(lu)
             AppLogger.i(TAG, "place disponible pour les bulles : ${lu.toShortString()} sur ${reel.x} × ${reel.y}, menu de $menu px")
         }
+        if (menu == 0 || lu.width() < reel.x) coteVu = true
         if (menu > 0 && lu.width() < reel.x && (lu.left == 0) != menuADroite) {
             // Même place à l'écran, accrochée à l'autre bord.
             val places = flottantes().map { it to gauche(it) }
             menuADroite = lu.left == 0
             AppLogger.i(TAG, "menu de la voiture à ${if (menuADroite) "droite" else "gauche"}")
             places.forEach { (f, x) -> if (!f.enDeplacement) mettre(wm, f, x, f.params.y) }
+            // Sans place retenue, rien ne les y remettrait : posées en supposant le menu de l'autre côté.
+            val complet = cadreComplet(ctx, wm)
+            flottantes().filter { it.places.isNullOrEmpty() && !it.enDeplacement }.forEach { f -> f.cadre = complet; recentrer(f) }
         }
         return lu
     }
@@ -511,6 +519,22 @@ object FloatingButtonsOverlay {
     private fun mettre(wm: WindowManager, f: Flottante, x: Int, y: Int) {
         ancrer(wm, f.params, x, y, taille(f.vue).first)
         runCatching { wm.updateViewLayout(f.vue, f.params) }
+    }
+
+    /**
+     * Son texte vient de changer, donc peut-être sa largeur : [f] reste centrée sur sa place. Accrochée à
+     * un bord, elle ne s'allongeait que de l'autre côté, jusqu'à sortir de l'écran (2026-12-28).
+     */
+    private fun recentrer(f: Flottante) {
+        val wm = fenetres ?: return
+        val cadre = f.cadre ?: return
+        if (f.enDeplacement || glisse?.f === f) return
+        f.vue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val (l, h) = f.vue.measuredWidth to f.vue.measuredHeight
+        val (x, y) = if (dansLaBarre(f)) placeEnHaut(f.vue.context, wm, f.vue, l, h, f.place) else placeSurEcran(wm, l, h, f.place, cadre)
+        val (avantX, avantY) = f.params.x to f.params.y
+        ancrer(wm, f.params, x, y, l)
+        if (f.params.x != avantX || f.params.y != avantY) runCatching { wm.updateViewLayout(f.vue, f.params) }
     }
 
     /** Bord gauche de [f] sur l'écran réel. */
@@ -635,8 +659,10 @@ object FloatingButtonsOverlay {
     private fun placeEnHaut(ctx: Context, wm: WindowManager, vue: View, l: Int, h: Int, place: FloatingPlace): Pair<Int, Int> {
         val reel = ecranReel(wm)
         val x = if (place.x < 0f) placeHaut(ctx, 0f, l, reel.x, null) else placeExacte(place.x, l, reel.x)
-        val y = if (vue is FloatingBarView) (place.y * reel.y - h / 2f).roundToInt().coerceIn(0, (reel.y - h).coerceAtLeast(0))
-            else ((ProjectionHvacZone.barreSysteme(ctx) - h) / 2).coerceAtLeast(0)
+        val barre = ProjectionHvacZone.barreSysteme(ctx)
+        // Une hauteur sous la barre noire vient d'un bouton, qui n'en tenait pas compte : tout en haut.
+        val y = if (vue is FloatingBarView) (place.y * reel.y - h / 2f).roundToInt().let { if (it < barre) it.coerceAtLeast(0) else 0 }
+            else ((barre - h) / 2).coerceAtLeast(0)
         return x to y
     }
 
@@ -892,10 +918,10 @@ object FloatingButtonsOverlay {
     /**
      * Surveille l'application au premier plan si quelque chose en dépend : un bouton ou une barre qui
      * ne s'affiche pas partout ([ShowApps]), ou une place retenue — elle suit l'application et le menu, affiché ou
-     * masqué. Sinon, aucune relecture.
+     * masqué. Sinon, aucune relecture, une fois vu de quel côté est le menu.
      */
     private fun surveillerApplis(ctx: Context) {
-        if (flottantes().any { !it.places.isNullOrEmpty() || it.showIn != null }) {
+        if (suivies() || !coteVu && flottantes().isNotEmpty()) {
             val tour = ++numeroTour
             appliTour = tour
             lecteur.post { lirePremierPlan(ctx, tour) }
@@ -903,6 +929,8 @@ object FloatingButtonsOverlay {
             appliTour = 0
         }
     }
+
+    private fun suivies(): Boolean = flottantes().any { !it.places.isNullOrEmpty() || it.showIn != null }
 
     /**
      * Chaque bulle et chaque barre à sa place dans l'application au premier plan. Une place retenue
@@ -989,10 +1017,14 @@ object FloatingButtonsOverlay {
         main.postDelayed({ if (f.effacee) { f.partie = true; appliquerVisibilite() } }, EFFACE_MS)
     }
 
-    /** Une fenêtre remplacée ([reposer]) : la nouvelle est aussi peu visible que l'ancienne. */
+    /**
+     * Une fenêtre remplacée ([reposer]) : la nouvelle est aussi peu visible que l'ancienne. Remplacée en
+     * plein fondu, elle est déjà partie : la fin du fondu ne concerne que l'ancienne, et l'attendre
+     * laissait tout effacé (2026-12-28).
+     */
     private fun suivreEffacement(f: Flottante, avant: Flottante?) {
         f.effacee = avant?.effacee == true
-        f.partie = avant?.partie == true
+        f.partie = f.effacee
     }
 
     /** De retour, nette ou atténuée comme avant. */
@@ -1255,7 +1287,7 @@ object FloatingButtonsOverlay {
     private fun majInfo(bulle: Bulle, valeur: String, etat: Boolean?) {
         if (bulle.infoValeur != valeur) {
             bulle.infoValeur = valeur
-            if (!bulle.enDeplacement && bulle.eclair == null) bulle.vue.text = titre(bulle)
+            if (!bulle.enDeplacement && bulle.eclair == null) { bulle.vue.text = titre(bulle); recentrer(bulle) }
         }
         teinter(bulle, etat)
     }
@@ -1353,6 +1385,8 @@ object FloatingButtonsOverlay {
             else fenetres?.let { wm -> app?.let { ctx -> cadres[devant] = Rect(cadre(ctx, wm)) } }
         }
         suivreReleves(change)
+        // Ne servait qu'à voir de quel côté est le menu.
+        if (coteVu && !suivies()) appliTour = 0
     }
 
     /** Dernière lecture brute de la fenêtre témoin, pour n'en noter que les changements. */
