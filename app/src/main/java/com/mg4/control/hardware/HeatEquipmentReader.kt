@@ -90,7 +90,8 @@ object HeatEquipmentReader {
             "${MG4Hardware.getSeatHeatRightOrNull()}, volant ${MG4Hardware.getSteeringHeatOrNull()}")
     }
 
-    private fun octet(prop: Int): Int? {
+    /** Premier octet d'une propriété d'équipement (0x217042xx), `null` si illisible. */
+    internal fun octet(prop: Int): Int? {
         val cpm = MG4Hardware.carPropertyManager() ?: return null
         val getter = runCatching {
             cpm.javaClass.getMethod("getProperty", Class::class.java, Int::class.java, Int::class.java)

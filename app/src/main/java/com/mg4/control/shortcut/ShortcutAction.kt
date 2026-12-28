@@ -129,7 +129,9 @@ enum class ShortcutAction(val id: Int) {
     CLUSTER_PREV_MODULE(59),
     // Thème clair / sombre de MG4Control (2026-12-15), pas celui de la voiture : l'inverse de ce qui
     // est affiché (voir ThemeToggle). N'écrit rien dans le véhicule.
-    THEME_TOGGLE(60);
+    THEME_TOGGLE(60),
+    // Alerte de collision arrière (issue #334) : « lue puis écrite », sur les voitures qui l'ont.
+    REAR_COLLISION_TOGGLE(61);
 
     /** Proposée sur un bouton du volant ? Pas les modules de l'écran conducteur : le joystick droit s'en charge. */
     val onWheel: Boolean get() = this != CLUSTER_NEXT_MODULE && this != CLUSTER_PREV_MODULE

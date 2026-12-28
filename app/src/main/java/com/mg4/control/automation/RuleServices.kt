@@ -438,6 +438,7 @@ object RuleWrites {
             RuleKeys.TSR -> MG4Hardware.setTsrMode(on)
             RuleKeys.ESC -> MG4Hardware.hasDrowsinessAndEsc() && MG4Hardware.setEsc(on)
             RuleKeys.DROWSINESS -> MG4Hardware.hasDrowsinessAndEsc() && MG4Hardware.setDrowsiness(on)
+            RuleKeys.REAR_COLLISION -> MG4Hardware.setRearCollision(on)
             RuleKeys.OVERSPEED_ALARM -> MG4Hardware.setOverspeedAlarm(on)
             RuleKeys.SPEED_LIMIT_TONE -> MG4Hardware.setSpeedLimitTone(on)
             RuleKeys.HVAC_ECO -> MG4Hardware.hasClimateControl() && MG4Hardware.setClimateEco(on)

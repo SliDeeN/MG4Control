@@ -66,7 +66,7 @@ object ExternalApi {
     /**
      * Commandes VOLONTAIREMENT hors API, quelle que soit la forme d'appel.
      *
-     * Ces sept-là touchent à la sécurité active ou coupent le véhicule ; les exposer à toute
+     * Celles-là touchent à la sécurité active ou coupent le véhicule ; les exposer à toute
      * application installée n'est pas un risque acceptable. Le filtre s'applique aussi à
      * [ACTION_EXECUTE] : les retirer des seules actions directes n'aurait rien protégé, puisque
      * l'extra `action` y donnait le même accès sans authentification supplémentaire.
@@ -75,7 +75,7 @@ object ExternalApi {
      */
     val BLOCKED_ACTIONS = setOf(
         "VEHICLE_POWER_OFF", "SOUND_WARNING", "OVERSPEED_ALARM", "SPEED_LIMIT_TONE",
-        "ADAS_CYCLE", "AEB_CYCLE", "TSR_TOGGLE"
+        "ADAS_CYCLE", "AEB_CYCLE", "TSR_TOGGLE", "REAR_COLLISION_TOGGLE"
     )
 
     /** Nom de ShortcutAction porté par une action directe, ou null si ce n'en est pas une. */

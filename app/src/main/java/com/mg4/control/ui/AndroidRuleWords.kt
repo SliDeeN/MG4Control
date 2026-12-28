@@ -297,6 +297,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.TSR -> R.string.rule_sig_tsr
             RuleSignal.ESC -> R.string.rule_sig_esc
             RuleSignal.DROWSINESS -> R.string.rule_sig_drowsiness
+            RuleSignal.REAR_COLLISION -> R.string.rule_sig_rear_collision
             RuleSignal.OVERSPEED_ALARM -> R.string.rule_sig_overspeed
             RuleSignal.AC_ON -> R.string.rule_key_ac
             RuleSignal.HVAC_AUTO -> R.string.rule_key_hvac_auto
@@ -379,6 +380,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleKeys.TSR -> R.string.rule_sig_tsr
             RuleKeys.ESC -> R.string.rule_sig_esc
             RuleKeys.DROWSINESS -> R.string.rule_sig_drowsiness
+            RuleKeys.REAR_COLLISION -> R.string.rule_sig_rear_collision
             RuleKeys.OVERSPEED_ALARM -> R.string.rule_sig_overspeed
             RuleKeys.SPEED_LIMIT_TONE -> R.string.rule_key_speed_limit_tone
             RuleKeys.HVAC_ECO -> R.string.rule_sig_hvac_eco

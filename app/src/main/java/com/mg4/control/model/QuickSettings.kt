@@ -9,7 +9,7 @@ enum class QuickTile {
     ELK_MODE, ELK_SENSITIVITY,
     /** ACC / TJA (ICA) et limiteur : un seul réglage, la voiture les rend exclusifs (comme l'écran ADAS). */
     CRUISE,
-    AEB, TSR, OVERSPEED_ALARM, AUTO_HIGH_BEAM,
+    AEB, REAR_COLLISION, TSR, OVERSPEED_ALARM, AUTO_HIGH_BEAM,
     /** La récupération comprend la conduite à une pédale, qui est l'un de ses niveaux. */
     REGEN, DRIVE_MODE, ENERGY_SAVING,
     BATTERY_HEAT,

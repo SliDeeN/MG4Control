@@ -554,6 +554,9 @@
     <!-- Somnolence / sensibilite d'alerte / ESC (SWI133) -->
     <string name="safety_drowsiness">Aviso de somnolencia</string>
     <string name="safety_drowsiness_sensitivity">Sensibilidad de la alerta</string>
+    <string name="safety_rear_collision">Aviso de colisión trasera</string>
+    <string name="safety_rear_collision_hint">En marcha, avisa del riesgo de un golpe por detrás.</string>
+    <string name="safety_rear_collision_blocked">La asistencia de conducción trasera está desactivada en los ajustes del coche: el aviso no se puede cambiar aquí.</string>
     <string name="safety_esc">ESC</string>
     <string name="sens_low">Baja</string>
     <string name="sens_medium">Estándar</string>
@@ -684,6 +687,7 @@
     <string name="shortcuts_action_esc">ESC (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness">Somnolencia (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness_sen">Somnolencia: sensibilidad</string>
+    <string name="shortcuts_action_rear_collision">Colisión trasera (ON/OFF)</string>
     <string name="shortcuts_action_hvac_toggle">Clima (ON/OFF)</string>
     <string name="shortcuts_action_hvac_ac_toggle">Clima: A/C (ON/OFF)</string>
     <string name="shortcuts_action_auto_high_beam">Luces de carretera automáticas (ON/OFF)</string>
@@ -1180,6 +1184,7 @@
     <string name="quick_tile_elk_sens">Sensibilidad del carril</string>
     <string name="quick_tile_cruise">Crucero / limitador</string>
     <string name="quick_tile_aeb">Frenada de emergencia</string>
+    <string name="quick_tile_rear_collision">Colisión trasera</string>
     <string name="quick_tile_tsr">Señales (TSR)</string>
     <string name="quick_tile_overspeed">Alerta de exceso de velocidad</string>
     <string name="quick_tile_high_beam">Luces largas automáticas</string>
@@ -2007,6 +2012,7 @@
     <string name="rule_sig_data_today">Datos de hoy</string>
     <string name="rule_sig_drive_minutes">Tiempo desde READY</string>
     <string name="rule_sig_drowsiness">Alerta de somnolencia</string>
+    <string name="rule_sig_rear_collision">Aviso de colisión trasera</string>
     <string name="rule_sig_energy_saving">Ahorro de energía</string>
     <string name="rule_sig_esc">ESC</string>
     <string name="rule_sig_firmware">Firmware</string>

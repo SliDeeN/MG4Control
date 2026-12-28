@@ -543,6 +543,18 @@ class ProfileEditFragment : Fragment() {
             ), dmsSenSel) { dmsSenSel = it }
         }
 
+        // ── Alerte de collision arrière (issue #334) — voitures équipées ─────
+        // « Inchangé » par défaut : le profil n'y touche pas.
+        var rearCollisionSel = data.rearCollision
+        if (MG4Hardware.hasRearCollision()) {
+            view.findViewById<View>(R.id.rear_collision_section_d).visibility = View.VISIBLE
+            bindGroup(listOf(
+                view.findViewById<MaterialButton>(R.id.btn_rcw_on_d)   to true,
+                view.findViewById<MaterialButton>(R.id.btn_rcw_off_d)  to false,
+                view.findViewById<MaterialButton>(R.id.btn_rcw_none_d) to null
+            ), rearCollisionSel) { rearCollisionSel = it }
+        }
+
         // ── Section ELK (tous firmwares connus) ──────────────────────────────
         val sectionElk = view.findViewById<View>(R.id.elk_section_dialog)
         if (gen != FirmwareInfo.Gen.UNKNOWN) {
@@ -847,6 +859,7 @@ class ProfileEditFragment : Fragment() {
                 escEnabled            = escSel,
                 drowsinessEnabled     = dmsSel,
                 drowsinessSensitivity = dmsSenSel,
+                rearCollision         = rearCollisionSel,
                 elkMode        = elkModeSel,
                 elkSensitivity = elkSenSel,
                 lasAudibleWarning    = lasAudibleWarningSel,

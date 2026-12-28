@@ -25,6 +25,7 @@ import com.mg4.control.model.BatteryHeating
 import com.mg4.control.model.CustomDriveScale
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.HvacPopup
+import com.mg4.control.model.RearCollision
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.model.SeatHeat
 import com.mg4.control.model.VolumeTarget
@@ -2953,6 +2954,60 @@ object MG4Hardware {
 
         AppLogger.i(SAFE_TAG, "── fin DIAG ──")
     }
+
+    // -------------------------------------------------------------------------
+    // Alerte de collision arrière (issue #334) — codes et équipement dans RearCollision
+    //
+    //   • SWI133    : VPM ID_AAD_RCW_SEL 0x3030009, aide arrière (RDA) 0x3030001 ;
+    //   • SWI68/165 : get/setRearCollisionWarning, getRearDriveAsstSys ;
+    //   • A9        : get/setRcwStatus, getRdaState.
+    // -------------------------------------------------------------------------
+
+    private const val RCW_TAG = "MG4_RCW"
+    private const val PROP_RCW = 0x3030009
+    private const val PROP_RDA = 0x3030001
+    private fun nRcwGet() = if (isA9Vsm()) "getRcwStatus" else "getRearCollisionWarning"
+    private fun nRcwSet() = if (isA9Vsm()) "setRcwStatus" else "setRearCollisionWarning"
+    private fun nRdaGet() = if (isA9Vsm()) "getRdaState"  else "getRearDriveAsstSys"
+
+    /** Seulement les voitures qui l'ont ([RearCollisionEquipment]) : une autre pourrait lire « ON ». */
+    fun hasRearCollision(): Boolean = RearCollisionEquipment.present
+
+    fun rearCollisionState(): RearCollision.State {
+        if (!hasRearCollision()) return RearCollision.State.UNKNOWN
+        return RearCollision.state(readSafety(PROP_RCW, nRcwGet()), RearCollision.rdaOn(isA9Vsm(), readSafety(PROP_RDA, nRdaGet())))
+    }
+
+    /** L'alerte prévient-elle ? Non aussi quand l'aide arrière entière est coupée ; `null` = illisible. */
+    fun isRearCollisionOn(): Boolean? = rearCollisionState().on
+
+    /**
+     * Refusée quand l'aide arrière est coupée : l'écran d'origine cache alors le réglage. La valeur d'avant et
+     * celle relue une seconde plus tard sont au journal : aucune voiture ne l'a encore confirmée.
+     */
+    fun setRearCollision(on: Boolean): Boolean {
+        if (!hasRearCollision()) return false
+        val avant = rearCollisionDiag()
+        if (rearCollisionState() == RearCollision.State.BLOCKED) {
+            AppLogger.i(RCW_TAG, "collision arrière ${if (on) "ON" else "OFF"} refusée, aide arrière coupée ($avant)")
+            return false
+        }
+        val v = RearCollision.code(on)
+        val ok = writeSafety(PROP_RCW, nRcwSet(), v)
+        AppLogger.i(RCW_TAG, "collision arrière ${if (on) "ON" else "OFF"} : écrit $v → $ok (avant : $avant)")
+        if (ok) CoroutineScope(Dispatchers.IO).launch {
+            delay(RCW_RELECTURE_MS)
+            AppLogger.i(RCW_TAG, "collision arrière relue : ${rearCollisionDiag()}")
+        }
+        return ok
+    }
+
+    private const val RCW_RELECTURE_MS = 1_000L
+
+    /** Les valeurs brutes, pour le journal et le Diagnostic. Lecture seule. */
+    internal fun rearCollisionDiag(): String =
+        "RCW = ${readSafety(PROP_RCW, nRcwGet())} (0=ON, 1=OFF, 2=indisponible), aide arrière = ${readSafety(PROP_RDA, nRdaGet())} " +
+            if (isA9Vsm()) "(1=ON, 0=OFF)" else "(0=ON, 1=OFF)"
 
     // -------------------------------------------------------------------------
     // Feux de route automatiques (« Gestion automatique des feux de route »)

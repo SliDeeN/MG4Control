@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 object ProfileApplier {
 
     private const val TAG = "MG4_PROFILE"
+    private const val REAR_COLLISION_PAUSE_MS = 500L
 
     /**
      * Scope unique et supervisé pour toutes les applications de profil. Remplace
@@ -240,6 +242,9 @@ object ProfileApplier {
                 if (securite) {
                     applyElk(profile.elkMode, profile.elkSensitivity, profile.lasAudibleWarning, profile.lasVibrationReminder, profile.soundWarning)
                 }
+
+                // Alerte de collision arrière — page Sécurité, sur les voitures qui l'ont
+                applyRearCollision(profile)
 
                 // Feux de route automatiques — page Confort. Ici et non dans la première partie :
                 // sur SWI133 et SWI68/165 ils passent par les services (VPM / VSM) que ce bloc attend.
@@ -474,6 +479,17 @@ object ProfileApplier {
         }
         profile.drowsinessEnabled?.let {
             AppLogger.i(TAG, "  Drowsiness=$it → ${MG4Hardware.setDrowsiness(it)}")
+        }
+    }
+
+    /** Alerte de collision arrière (issue #334) : une vraie consigne. « Inchangé » ou voiture non équipée : rien. */
+    private fun applyRearCollision(profile: DrivingProfile) {
+        val voulu = profile.writesRearCollision ?: return
+        if (!MG4Hardware.hasRearCollision()) return
+        applierScope.launch {
+            // À l'écart des écritures voisines : deux trop rapprochées, et la voiture ne retient que la dernière.
+            delay(REAR_COLLISION_PAUSE_MS)
+            AppLogger.i(TAG, "  RearCollision=$voulu → ${MG4Hardware.setRearCollision(voulu)}")
         }
     }
 

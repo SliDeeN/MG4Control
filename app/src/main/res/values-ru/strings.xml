@@ -488,6 +488,9 @@
     <string name="settings_beta_channel_desc">Получает тестовые сборки до официального выпуска. Они могут содержать ошибки. Откат на более раннюю версию через средство обновления невозможен.</string>
     <string name="safety_drowsiness">Контроль внимания водителя</string>
     <string name="safety_drowsiness_sensitivity">Чувствительность предупреждения</string>
+    <string name="safety_rear_collision">Предупреждение об ударе сзади</string>
+    <string name="safety_rear_collision_hint">Во время движения предупреждает о риске удара сзади.</string>
+    <string name="safety_rear_collision_blocked">Задний ассистент водителя выключен в настройках автомобиля: предупреждение нельзя изменить здесь.</string>
     <string name="safety_esc">ESC</string>
     <string name="sens_low">Низкая</string>
     <string name="sens_medium">Стандартная</string>
@@ -608,6 +611,7 @@
     <string name="shortcuts_action_esc">ESC (ВКЛ/ВЫКЛ)</string>
     <string name="shortcuts_action_drowsiness">Усталость водителя (ВКЛ/ВЫКЛ)</string>
     <string name="shortcuts_action_drowsiness_sen">Усталость водителя: чувствительность</string>
+    <string name="shortcuts_action_rear_collision">Удар сзади (ВКЛ/ВЫКЛ)</string>
     <string name="shortcuts_action_hvac_toggle">Климат (ВКЛ/ВЫКЛ)</string>
     <string name="shortcuts_action_hvac_ac_toggle">Климат: A/C (ВКЛ/ВЫКЛ)</string>
     <string name="shortcuts_action_auto_high_beam">Автоматический дальний свет (ВКЛ/ВЫКЛ)</string>
@@ -1085,6 +1089,7 @@
     <string name="quick_tile_elk_sens">Чувствительность удержания в полосе</string>
     <string name="quick_tile_cruise">Круиз / ограничитель</string>
     <string name="quick_tile_aeb">Экстренное торможение</string>
+    <string name="quick_tile_rear_collision">Удар сзади</string>
     <string name="quick_tile_tsr">Дорожные знаки (TSR)</string>
     <string name="quick_tile_overspeed">Превышение скорости</string>
     <string name="quick_tile_high_beam">Авто дальний свет</string>
@@ -1917,6 +1922,7 @@
     <string name="rule_sig_data_today">Данные за сегодня</string>
     <string name="rule_sig_drive_minutes">Время с момента READY</string>
     <string name="rule_sig_drowsiness">Предупреждение об усталости</string>
+    <string name="rule_sig_rear_collision">Предупреждение об ударе сзади</string>
     <string name="rule_sig_energy_saving">Энергосбережение</string>
     <string name="rule_sig_esc">ESC</string>
     <string name="rule_sig_firmware">Прошивка</string>

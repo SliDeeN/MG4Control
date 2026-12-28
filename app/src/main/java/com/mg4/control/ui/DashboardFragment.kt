@@ -27,6 +27,7 @@ import com.mg4.control.hardware.MG4Hardware.ElkSensitivity
 import com.mg4.control.hardware.MG4Hardware.Swi68Mode
 import com.mg4.control.model.AirFlow
 import com.mg4.control.model.DriveMode
+import com.mg4.control.model.RearCollision
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.ui.widget.setCategoryTabActive
 import com.mg4.control.util.FirmwareInfo
@@ -137,7 +138,7 @@ class DashboardFragment : Fragment() {
             // Onglet Sécurité affiché et écran au premier plan seulement (2026-11-13) : sinon on
             // s'arrête — un rappel tardif ne relance plus le sondage écran caché.
             if (!isResumed || currentTab != TAB_SAFETY) return
-            if (!safetyWriteInFlight) refreshSafetyDmsEsc()
+            if (!safetyWriteInFlight) { refreshSafetyDmsEsc(); refreshRearCollision() }
             view?.postDelayed(this, SAFETY_POLL_MS)
         }
     }
@@ -325,7 +326,7 @@ class DashboardFragment : Fragment() {
                 refreshElk()
                 // Arrivée sur l'onglet : une lecture tout de suite, puis toutes les 2 s (écran visible).
                 // Rappel tardif (service véhicule prêt après coup) : rien si on a quitté l'onglet entre-temps.
-                if (isResumed) MG4Hardware.whenKatman4Ready { if (isResumed && currentTab == TAB_SAFETY) refreshSafetyDmsEsc() }
+                if (isResumed) MG4Hardware.whenKatman4Ready { if (isResumed && currentTab == TAB_SAFETY) { refreshSafetyDmsEsc(); refreshRearCollision() } }
             }
             syncSafetyPoll()
             if (index == TAB_COMFORT && MG4Hardware.hasClimateControl()) {
@@ -684,6 +685,8 @@ class DashboardFragment : Fragment() {
             setupAebPage2Listeners()
             MG4Hardware.whenKatman4Ready { if (isAdded) refreshAebPage2() }
         }
+
+        bindRearCollision(view)
 
         // Somnolence / sensibilité / ESC — la carte reste masquée si le firmware n'expose pas
         // ces propriétés, plutôt que d'afficher des boutons qui échoueraient en silence.
@@ -1278,6 +1281,47 @@ class DashboardFragment : Fragment() {
                     // ce qui vaut mieux qu'en allumer un au hasard.
                     sen - 1
                 )
+            }
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    //  Alerte de collision arrière (issue #334, page Sécurité)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private var btnRcwOn: Button? = null
+    private var btnRcwOff: Button? = null
+    private var tvRcwNote: TextView? = null
+
+    /** Même principe que la somnolence. Masquée sur une voiture qui ne déclare pas l'alerte. */
+    private fun bindRearCollision(root: View) {
+        if (!MG4Hardware.hasRearCollision()) return
+        root.findViewById<View>(R.id.rear_collision_card).visibility = View.VISIBLE
+        btnRcwOn  = root.findViewById(R.id.btn_rcw_on)
+        btnRcwOff = root.findViewById(R.id.btn_rcw_off)
+        tvRcwNote = root.findViewById(R.id.tv_rcw_note)
+        btnRcwOn?.setOnClickListener {
+            applyPairUI(btnRcwOn, btnRcwOff, true)
+            writeSafety({ refreshRearCollision() }) { MG4Hardware.setRearCollision(true) }
+        }
+        btnRcwOff?.setOnClickListener {
+            applyPairUI(btnRcwOn, btnRcwOff, false)
+            writeSafety({ refreshRearCollision() }) { MG4Hardware.setRearCollision(false) }
+        }
+        MG4Hardware.whenKatman4Ready { if (isAdded) refreshRearCollision() }
+    }
+
+    private fun refreshRearCollision() {
+        if (!MG4Hardware.hasRearCollision()) return
+        CoroutineScope(Dispatchers.IO).launch {
+            val etat = MG4Hardware.rearCollisionState()
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                // Aide arrière coupée dans la voiture : rien à régler ici, la note dit où aller.
+                val bloquee = etat == RearCollision.State.BLOCKED
+                applyPairUI(btnRcwOn, btnRcwOff, if (bloquee) null else etat.on)
+                listOf(btnRcwOn, btnRcwOff).forEach { it?.isEnabled = !bloquee; it?.alpha = if (bloquee) 0.35f else 1f }
+                tvRcwNote?.setText(if (bloquee) R.string.safety_rear_collision_blocked else R.string.safety_rear_collision_hint)
             }
         }
     }

@@ -57,6 +57,8 @@ data class DrivingProfile(
     val escEnabled: Boolean? = null,
     val drowsinessEnabled: Boolean? = null,
     val drowsinessSensitivity: Int? = null,   // 1=Faible, 2=Standard, 3=Élevé
+    /** Alerte de collision arrière (issue #334) ; `null` = inchangée, comme tout profil d'avant. */
+    val rearCollision: Boolean? = null,
     // ── Mode de conduite Personnalisé ────────────────────────────────────────
     //
     // Index 0/1/2 (Éco ou Confort, Normal, Sport) — jamais les valeurs véhicule, dont l'échelle
@@ -192,6 +194,9 @@ data class DrivingProfile(
     val writesClimate: Boolean get() = appliesComfort && hvacEnabled
     /** Consigne des feux de route automatiques, ou `null` = le profil n'y touche pas. */
     val writesAutoHighBeam: Boolean? get() = if (appliesComfort) autoHighBeam else null
+
+    /** Consigne de l'alerte de collision arrière (page Sécurité), ou `null` = le profil n'y touche pas. */
+    val writesRearCollision: Boolean? get() = if (appliesSafety) rearCollision else null
 
     /** Même règle pour la régénération, qui vit sur la page Conduite. */
     val writesRegen: Boolean get() = appliesDrive && appliesRegen

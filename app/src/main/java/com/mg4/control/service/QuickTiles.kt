@@ -85,6 +85,7 @@ object QuickTiles {
         QuickTile.ELK_SENSITIVITY -> R.string.quick_tile_elk_sens
         QuickTile.CRUISE -> R.string.quick_tile_cruise
         QuickTile.AEB -> R.string.quick_tile_aeb
+        QuickTile.REAR_COLLISION -> R.string.quick_tile_rear_collision
         QuickTile.TSR -> R.string.quick_tile_tsr
         QuickTile.OVERSPEED_ALARM -> R.string.quick_tile_overspeed
         QuickTile.AUTO_HIGH_BEAM -> R.string.quick_tile_high_beam
@@ -103,7 +104,7 @@ object QuickTiles {
     }
 
     fun cat(t: QuickTile): Cat = when (t) {
-        QuickTile.ELK_MODE, QuickTile.ELK_SENSITIVITY, QuickTile.CRUISE, QuickTile.AEB, QuickTile.TSR,
+        QuickTile.ELK_MODE, QuickTile.ELK_SENSITIVITY, QuickTile.CRUISE, QuickTile.AEB, QuickTile.REAR_COLLISION, QuickTile.TSR,
         QuickTile.OVERSPEED_ALARM, QuickTile.AUTO_HIGH_BEAM -> Cat.ADAS
         QuickTile.REGEN, QuickTile.DRIVE_MODE, QuickTile.ENERGY_SAVING -> Cat.DRIVING
         QuickTile.BATTERY_HEAT -> Cat.BATTERY
@@ -120,6 +121,7 @@ object QuickTiles {
         val connu = FirmwareInfo.getGeneration() != FirmwareInfo.Gen.UNKNOWN
         return when (t) {
             QuickTile.OVERSPEED_ALARM -> connu && (!FirmwareInfo.isVsmBased() || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132)
+            QuickTile.REAR_COLLISION -> MG4Hardware.hasRearCollision()
             QuickTile.AUTO_HIGH_BEAM -> MG4Hardware.hasAutoHighBeam()
             QuickTile.BATTERY_HEAT -> MG4Hardware.hasBatteryHeating()
             QuickTile.AC, QuickTile.RECIRC, QuickTile.DEFROST_FRONT, QuickTile.DEFROST_REAR -> MG4Hardware.hasClimateControl()
@@ -172,6 +174,7 @@ object QuickTiles {
             QuickTile.ELK_SENSITIVITY -> MG4Hardware.getElkSensitivity().takeIf { it > 0 }
             QuickTile.CRUISE -> indexAdas()
             QuickTile.AEB -> b(MG4Hardware.isAebEnabled())
+            QuickTile.REAR_COLLISION -> b(MG4Hardware.isRearCollisionOn())
             QuickTile.TSR -> b(MG4Hardware.isTsrOn())
             QuickTile.OVERSPEED_ALARM -> b(MG4Hardware.isOverspeedAlarmOn())
             QuickTile.AUTO_HIGH_BEAM -> b(MG4Hardware.isAutoHighBeamOn())
@@ -200,6 +203,7 @@ object QuickTiles {
             QuickTile.ELK_SENSITIVITY -> MG4Hardware.setElkSensitivity(v)
             QuickTile.CRUISE -> { ecrireAdas(v); true }
             QuickTile.AEB -> MG4Hardware.setAebEnabled(on)
+            QuickTile.REAR_COLLISION -> MG4Hardware.setRearCollision(on)
             QuickTile.TSR -> MG4Hardware.setTsrMode(on)
             QuickTile.OVERSPEED_ALARM -> MG4Hardware.setOverspeedAlarm(on)
             QuickTile.AUTO_HIGH_BEAM -> MG4Hardware.setAutoHighBeam(on)

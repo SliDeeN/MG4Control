@@ -29,6 +29,7 @@ object FloatingButtonState {
             ShortcutAction.SPEED_LIMIT_TONE -> MG4Hardware.isSpeedLimitToneOn()
             ShortcutAction.ESC_TOGGLE -> MG4Hardware.isEscOn()
             ShortcutAction.DROWSINESS_TOGGLE -> MG4Hardware.isDrowsinessOn()
+            ShortcutAction.REAR_COLLISION_TOGGLE -> MG4Hardware.isRearCollisionOn()
             ShortcutAction.HVAC_TOGGLE -> clim()?.powerOn
             ShortcutAction.HVAC_AC_TOGGLE -> clim()?.acOn
             ShortcutAction.DEFROST_FRONT_TOGGLE -> clim()?.defrostFront

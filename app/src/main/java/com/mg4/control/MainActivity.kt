@@ -16,6 +16,7 @@ import androidx.navigation.fragment.NavHostFragment
 import com.google.android.material.button.MaterialButton
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.HeatEquipmentReader
+import com.mg4.control.hardware.RearCollisionEquipment
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.service.MG4ControlService
@@ -342,17 +343,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Sièges et volant chauffants selon ce que la voiture déclare ([HeatEquipmentReader]). Au premier
+     * Sièges et volant chauffants, alerte de collision arrière selon ce que la voiture déclare
+     * ([HeatEquipmentReader], [RearCollisionEquipment]). Au premier
      * lancement la connexion n'est pas prête : l'activité se recrée une fois, la lecture faite.
      */
     private fun suivreChauffages() {
         val app = applicationContext
-        val avant = HeatEquipmentReader.current
+        val avant = HeatEquipmentReader.current to RearCollisionEquipment.present
         CoroutineScope(Dispatchers.IO).launch {
             repeat(LECTURES_COTE) { essai ->
                 if (essai > 0) delay(LECTURE_COTE_PAUSE_MS)
-                val lu = HeatEquipmentReader.refresh(app)
-                if (HeatEquipmentReader.current != avant) {
+                val chauffages = HeatEquipmentReader.refresh(app)
+                val lu = RearCollisionEquipment.refresh(app) && chauffages
+                if ((HeatEquipmentReader.current to RearCollisionEquipment.present) != avant) {
                     withContext(Dispatchers.Main) { if (!isFinishing && !isDestroyed) recreate() }
                     return@launch
                 }

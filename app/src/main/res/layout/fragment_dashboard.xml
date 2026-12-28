@@ -1673,6 +1673,72 @@
 
     </LinearLayout>
 
+        <!-- ═════ Alerte de collision arrière (issue #334) — voitures équipées ═════ -->
+        <LinearLayout
+            android:id="@+id/rear_collision_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card_rounded"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/safety_rear_collision"
+                android:textColor="@color/dash_text_lo"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.12"
+                android:textAllCaps="true"
+                android:paddingBottom="5dp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/dash_border"
+                android:layout_marginBottom="5dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="9dp">
+
+                <Button
+                    android:id="@+id/btn_rcw_on"
+                    android:layout_width="0dp"
+                    android:layout_height="64dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="3dp"
+                    android:text="@string/common_on"
+                    android:textColor="@color/text_secondary"
+                    android:backgroundTint="@color/dash_btn"
+                    android:textSize="19sp"
+                    android:textAllCaps="true" />
+                <Button
+                    android:id="@+id/btn_rcw_off"
+                    android:layout_width="0dp"
+                    android:layout_height="64dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="0dp"
+                    android:text="@string/common_off"
+                    android:textColor="@color/text_secondary"
+                    android:backgroundTint="@color/dash_btn"
+                    android:textSize="19sp"
+                    android:textAllCaps="true" />
+
+            </LinearLayout>
+            <TextView
+                android:id="@+id/tv_rcw_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/safety_rear_collision_hint"
+                android:textColor="@color/dash_text_lo"
+                android:textSize="16sp" />
+
+        </LinearLayout>
+
         <!-- ═════ Somnolence + sensibilité + ESC — SWI133 uniquement ═════ -->
         <LinearLayout
             android:id="@+id/safety_dms_esc_card"

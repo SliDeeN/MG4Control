@@ -1436,6 +1436,65 @@
 
                 </LinearLayout>
 
+                <!-- ═══ Alerte de collision arrière (issue #334) — voitures équipées ═══ -->
+                <LinearLayout
+                    android:id="@+id/rear_collision_section_d"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_section_rounded"
+                    android:padding="14dp"
+                    android:layout_marginBottom="12dp"
+                    android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/safety_rear_collision"
+                    android:textColor="@color/dash_text_lo"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12"
+                    android:textAllCaps="true"
+                    android:paddingBottom="10dp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="0dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_rcw_on_d"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp" android:layout_height="match_parent"
+                        android:layout_weight="1" android:layout_marginEnd="5dp"
+                        android:text="@string/common_on"
+                        android:textColor="@color/text_secondary" android:textSize="19sp"
+                        android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                        app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_rcw_off_d"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp" android:layout_height="match_parent"
+                        android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp"
+                        android:text="@string/common_off"
+                        android:textColor="@color/text_secondary" android:textSize="19sp"
+                        android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                        app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_rcw_none_d"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp" android:layout_height="match_parent"
+                        android:layout_weight="1" android:layout_marginStart="5dp"
+                        android:text="@string/profile_hvac_unchanged"
+                        android:textColor="@color/text_secondary" android:textSize="19sp"
+                        android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                        app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+
+                </LinearLayout>
+
+                </LinearLayout>
+
                 <!-- ═══ ESC + somnolence + sensibilité — même présentation que l'écran principal ═══ -->
                 <LinearLayout
                     android:id="@+id/safety_dms_esc_section_d"

@@ -1825,6 +1825,7 @@ class SettingsFragment : Fragment() {
         com.mg4.control.hardware.DriverSide.journaliser()
         // Sièges et volant chauffants déclarés par la voiture : décident de leur affichage.
         com.mg4.control.hardware.HeatEquipmentReader.journaliser()
+        com.mg4.control.hardware.RearCollisionEquipment.journaliser()
         // Énergie par tranche de 1 % apprise pendant les charges vues (issue #156).
         com.mg4.control.service.ChargeMonitor.journaliserApprentissage(ctx)
 

@@ -36,7 +36,7 @@ object FloatingButtonStyle {
         ShortcutAction.HVAC_TOGGLE, ShortcutAction.HVAC_AC_TOGGLE,
         ShortcutAction.DEFROST_FRONT_TOGGLE, ShortcutAction.DEFROST_REAR_TOGGLE,
         ShortcutAction.STEERING_HEAT_TOGGLE, ShortcutAction.AUTO_HIGH_BEAM_TOGGLE,
-        ShortcutAction.BATTERY_HEAT_TOGGLE,
+        ShortcutAction.BATTERY_HEAT_TOGGLE, ShortcutAction.REAR_COLLISION_TOGGLE,
     )
 
     private val VALUES = setOf(

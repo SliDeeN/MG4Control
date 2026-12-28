@@ -68,6 +68,8 @@ enum class RuleSignal(val kind: Kind) {
     TSR(Kind.BOOL),
     ESC(Kind.BOOL),
     DROWSINESS(Kind.BOOL),
+    /** Alerte de collision arrière (issue #334), là où la voiture l'a. */
+    REAR_COLLISION(Kind.BOOL),
     OVERSPEED_ALARM(Kind.BOOL),
     AC_ON(Kind.BOOL),
     HVAC_AUTO(Kind.BOOL),

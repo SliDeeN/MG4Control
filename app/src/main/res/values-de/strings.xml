@@ -554,6 +554,9 @@
     <!-- Somnolence / sensibilite d'alerte / ESC (SWI133) -->
     <string name="safety_drowsiness">Müdigkeitswarnung</string>
     <string name="safety_drowsiness_sensitivity">Warnempfindlichkeit</string>
+    <string name="safety_rear_collision">Heck-Kollisionswarnung</string>
+    <string name="safety_rear_collision_hint">Warnt während der Fahrt vor einem drohenden Heckaufprall.</string>
+    <string name="safety_rear_collision_blocked">Das hintere Fahrassistenzsystem ist in den Einstellungen des Autos ausgeschaltet. Die Warnung lässt sich hier nicht ändern.</string>
     <string name="safety_esc">ESC</string>
     <string name="sens_low">Niedrig</string>
     <string name="sens_medium">Standard</string>
@@ -684,6 +687,7 @@
     <string name="shortcuts_action_esc">ESC (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness">Müdigkeit (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness_sen">Müdigkeit: Empfindlichkeit</string>
+    <string name="shortcuts_action_rear_collision">Heck-Kollisionswarnung (ON/OFF)</string>
     <string name="shortcuts_action_hvac_toggle">Klima (ON/OFF)</string>
     <string name="shortcuts_action_hvac_ac_toggle">Klima: A/C (ON/OFF)</string>
     <string name="shortcuts_action_auto_high_beam">Fernlichtassistent (ON/OFF)</string>
@@ -1180,6 +1184,7 @@
     <string name="quick_tile_elk_sens">Empfindlichkeit Spurhaltung</string>
     <string name="quick_tile_cruise">Tempomat / Begrenzer</string>
     <string name="quick_tile_aeb">Notbremsung</string>
+    <string name="quick_tile_rear_collision">Heckkollision</string>
     <string name="quick_tile_tsr">Verkehrszeichen (TSR)</string>
     <string name="quick_tile_overspeed">Geschwindigkeitswarnung</string>
     <string name="quick_tile_high_beam">Fernlichtassistent</string>
@@ -1995,6 +2000,7 @@
     <string name="rule_sig_data_today">Daten heute</string>
     <string name="rule_sig_drive_minutes">Zeit seit READY</string>
     <string name="rule_sig_drowsiness">Müdigkeitswarnung</string>
+    <string name="rule_sig_rear_collision">Heck-Kollisionswarnung</string>
     <string name="rule_sig_energy_saving">Energiesparen</string>
     <string name="rule_sig_esc">ESC</string>
     <string name="rule_sig_firmware">Firmware</string>

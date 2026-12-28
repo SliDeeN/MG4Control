@@ -723,6 +723,7 @@ object CustomRules {
         RuleSignal.TSR -> MG4Hardware.isTsrOn()
         RuleSignal.ESC -> if (MG4Hardware.hasDrowsinessAndEsc()) MG4Hardware.isEscOn() else null
         RuleSignal.DROWSINESS -> if (MG4Hardware.hasDrowsinessAndEsc()) MG4Hardware.isDrowsinessOn() else null
+        RuleSignal.REAR_COLLISION -> MG4Hardware.isRearCollisionOn()
         RuleSignal.OVERSPEED_ALARM -> MG4Hardware.isOverspeedAlarmOn()
         RuleSignal.AC_ON -> clim()?.acOn
         RuleSignal.HVAC_AUTO -> clim()?.autoOn

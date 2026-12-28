@@ -488,6 +488,9 @@
     <string name="settings_beta_channel_desc">Отримує тестові збірки до офіційного випуску. Вони можуть містити помилки. Повернення до попередньої версії через засіб оновлення неможливе.</string>
     <string name="safety_drowsiness">Контроль уваги водія</string>
     <string name="safety_drowsiness_sensitivity">Чутливість попередження</string>
+    <string name="safety_rear_collision">Попередження про зіткнення ззаду</string>
+    <string name="safety_rear_collision_hint">Під час руху попереджає про ризик удару ззаду.</string>
+    <string name="safety_rear_collision_blocked">Задній асистент водія вимкнено в налаштуваннях автомобіля: попередження не можна змінити тут.</string>
     <string name="safety_esc">ESC</string>
     <string name="sens_low">Низька</string>
     <string name="sens_medium">Стандартна</string>
@@ -608,6 +611,7 @@
     <string name="shortcuts_action_esc">ESC (УВІМК/ВИМК)</string>
     <string name="shortcuts_action_drowsiness">Втома водія (УВІМК/ВИМК)</string>
     <string name="shortcuts_action_drowsiness_sen">Втома водія: чутливість</string>
+    <string name="shortcuts_action_rear_collision">Зіткнення ззаду (УВІМК/ВИМК)</string>
     <string name="shortcuts_action_hvac_toggle">Клімат (УВІМК/ВИМК)</string>
     <string name="shortcuts_action_hvac_ac_toggle">Клімат: A/C (УВІМК/ВИМК)</string>
     <string name="shortcuts_action_auto_high_beam">Автоматичне дальнє світло (УВІМК/ВИМК)</string>
@@ -1085,6 +1089,7 @@
     <string name="quick_tile_elk_sens">Чутливість утримання в смузі</string>
     <string name="quick_tile_cruise">Круїз / обмежувач</string>
     <string name="quick_tile_aeb">Екстрене гальмування</string>
+    <string name="quick_tile_rear_collision">Зіткнення ззаду</string>
     <string name="quick_tile_tsr">Дорожні знаки (TSR)</string>
     <string name="quick_tile_overspeed">Перевищення швидкості</string>
     <string name="quick_tile_high_beam">Авто дальнє світло</string>
@@ -1917,6 +1922,7 @@
     <string name="rule_sig_data_today">Дані за сьогодні</string>
     <string name="rule_sig_drive_minutes">Час від моменту READY</string>
     <string name="rule_sig_drowsiness">Попередження про втому</string>
+    <string name="rule_sig_rear_collision">Попередження про зіткнення ззаду</string>
     <string name="rule_sig_energy_saving">Енергозбереження</string>
     <string name="rule_sig_esc">ESC</string>
     <string name="rule_sig_firmware">Прошивка</string>

@@ -54,6 +54,10 @@ object ShortcutCatalog {
                 add(Item(ctx.getString(R.string.shortcuts_action_drowsiness),      ShortcutAction.DROWSINESS_TOGGLE))
                 add(Item(ctx.getString(R.string.shortcuts_action_drowsiness_sen),  ShortcutAction.DROWSINESS_SEN_CYCLE))
             }
+            // Alerte de collision arrière : les voitures qui la déclarent, comme sa carte du Dashboard.
+            if (MG4Hardware.hasRearCollision()) {
+                add(Item(ctx.getString(R.string.shortcuts_action_rear_collision),  ShortcutAction.REAR_COLLISION_TOGGLE))
+            }
             // Chauffages : aucun filtre firmware, exactement comme la carte du Dashboard qui les
             // affiche partout. Ils passent par des propriétés véhicule dont la lecture nullable
             // tranche avant d'agir — au pire le raccourci reste sans effet, jamais une écriture

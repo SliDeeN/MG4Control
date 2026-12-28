@@ -554,6 +554,9 @@
     <!-- Somnolence / sensibilite d'alerte / ESC (SWI133) -->
     <string name="safety_drowsiness">Driver attention warning</string>
     <string name="safety_drowsiness_sensitivity">Alert sensitivity</string>
+    <string name="safety_rear_collision">Rear collision warning</string>
+    <string name="safety_rear_collision_hint">While driving, warns of a risk of being hit from behind.</string>
+    <string name="safety_rear_collision_blocked">Rear driving assistance is turned off in the car’s own settings, so this warning can’t be changed here.</string>
     <string name="safety_esc">ESC</string>
     <string name="sens_low">Low</string>
     <string name="sens_medium">Standard</string>
@@ -684,6 +687,7 @@
     <string name="shortcuts_action_esc">ESC (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness">Drowsiness (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness_sen">Drowsiness: sensitivity</string>
+    <string name="shortcuts_action_rear_collision">Rear collision warning (ON/OFF)</string>
     <string name="shortcuts_action_hvac_toggle">Climate (ON/OFF)</string>
     <string name="shortcuts_action_hvac_ac_toggle">Climate: A/C (ON/OFF)</string>
     <string name="shortcuts_action_auto_high_beam">Automatic high beam (ON/OFF)</string>
@@ -1180,6 +1184,7 @@
     <string name="quick_tile_elk_sens">Lane keeping sensitivity</string>
     <string name="quick_tile_cruise">Cruise / limiter</string>
     <string name="quick_tile_aeb">Emergency braking</string>
+    <string name="quick_tile_rear_collision">Rear collision</string>
     <string name="quick_tile_tsr">Traffic signs (TSR)</string>
     <string name="quick_tile_overspeed">Overspeed alert</string>
     <string name="quick_tile_high_beam">Auto high beam</string>
@@ -1995,6 +2000,7 @@
     <string name="rule_sig_data_today">Data today</string>
     <string name="rule_sig_drive_minutes">Time since READY</string>
     <string name="rule_sig_drowsiness">Drowsiness alert</string>
+    <string name="rule_sig_rear_collision">Rear collision warning</string>
     <string name="rule_sig_energy_saving">Energy saving</string>
     <string name="rule_sig_esc">ESC</string>
     <string name="rule_sig_firmware">Firmware</string>

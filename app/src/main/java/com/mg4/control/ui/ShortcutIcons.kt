@@ -25,6 +25,7 @@ object ShortcutIcons {
         ShortcutAction.ENERGY_SAVING_TOGGLE -> R.drawable.ic_sym_battery_saver
         ShortcutAction.TSR_TOGGLE -> R.drawable.ic_sym_visibility
         ShortcutAction.ESC_TOGGLE -> R.drawable.ic_sym_security
+        ShortcutAction.REAR_COLLISION_TOGGLE -> R.drawable.ic_sym_minor_crash
         ShortcutAction.DROWSINESS_TOGGLE -> R.drawable.ic_sym_dark_mode
         ShortcutAction.DROWSINESS_SEN_CYCLE -> R.drawable.ic_sym_equalizer
         ShortcutAction.SEAT_HEAT_LEFT_CYCLE, ShortcutAction.SEAT_HEAT_RIGHT_CYCLE -> R.drawable.ic_sym_airline_seat_recline_normal

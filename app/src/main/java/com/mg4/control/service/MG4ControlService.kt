@@ -27,6 +27,7 @@ import com.mg4.control.automation.ClimateAutomationSettings
 import com.mg4.control.api.ExternalApi
 import com.mg4.control.api.ExternalApiReceiver
 import com.mg4.control.model.DriveMode
+import com.mg4.control.model.RearCollision
 import com.mg4.control.bluetooth.BluetoothProfileManager
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.MG4Hardware
@@ -79,7 +80,7 @@ class MG4ControlService : Service() {
         /** Actions dont l'état est LU sur le véhicule à chaque pression (voir executeVehicleAction). */
         private val DIRECT_VEHICLE_ACTIONS = setOf(
             ShortcutAction.ESC_TOGGLE, ShortcutAction.DROWSINESS_TOGGLE,
-            ShortcutAction.DROWSINESS_SEN_CYCLE, ShortcutAction.HVAC_TOGGLE,
+            ShortcutAction.DROWSINESS_SEN_CYCLE, ShortcutAction.REAR_COLLISION_TOGGLE, ShortcutAction.HVAC_TOGGLE,
             ShortcutAction.HVAC_AC_TOGGLE,
             ShortcutAction.HVAC_TEMP_UP, ShortcutAction.HVAC_TEMP_DOWN,
             ShortcutAction.HVAC_FAN_UP, ShortcutAction.HVAC_FAN_DOWN,
@@ -728,6 +729,20 @@ class MG4ControlService : Service() {
                 }
                 AppLogger.i(TAG, "SHORTCUT somnolence : $actuel → ${!actuel}")
                 MG4Hardware.setDrowsiness(!actuel)
+            }
+
+            ShortcutAction.REAR_COLLISION_TOGGLE -> {
+                when (val actuel = MG4Hardware.rearCollisionState()) {
+                    RearCollision.State.UNKNOWN -> AppLogger.w(TAG, "SHORTCUT collision arrière — état illisible, aucune action")
+                    // Le réglage n'existe plus tant que l'aide arrière est coupée : le dire, plutôt que ne rien faire.
+                    RearCollision.State.BLOCKED -> Handler(Looper.getMainLooper()).post {
+                        Toast.makeText(this, LocaleHelper.applyLocale(this).getString(R.string.safety_rear_collision_blocked), Toast.LENGTH_LONG).show()
+                    }
+                    else -> {
+                        AppLogger.i(TAG, "SHORTCUT collision arrière : $actuel")
+                        MG4Hardware.setRearCollision(actuel == RearCollision.State.OFF)
+                    }
+                }
             }
 
             ShortcutAction.DROWSINESS_SEN_CYCLE -> {
@@ -1446,9 +1461,11 @@ class MG4ControlService : Service() {
             CoroutineScope(Dispatchers.IO).launch {
                 repeat(CHAUFFAGES_ESSAIS) { essai ->
                     if (essai > 0) delay(CHAUFFAGES_PAUSE_MS)
-                    if (com.mg4.control.hardware.HeatEquipmentReader.refresh(applicationContext)) return@launch
+                    val chauffages = com.mg4.control.hardware.HeatEquipmentReader.refresh(applicationContext)
+                    // Même lecture : la voiture a-t-elle l'alerte de collision arrière (issue #334) ?
+                    if (com.mg4.control.hardware.RearCollisionEquipment.refresh(applicationContext) && chauffages) return@launch
                 }
-                AppLogger.w(TAG, "chauffages : équipement illisible, dernier état connu gardé")
+                AppLogger.w(TAG, "équipement (chauffages, collision arrière) illisible, dernier état connu gardé")
             }
         }
     }

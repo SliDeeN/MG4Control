@@ -554,6 +554,9 @@
     <!-- Somnolence / sensibilite d'alerte / ESC (SWI133) -->
     <string name="safety_drowsiness">Avviso di sonnolenza</string>
     <string name="safety_drowsiness_sensitivity">Sensibilità dell\'avviso</string>
+    <string name="safety_rear_collision">Avviso di collisione posteriore</string>
+    <string name="safety_rear_collision_hint">Durante la guida avvisa del rischio di un urto da dietro.</string>
+    <string name="safety_rear_collision_blocked">L’assistenza alla guida posteriore è disattivata nelle impostazioni dell’auto: l’avviso non può essere modificato qui.</string>
     <string name="safety_esc">ESC</string>
     <string name="sens_low">Bassa</string>
     <string name="sens_medium">Standard</string>
@@ -684,6 +687,7 @@
     <string name="shortcuts_action_esc">ESC (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness">Sonnolenza (ON/OFF)</string>
     <string name="shortcuts_action_drowsiness_sen">Sonnolenza: sensibilità</string>
+    <string name="shortcuts_action_rear_collision">Collisione posteriore (ON/OFF)</string>
     <string name="shortcuts_action_hvac_toggle">Clima (ON/OFF)</string>
     <string name="shortcuts_action_hvac_ac_toggle">Clima: A/C (ON/OFF)</string>
     <string name="shortcuts_action_auto_high_beam">Abbaglianti automatici (ON/OFF)</string>
@@ -1180,6 +1184,7 @@
     <string name="quick_tile_elk_sens">Sensibilità corsia</string>
     <string name="quick_tile_cruise">Cruise / limitatore</string>
     <string name="quick_tile_aeb">Frenata d\'emergenza</string>
+    <string name="quick_tile_rear_collision">Collisione posteriore</string>
     <string name="quick_tile_tsr">Segnali (TSR)</string>
     <string name="quick_tile_overspeed">Avviso di velocità</string>
     <string name="quick_tile_high_beam">Abbaglianti automatici</string>
@@ -2007,6 +2012,7 @@
     <string name="rule_sig_data_today">Dati di oggi</string>
     <string name="rule_sig_drive_minutes">Tempo da READY</string>
     <string name="rule_sig_drowsiness">Avviso di sonnolenza</string>
+    <string name="rule_sig_rear_collision">Avviso di collisione posteriore</string>
     <string name="rule_sig_energy_saving">Risparmio energetico</string>
     <string name="rule_sig_esc">ESC</string>
     <string name="rule_sig_firmware">Firmware</string>

@@ -55,6 +55,7 @@ object FirmwareInfo {
      */
     fun initWithContext(context: Context) {
         HeatEquipmentReader.load(context)
+        com.mg4.control.hardware.RearCollisionEquipment.load(context)
         val prefs = runCatching {
             context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         }.getOrNull() ?: return
