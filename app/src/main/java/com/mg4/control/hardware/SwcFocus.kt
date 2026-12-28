@@ -24,12 +24,13 @@ object SwcFocus {
     /** Ce qui a été lu : le [mode] retenu, et le détail pour le journal. */
     class Lecture(val mode: Int?, val detail: String)
 
-    fun lire(): Lecture {
+    /** [avecZone] : la zone ne sert qu'au journal ; la capture des touches, pressée, s'en passe. */
+    fun lire(avecZone: Boolean = true): Lecture {
         val cpm0 = cpm(PROP_MODE, 0)
         val cpmG = cpm(PROP_MODE, AREA_GLOBAL)
         val vpm = if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133)
             MG4Hardware.vpmIntForProbe(VPM_MODE).takeIf { it >= 0 } else null
-        val zone = cpm(PROP_ZONE, AREA_GLOBAL) ?: cpm(PROP_ZONE, 0)
+        val zone = if (avecZone) cpm(PROP_ZONE, AREA_GLOBAL) ?: cpm(PROP_ZONE, 0) else null
         return Lecture(mode(listOf(vpm, cpm0, cpmG)), "mode ${vpm ?: "-"}/${cpm0 ?: "-"}/${cpmG ?: "-"} (VPM/CPM 0/CPM G), zone ${zone ?: "-"}")
     }
 

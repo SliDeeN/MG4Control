@@ -47,6 +47,7 @@ object FloatingButtonStyle {
         ShortcutAction.HVAC_FAN_UP, ShortcutAction.HVAC_FAN_DOWN,
         ShortcutAction.BRIGHTNESS_UP, ShortcutAction.BRIGHTNESS_DOWN,
         ShortcutAction.VOLUME_UP, ShortcutAction.VOLUME_DOWN,
+        ShortcutAction.THEME_TOGGLE,
     )
 
     fun kind(action: ShortcutAction?): FloatingKind = when (action) {

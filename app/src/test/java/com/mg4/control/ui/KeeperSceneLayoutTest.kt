@@ -67,11 +67,12 @@ class KeeperSceneLayoutTest {
     }
 
     private fun demande(mode: PreClimateMode = PreClimateMode.NOW, chien: Boolean = false, surv: Boolean = false,
-                        camp: CampingConfig? = null) =
-        PreClimateRequest(mode, 120, 450, 15, 3, 10, 22, camp?.fan ?: 4, chien, surv, camp)
+                        camp: CampingConfig? = null, survClim: Boolean = false) =
+        PreClimateRequest(mode, 120, 450, 15, 3, 10, 22, camp?.fan ?: 4, chien, surv, camp, survClimate = survClim)
 
     private fun etat(r: PreClimateRequest, attente: Boolean = false, verrou: PreClimate.LockState = PreClimate.LockState.LOCKED,
-                     dehors: Float? = 12f, watts: Int? = 2100): PreClimate.Etat {
+                     dehors: Float? = 12f, watts: Int? = 2100,
+                     energie: com.mg4.control.model.KeeperEnergy.Totals? = com.mg4.control.model.KeeperEnergy.Totals(12.4f, 1850)): PreClimate.Etat {
         val maintenant = SystemClock.elapsedRealtime()
         val depart = maintenant - 12 * 60_000
         val cycles = if (r.mode == PreClimateMode.NOW) PreClimatePlan.cycles(r, depart, 400.0) else (0 until 3).map { i ->
@@ -80,7 +81,7 @@ class KeeperSceneLayoutTest {
         }
         return PreClimate.Etat(PreClimate.Phase.ACTIVE, r, depart, 400.0, depart, cycles, listOf(450 to 465, 475 to 490, 500 to 515),
             PreClimatePlan.step(cycles, depart, maintenant), verrou, 78f, 80f, dehors, 30,
-            ClimateSnapshot(true, 21, 3, false, true, 0, 1), powerW = watts, temperatureRange = 16..30)
+            ClimateSnapshot(true, 21, 3, false, true, 0, 1), powerW = watts, energy = energie, temperatureRange = 16..30)
     }
 
     private fun camping(ecran: CampingScreen = CampingScreen.FULL, cam: Boolean = false, ecall: Boolean = false, auto: Boolean = false) =
@@ -95,6 +96,8 @@ class KeeperSceneLayoutTest {
         "chien" to etat(demande(chien = true)),
         "surveillance" to etat(demande(surv = true)),
         "surveillance, verrou en échec" to etat(demande(surv = true), verrou = PreClimate.LockState.FAILED),
+        "surveillance, clim allumée" to etat(demande(surv = true, survClim = true)),
+        "surveillance, clim allumée, verrou en échec" to etat(demande(surv = true, survClim = true), verrou = PreClimate.LockState.FAILED),
         "camping nuit" to etat(camping()),
         "camping caméra" to etat(camping(cam = true)),
         "camping eCall" to etat(camping(ecall = true)),
@@ -133,7 +136,7 @@ class KeeperSceneLayoutTest {
     @Test
     fun `rien n'est coupe ni ne se chevauche`() {
         val defauts = StringBuilder()
-        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             regler(taille = taille, langue = langue)
             for (rec in listOf(false, true)) for ((cas, e) in cas()) {
                 if (rec && e.req.camping == null && !e.req.surveillance) continue
@@ -189,12 +192,15 @@ class KeeperSceneLayoutTest {
             for (a in attendus) assertTrue("$cas : « $a » absent de $lus", lus.contains(a))
             lus
         }
-        val partout = arrayOf("Batterie 78 %", "Consommation 2", "Arrêt sous 30 %", "Portes verrouillées", "Déverrouillez pour arrêter")
+        val partout = arrayOf("Batterie 78,0 %", "moy. 1", "kWh", "Arrêt sous 30 %", "Portes verrouillées", "Déverrouillez pour arrêter")
         lire("maintenant", *partout, "Ventilation 4 · A/C", "Extérieur 12 °C", "Restant 1 h 48", "arrêt à 08:40")
         lire("cycle en marche", *partout, "Cycle 1 / 3", "Restant 13 min", "jusqu’à 07:45")
         lire("attente", *partout, "Clim dans 10 min", "à 07:30")
         lire("chien", *partout, "Pas d’inquiétude", "réglée sur", "Dehors, il fait 12 °C", "Clim en marche depuis 06:40")
-        lire("surveillance", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "arrêt à 08:40")
+        val coupee = lire("surveillance", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "arrêt à 08:40", "Clim coupée pendant la surveillance")
+        assertTrue(coupee, !coupee.contains("22 °C"))
+        val allumee = lire("surveillance, clim allumée", *partout, "SURVEILLANCE CAMÉRA", "filmé en continu, à 360°", "Clim en marche : 22 °C")
+        assertTrue(allumee, !allumee.contains("Clim coupée"))
         lire("camping caméra + eCall", *partout, "Surveillance vidéo active", "filmé en continu, à 360°", "eCall actif", "En marche depuis 12 min")
         lire("camping nuit", *partout, "Bonne nuit.", "Ventilation 2 · A/C", "Extérieur 12 °C", "Sans limite de durée")
         lire("camping sans message", *partout, "Ventilation AUTO")
@@ -434,9 +440,26 @@ class KeeperSceneLayoutTest {
     }
 
     @Test
+    fun `apres une minute, la moyenne et le total suivent la puissance`() {
+        regler()
+        ouvrir(etat(demande(), watts = 2100, energie = com.mg4.control.model.KeeperEnergy.Totals(6.94f, 860))) { _, racine ->
+            assertTrue(texte(racine, R.id.keeper_telemetry), texte(racine, R.id.keeper_telemetry)
+                .startsWith("Batterie 78,0 %  ·  2\u202f100 W  ·  moy. 860 W  ·  6,9 kWh  ·  "))
+        }
+        // Une décimale (2026-12-09, sa demande) : 78,46 se lit 78,5 %, jamais tronqué.
+        ouvrir(etat(demande(), watts = 2100).copy(soc = 78.46f)) { _, racine ->
+            assertTrue(texte(racine, R.id.keeper_telemetry), texte(racine, R.id.keeper_telemetry).startsWith("Batterie 78,5 %  ·  "))
+        }
+        ouvrir(etat(demande(), watts = 2100, energie = null)) { _, racine ->
+            assertTrue(texte(racine, R.id.keeper_telemetry).contains("Consommation"))
+            assertTrue(!texte(racine, R.id.keeper_telemetry).contains("kWh"))
+        }
+    }
+
+    @Test
     fun `la consommation disparait tant qu'elle est illisible`() {
         regler()
-        ouvrir(etat(demande(), watts = null, dehors = null)) { _, racine ->
+        ouvrir(etat(demande(), watts = null, dehors = null, energie = null)) { _, racine ->
             assertTrue(!texte(racine, R.id.keeper_telemetry).contains("Consommation"))
             assertEquals("Extérieur –", texte(racine, R.id.keeper_outside))
         }
@@ -473,7 +496,10 @@ class KeeperSceneLayoutTest {
             d.findViewById<View>(R.id.keeper_temp_plus).performClick()
             assertEquals("23 °C", valeur.text.toString())
             repeat(20) { d.findViewById<View>(R.id.keeper_temp_minus).performClick() }
-            assertEquals("bornée à 16", "16 °C", valeur.text.toString())
+            // Bornée à 16, la borne basse de la clim : la position LO (issue #325).
+            assertEquals("bornée à la borne basse", "LOW", valeur.text.toString())
+            d.findViewById<View>(R.id.keeper_temp_plus).performClick()
+            assertEquals("17 °C", valeur.text.toString())
             d.findViewById<View>(R.id.keeper_temp_cancel).performClick()
             assertTrue(!d.isShowing)
         }
@@ -495,14 +521,14 @@ class KeeperSceneLayoutTest {
             assertEquals("noir complet", 1f, voile.alpha, 0.001f)
         }
         for (c in cas().keys) ouvrir(cas().getValue(c)) { _, racine ->
-            assertEquals(c, !c.startsWith("surveillance"), racine.findViewById<View>(R.id.keeper_action).isShown)
+            assertEquals(c, !c.startsWith("surveillance") || c.contains("clim allumée"), racine.findViewById<View>(R.id.keeper_action).isShown)
             assertEquals(c, c.startsWith("camping"), racine.findViewById<View>(R.id.keeper_sleep).isShown)
         }
     }
 
     @Test
     fun `en camping, les quatre boutons laissent le seuil de batterie sur une ligne`() {
-        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             regler(taille = taille, langue = langue)
             ouvrir(cas().getValue("camping caméra + eCall"), rec = true) { _, racine ->
                 assertEquals("$langue ${taille.name}", 1, racine.findViewById<TextView>(R.id.keeper_threshold).lineCount)
@@ -536,6 +562,23 @@ class KeeperSceneLayoutTest {
             champ(activite, "eveilJusqua").setLong(activite, 0L)
             PreClimate.ecouteur!!.invoke(PreClimate.etat!!)
             assertEquals(View.VISIBLE, voile.visibility)
+        }
+    }
+
+    /** Captures de l'énergie du programme (2026-12-03) : `CAPTURE_DIR=… gradlew test…`. */
+    @Test
+    fun `capture energie when asked`() {
+        val dossier = java.io.File(System.getenv("CAPTURE_DIR") ?: return).also { it.mkdirs() }
+        regler()
+        val cas = linkedMapOf(
+            "surveillance" to etat(demande(surv = true), watts = 40, energie = com.mg4.control.model.KeeperEnergy.Totals(0.1f, 52)),
+            "chien" to etat(demande(chien = true), watts = 1850, energie = com.mg4.control.model.KeeperEnergy.Totals(1.2f, 1420)),
+            "maintenant" to etat(demande(), watts = 2100, energie = com.mg4.control.model.KeeperEnergy.Totals(0.4f, 2030)),
+        )
+        for ((nom, e) in cas) ouvrir(e) { _, racine ->
+            val b = android.graphics.Bitmap.createBitmap(1920, 720, android.graphics.Bitmap.Config.ARGB_8888)
+            racine.draw(android.graphics.Canvas(b))
+            java.io.File(dossier, "keeper_energy_$nom.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }

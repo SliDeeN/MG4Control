@@ -70,6 +70,35 @@
                 android:textSize="20sp"
                 android:layout_marginTop="6dp"
                 android:includeFontPadding="false" />
+            <!-- Événement de l'application caméra (2026-12-03, variante B) : mini voiture dont le côté
+                 s'allume, puis « Personne · côté gauche · ~2 m · 22:14 ». -->
+            <LinearLayout
+                android:id="@+id/keeper_event"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="18dp"
+                android:paddingVertical="4dp"
+                android:visibility="gone">
+                <com.mg4.control.ui.widget.KeeperEventIconView
+                    android:id="@+id/keeper_event_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp" />
+                <TextView
+                    android:id="@+id/keeper_event_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/keeper_ink"
+                    android:textSize="22sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
             <LinearLayout
                 android:id="@+id/keeper_thermostat"
                 android:layout_width="wrap_content"
@@ -127,6 +156,17 @@
                 android:textSize="18sp"
                 android:layout_marginTop="6dp"
                 android:includeFontPadding="false" />
+            <TextView
+                android:id="@+id/keeper_event_count"
+                android:shadowColor="@color/keeper_background"
+                android:shadowRadius="14"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/keeper_ink"
+                android:textSize="18sp"
+                android:layout_marginTop="4dp"
+                android:includeFontPadding="false"
+                android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"

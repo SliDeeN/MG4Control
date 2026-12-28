@@ -80,6 +80,8 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
     private var recupWh = 120f
     private var km = 12.4f
     private var kwh = 2.1f
+    /** Durée du trajet simulé : 12,4 km à 47 km/h de moyenne. */
+    private var trajetMs = 950_000L
     private var mots: AndroidRuleWords? = null
     private var dernierMs = 0L
     private var profil: DrivingProfile? = null
@@ -132,6 +134,7 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
         }
         if (kw < 0f) recupWh += (-kw * dt / 3.6).toFloat()
         km += (kmh * dt / 3600.0).toFloat()
+        trajetMs += dtMs
         if (kw > 0f) kwh += (kw * dt / 3600.0).toFloat()
     }
 
@@ -147,6 +150,8 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
         val p = profilMontre ?: profil
         val unite = ClusterModuleSettings.consumptionUnit(reglages)
         val d = disposition ?: ClusterModuleSettings.layout(reglages, onglet)
+        // Couleurs de la consommation (2026-12-20) : l'aperçu montre ce que montrera le combiné.
+        val couleurs = com.mg4.control.util.ConsumptionColorSetting.palette(ctx, com.mg4.control.util.ClusterHistoryStore.bins(ctx))
         vue.montrer(ClusterGaugeView.Contenu(
             module = module,
             kw = kwLisse,
@@ -161,7 +166,8 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
             style = ClusterModuleSettings.style(reglages),
             pleineEchelleKw = ClusterModuleSettings.fullScaleKw(reglages, ClusterModuleSettings.learnedPowerKw(ctx)),
             disposition = d,
-            blocs = blocs(d, p),
+            blocs = blocs(d, p, couleurs),
+            couleursConso = couleurs,
             // Module « Pneus » : les valeurs du relevé SWI133 du 2026-11-20, dans l'unité choisie.
             graphe = if (module == ClusterModule.GRAPH) com.mg4.control.ui.widget.ClusterGraphs.build(ctx, graphDef,
                 com.mg4.control.ui.widget.ClusterGraphs.SIMULE, ctx.resources.configuration.locales[0]) else null,
@@ -172,15 +178,16 @@ class ClusterSettingsPreview(private val cadre: FrameLayout, private val vide: T
     }
 
     /** Les cases (issue #229), sur le trajet simulé et des valeurs plausibles : rien n'est lu sur la voiture. */
-    private fun blocs(d: ClusterLayout, p: DrivingProfile?): List<ClusterGaugeView.Bloc?> {
+    private fun blocs(d: ClusterLayout, p: DrivingProfile?, couleurs: com.mg4.control.model.ConsumptionColors.Palette?): List<ClusterGaugeView.Bloc?> {
         val m = mots ?: AndroidRuleWords(ctx).also { mots = it }
         val lecture = ClusterBlocks.Lecture(
-            trajet = ClusterInfo.Trip(moyenne, km, kwh, recupWh, kwLisse),
+            trajet = ClusterInfo.Trip(moyenne, km, kwh, recupWh, kwLisse, km * 3_600_000f / trajetMs),
             vitesseKmh = kmh,
             profilNom = p?.name,
             profilMode = p?.takeIf { it.appliesDrive }?.driveMode,
             mode = DriveMode.NORMAL,
-            signaux = SIMULES,
+            signaux = SIMULES + (RuleSignal.DRIVE_MINUTES.name to trajetMs / 60_000.0),
+            couleursConso = couleurs,
         )
         return runCatching {
             ClusterBlocks.build(ctx, d, lecture, DistanceSetting.unit(ctx), m, Locale.forLanguageTag(LocaleHelper.getLanguage(ctx)))

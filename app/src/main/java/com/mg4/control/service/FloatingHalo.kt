@@ -37,13 +37,13 @@ object FloatingHalo {
     private const val TRAIT_DP = 2f
 
     /**
-     * Bulle posée en ([x], [y]) px, de [largeur] × [hauteur] px, sur un écran de taille [ecran]. Une
-     * bulle de la barre du haut passe son [type] de fenêtre et [pleinEcran] : le halo doit être dans
-     * la même couche et le même repère qu'elle, sinon il serait dessiné sous la barre.
+     * Bulle posée en ([x], [y]) px de l'écran réel, de taille [ecran], et de [largeur] × [hauteur] px. Le
+     * halo est dans la même couche qu'elle ([type]), sinon il serait dessiné sous la barre noire, et
+     * accroché au même bord ([bord], une gravité) : le menu qui change ne le déplace pas non plus.
      */
     fun jouer(
         ctx: Context, wm: WindowManager, x: Int, y: Int, largeur: Int, hauteur: Int, ecran: Point, couleur: Int,
-        type: Int = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, pleinEcran: Boolean = false,
+        type: Int, bord: Int,
     ) {
         if (largeur <= 0 || hauteur <= 0) return
         val d = ctx.resources.displayMetrics.density
@@ -54,11 +54,11 @@ object FloatingHalo {
             cadre.height,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                if (pleinEcran) WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN else 0,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            this.x = cadre.left
+            gravity = bord
+            this.x = if (bord and Gravity.RIGHT == Gravity.RIGHT) ecran.x - cadre.left - cadre.width else cadre.left
             this.y = cadre.top
             title = "MG4Control halo"
         }

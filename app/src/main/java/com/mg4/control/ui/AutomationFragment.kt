@@ -821,10 +821,13 @@ class AutomationFragment : Fragment() {
             niveauValeur.text = if (auto) getString(R.string.clim_auto) else niveau.value.toInt().toString()
         }
         majVentilation()
+        // Ligne Air repeinte au changement de ventilation (issue #314), posée plus bas.
+        var surVentilation: () -> Unit = {}
         fun choisirVentilation(automatique: Boolean) {
             auto = automatique
             prefs.edit().putBoolean(ClimateAutomationSettings.keyAuto(hot), automatique).apply()
             majVentilation()
+            surVentilation()
         }
         ventAuto.setOnClickListener { choisirVentilation(true) }
         ventManuelle.setOnClickListener { choisirVentilation(false) }
@@ -845,12 +848,19 @@ class AutomationFragment : Fragment() {
         val airAide = view.findViewById<TextView>(ids.airAide)
         var air = ClimateAutomationSettings.airFlowOf(prefs, hot)
         fun majAir() {
-            airBoutons.forEach { (bit, b) -> peindreChoix(b, (air ?: 0) and bit != 0) }
+            airBoutons.forEach { (bit, b) ->
+                peindreChoix(b, (air ?: 0) and bit != 0)
+                // En Auto, la voiture règle le sens de l'air : le choisir ferait quitter Auto (issue #314).
+                val libre = !auto || bit == AirFlow.REAR_DEFROST
+                b.isEnabled = libre
+                b.alpha = if (libre) 1f else 0.35f
+            }
             peindreChoix(airAucun, air == null)
-            airAide.text = air?.let { m ->
+            airAide.text = if (auto) getString(R.string.clim_auto_air_hint) else air?.let { m ->
                 getString(R.string.ac_auto_air_hint, airBoutons.filter { m and it.first != 0 }.joinToString(" + ") { it.second.text })
             } ?: getString(R.string.ac_auto_air_unchanged_hint)
         }
+        surVentilation = { majAir() }
         fun choisirAir(nouveau: Int?) {
             air = nouveau?.takeIf { it != 0 }
             prefs.edit().putInt(ClimateAutomationSettings.keyAir(hot), air ?: 0).apply()

@@ -151,7 +151,7 @@ class TyrePopupLayoutTest {
         val cas = listOf(pneus(ok, ok, ok, ok), pneus(ok, ok, bas, ok), pneus(bas, bas, bas, ok), pneus(bas, bas, bas, bas),
             pneus(six, six, ok, ok), pneus(six, six, six, six), pneus(six, ok, six, ok), pneus(ok, ok, rien, ok), pneus(rien, rien, rien, rien))
         val mal = mutableListOf<String>()
-        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs")) {
+        for (taille in TextSize.entries) for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) {
             TextSize.set(app, taille)
             LocaleHelper.setLanguage(app, langue)
             val k = OverlayKit.contextes(app, 760f, 470f)

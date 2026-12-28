@@ -22,6 +22,7 @@ import com.mg4.control.R
 import com.mg4.control.accessibility.JoystickFocus
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.MG4Hardware
+import com.mg4.control.model.QuickEntry
 import com.mg4.control.model.QuickSettings
 import com.mg4.control.model.QuickTile
 import com.mg4.control.util.PopupDelay
@@ -39,6 +40,10 @@ import kotlin.math.roundToInt
  *
  * « Choisir les tuiles » (tant qu'il reste de la place) et un appui long sur une tuile ouvrent la
  * page de réglage dans MG4Control. Fil principal, sauf les lectures et écritures (file [vehicule]).
+ *
+ * Issue #326 (2026-12-18) : une case peut lancer un raccourci perso. Un toucher le lance, la tuile
+ * dit « Lancé » un instant ([LANCE_MS]) et la fenêtre reste ouverte, délai relancé, comme pour les
+ * réglages.
  */
 object QuickSettingsOverlay {
 
@@ -52,6 +57,8 @@ object QuickSettingsOverlay {
     private const val RELECTURE_MS = 1_200L
     /** Au-delà, la voiture « roule » pour les réglages refusés en route. */
     private const val EN_ROUTE_KMH = 3f
+    /** « Lancé » sur la tuile d'un raccourci perso, après un toucher. */
+    private const val LANCE_MS = 1_200L
 
     private val handler = Handler(Looper.getMainLooper())
     private val vehicule = Executors.newSingleThreadExecutor { r -> Thread(r, "mg4-quick") }
@@ -60,7 +67,9 @@ object QuickSettingsOverlay {
     private var gestionnaire: WindowManager? = null
     private var ctxApp: Context? = null
     private var themed: Context? = null
-    private var tuiles: List<QuickTile> = emptyList()
+    private var tuiles: List<QuickEntry> = emptyList()
+    /** Raccourci perso lancé à l'instant : sa tuile dit « Lancé ». */
+    private var lance: String? = null
     private val valeurs = HashMap<QuickTile, Int?>()
     private var choisie: QuickTile? = null
     private var enRoute = false
@@ -120,9 +129,9 @@ object QuickSettingsOverlay {
             }
             if (ouvertureEnCours) return@post
             ouvertureEnCours = true
-            val liste = QuickTiles.tiles(app)
+            val liste = QuickTiles.entries(app)
             vehicule.execute {
-                val lus = liste.associateWith { QuickTiles.lire(it) }
+                val lus = liste.filterIsInstance<QuickEntry.Reglage>().associate { it.tile to QuickTiles.lire(it.tile) }
                 val roule = (MG4Hardware.getVehicleSpeedKmh() ?: 0f) > EN_ROUTE_KMH
                 handler.post {
                     ouvertureEnCours = false
@@ -132,7 +141,7 @@ object QuickSettingsOverlay {
         }
     }
 
-    private fun ouvrir(app: Context, liste: List<QuickTile>, lus: Map<QuickTile, Int?>, roule: Boolean) {
+    private fun ouvrir(app: Context, liste: List<QuickEntry>, lus: Map<QuickTile, Int?>, roule: Boolean) {
         fermer()
         val c = OverlayKit.contextes(app, LARGEUR_DP, HAUTEUR_DP)
         ctxApp = app
@@ -140,6 +149,7 @@ object QuickSettingsOverlay {
         tuiles = liste
         valeurs.clear(); valeurs.putAll(lus)
         choisie = null
+        lance = null
         posGrille = JoystickFocus.Position(1, 0)
         enRoute = roule
         delaiMs = PopupDelay.millis(app)
@@ -165,7 +175,8 @@ object QuickSettingsOverlay {
         }
         vue = racine
         gestionnaire = wm
-        AppLogger.i(TAG, "Réglages rapides affichés : " + liste.joinToString { "${it.name}=${lus[it] ?: "?"}" } +
+        AppLogger.i(TAG, "Réglages rapides affichés : " + liste.joinToString { e ->
+            when (e) { is QuickEntry.Reglage -> "${e.tile.name}=${lus[e.tile] ?: "?"}"; is QuickEntry.Perso -> "perso ${e.id}" } } +
             (if (roule) " (en roulant)" else "") + " — échelle ×${String.format(Locale.US, "%.2f", c.echelle)}")
         relancerDelai()
         val t = object : Runnable {
@@ -262,14 +273,21 @@ object QuickSettingsOverlay {
         var vueChoisie: View? = null
         val lignesJoystick = mutableListOf<List<View>>()
         croix?.let { lignesJoystick += listOf(it) }
-        val cases: List<QuickTile?> = tuiles + (if (tuiles.size < QuickSettings.MAX_TILES) listOf(null) else emptyList())
+        val cases: List<QuickEntry?> = tuiles + (if (tuiles.size < QuickSettings.MAX_TILES) listOf(null) else emptyList())
         cases.chunked(4).forEachIndexed { i, ligne ->
             val rangee = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
             repeat(4) { col ->
-                val t = ligne.getOrNull(col)
+                val e = ligne.getOrNull(col)
+                val t = (e as? QuickEntry.Reglage)?.tile
                 val cellule: View = when {
                     col >= ligne.size -> View(ctx).apply { visibility = View.INVISIBLE }
-                    t == null -> QuickTileViews.ajout(ctx) { ouvrirPage() }
+                    e == null -> QuickTileViews.ajout(ctx) { ouvrirPage() }
+                    e is QuickEntry.Perso -> QuickTileViews.action(ctx, ctxApp?.let { QuickTiles.nomPerso(it, e.id) } ?: "—",
+                        lance = lance == e.id).apply {
+                        setOnClickListener { relancerDelai(); lancer(e.id) }
+                        setOnLongClickListener { ouvrirPage(); true }
+                    }
+                    t == null -> View(ctx).apply { visibility = View.INVISIBLE }
                     else -> QuickTileViews.tuile(ctx, t, valeurLibelle(ctx, t), choisie = t == choisie, grisee = bloquee(t),
                         style = QuickTileViews.style(ctx, t, valeurs[t])).apply {
                         setOnClickListener {
@@ -364,6 +382,23 @@ object QuickSettingsOverlay {
             b.visibility = View.VISIBLE
         }
         return boutons to b
+    }
+
+    // ── Raccourcis perso (issue #326) ─────────────────────────────────────────
+
+    /** Lance le raccourci perso [id], comme une bulle ou un bouton du volant ; la tuile dit « Lancé » un instant. */
+    private fun lancer(id: String) {
+        val app = ctxApp ?: return
+        AppLogger.i(TAG, "Réglages rapides — raccourci perso $id")
+        CustomShortcutRunner.run(app, id)
+        lance = id
+        choisie = null
+        peindre()
+        handler.postDelayed({
+            if (vue == null || lance != id) return@postDelayed
+            lance = null
+            peindre()
+        }, LANCE_MS)
     }
 
     // ── Voiture ───────────────────────────────────────────────────────────────
@@ -497,6 +532,44 @@ object QuickTileViews {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(ctx.getColor(texteValeur))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+
+    /**
+     * Case d'un raccourci perso (issue #326) : éclair, son nom, et « Lancer » — « Lancé » en accent
+     * juste après un toucher ([lance]).
+     */
+    fun action(ctx: Context, nom: String, lance: Boolean = false): View =
+        LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(ctx, 14f), dp(ctx, 12f), dp(ctx, 14f), dp(ctx, 12f))
+            OverlayKit.fond(this, ctx.getColor(if (lance) R.color.dash_accent_dim else R.color.dash_btn),
+                ctx.getColor(if (lance) R.color.dash_accent else R.color.dash_border), dp(ctx, if (lance) 2f else 1f), dp(ctx, 16f).toFloat())
+            val couleurNom = if (lance) R.color.dash_accent else R.color.text_secondary
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ImageView(ctx).apply {
+                    setImageResource(QuickTiles.Cat.PERSO.icone)
+                    imageTintList = ColorStateList.valueOf(ctx.getColor(couleurNom))
+                }, LinearLayout.LayoutParams(dp(ctx, 20f), dp(ctx, 20f)))
+                addView(TextView(ctx).apply {
+                    text = nom
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setTextColor(ctx.getColor(couleurNom))
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(ctx, 8f), 0, 0, 0)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            })
+            addView(View(ctx), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(TextView(ctx).apply {
+                text = ctx.getString(if (lance) R.string.quick_action_done else R.string.quick_action_run)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ctx.getColor(if (lance) R.color.dash_accent else R.color.text_primary))
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })

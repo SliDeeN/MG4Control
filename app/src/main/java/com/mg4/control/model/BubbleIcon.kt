@@ -20,6 +20,12 @@ object BubbleIcon {
     const val APP_PREFIX = "app:"
     const val SYM_PREFIX = "sym:"
 
+    /**
+     * Le pictogramme du raccourci dans la liste des actions, comme dans une barre : icône d'un élément de
+     * barre redevenu seul ([FloatingMerge.toButton]). Suit le raccourci s'il change.
+     */
+    const val ACTION = "action"
+
     /** Bulle-icône sans appli à montrer : un doigt qui touche. */
     const val DEFAULT_SYMBOL = "touch_app"
 

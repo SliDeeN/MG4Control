@@ -43,7 +43,7 @@ data class CustomRule(
  * - BOOL : vrai / faux ;
  * - NUMBER : au-dessus / en dessous d'un nombre ;
  * - TEXT : égal / différent d'un texte (rapport `P`, `D` ; mode de conduite ; id de profil) ;
- * - TEXT_SET : contient / ne contient pas (adresses des téléphones Bluetooth connectés).
+ * - TEXT_SET : contient / ne contient pas (adresses des téléphones connectés, en Bluetooth ou en projection).
  */
 enum class RuleSignal(val kind: Kind) {
     READY(Kind.BOOL),
@@ -106,6 +106,11 @@ enum class RuleSignal(val kind: Kind) {
     /** Nom de la génération de firmware (`SWI133`…). */
     FIRMWARE(Kind.TEXT),
     PROJECTION(Kind.BOOL),
+    /**
+     * Adresse du téléphone en Android Auto / CarPlay (issue #320) ; vide sans session. L'éditeur la propose
+     * dans l'entrée de [PROJECTION], pas comme un capteur à part.
+     */
+    PROJECTION_PHONE(Kind.TEXT_SET),
 
     // ── Lot 2 : Android ──
     WIFI_ON(Kind.BOOL),
@@ -143,7 +148,13 @@ enum class RuleSignal(val kind: Kind) {
      * Compteur kilométrique total, en km (issue #268, 2026-11-22) : 0x21401566, la valeur déjà
      * envoyée à ABRP (relevé SWI133 : 11356 km). Affiché en miles avec l'unité générale.
      */
-    ODOMETER(Kind.NUMBER);
+    ODOMETER(Kind.NUMBER),
+    /**
+     * Puissance de la batterie, en kW arrondis (issue #309, 2026-12-09) : tension × courant, positive
+     * quand la batterie se vide, négative en récupération — celle du module Puissance du combiné.
+     * La position de l'accélérateur n'est publiée par aucun firmware (balayage du 2026-12-09).
+     */
+    BATTERY_POWER(Kind.NUMBER);
 
     /** Une pression de pneu, en kPa : affichée dans l'unité de pression choisie. */
     val isTyrePressure: Boolean get() = this == TYRE_PRESSURE_MIN || this == TYRE_PRESSURE_FL ||
@@ -155,6 +166,9 @@ enum class RuleSignal(val kind: Kind) {
         const val GEAR_PARK = "P"
         const val GEAR_DRIVE = "D"
         const val GEAR_OTHER = "OTHER"
+
+        /** Puissance lue ([com.mg4.control.hardware.EnergyReader.dischargeKw]) → valeur comparée : au kW près. */
+        fun batteryPowerKw(kw: Float?): Double? = kw?.takeUnless { it.isNaN() }?.let { Math.round(it).toDouble() }
 
         /** Rapport SAIC brut → texte comparable. P = 1, D = 4 (voir [SoundAutomationRules]). */
         fun gearText(raw: Int?): String? = when (raw) {
@@ -244,8 +258,10 @@ data class RuleTrigger(
  * - STOP : arrêter l'automatisation ici ;
  * - REPEAT : [then] répété [count] fois (étape 2, plafonné par [RuleRun.MAX_REPEAT]) ;
  * - WAIT_UNTIL : attendre que [condition] soit vraie, [seconds] au plus, puis continuer ;
- * - CONFIRM : poser la question [text] (Oui / Non), [seconds] pour répondre ; Non arrête,
- *   sans réponse vaut Oui si [value] = "yes", sinon arrête ;
+ * - CONFIRM : poser la question [text] (Oui / Non), [seconds] pour répondre. Depuis le 2026-12-03
+ *   (#301) c'est un bloc : [then] si Oui, [otherwise] si Non, [noAnswer] sans réponse, puis la suite.
+ *   Ancienne forme (trois branches nulles) : Oui continue, Non arrête, sans réponse continue si
+ *   [value] = "yes" — lue à l'identique par [RuleLogic.withConfirmBranches] ;
  * - PLAY_SOUND : le son n° [value] des sons d'automatisation ([text] = son nom) ;
  * - OPEN_APP : ouvrir l'appli [text] (nom de paquet) ;
  * - CUSTOM_SHORTCUT : lancer le raccourci perso [text] (identifiant) ;
@@ -279,6 +295,8 @@ data class RuleAction(
     val then: List<RuleAction>? = null,
     val otherwise: List<RuleAction>? = null,
     val count: Int? = null,
+    /** Branche « sans réponse » d'une question (CONFIRM, #301). */
+    val noAnswer: List<RuleAction>? = null,
 ) {
     enum class Type {
         SET, SHORTCUT, PROFILE, WAIT, IF, NOTIFY, STOP, REPEAT,

@@ -39,7 +39,8 @@
   /** Pluriel de l'app (<plurals>, clés « nom#one », « nom#few »…), choisi comme Android le fait. */
   function P(key, n, ...args) {
     const l = appLang(), d = STR[l] || {}, f = STR.fr || {}, m10 = n % 10, m100 = n % 100;
-    const q = n === 1 || (l === 'fr' && n === 0) ? 'one' : l === 'pl' ? (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : l === 'cs' && n >= 2 && n <= 4 ? 'few' : 'other';
+    const q = n === 1 || (l === 'fr' && n === 0) ? 'one' : l === 'pl' ? (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : l === 'cs' && n >= 2 && n <= 4 ? 'few'
+      : l === 'ru' || l === 'uk' ? (m10 === 1 && m100 !== 11 ? 'one' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many') : 'other';
     const t = d[key + '#' + q] ?? d[key + '#other'] ?? f[key + '#' + q] ?? f[key + '#other'] ?? key;
     return fmt(t, [n, ...args]);
   }
@@ -169,12 +170,12 @@
         // Chauffages déclarés par la voiture (HeatEquipment), un choix par famille de firmware : none, seats
         // (3 niveaux, sans volant), onoff (A9 : sièges allumés ou éteints, et volant), full.
         heatEq: { a9: 'none', old: 'full' },
-        clim: { power: true, ac: true, auto: true, temp: 21, fan: 3, loop: LOOP.AUTO, defF: false, defR: false, eco: false, autoVol: 1, tMin: 16, tMax: 32, fMin: 1, fMax: 10,
+        clim: { power: true, ac: true, auto: true, temp: 21, fan: 3, loop: LOOP.AUTO, defF: false, defR: false, eco: false, autoVol: 1, tMin: 15, tMax: 31, fMin: 1, fMax: 10,
                 air: { face: true, feet: false, ws: false } },
-        brightness: 70, volume: 14, volMax: 30, prevVolume: null,
+        brightness: 70, volume: 14, volMax: 30, prevVolume: null, navVol: 12, navPrompt: false,
         soc: 64, lights: false, batHeat: false, highBeam: true,
         // Portes verrouillées (Garde-voiture), unité de distance de la voiture, projection à l'écran.
-        locked: false, distUnit: 'km', projection: null, rhd: false, mg4Dash: 'absent',
+        locked: false, distUnit: 'km', projection: null, rhd: false, mg4Dash: 'absent', mg4Link: 'absent',
         doors: { L: false, R: false }, hvacStartupClosed: false,
         media: { playing: false, track: 3, source: 'RADIO' },
         // Recharge simulée (véhicule virtuel) et limite de charge réglée sur la voiture.
@@ -192,10 +193,11 @@
                   garage: false, textSize: 'standard', updOverlay: true, profMoment: 'both', readyDefault: false, popupDelay: 10,
                   // Pop-up de charge (ChargePopupSettings) : désactivé par défaut depuis la 2.6.10,
                   // comme la zone clim pendant la projection.
-                  chargePopup: false, tyreUnit: 'bar', hideApps: false, hideAppsList: ['Waze', 'ABRP'],
+                  chargePopup: false, tyreUnit: 'bar',
                   // Plein écran, zone clim pendant Android Auto / CarPlay, raccourci de secours,
                   // « Ce que règle AUTO », distance et fin d'échelle de puissance du combiné.
-                  fullscreen: false, hvacZone: false, rescue: true, scopeAir: true, scopeLoop: true,
+                  fullscreen: false, hvacZone: false, rescue: true, scopeLoop: true, clockOffset: 0, setpOffset: 0, mg4linkPage: true,
+                  consoColors: { on: false, auto: true, low: 150, high: 220, colors: ['#4CC38A', '#F0A030', '#E5534B'] }, volDisplay: 'none', volShow: 3,
                   // Unité de distance générale et dernière jauge ouverte dans l'éditeur du combiné.
                   distUnit: 'auto', clLayMod: null,
                   // Côté du menu (NavSide) et « Garder l'A/C coupé » (#208, désactivé par défaut).
@@ -245,10 +247,17 @@
       // mode : baisser le volume ou mettre en pause ; paused = c'est MG4Control qui a mis en pause.
       door: { on: false, open: false, level: 6, restore: true, L: true, R: true, mode: 'volume', paused: false },
       // Boutons flottants : un jeu par profil (FloatingSets), masquage en marche arrière commun.
-      floating: { hideReverse: true, sets: {}, color: '#A6C8FF' },
+      // Style commun à tous les profils (BubbleStyle, 2026-12-22).
+      floating: { hideReverse: true, sets: {}, style: {} },
       // Garde-voiture : derniers choix de la fenêtre et réglages de sa page (PreClimateSettings).
-      preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, camAuto: true, usb: null, survScreen: false, nocam: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
-                 lock: 20, soc: 20, screen: 'dim', cluster: true, unlock: true,
+      preclim: { camping: false, camp: { delay: 60, soc: 30, record: true, screen: 'dim', msgCam: true, msgEcall: false, temp: 19, auto: true, fan: 3, ac: true, eco: false, air: 2, loop: 2 }, cam: 'ok', cam2: false, camSel: 0, usb: null, nocam: false,
+                 // Réglages par mode (KeeperModeConfig, 2026-12-09) : délai, batterie, écran, vidéo, alerte, clim avancée.
+                 cfg: { warm: { adv: false, lock: 20, soc: 20, screen: 'dim', record: false, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } },
+                        dog: { adv: false, lock: 20, soc: 20, screen: 'normal', record: false, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } },
+                        // Surveillance : `on` = clim allumée au lieu d'être coupée (KeeperModeConfig.climateOn, 2026-12-14).
+                        watch: { adv: false, on: false, lock: 20, soc: 20, screen: 'normal', record: true, deter: true, clim: { auto: false, vol: 2, air: 3, ac: true, eco: false, loop: 2 } } },
+                 campAdv: false, mode: 'now', dur: 60, temp: null, fan: null, dog: false, surv: false, at: { first: null, run: 15, runs: 1, pause: 30 },
+                 cluster: true, unlock: true,
                  // Images des écrans (KeeperImageStore) : une par mode ; null = celle d'origine.
                  img: { warm: null, dog: null, watch: null, camp: null } },
       pc: null,                    // programme en cours (pcStart)
@@ -282,7 +291,7 @@
       { id: 'mt', name: L('Pneus', 'Tyres'), type: 'tyres', style: 'dynamic', unit: 'wh', layout: null },
       { id: 'mg', name: L('Graphique', 'Graph'), type: 'graph', style: 'dynamic', unit: 'wh', layout: null, gInfo: 'consumption', gKm: 50 },
     ];
-    st.clRot = {}; st.clTab = 'nav'; st.clBanner = null; st.joyCluster = false;
+    st.clRot = {}; st.clTab = 'nav'; st.clBanner = null; st.joyCluster = false; st.clZero = {}; st.clResetAsk = null; st.clHint = null;
     return st;
   }
 
@@ -306,7 +315,20 @@
     const fw = state.fw === 'UNKNOWN' && state.forced ? state.forced : state.fw;
     return fw === 'SWI173' ? 'SWI131' : fw;
   }
+  /**
+   * Plage de consigne (issue #325) : LOW et HIGH en sont les bornes. SWI131 / SWI173 et SWI165 ne
+   * connaissent que LOW, 18–32, HIGH ; ailleurs, la voiture d'Europe de la démo : LOW, 16–30, HIGH.
+   */
+  function syncClimRange() {
+    const cl = state.car && state.car.clim; if (!cl) return;
+    const [a, b] = ['SWI131', 'SWI165'].includes(gen()) ? [17, 33] : [15, 31];
+    if (cl.tMin !== a || cl.tMax !== b) { cl.tMin = a; cl.tMax = b; cl.temp = clamp(cl.temp, a, b); }
+  }
+  /** « LOW » / « HIGH » aux bornes de la consigne, sinon [f] du nombre (ClimateTemp.texte). */
+  const tempTxt = (t, cl, f) => (t <= cl.tMin ? 'LOW' : t >= cl.tMax ? 'HIGH' : f(t));
+  const tempC = (t) => tempTxt(t, car().clim, (x) => S('preclim_value_celsius', x));
   function caps() {
+    syncClimRange();
     const g = gen();
     const known = g !== 'UNKNOWN';
     const vsm = ['SWI68', 'SWI69', 'SWI131', 'SWI132', 'SWI165'].includes(g);
@@ -341,49 +363,120 @@
   function clSync() { const id = flFollowed(); Object.assign(state.settings, id ? clCfg(id) : clDefaults()); clMirror(); }
 
   // ── Bibliothèque de modules (ClusterModuleDefs) ───────────────────────────
-  const CL_TYPES = ['consumption', 'power', 'tyres', 'graph'];
-  const clTypeName = (t) => S({ consumption: 'settings_cluster_consumption', power: 'settings_cluster_power', tyres: 'settings_cluster_tyres', graph: 'settings_cluster_graph' }[t] || 'settings_cluster_consumption');
-  const clDef = (id) => state.clLib.find((d) => d.id === id) || null;
+  const CL_TYPES = ['consumption', 'power', 'tyres', 'graph', 'infos'];
+  const clTypeName = (t) => S({ consumption: 'settings_cluster_consumption', power: 'settings_cluster_power', tyres: 'settings_cluster_tyres', graph: 'settings_cluster_graph', infos: 'cluster_type_infos' }[t] || 'settings_cluster_consumption');
+  /**
+   * « Page d'origine » (2026-12-05) : une entrée des listes d'onglet, pas un module. Nommée d'après son onglet
+   * (2026-12-20) : « Navigation » ou « Musique » ; la page de la voiture, ou celle de MG4Link quand il tourne.
+   */
+  const CL_NATIVE = '@native';
+  const clNativeName = (tab) => S(tab === 'media' ? 'settings_cluster_row_media' : 'settings_cluster_row_nav');
+  const clDef = (id) => id === CL_NATIVE ? { id, type: 'native', name: clNativeName(state.clTab) } : state.clLib.find((d) => d.id === id) || null;
   const clField = (tab) => (tab === 'media' ? 'mediaMods' : 'navMods');
   /** Les modules d'un onglet, dans l'ordre ; un module supprimé de la bibliothèque n'y est plus. */
   const clList = (cfg, tab) => (cfg[clField(tab)] || []).filter((id) => clDef(id));
+  /**
+   * MG4Link (#327, 2026-12-20, MG4LinkPage) : installé (reconnu à sa permission), dans une version qui sait
+   * s'effacer (2.3.1-beta16 et plus), réglage actif et session Android Auto en cours : la page de l'onglet
+   * s'ajoute en dernier aux modules si elle n'y est pas déjà (ClusterModules.withTabPage). Les réglages
+   * montrent la liste de l'utilisateur ; le joystick et le combiné, la liste complète.
+   */
+  const mlInstalled = () => car().mg4Link !== 'absent';
+  const mlSession = () => car().mg4Link === 'compatible' && state.settings.mg4linkPage !== false && car().projection === 'Android Auto';
+  const clRotList = (cfg, tab) => { const l = clList(cfg, tab); return mlSession() && !l.includes(CL_NATIVE) ? l.concat(CL_NATIVE) : l; };
   /** Disposition par défaut d'un type : les pneus prennent tout le carré, sans case. */
-  const clDefaultLayout = (d) => (d.type === 'tyres' ? { gauge: 'middle', slots: [null, null, null, null] } :
-    clLayoutOf({ clusterPill: 'profile', clusterUnit: d.unit || 'wh', clusterLayout: null }));
+  const clDefaultLayout = (d) => {
+    if (d.type === 'tyres') return { gauge: 'middle', slots: [null, null, null, null] };
+    const L = clLayoutOf({ clusterPill: 'profile', clusterUnit: d.unit || 'wh', clusterLayout: null });
+    return d.type === 'infos' ? { ...L, slots: L.slots.concat(clDefaultCenter()), noGauge: true } : L;
+  };
+  /** Centre « Aucun » (2026-12-12) : six cases de plus, Info 5 à 10, à la place de la jauge ; quatre remplies d'office. */
+  const clDefaultCenter = () => ['RANGE', 'POWER', 'OUTSIDE_TEMP', 'TRIP_DISTANCE'].map((info) => ({ info, style: 'label' })).concat([null, null]);
+  /** Les cases que montre une disposition : quatre autour d'une jauge, dix sans jauge. */
+  const clSlots = (L) => Array.from({ length: L.noGauge ? 10 : 4 }, (_, i) => (L.slots || [])[i] || null);
+  /**
+   * Un autre centre (ClusterModuleDefs.withType) : les cases restent, celles du centre gardées derrière une jauge.
+   * Sans jauge et rien au centre : quatre informations d'office ; vers une jauge et rien autour : ses cases par défaut.
+   */
+  function clWithType(c, type) {
+    const all = Array.from({ length: 10 }, (_, i) => (c.L.slots || [])[i] || null), around = all.slice(0, 4), centre = all.slice(4);
+    c.type = type;
+    if (type === 'infos') c.L = { ...c.L, slots: around.concat(centre.some(Boolean) ? centre : clDefaultCenter()) };
+    else if (type !== 'tyres' && !around.some(Boolean)) { const D = clDefaultLayout(c); c.L = { ...D, slots: D.slots.slice(0, 4).concat(centre) }; }
+    else c.L = { ...c.L, slots: centre.some(Boolean) ? all : around };
+    if (type === 'infos') c.L.noGauge = true; else delete c.L.noGauge;
+  }
   /** Le module montré sur un onglet : le n° retenu pour ce profil et cet onglet (en mémoire seulement). */
   function clShown(cfg, tab, pid) {
-    const l = clList(cfg, tab); if (!l.length) return null;
+    const l = clRotList(cfg, tab); if (!l.length) return null;
     return clDef(l[(state.clRot[(pid || '') + tab] || 0) % l.length]);
   }
   /** Ce qu'affiche le combiné, recopié dans les réglages que lisent les dessins (style, unité, disposition). */
   function clMirror() {
     const s = state.settings, pid = flFollowed(), nav = clShown(s, 'nav', pid), media = clShown(s, 'media', pid);
-    s.clusterNav = nav ? nav.type : 'none'; s.clusterMedia = media ? media.type : 'none';
+    s.clusterNav = nav && nav.type !== 'native' ? nav.type : 'none'; s.clusterMedia = media && media.type !== 'native' ? media.type : 'none';
     const cur = (state.clTab === 'media' ? media : nav) || null;
     s.clusterShown = cur ? cur.id : null;
-    if (cur) { s.clusterStyle = cur.style || 'dynamic'; s.clusterUnit = cur.unit || 'wh'; s.clusterLayout = cur.layout || clDefaultLayout(cur); }
+    if (cur && cur.type !== 'native') { s.clusterStyle = cur.style || 'dynamic'; s.clusterUnit = cur.unit || 'wh'; s.clusterLayout = cur.layout || clDefaultLayout(cur); }
   }
   /**
    * Bulle ou automatisation : le module suivant (1) ou précédent (-1) de l'onglet affiché, en boucle. Il faut deux
    * modules ; pas de nom en pastille sur le combiné (issue #268).
    */
   function clStep(step) {
-    const tab = state.clTab || 'nav', pid = flFollowed(), l = clList(state.settings, tab);
+    const tab = state.clTab || 'nav', pid = flFollowed(), l = clRotList(state.settings, tab);
     if (!caps().cluster || !state.settings.cluster) return L('Écran conducteur : module coupé', 'Driver display: module off');
     if (l.length < 2) return S(l.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none');
     const key = (pid || '') + tab;
     state.clRot[key] = ((state.clRot[key] || 0) + step + l.length) % l.length;
-    clMirror();
+    clMirror(); clHintShow();
     return clShown(state.settings, tab, pid).name;
   }
   /**
    * Joystick droit (ClusterJoystick) : Bas = suivant, Haut = précédent, quand il commande l'écran conducteur et que
    * l'onglet a au moins deux modules — pas pendant une charge ni le Garde-voiture, qui prennent la place du module.
    */
+  /**
+   * Clic central du joystick (issue #295) : l'action réglée sur le module affiché, appui court ou long. Rien par
+   * défaut ; « Vue suivante » change la distance du graphique, « Remise à zéro » demande un second appui dans les 3 s.
+   */
+  const clPressOf = (d, long) => { const p = (long ? d.pressLong : d.pressShort) || { kind: 'none' }; return p.kind === 'view' && d.type !== 'graph' ? { kind: 'none' } : p; };
+  /** Blocs que la remise à zéro peut viser : l'information principale de Consommation, les cases des compteurs de trajet. */
+  const clPressEligible = (d) => (d.type === 'consumption' ? ['g'] : []).concat(clSlots(d.layout || clDefaultLayout(d)).map((b, i) => (b && tripPeriodOk(b.info) ? String(i) : null)).filter(Boolean));
+  const clPressTargets = (d, p) => { const ok = clPressEligible(d); return p.targets ? p.targets.filter((t) => ok.includes(t)) : ok; };
+  const clBan = (text, ms) => { state.clBanner = { text, until: performance.now() + (ms || 2500) }; };
+  function clHintShow() {
+    if (!state.settings.clusterPressHint) return;
+    const d = clDef(state.settings.clusterShown); if (!d || d.type === 'native') return;
+    const nm = (p) => (p.kind === 'view' ? S('cluster_hint_view') : p.kind === 'reset' ? S('cluster_hint_reset') : null);
+    const a = nm(clPressOf(d, false)), b = nm(clPressOf(d, true));
+    const t = [a && S('cluster_hint_press', a), b && S('cluster_hint_hold', b)].filter(Boolean).join(' · ');
+    state.clHint = t ? { text: t, until: performance.now() + 3000 } : null;
+  }
+  function clPress(long) {
+    if (!state.joyCluster || !caps().cluster || !state.settings.cluster || car().charge || state.pc) return null;
+    const d = clDef(state.settings.clusterShown); if (!d || d.type === 'native') return null;
+    const p = clPressOf(d, long);
+    if (p.kind === 'view') { const ks = [20, 50, 100]; d.gKm = ks[(ks.indexOf(d.gKm || 50) + 1) % 3]; clBan(d.gKm + ' km'); return S('cluster_press_view') + ' · ' + d.gKm + ' km'; }
+    if (p.kind !== 'reset') return null;
+    const t = clPressTargets(d, p);
+    if (!t.length) { clBan(S('cluster_press_nothing')); return S('cluster_press_nothing'); }
+    const now = performance.now(), ask = state.clResetAsk;
+    if (!ask || ask.id !== d.id || now > ask.until) { state.clResetAsk = { id: d.id, until: now + 3000 }; clBan(S('cluster_press_reset_confirm'), 3000); return S('cluster_press_reset_confirm'); }
+    state.clResetAsk = null;
+    // Les cases visées repartent de zéro : leur valeur du moment est retenue au prochain dessin, puis soustraite.
+    t.forEach((x) => { if (x !== 'g') state.clZero[d.id + ':' + x] = { pending: true }; });
+    clBan(S('cluster_press_reset_done')); return S('cluster_press_reset_done');
+  }
+  /** Le module affiché a-t-il une action au clic central ? Sinon la touche garde son raccourci. */
+  function clHasPress() {
+    const d = clDef(state.settings.clusterShown);
+    return !!d && d.type !== 'native' && caps().cluster && state.settings.cluster && [false, true].some((long) => clPressOf(d, long).kind !== 'none');
+  }
   function clJoystick(code) {
     const step = code === 298 ? 1 : code === 297 ? -1 : 0;
     if (!step || !state.joyCluster || !caps().cluster || !state.settings.cluster || car().charge || state.pc) return null;
-    if (clList(state.settings, state.clTab || 'nav').length < 2) return null;
+    if (clRotList(state.settings, state.clTab || 'nav').length < 2) return null;
     return clStep(step);
   }
 
@@ -417,16 +510,33 @@
    */
   const TRIP_PERIODS = ['ready', 'boot', 'charge'];
   const TRIP_EXTRA = { boot: { km: 23.8, kwh: 3.9, regenKwh: 0.42, min: 31 }, charge: { km: 86.5, kwh: 14.6, regenKwh: 1.7, min: 118 } };
-  const tripPeriodOk = (i) => ['TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'DRIVE_MINUTES'].includes(i);
+  const tripPeriodOk = (i) => ['TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST', 'DRIVE_MINUTES'].includes(i);
+  /** Énergie nette ou brute : l'énergie consommée est brute par défaut, le coût net par défaut (ClusterInfo.isNet). */
+  const tripNet = (b) => (b.info === 'TRIP_COST' ? b.net !== false : b.net === true);
+  const tripNetVal = (info, net) => (info === 'TRIP_COST' ? (net ? null : false) : net || null);
+  /** Prix du kWh du coût du trajet : la moyenne des charges des 30 derniers jours, sinon le tarif AC (TripCostPrice). */
+  function tripPrice() {
+    const st = state.stats, l = st.enabled ? st.charges.filter((c) => (c.end || c.start) >= Date.now() - 30 * 86400000) : [];
+    const kwh = l.reduce((a, c) => a + c.kwh, 0);
+    return kwh > 0 ? l.reduce((a, c) => a + c.kwh * (c.fixedPrice != null ? c.fixedPrice : c.type === 'DC' ? st.priceDc : st.priceAc), 0) / kwh : st.priceAc;
+  }
   function tripOf(d, period) {
     const x = TRIP_EXTRA[period];
     if (!x) return d;
     const km = (d.km || 0) + x.km, kwh = (d.kwh || 0) + x.kwh, regenWh = (d.regenWh || 0) + x.regenKwh * 1000;
     return { ...d, km, kwh, regenWh, avgWh: km < 0.2 ? null : (kwh * 1000 - regenWh) / km };
   }
-  function chronoPeriod(period) {
-    const x = TRIP_EXTRA[period]; if (!x) return clChrono();
-    const c = car(), t = Math.floor(x.min * 60 + (c.ready ? Math.max(0, (Date.now() - (c.ruleReadyAt || Date.now())) / 1000) : 0));
+  /** Vitesse moyenne (#329) : distance ÷ temps en READY, arrêts compris ; rien sous 200 m. Le trajet en cours est simulé à 46 km/h. */
+  const tripSpeed = (km, period) => { const x = TRIP_EXTRA[period] || { km: 0, min: 0 }; return km == null || km < 0.2 ? null : km / (Math.max(0, km - x.km) / 46 + x.min / 60); };
+  /** Temps depuis READY ; [secs] faux (#329) : « 10 min », puis « 1:02 h ». */
+  function chronoPeriod(period, secs) {
+    const x = TRIP_EXTRA[period], c = car();
+    if (secs === false) {
+      const m = Math.floor((x ? x.min : 0) + (c.ready ? Math.max(0, (Date.now() - (c.ruleReadyAt || Date.now())) / 60000) : 0));
+      return m < 60 ? [String(m), 'min'] : [Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'), 'h'];
+    }
+    if (!x) return clChrono();
+    const t = Math.floor(x.min * 60 + (c.ready ? Math.max(0, (Date.now() - (c.ruleReadyAt || Date.now())) / 1000) : 0));
     const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60;
     return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0') : m + ':' + String(sec).padStart(2, '0');
   }
@@ -446,6 +556,26 @@
     }
     return out;
   })();
+  /**
+   * Couleurs de la consommation en direct (2026-12-20, ConsumptionColors) : faible, moyenne ou élevée selon deux
+   * seuils en Wh/km. Automatique : les tiers des derniers km gardés pour le module Graphique (25 tranches de 200 m
+   * au moins, sinon les seuils manuels). Jamais en récupération ni sous 5 km/h.
+   */
+  const CC_DEF = { on: false, auto: true, low: 150, high: 220, colors: ['#4CC38A', '#F0A030', '#E5534B'] };
+  const ccCfg = () => { const s = state.settings; if (!s.consoColors) s.consoColors = JSON.parse(JSON.stringify(CC_DEF)); return s.consoColors; };
+  const ccClamp = (low, high) => { const l = clamp(Math.round(low), 50, 395); return { low: l, high: clamp(Math.round(high), l + 5, 400) }; };
+  const clgHistory = () => CLG_BINS.slice(0, Math.round((car().graphHistoryKm ?? 100) / 0.2));
+  function ccAuto() {
+    const v = clgHistory().filter((b) => b.km > 0).map((b) => b.wh / b.km).filter((x) => x > 0).sort((a, b) => a - b);
+    if (v.length < 25) return null;
+    const q = (p) => v[Math.round((v.length - 1) * p)];
+    return ccClamp(q(1 / 3), q(2 / 3));
+  }
+  const ccSeuils = () => { const c = ccCfg(); return (c.auto && ccAuto()) || ccClamp(c.low, c.high); };
+  const ccPalette = () => { const c = ccCfg(); return c.on ? { ...ccSeuils(), colors: c.colors } : null; };
+  const ccColor = (wh, p) => (!p || wh == null || wh <= 0 ? null : p.colors[wh < p.low ? 0 : wh < p.high ? 1 : 2]);
+  /** Un seuil en Wh/km dans l'unité d'affichage : kWh/100 km ou kWh/100 mi, une décimale. */
+  const ccTxt = (wh) => cl1(wh / 10 * (clMiles() ? MI_KM : 1));
   /** Les barres (ClusterHistory.series) : tranches regroupées depuis la plus récente. */
   function clgSeries(bins, info, total, bars) {
     const pas = total / bars, g = Array.from({ length: bars }, () => []);
@@ -490,6 +620,76 @@
   // ── Boutons flottants : un jeu par profil ─────────────────────────────────
   function flSet(id) { const f = state.floating; if (!f.sets[id]) f.sets[id] = { on: true, list: [] }; return f.sets[id]; }
   function flFind(id) { for (const k of Object.keys(state.floating.sets)) { const b = state.floating.sets[k].list.find((x) => x.id === id); if (b) return b; } return null; }
+  /** Une barre flottante (#328) a des icônes, `items` ; un bouton, non. `bar` = posé sur la barre noire du haut. */
+  const flIsBar = (b) => !!(b && b.items);
+  /** Boutons et icônes des barres, à plat. */
+  const flAll = (set) => set.list.flatMap((b) => b.items || [b]);
+  /** Application au premier plan, choisie dans le véhicule virtuel. */
+  const frontApp = () => (state.appTasks[0] !== 'MG4Control' ? state.appTasks[0] : car().projection || 'MG4Control');
+  /** Style : le sien, ou le style commun (BubbleStyles.resolve). */
+  const FL_LOOK = ['color', 'opacity', 'fill', 'noBorder', 'dim'];
+  const flLook = (b) => { const c = state.floating.style; return b.own ? { ...b, color: b.color || c.color } : { ...b, ...Object.fromEntries(FL_LOOK.map((k) => [k, c[k]])) }; };
+  /** « Afficher dans » (ShowApps) : partout sauf dans `apps`, ou seulement dans `apps` si `only` ; rien = partout. */
+  const FL_HOME = 'MG Launcher';
+  const flShowApps = () => ['Android Auto', 'CarPlay', 'MG4Control', FL_HOME, ...APPS.filter((n) => n !== FL_HOME)];
+  const flAppName = (n) => (n === FL_HOME ? S('floating_show_home') : n);
+  const flShown = (b, app) => !b.showIn || b.showIn.apps.includes(app) === !!b.showIn.only;
+  function flShowRule(ticked, only) {
+    const all = flShowApps();
+    if (all.every((n) => ticked.includes(n))) return null;
+    return only || !ticked.length ? { only: true, apps: all.filter((n) => ticked.includes(n)) } : { apps: all.filter((n) => !ticked.includes(n)) };
+  }
+  function flShowText(b) {
+    const all = flShowApps(), yes = all.filter((n) => flShown(b, n)), no = all.filter((n) => !flShown(b, n)), names = (l) => l.map(flAppName).join(', ');
+    return !no.length ? S('floating_show_everywhere') : !yes.length ? S('floating_show_nowhere') : yes.length <= 2 ? names(yes)
+      : no.length <= 2 ? S('floating_show_except', names(no)) : S('floating_show_count', yes.length);
+  }
+  /** Place dans [app] : la sienne, sinon la dernière utilisée (FloatingPlaces.of). */
+  const flPlace = (b, app) => (b.places && b.places[app]) || b;
+  /** Barres : cotes en dp (FloatingBars), dessinées aux deux tiers comme l'écran de 1920 × 720. */
+  const FL_K = 2 / 3;
+  const flBarSize = (b) => b.sizeDp || 60, flBarGap = (b) => b.gapDp || 32;
+  /** Un élément de barre est un raccourci, ou une information (2026-12-24) : sa case est plus large, de largeur fixe. */
+  const flIsInfo = (x) => !!(x && x.content === 'info' && x.info);
+  /** Affichage d'une information dans une barre (FloatingBars.infoStyle) : à la verticale, l'icône passe au-dessus. */
+  const flChosen = (x) => (x.infoStyle === 'value' || x.infoStyle === 'stack' ? x.infoStyle : 'icon');
+  const flBarStyle = (b, x) => (flChosen(x) === 'icon' && b.vertical ? 'stack' : flChosen(x));
+  const flCell = (b, x) => (flIsInfo(x) ? Math.max(flBarSize(b), flInfoWidth(b, x)) : flBarSize(b));
+  /** Longueur de la barre dans son sens, et l'autre côté de ses cases, en dp. */
+  const flBarLen = (b) => 28 + b.items.reduce((a, x) => a + (b.vertical ? flBarSize(b) : flCell(b, x)), 0) + (b.items.length - 1) * flBarGap(b);
+  const flBarAcross = (b) => (b.vertical ? Math.max(...b.items.map((x) => flCell(b, x))) : flBarSize(b));
+  const flBarRoom = (b) => (b.vertical ? 640 : 1778) - 32;
+  const flBarMax = (b) => Math.max(0, b.items.length + Math.floor((flBarRoom(b) - flBarLen(b)) / (flBarSize(b) + flBarGap(b))));
+  const flBarFits = (b) => flBarLen(b) <= flBarRoom(b);
+  /**
+   * Un bouton est une barre à un seul élément (FloatingMerge, 2026-12-24) : un deuxième élément en fait une
+   * barre, à sa place et avec son style ; quand il n'en reste qu'un, le bouton revient avec ses réglages.
+   */
+  const FL_ITEM = ['action', 'customId', 'title', 'content', 'info', 'from', 'infoStyle', 'icon', 'iconTitle', 'tap', 'size', 'text', 'bold', 'width', 'unit', 'net', 'period', 'seconds'];
+  const flDp = (size) => 44 + 0.52 * size;
+  const flSideOf = (size) => clamp(Math.round(flDp(size) * 6 / 7), 44, 96);
+  function flToBar(b, plus) {
+    const first = { id: uid() };
+    FL_ITEM.forEach((k) => { if (b[k] !== undefined) first[k] = b[k]; delete b[k]; });
+    if (first.content === 'icon' && !first.icon && !flApps(first)[0]) first.icon = 'sym:touch_app';
+    return Object.assign(b, { items: [first, plus], sizeDp: flSideOf(first.size) });
+  }
+  function flToButton(b) {
+    const x = b.items[0], side = flBarSize(b);
+    const size = x.size != null && flSideOf(x.size) === side ? x.size : clamp(Math.round((side * 7 / 6 - 44) / 0.52), 0, 100);
+    if (x.content === 'icon' && !x.icon && !flApps(x)[0]) x.icon = 'act';
+    ['items', 'vertical', 'sizeDp', 'gapDp'].forEach((k) => delete b[k]);
+    return Object.assign(b, { text: 16, bold: false }, x, { id: b.id, size, infoStyle: x.infoStyle === 'stack' || (flIsInfo(x) && !x.infoStyle) ? 'icon' : x.infoStyle });
+  }
+  /** Place d'origine : en colonnes de six à droite, puis vers la gauche. */
+  const flSpot = (i) => ({ x: 0.88 - 0.13 * (Math.floor(i / 6) % 6), y: 0.22 + 0.13 * (i % 6) });
+  const flNew = (v) => { const [action, customId] = v.split(':'); return { id: uid(), action, customId: customId || null, title: null, size: 50, text: 16, bold: false }; };
+  /** Bouton ou élément créé par une information : pas de raccourci, « Rien » au toucher. */
+  const flNewInfo = (info, style) => ({ ...flNew(''), content: 'info', info, from: info, infoStyle: style, tap: 'none' });
+  /** Un raccourci né dans une barre : une icône, celle de son application ou le pictogramme de son action. */
+  const flNewIcon = (v) => ({ ...flNew(v), content: 'icon' });
+  /** Le toucher lance-t-il quelque chose ? (BubbleInfo.tapRuns) */
+  const flTapRuns = (b) => !!b.action && b.tap !== 'none';
   /** Profil dont les bulles sont à l'écran : l'actif, sinon le profil par défaut, sinon le premier. */
   function flFollowed() { const p = activeProfile() || state.profiles.find((x) => x.id === state.defaultId) || state.profiles[0]; return p ? p.id : null; }
 
@@ -521,6 +721,8 @@
   }
   function toastActive(t, ms) { const s = activeSim(); if (s) s.toast(t, ms); }
   function hud(t) { toastActive('🎛 ' + t, 2600); }
+  /** Volume réglé par un raccourci ou une automatisation : la pastille de MG4Control, si elle est choisie (#315). */
+  function volPill(level) { const s = activeSim(); if (s && state.settings.volDisplay === 'mg4') s.volPill(level, state.car.volMax); }
 
   // ── Verrou de vitesse (VehicleWriteGate) ─────────────────────────────────
   function gateOk(silent) {
@@ -578,7 +780,7 @@
     if (h.loop != null) cl.loop = h.loop;                 // null = « Inchangé »
     if (h.air != null) {
       const face = !!(h.air & AIR.FACE), feet = !!(h.air & AIR.FEET), ws = !!(h.air & AIR.WS);
-      if (face || feet || ws) cl.air = { face, feet, ws };
+      if (!h.auto && (face || feet || ws)) cl.air = { face, feet, ws };   // en AUTO, le choisir ferait quitter AUTO (#314)
       cl.defR = !!(h.air & AIR.REAR);
     }
   }
@@ -658,6 +860,8 @@
     if (def) { trace.push(L('Profil par défaut : « ', 'Default profile: “') + def.name + L(' »', '”')); applyProfile(def, { via: L('profil par défaut', 'default profile') }); return; }
     trace.push(L('Aucun profil à appliquer', 'No profile to apply'));
   }
+  /** « Décalage de l'heure affichée » (#311) : l'information « Heure » des bulles et de l'écran conducteur seulement. */
+  const shownHM = () => new Intl.DateTimeFormat(appLang() === 'en' ? 'en-GB' : appLang(), { hour: '2-digit', minute: '2-digit' }).format(Date.now() + (state.settings.clockOffset || 0) * 60000);
   /** Altitude GPS (#254) du véhicule virtuel, en mètres : une colline douce tant qu'on roule. */
   const altM = () => { const c = car(); return Math.round(c.altitude ?? (412 + (c.speed ? 18 * Math.sin(Date.now() / 60000) : 0))); };
   const altTxt = (miles) => miles ? [String(Math.round(altM() / 0.3048)), 'ft'] : [String(altM()), 'm'];
@@ -897,7 +1101,7 @@
         // Ligne Air (issue #177) : appliquée en dernier ; la lunette arrière est le dégivrage arrière.
         if (r.air != null) {
           const face = !!(r.air & AIR.FACE), feet = !!(r.air & AIR.FEET), ws = !!(r.air & AIR.WS);
-          if (face || feet || ws) c.clim.air = { face, feet, ws };
+          if (!r.auto && (face || feet || ws)) c.clim.air = { face, feet, ws };
           c.clim.defR = !!(r.air & AIR.REAR);
         }
         if (r.recircForce) c.clim.loop = r.recirc;
@@ -1043,7 +1247,7 @@
 
   // ── AUTO de la clim (MG4Hardware.setClimateAuto, issue #160) ──────────────
   // La voiture règle la ventilation, le sens de l'air et la recirculation ; « Ce que règle AUTO »
-  // garde les vôtres. Sortir d'AUTO remet ceux d'avant, sauf ce qui a été changé entre-temps.
+  // garde la vôtre (le sens de l'air, lui, est toujours à la voiture : #314). Sortir d'AUTO remet ceux d'avant, sauf ce qui a été changé entre-temps.
   let avantAuto = null;
   function setClimAuto(on) {
     const cl = car().clim, s = state.settings;
@@ -1051,7 +1255,7 @@
     if (on) {
       avantAuto = { air: Object.assign({}, cl.air), loop: cl.loop };
       cl.auto = true;
-      if (s.scopeAir) cl.air = { face: true, feet: true, ws: false };   // choix de la voiture (exemple)
+      cl.air = { face: true, feet: true, ws: false };   // choix de la voiture (exemple)
       if (s.scopeLoop) cl.loop = LOOP.AUTO;
       return;
     }
@@ -1060,6 +1264,8 @@
   }
   /** Un réglage changé pendant l'AUTO reste : il sort de l'instantané. */
   function autoTouched(what) { if (avantAuto) avantAuto[what] = null; }
+  /** Choisir un sens de l'air fait sortir la voiture d'AUTO (#314), comme un niveau de ventilation. */
+  function setAir(next) { autoTouched('air'); setClimAuto(false); car().clim.air = next; }
   const AUTOVOL_KEY = ['clim_autovol_high', 'clim_autovol_medium', 'clim_autovol_low'];
 
   // ── Android Auto / CarPlay (ProjectionShortcut) ───────────────────────────
@@ -1105,10 +1311,19 @@
     } else state.appTasks = [name, ...state.appTasks.filter((app) => app !== name)];
     return state.appTasks[0];
   }
+  /** Valeur proposée : la dernière envoyée ; une heure part de 07:00, minutes par 5. */
+  const csAskInit = (cs) => cs.last != null ? cs.last : cs.ask === 'time' ? '07:00' : cs.ask === 'number' ? '21' : '';
+  /** {value}, {date} aujourd'hui et {tomorrow} demain (AAAA-MM-JJ) dans l'adresse et le corps. */
+  function csFill(t, v) {
+    const d = (k) => { const x = new Date(Date.now() + k * 86400000); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    return String(t || '').split('{value}').join(v).split('{date}').join(d(0)).split('{tomorrow}').join(d(1));
+  }
   function runCustom(extra, toggle = true) {
     const cs = extra && state.sc.custom.find((x) => x.id === extra.customId);
     if (!cs) { toastActive(S('custom_missing')); return ''; }
     if (cs.kind === 'APP') visitApp(cs.app, toggle);
+    // Valeur demandée (#303) : une fenêtre la demande avant l'envoi ; la dernière est proposée.
+    if (cs.kind === 'WEBHOOK' && cs.ask && cs.ask !== 'none') { const s = activeSim(); if (s) { s.ui.dialog = { type: 'csAsk', id: cs.id, v: csAskInit(cs) }; s.render(); } return 'custom'; }
     if (cs.kind === 'WEBHOOK') toastActive(S('custom_webhook_result', cs.name, 200));
     else hud(S('shortcuts_custom_prefix') + ' ' + cs.name + ' → ' + customTarget(cs));
     return 'custom';
@@ -1127,6 +1342,8 @@
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   };
   const pcFirst = (at, now) => at.first ?? (Math.ceil((now + 1) / 5) * 5) % PC_DAY;
+  /** La clim reste coupée pendant tout le programme (PreClimateRequest.climateOff). */
+  const pcClimOff = (r) => !!r.surv && !r.survClim;
   const pcCanStart = () => car().inPark && car().speed === 0;
   /** Mode camping (2026-11-24, remplace « ∞ ») : sans limite, READY demandé une seule fois au lancement (#194). */
   const PC_INF = 100000;
@@ -1145,7 +1362,10 @@
     const cl = car().clim, r = state.pc.req;
     if (!on) { cl.power = false; return; }
     // Camping : ses propres réglages (température, AUTO ou ventilation, A/C, recirculation).
-    if (r.camping) { const k = r.camp; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(k.temp, cl.tMin, cl.tMax), fan: clamp(k.fan, cl.fMin, cl.fMax), loop: k.loop }); return; }
+    const air = (m) => ({ face: !!(m & AIR.FACE), feet: !!(m & AIR.FEET), ws: !!(m & AIR.WS) });
+    if (r.camping) { const k = r.camp; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(k.temp, cl.tMin, cl.tMax), fan: clamp(k.fan, cl.fMin, cl.fMax), loop: k.loop, air: air(k.air) }); return; }
+    // Avancés (pré-climatisation, chien, surveillance clim allumée) : AUTO ou manuel, sens de l'air, A/C, recirculation choisis.
+    if (r.adv) { const k = r.clim; Object.assign(cl, { power: true, ac: k.ac, auto: k.auto, temp: clamp(r.temp, cl.tMin, cl.tMax), fan: clamp(r.fan, cl.fMin, cl.fMax), loop: k.loop, air: air(k.air) }); return; }
     // Le compresseur tourne toujours : refroidir comme réchauffer.
     Object.assign(cl, { power: true, ac: true, auto: false, temp: clamp(r.temp, cl.tMin, cl.tMax), fan: clamp(r.fan, cl.fMin, cl.fMax) });
   }
@@ -1153,13 +1373,14 @@
     const cl = car().clim;
     const started = pcMinute();
     // Surveillance : l'application caméra pilotable filme dès « Démarrer » (START), si l'interrupteur est allumé.
-    const rec = state.preclim.cam === 'ok' && !!(r.camping ? r.camp.record : r.surv && state.preclim.camAuto);
+    const rec = state.preclim.cam === 'ok' && !!(r.camping ? r.camp.record : r.record);
     // Camping (#194) : hors READY, le décompte attend que la voiture passe une fois en READY.
     const total = r.camping ? r.camp.delay : r.lock;
     state.pc = { req: JSON.parse(JSON.stringify(r)), phase: r.camping && !car().ready ? 'ready' : 'cd', left: total, total, min: 0, plan: pcPlan(r, started), rec,
+                 wh: 0, liveMin: 0, soc0: null, events: [], alert: null,
                  snap: { power: cl.power, ac: cl.ac, auto: cl.auto, temp: cl.temp, fan: cl.fan, loop: cl.loop }, hidden: false, wake: Date.now(), started };
     // « À une heure » conserve la clim pendant le décompte et applique le premier état au verrouillage.
-    if (r.surv) cl.power = false;
+    if (pcClimOff(r)) cl.power = false;
     else if (r.mode === 'now') pcClim(true);
     clearInterval(pcTimer); pcTimer = setInterval(pcTick, PC_TICK);
     commit();
@@ -1180,14 +1401,18 @@
       return commit();
     }
     if (!c.locked) return pcEnd('back');
-    if (c.soc < (pc.req.camping ? pc.req.camp.soc : pc.req.soc)) return pcEnd('battery');
+    if (pcSoc() < (pc.req.camping ? pc.req.camp.soc : pc.req.soc)) return pcEnd('battery');
     const cur = pc.plan.find(([a, b]) => pc.min >= a && pc.min < b);
     const next = pc.plan.find(([a]) => a > pc.min);
     if (!cur && !next) return pcEnd('done');
+    const m0 = pc.min;
     pc.min = Math.min(pc.min + (cur ? 1 : 10) * PC_TICK / 1000, cur ? cur[1] : next[0]);
+    // Consommation (2026-12-03) : la puissance relevée, intégrée sur le temps simulé.
+    if (pc.soc0 == null) pc.soc0 = c.soc;
+    pc.wh += pcPowerNum() * (pc.min - m0) / 60; pc.liveMin += pc.min - m0;
     if (pc.min >= pc.plan[pc.plan.length - 1][1]) return pcEnd('done');
     const running = pc.plan.some(([a, b]) => pc.min >= a && pc.min < b);
-    if (!pc.req.surv && running !== !!cur) pcClim(running);
+    if (!pcClimOff(pc.req) && running !== !!cur) pcClim(running);
     commit();
   }
   /** Fin : la clim retrouve toujours ses réglages d'avant ; la voiture ne s'éteint qu'à la fin du programme ou batterie faible. */
@@ -1197,19 +1422,24 @@
     clearInterval(pcTimer); pcTimer = null;
     Object.assign(c.clim, pc.snap);
     if (kind === 'done' || kind === 'battery') { c.on = false; c.ready = false; }
-    // Pas d'écran de fin (2026-11-29) : il se ferme, avec sa fenêtre ouverte.
+    // L'écran se ferme ; un bilan suit (2026-12-03), sauf un décompte annulé ou un programme de moins d'une minute.
+    const sum = pc.phase === 'live' && pc.liveMin >= 1 ? { type: 'pcSum', kind, m: pcMode(pc.req), wh: pc.wh, min: pc.liveMin, soc0: pc.soc0, soc1: pcSoc(), events: pc.events,
+      from: pcClock(Math.floor(pc.started + pc.total / 60)), to: pcClock(Math.floor(pc.started + pc.min)) } : null;
     state.pc = null;
     const u = (activeSim() || {}).ui;
     if (u && u.dialog && PC_DIALOGS.includes(u.dialog.type)) u.dialog = null;
+    if (u && sum) u.dialog = sum;
     commit();
   }
+  /** Démonstration : arrêter le programme en cours sans bilan de fin. */
+  function pcQuiet() { if (state.pc) { state.pc.phase = 'cd'; pcEnd('cancelled'); } }
   /** La fiche du combiné (ClusterGaugeView.PreClim) : seulement sur les firmwares qui l'affichent. */
   function pcClusterInfo() {
     const pc = state.pc;
     if (!pc || !state.preclim.cluster || !caps().cluster) return null;
     const plan = pc.plan, cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
     const left = pc.phase === 'cd' || pc.phase === 'ready' ? null : cur ? cur[1] - pc.min : next ? next[0] - pc.min : 0;
-    return { cd: pc.phase === 'cd' ? Math.max(0, Math.ceil(pc.left)) : null, needReady: pc.phase === 'ready', surv: pc.req.surv, dog: pc.req.dog, camp: !!pc.req.camping, running: !!cur, left,
+    return { cd: pc.phase === 'cd' ? Math.max(0, Math.ceil(pc.left)) : null, needReady: pc.phase === 'ready', surv: pc.req.surv, survClim: !!pc.req.survClim, dog: pc.req.dog, camp: !!pc.req.camping, running: !!cur, left,
              unl: !!pc.req.camping, ran: pc.min,
              cycle: plan.length > 1 ? [plan.indexOf(cur || next) + 1, plan.length] : null, temp: pc.req.temp, off: pcClock(pc.started + plan[plan.length - 1][1]) };
   }
@@ -1226,7 +1456,7 @@
     HVAC_FAN_UP: 'shortcuts_action_hvac_fan_up', HVAC_FAN_DOWN: 'shortcuts_action_hvac_fan_down', DEFROST_FRONT_TOGGLE: 'shortcuts_action_defrost_front',
     DEFROST_REAR_TOGGLE: 'shortcuts_action_defrost_rear', HVAC_RECIRC_CYCLE: 'shortcuts_action_hvac_recirc',
     HVAC_POPUP: 'shortcuts_action_hvac_popup', CHARGE_POPUP: 'shortcuts_action_charge_popup', TYRE_POPUP: 'shortcuts_action_tyre_popup',
-    TRACK_MODE: 'shortcuts_action_track_mode', CLUSTER_NEXT_MODULE: 'shortcuts_action_cluster_next', CLUSTER_PREV_MODULE: 'shortcuts_action_cluster_prev',
+    TRACK_MODE: 'shortcuts_action_track_mode', THEME_TOGGLE: 'shortcuts_action_theme_toggle', CLUSTER_NEXT_MODULE: 'shortcuts_action_cluster_next', CLUSTER_PREV_MODULE: 'shortcuts_action_cluster_prev',
     BRIGHTNESS_UP: 'shortcuts_action_brightness_up', BRIGHTNESS_DOWN: 'shortcuts_action_brightness_down',
     AUTO_HIGH_BEAM_TOGGLE: 'shortcuts_action_auto_high_beam', BATTERY_HEAT_TOGGLE: 'shortcuts_action_battery_heat',
     MEDIA_NEXT: 'shortcuts_action_media_next', MEDIA_PREVIOUS: 'shortcuts_action_media_prev', MEDIA_PLAY_PAUSE: 'shortcuts_action_media_play_pause',
@@ -1241,8 +1471,8 @@
     PROJECTION: 'shortcuts_action_projection', CUSTOM: 'shortcuts_action_custom'
   };
   /** Pictogramme de chaque action (ShortcutIcons, 2026-11-26) — [côté, tracé, trait, evenodd] ; généré depuis l'application. */
-  const SC_ICONS = {"ic_rail_pedal":[24,"M8,4h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2z M9,8h6 M9,12h6 M9,16h6",1,0],"ic_sym_ac_unit":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z",0,0],"ic_sym_air":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z",0,0],"ic_sym_airline_seat_recline_normal":[24,"M7.59,5.41c-0.78,-0.78 -0.78,-2.05 0,-2.83s2.05,-0.78 2.83,0 0.78,2.05 0,2.83c-0.79,0.79 -2.05,0.79 -2.83,0zM6,16L6,7L4,7v9c0,2.76 2.24,5 5,5h6v-2L9,19c-1.66,0 -3,-1.34 -3,-3zM20,20.07L14.93,15L11.5,15v-3.68c1.4,1.15 3.6,2.16 5.5,2.16v-2.16c-1.66,0.02 -3.61,-0.87 -4.67,-2.04l-1.4,-1.55c-0.19,-0.21 -0.43,-0.38 -0.69,-0.5 -0.29,-0.14 -0.62,-0.23 -0.96,-0.23h-0.03C8.01,7 7,8.01 7,9.25L7,15c0,1.66 1.34,3 3,3h5.07l3.5,3.5L20,20.07z",0,0],"ic_sym_apps":[24,"M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z",0,0],"ic_sym_autorenew":[24,"M12,6v3l4,-4 -4,-4v3c-4.42,0 -8,3.58 -8,8 0,1.57 0.46,3.03 1.24,4.26L6.7,14.8c-0.45,-0.83 -0.7,-1.79 -0.7,-2.8 0,-3.31 2.69,-6 6,-6zM18.76,7.74L17.3,9.2c0.44,0.84 0.7,1.79 0.7,2.8 0,3.31 -2.69,6 -6,6v-3l-4,4 4,4v-3c4.42,0 8,-3.58 8,-8 0,-1.57 -0.46,-3.03 -1.24,-4.26z",0,0],"ic_sym_battery_saver":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z",0,0],"ic_sym_bolt":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z",0,0],"ic_sym_brightness_high":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_brightness_low":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z",0,0],"ic_sym_cancel":[24,"M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM15.59,7L12,10.59 8.41,7 7,8.41 10.59,12 7,15.59 8.41,17 12,13.41 15.59,17 17,15.59 13.41,12 17,8.41z",0,0],"ic_sym_car_crash":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z",0,0],"ic_sym_cast":[24,"M21,3L3,3c-1.1,0 -2,0.9 -2,2v3h2L3,5h18v14h-7v2h7c1.1,0 2,-0.9 2,-2L23,5c0,-1.1 -0.9,-2 -2,-2zM1,18v3h3c0,-1.66 -1.34,-3 -3,-3zM1,14v2c2.76,0 5,2.24 5,5h2c0,-3.87 -3.13,-7 -7,-7zM1,10v2c4.97,0 9,4.03 9,9h2c0,-6.08 -4.93,-11 -11,-11z",0,0],"ic_sym_dark_mode":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z",0,0],"ic_sym_device_thermostat":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z",0,0],"ic_sym_directions_car":[24,"M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0",0,0],"ic_sym_equalizer":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z",0,0],"ic_sym_ev_station":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z",0,0],"ic_sym_garage":[24,"M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z",0,0],"ic_sym_highlight":[24,"M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z",0,0],"ic_sym_home":[24,"M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z",0,0],"ic_sym_hvac":[24,"M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z",0,0],"ic_sym_local_fire_department":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z",0,0],"ic_sym_notifications":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z",0,0],"ic_sym_people":[24,"M9,13.75c-2.34,0 -7,1.17 -7,3.5L2,19h14v-1.75c0,-2.33 -4.66,-3.5 -7,-3.5zM4.34,17c0.84,-0.58 2.87,-1.25 4.66,-1.25s3.82,0.67 4.66,1.25L4.34,17zM9,12c1.93,0 3.5,-1.57 3.5,-3.5S10.93,5 9,5 5.5,6.57 5.5,8.5 7.07,12 9,12zM9,7c0.83,0 1.5,0.67 1.5,1.5S9.83,10 9,10s-1.5,-0.67 -1.5,-1.5S8.17,7 9,7zM16.04,13.81c1.16,0.84 1.96,1.96 1.96,3.44L18,19h4v-1.75c0,-2.02 -3.5,-3.17 -5.96,-3.44zM15,12c1.93,0 3.5,-1.57 3.5,-3.5S16.93,5 15,5c-0.54,0 -1.04,0.13 -1.5,0.35 0.63,0.89 1,1.98 1,3.15s-0.37,2.26 -1,3.15c0.46,0.22 0.96,0.35 1.5,0.35z",0,0],"ic_sym_person":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z",0,0],"ic_sym_play_arrow":[24,"M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z",0,0],"ic_sym_play_circle":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z",0,0],"ic_sym_power_settings_new":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z",0,0],"ic_sym_radio":[24,"M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_repeat":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z",0,0],"ic_sym_security":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z",0,0],"ic_sym_settings":[24,"M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",0,0],"ic_sym_skip_next":[24,"M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z",0,0],"ic_sym_skip_previous":[24,"M6,6h2v12L6,18zM9.5,12l8.5,6L18,6l-8.5,6zM16,14.14L12.97,12 16,9.86v4.28z",0,0],"ic_sym_speed":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z",0,0],"ic_sym_sports_motorsports":[24,"M21.96,11.22C21.57,7.01 17.76,4 13.56,4c-0.19,0 -0.38,0.01 -0.57,0.02C2,4.74 2,17.2 2,17.2V18c0,1.1 0.9,2 2,2h10C18.67,20 22.41,15.99 21.96,11.22zM5.26,11.56c0.57,-1.29 1.28,-2.35 2.14,-3.19l3.62,1.53c0.6,0.25 0.98,0.83 0.98,1.48c0,0.89 -0.72,1.61 -1.61,1.61H4.72C4.87,12.53 5.04,12.05 5.26,11.56zM18.44,16.04C17.3,17.29 15.68,18 14,18H4v-0.8c0,-0.02 0.01,-0.92 0.24,-2.2h6.15c1.99,0 3.61,-1.62 3.61,-3.61c0,-1.45 -0.87,-2.76 -2.2,-3.32L9.3,7.01c1.1,-0.57 2.37,-0.9 3.82,-0.99C13.27,6 13.42,6 13.56,6c3.31,0 6.13,2.37 6.41,5.41C20.13,13.13 19.59,14.77 18.44,16.04z",0,0],"ic_sym_arrow_downward":[24,"M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8 8,-8z",0,0],"ic_sym_arrow_upward":[24,"M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z",0,0],"ic_sym_sync":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z",0,0],"ic_sym_tire_repair":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z",0,0],"ic_sym_tune":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z",0,0],"ic_sym_visibility":[24,"M12,6c3.79,0 7.17,2.13 8.82,5.5C19.17,14.87 15.79,17 12,17s-7.17,-2.13 -8.82,-5.5C4.83,8.13 8.21,6 12,6m0,-2C7,4 2.73,7.11 1,11.5 2.73,15.89 7,19 12,19s9.27,-3.11 11,-7.5C21.27,7.11 17,4 12,4zM12,9c1.38,0 2.5,1.12 2.5,2.5S13.38,14 12,14s-2.5,-1.12 -2.5,-2.5S10.62,9 12,9m0,-2c-2.48,0 -4.5,2.02 -4.5,4.5S9.52,16 12,16s4.5,-2.02 4.5,-4.5S14.48,7 12,7z",0,0],"ic_sym_volume_down":[24,"M16,7.97v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02 0,-1.77 -1.02,-3.29 -2.5,-4.03zM5,9v6h4l5,5L14,4L9,9L5,9zM12,8.83v6.34L9.83,13L7,13v-2h2.83L12,8.83z",0,0],"ic_sym_volume_up":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z",0,0],"ic_sym_warning":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z",0,0],"ic_sym_waves":[24,"M17,16.99c-1.35,0 -2.2,0.42 -2.95,0.8 -0.65,0.33 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.42 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.42 2.95,-0.8c0.65,-0.33 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM17,12.54c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.32 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM19.95,4.46c-0.75,-0.38 -1.58,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.37 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.93c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,5.04c-0.9,0 -1.4,-0.25 -2.05,-0.58zM17,8.09c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.35 -1.15,0.6 -2.05,0.6s-1.4,-0.25 -2.05,-0.6c-0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.35 -1.15,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.32 1.18,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,9.49c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8z",0,0],"ic_sym_whatshot":[24,"M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z",0,0],"ic_window_down":[960,"M480,616L240,376L296,320L480,504L664,320L720,376L480,616Z",0,0],"ic_window_up":[960,"M480,432L296,616L240,560L480,320L720,560L664,616L480,432Z",0,0]};
-  const SC_ICON = {"NONE":"ic_sym_cancel","ONE_PEDAL":"ic_rail_pedal","REGEN_CYCLE":"ic_sym_autorenew","DRIVE_MODE_CYCLE":"ic_sym_speed","AEB_CYCLE":"ic_sym_car_crash","SOUND_WARNING":"ic_sym_notifications","OVERSPEED_ALARM":"ic_sym_warning","SPEED_LIMIT_TONE":"ic_sym_notifications","ADAS_CYCLE":"ic_sym_directions_car","ENERGY_SAVING_TOGGLE":"ic_sym_battery_saver","TSR_TOGGLE":"ic_sym_visibility","ESC_TOGGLE":"ic_sym_security","DROWSINESS_TOGGLE":"ic_sym_dark_mode","DROWSINESS_SEN_CYCLE":"ic_sym_equalizer","SEAT_HEAT_LEFT_CYCLE":"ic_sym_airline_seat_recline_normal","SEAT_HEAT_RIGHT_CYCLE":"ic_sym_airline_seat_recline_normal","STEERING_HEAT_TOGGLE":"ic_sym_whatshot","HVAC_TOGGLE":"ic_sym_hvac","HVAC_POPUP":"ic_sym_hvac","HVAC_AC_TOGGLE":"ic_sym_ac_unit","HVAC_TEMP_UP":"ic_sym_device_thermostat","HVAC_TEMP_DOWN":"ic_sym_device_thermostat","HVAC_FAN_UP":"ic_sym_air","HVAC_FAN_DOWN":"ic_sym_air","HVAC_AUTO_VOLUME_CYCLE":"ic_sym_air","DEFROST_FRONT_TOGGLE":"ic_sym_waves","DEFROST_REAR_TOGGLE":"ic_sym_waves","HVAC_RECIRC_CYCLE":"ic_sym_sync","AUTO_HIGH_BEAM_TOGGLE":"ic_sym_highlight","BATTERY_HEAT_TOGGLE":"ic_sym_local_fire_department","BRIGHTNESS_UP":"ic_sym_brightness_high","BRIGHTNESS_DOWN":"ic_sym_brightness_low","MEDIA_NEXT":"ic_sym_skip_next","MEDIA_PREVIOUS":"ic_sym_skip_previous","MEDIA_PLAY_PAUSE":"ic_sym_play_arrow","VOLUME_UP":"ic_sym_volume_up","VOLUME_DOWN":"ic_sym_volume_down","WINDOWS_OPEN_ALL":"ic_window_down","WINDOWS_PULSE_OPEN":"ic_window_down","WINDOWS_CLOSE_ALL":"ic_window_up","WINDOWS_PULSE_CLOSE":"ic_window_up","APPLY_PROFILE":"ic_sym_person","PROFILE_PICKER":"ic_sym_people","PROFILE_CYCLE":"ic_sym_repeat","AUDIO_SOURCE_CYCLE":"ic_sym_radio","CHARGE_POPUP":"ic_sym_ev_station","TYRE_POPUP":"ic_sym_tire_repair","CLUSTER_NEXT_MODULE":"ic_sym_arrow_downward","CLUSTER_PREV_MODULE":"ic_sym_arrow_upward","QUICK_SETTINGS":"ic_sym_tune","PRE_CLIMATE":"ic_sym_garage","PROJECTION":"ic_sym_cast","TRACK_MODE":"ic_sym_sports_motorsports","OPEN_APP":"ic_sym_home","OPEN_CUSTOM_APP":"ic_sym_apps","ANDROID_SETTINGS":"ic_sym_settings","CUSTOM":"ic_sym_bolt","RUN_RULE":"ic_sym_play_circle","VEHICLE_POWER_OFF":"ic_sym_power_settings_new"};
+  const SC_ICONS = {"ic_sym_invert_colors":[24,"M12,4.81L12,19c-3.31,0 -6,-2.63 -6,-5.87c0,-1.56 0.62,-3.03 1.75,-4.14L12,4.81M12,2L6.35,7.56l0,0C4.9,8.99 4,10.96 4,13.13C4,17.48 7.58,21 12,21c4.42,0 8,-3.52 8,-7.87c0,-2.17 -0.9,-4.14 -2.35,-5.57l0,0L12,2z",0,0],"ic_rail_pedal":[24,"M8,4h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2z M9,8h6 M9,12h6 M9,16h6",1,0],"ic_sym_ac_unit":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z",0,0],"ic_sym_air":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z",0,0],"ic_sym_airline_seat_recline_normal":[24,"M7.59,5.41c-0.78,-0.78 -0.78,-2.05 0,-2.83s2.05,-0.78 2.83,0 0.78,2.05 0,2.83c-0.79,0.79 -2.05,0.79 -2.83,0zM6,16L6,7L4,7v9c0,2.76 2.24,5 5,5h6v-2L9,19c-1.66,0 -3,-1.34 -3,-3zM20,20.07L14.93,15L11.5,15v-3.68c1.4,1.15 3.6,2.16 5.5,2.16v-2.16c-1.66,0.02 -3.61,-0.87 -4.67,-2.04l-1.4,-1.55c-0.19,-0.21 -0.43,-0.38 -0.69,-0.5 -0.29,-0.14 -0.62,-0.23 -0.96,-0.23h-0.03C8.01,7 7,8.01 7,9.25L7,15c0,1.66 1.34,3 3,3h5.07l3.5,3.5L20,20.07z",0,0],"ic_sym_apps":[24,"M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z",0,0],"ic_sym_autorenew":[24,"M12,6v3l4,-4 -4,-4v3c-4.42,0 -8,3.58 -8,8 0,1.57 0.46,3.03 1.24,4.26L6.7,14.8c-0.45,-0.83 -0.7,-1.79 -0.7,-2.8 0,-3.31 2.69,-6 6,-6zM18.76,7.74L17.3,9.2c0.44,0.84 0.7,1.79 0.7,2.8 0,3.31 -2.69,6 -6,6v-3l-4,4 4,4v-3c4.42,0 8,-3.58 8,-8 0,-1.57 -0.46,-3.03 -1.24,-4.26z",0,0],"ic_sym_battery_saver":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z",0,0],"ic_sym_bolt":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z",0,0],"ic_sym_brightness_high":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_brightness_low":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z",0,0],"ic_sym_cancel":[24,"M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM15.59,7L12,10.59 8.41,7 7,8.41 10.59,12 7,15.59 8.41,17 12,13.41 15.59,17 17,15.59 13.41,12 17,8.41z",0,0],"ic_sym_car_crash":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z",0,0],"ic_sym_cast":[24,"M21,3L3,3c-1.1,0 -2,0.9 -2,2v3h2L3,5h18v14h-7v2h7c1.1,0 2,-0.9 2,-2L23,5c0,-1.1 -0.9,-2 -2,-2zM1,18v3h3c0,-1.66 -1.34,-3 -3,-3zM1,14v2c2.76,0 5,2.24 5,5h2c0,-3.87 -3.13,-7 -7,-7zM1,10v2c4.97,0 9,4.03 9,9h2c0,-6.08 -4.93,-11 -11,-11z",0,0],"ic_sym_dark_mode":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z",0,0],"ic_sym_device_thermostat":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z",0,0],"ic_sym_directions_car":[24,"M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0",0,0],"ic_sym_equalizer":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z",0,0],"ic_sym_ev_station":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z",0,0],"ic_sym_garage":[24,"M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z",0,0],"ic_sym_highlight":[24,"M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z",0,0],"ic_sym_home":[24,"M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z",0,0],"ic_sym_hvac":[24,"M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z",0,0],"ic_sym_local_fire_department":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z",0,0],"ic_sym_notifications":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z",0,0],"ic_sym_people":[24,"M9,13.75c-2.34,0 -7,1.17 -7,3.5L2,19h14v-1.75c0,-2.33 -4.66,-3.5 -7,-3.5zM4.34,17c0.84,-0.58 2.87,-1.25 4.66,-1.25s3.82,0.67 4.66,1.25L4.34,17zM9,12c1.93,0 3.5,-1.57 3.5,-3.5S10.93,5 9,5 5.5,6.57 5.5,8.5 7.07,12 9,12zM9,7c0.83,0 1.5,0.67 1.5,1.5S9.83,10 9,10s-1.5,-0.67 -1.5,-1.5S8.17,7 9,7zM16.04,13.81c1.16,0.84 1.96,1.96 1.96,3.44L18,19h4v-1.75c0,-2.02 -3.5,-3.17 -5.96,-3.44zM15,12c1.93,0 3.5,-1.57 3.5,-3.5S16.93,5 15,5c-0.54,0 -1.04,0.13 -1.5,0.35 0.63,0.89 1,1.98 1,3.15s-0.37,2.26 -1,3.15c0.46,0.22 0.96,0.35 1.5,0.35z",0,0],"ic_sym_person":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z",0,0],"ic_sym_play_arrow":[24,"M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z",0,0],"ic_sym_play_circle":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z",0,0],"ic_sym_power_settings_new":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z",0,0],"ic_sym_radio":[24,"M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_repeat":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z",0,0],"ic_sym_security":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z",0,0],"ic_sym_settings":[24,"M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",0,0],"ic_sym_skip_next":[24,"M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z",0,0],"ic_sym_skip_previous":[24,"M6,6h2v12L6,18zM9.5,12l8.5,6L18,6l-8.5,6zM16,14.14L12.97,12 16,9.86v4.28z",0,0],"ic_sym_speed":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z",0,0],"ic_sym_sports_motorsports":[24,"M21.96,11.22C21.57,7.01 17.76,4 13.56,4c-0.19,0 -0.38,0.01 -0.57,0.02C2,4.74 2,17.2 2,17.2V18c0,1.1 0.9,2 2,2h10C18.67,20 22.41,15.99 21.96,11.22zM5.26,11.56c0.57,-1.29 1.28,-2.35 2.14,-3.19l3.62,1.53c0.6,0.25 0.98,0.83 0.98,1.48c0,0.89 -0.72,1.61 -1.61,1.61H4.72C4.87,12.53 5.04,12.05 5.26,11.56zM18.44,16.04C17.3,17.29 15.68,18 14,18H4v-0.8c0,-0.02 0.01,-0.92 0.24,-2.2h6.15c1.99,0 3.61,-1.62 3.61,-3.61c0,-1.45 -0.87,-2.76 -2.2,-3.32L9.3,7.01c1.1,-0.57 2.37,-0.9 3.82,-0.99C13.27,6 13.42,6 13.56,6c3.31,0 6.13,2.37 6.41,5.41C20.13,13.13 19.59,14.77 18.44,16.04z",0,0],"ic_sym_arrow_downward":[24,"M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8 8,-8z",0,0],"ic_sym_arrow_upward":[24,"M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z",0,0],"ic_sym_sync":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z",0,0],"ic_sym_tire_repair":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z",0,0],"ic_sym_tune":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z",0,0],"ic_sym_visibility":[24,"M12,6c3.79,0 7.17,2.13 8.82,5.5C19.17,14.87 15.79,17 12,17s-7.17,-2.13 -8.82,-5.5C4.83,8.13 8.21,6 12,6m0,-2C7,4 2.73,7.11 1,11.5 2.73,15.89 7,19 12,19s9.27,-3.11 11,-7.5C21.27,7.11 17,4 12,4zM12,9c1.38,0 2.5,1.12 2.5,2.5S13.38,14 12,14s-2.5,-1.12 -2.5,-2.5S10.62,9 12,9m0,-2c-2.48,0 -4.5,2.02 -4.5,4.5S9.52,16 12,16s4.5,-2.02 4.5,-4.5S14.48,7 12,7z",0,0],"ic_sym_volume_down":[24,"M16,7.97v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02 0,-1.77 -1.02,-3.29 -2.5,-4.03zM5,9v6h4l5,5L14,4L9,9L5,9zM12,8.83v6.34L9.83,13L7,13v-2h2.83L12,8.83z",0,0],"ic_sym_volume_up":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z",0,0],"ic_sym_warning":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z",0,0],"ic_sym_waves":[24,"M17,16.99c-1.35,0 -2.2,0.42 -2.95,0.8 -0.65,0.33 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.42 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.42 2.95,-0.8c0.65,-0.33 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM17,12.54c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.32 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM19.95,4.46c-0.75,-0.38 -1.58,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.37 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.93c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,5.04c-0.9,0 -1.4,-0.25 -2.05,-0.58zM17,8.09c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.35 -1.15,0.6 -2.05,0.6s-1.4,-0.25 -2.05,-0.6c-0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.35 -1.15,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.32 1.18,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,9.49c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8z",0,0],"ic_sym_whatshot":[24,"M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z",0,0],"ic_window_down":[960,"M480,616L240,376L296,320L480,504L664,320L720,376L480,616Z",0,0],"ic_window_up":[960,"M480,432L296,616L240,560L480,320L720,560L664,616L480,432Z",0,0]};
+  const SC_ICON = {"NONE":"ic_sym_cancel","THEME_TOGGLE":"ic_sym_invert_colors","ONE_PEDAL":"ic_rail_pedal","REGEN_CYCLE":"ic_sym_autorenew","DRIVE_MODE_CYCLE":"ic_sym_speed","AEB_CYCLE":"ic_sym_car_crash","SOUND_WARNING":"ic_sym_notifications","OVERSPEED_ALARM":"ic_sym_warning","SPEED_LIMIT_TONE":"ic_sym_notifications","ADAS_CYCLE":"ic_sym_directions_car","ENERGY_SAVING_TOGGLE":"ic_sym_battery_saver","TSR_TOGGLE":"ic_sym_visibility","ESC_TOGGLE":"ic_sym_security","DROWSINESS_TOGGLE":"ic_sym_dark_mode","DROWSINESS_SEN_CYCLE":"ic_sym_equalizer","SEAT_HEAT_LEFT_CYCLE":"ic_sym_airline_seat_recline_normal","SEAT_HEAT_RIGHT_CYCLE":"ic_sym_airline_seat_recline_normal","STEERING_HEAT_TOGGLE":"ic_sym_whatshot","HVAC_TOGGLE":"ic_sym_hvac","HVAC_POPUP":"ic_sym_hvac","HVAC_AC_TOGGLE":"ic_sym_ac_unit","HVAC_TEMP_UP":"ic_sym_device_thermostat","HVAC_TEMP_DOWN":"ic_sym_device_thermostat","HVAC_FAN_UP":"ic_sym_air","HVAC_FAN_DOWN":"ic_sym_air","HVAC_AUTO_VOLUME_CYCLE":"ic_sym_air","DEFROST_FRONT_TOGGLE":"ic_sym_waves","DEFROST_REAR_TOGGLE":"ic_sym_waves","HVAC_RECIRC_CYCLE":"ic_sym_sync","AUTO_HIGH_BEAM_TOGGLE":"ic_sym_highlight","BATTERY_HEAT_TOGGLE":"ic_sym_local_fire_department","BRIGHTNESS_UP":"ic_sym_brightness_high","BRIGHTNESS_DOWN":"ic_sym_brightness_low","MEDIA_NEXT":"ic_sym_skip_next","MEDIA_PREVIOUS":"ic_sym_skip_previous","MEDIA_PLAY_PAUSE":"ic_sym_play_arrow","VOLUME_UP":"ic_sym_volume_up","VOLUME_DOWN":"ic_sym_volume_down","WINDOWS_OPEN_ALL":"ic_window_down","WINDOWS_PULSE_OPEN":"ic_window_down","WINDOWS_CLOSE_ALL":"ic_window_up","WINDOWS_PULSE_CLOSE":"ic_window_up","APPLY_PROFILE":"ic_sym_person","PROFILE_PICKER":"ic_sym_people","PROFILE_CYCLE":"ic_sym_repeat","AUDIO_SOURCE_CYCLE":"ic_sym_radio","CHARGE_POPUP":"ic_sym_ev_station","TYRE_POPUP":"ic_sym_tire_repair","CLUSTER_NEXT_MODULE":"ic_sym_arrow_downward","CLUSTER_PREV_MODULE":"ic_sym_arrow_upward","QUICK_SETTINGS":"ic_sym_tune","PRE_CLIMATE":"ic_sym_garage","PROJECTION":"ic_sym_cast","TRACK_MODE":"ic_sym_sports_motorsports","OPEN_APP":"ic_sym_home","OPEN_CUSTOM_APP":"ic_sym_apps","ANDROID_SETTINGS":"ic_sym_settings","CUSTOM":"ic_sym_bolt","RUN_RULE":"ic_sym_play_circle","VEHICLE_POWER_OFF":"ic_sym_power_settings_new"};
   const SC_ICON_ELSE = null;
   const scIcoSvg = (a) => { const i = SC_ICONS[SC_ICON[a] || SC_ICON_ELSE]; if (!i) return '';
     return '<svg class="ico" viewBox="0 0 ' + i[0] + ' ' + i[0] + '" aria-hidden="true"><path d="' + i[1] + '"' + (i[2] ? ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : ' fill="currentColor"') +
@@ -1295,6 +1525,7 @@
       'WINDOWS_OPEN_ALL', 'WINDOWS_CLOSE_ALL', 'WINDOWS_PULSE_OPEN', 'WINDOWS_PULSE_CLOSE', 'APPLY_PROFILE', 'PROFILE_PICKER', 'PROFILE_CYCLE', 'AUDIO_SOURCE_CYCLE', 'CHARGE_POPUP', 'TYRE_POPUP', 'OPEN_APP', 'OPEN_CUSTOM_APP', 'ANDROID_SETTINGS');
     if (k.cluster) a.push('CLUSTER_NEXT_MODULE', 'CLUSTER_PREV_MODULE');
     if (k.track) a.push('TRACK_MODE');
+    a.push('THEME_TOGGLE');   // le thème de MG4Control : rien dans la voiture, aucun filtre
     if (k.known && k.clim) a.push('PRE_CLIMATE');
     if (k.known) a.push('QUICK_SETTINGS');
     a.push('PROJECTION', 'CUSTOM', 'RUN_RULE');
@@ -1341,7 +1572,9 @@
         // Repart du niveau LU sur le véhicule ; hors séquence → premier cran.
         const order = regenOrder();
         const idx = order.indexOf(c.regen);
-        const next = idx < 0 ? order[0] : order[(idx + 1) % order.length];
+        // Depuis One Pedal hors du cycle : le cran le plus fort du cycle (#310), pas Regen 1.
+        const strong = c.regen === 'ONE_PEDAL' ? ['HIGH', 'MEDIUM', 'LOW'].find((x) => order.includes(x)) : null;
+        const next = idx < 0 ? strong || order[0] : order[(idx + 1) % order.length];
         if (c.driveMode === 'SNOW' || (c.energy && next !== 'ONE_PEDAL')) { msg = L('Régénération indisponible (SNOW / Éco. énergie)', 'Regeneration unavailable (SNOW / energy saving)'); break; }
         if (W.regen(next)) msg = S('drive_section_regen') + ' → ' + regenName(next); break;
       }
@@ -1371,7 +1604,7 @@
       case 'BATTERY_HEAT_TOGGLE': c.batHeat = !c.batHeat; msg = S('batheat_section') + ' → ' + onOff(c.batHeat); break;
       case 'HVAC_TEMP_UP': case 'HVAC_TEMP_DOWN':
         acAfterTemp(c.clim.ac);
-        c.clim.temp = clamp(c.clim.temp + (action === 'HVAC_TEMP_UP' ? 1 : -1), c.clim.tMin, c.clim.tMax); msg = S('clim_temperature') + ' → ' + c.clim.temp + ' °C'; break;
+        c.clim.temp = clamp(c.clim.temp + (action === 'HVAC_TEMP_UP' ? 1 : -1), c.clim.tMin, c.clim.tMax); msg = S('clim_temperature') + ' → ' + tempTxt(c.clim.temp, c.clim, (t) => t + ' °C'); break;
       case 'HVAC_FAN_UP': case 'HVAC_FAN_DOWN':
         // Clim éteinte : « plus » la rallume, et la voiture reprend son cran ou AUTO d'avant
         // l'arrêt ; « moins » ne fait rien.
@@ -1394,8 +1627,12 @@
       case 'MEDIA_NEXT': c.media.track++; msg = '⏭ ' + S('shortcuts_action_media_next'); break;
       case 'MEDIA_PREVIOUS': c.media.track = Math.max(1, c.media.track - 1); msg = '⏮ ' + S('shortcuts_action_media_prev'); break;
       case 'MEDIA_PLAY_PAUSE': c.media.playing = !c.media.playing; msg = (c.media.playing ? '▶ ' : '⏸ ') + S('shortcuts_action_media_play_pause'); break;
-      case 'VOLUME_UP': case 'VOLUME_DOWN':
-        c.volume = clamp(c.volume + (action === 'VOLUME_UP' ? 1 : -1), 0, c.volMax); msg = L('Volume média → ', 'Media volume → ') + c.volume; break;
+      case 'VOLUME_UP': case 'VOLUME_DOWN': {
+        // Le son en cours, comme la touche de la voiture : la voix du GPS pendant une annonce, sinon le média.
+        const f = c.navPrompt ? 'navVol' : 'volume';
+        c[f] = clamp(c[f] + (action === 'VOLUME_UP' ? 1 : -1), 0, c.volMax); volPill(c[f]);
+        msg = (c.navPrompt ? L('Volume de la navigation → ', 'Navigation volume → ') : L('Volume média → ', 'Media volume → ')) + c[f]; break;
+      }
       case 'APPLY_PROFILE': {
         const p = extra && state.profiles.find((x) => x.id === extra.profileId);
         if (!p) { hud(L('Profil introuvable : rien n\x27est appliqué', 'Profile not found: nothing is applied')); return ''; }
@@ -1453,6 +1690,12 @@
         // Cycle des modes (#207) : repart du mode LU ; hors cycle ou illisible → le premier. Permis en roulant.
         const order = driveOrder(), i = order.indexOf(c.driveMode), m = i < 0 ? order[0] : order[(i + 1) % order.length];
         c.driveMode = m; msg = S('drive_section_mode') + ' → ' + driveName(m); break;
+      }
+      case 'THEME_TOGGLE': {
+        // Thème de MG4Control (ThemeToggle) : l'inverse de ce qui est affiché ; depuis Auto, le réglage devient fixe.
+        const nx = appTheme() === 'dark' ? 'light' : 'dark';
+        state.settings.theme = nx;
+        msg = S('settings_theme') + ' → ' + S(nx === 'light' ? 'floating_value_theme_light' : 'floating_value_theme_dark'); break;
       }
       case 'QUICK_SETTINGS': { const s = activeSim(); if (s) s.toggleQuick(); return 'quick'; }
       case 'RUN_RULE': {
@@ -1521,6 +1764,8 @@
   function rescue() {
     const s = activeSim();
     if (s) { s.ui.overlay = null; s.ui.dialog = null; s.go(state.settings.defaultScreen); }
+    // En mode Garage, MG4Control propose d'en sortir (GarageRescueDialog, 2026-12-07).
+    if (s && garage()) { s.ui.dialog = { type: 'garageRescue' }; s.render(); }
     hud(L('Raccourci de secours : MG4Control ouvert', 'Emergency shortcut: MG4Control opened'));
   }
   function keyDown(code) {
@@ -1554,7 +1799,10 @@
       popupKey(code, 'HVAC_POPUP', () => { hvac.hvacKey(JOYSTICK[code]); emit('nav', { code, dir: JOYSTICK[code], popup: 'hvac' }); }, () => hvac.toggleHvacPopup());
       return;
     }
-    const path = claimed(code) ? 'adv' : (isStar(code) && state.sc.enabled && !garage() ? 'classic' : 'launcher');
+    // Joystick sur l'écran conducteur (ClusterJoystick.leftToCar) : ses quatre directions sont à la voiture, même avec
+    // un raccourci ; le clic central va au module s'il a une action, sinon au raccourci.
+    const toCar = state.joyCluster && JOYSTICK[code] && (code !== 301 || clHasPress());
+    const path = toCar ? 'launcher' : claimed(code) ? 'adv' : (isStar(code) && state.sc.enabled && !garage() ? 'classic' : 'launcher');
     const rt = keyRt[code] = Object.assign(keyRt[code] || {}, { t0: performance.now(), path, longFired: false, dblFired: false, capture: false });
     emit('down', { code, path });
     if (path === 'adv') {
@@ -1582,6 +1830,10 @@
     const held = Math.round(performance.now() - rt.t0);
     emit('up', { code, path: rt.path, held });
     // Joystick sur l'écran conducteur : la touche est seulement observée, et un appui long ne compte pas.
+    if (rt.path === 'launcher' && code === 301) {
+      const msg = clPress(held >= LONG_MS);
+      if (msg) { hud(msg); emit('cluster', { code, name: msg }); commit(); return; }
+    }
     if (rt.path === 'launcher' && held < LONG_MS) {
       const msg = clJoystick(code);
       if (msg) { hud(msg); emit('cluster', { code, name: msg }); commit(); return; }
@@ -1776,7 +2028,12 @@
     ['rule_cat_comfort', 'armchair', ['SEAT_LEFT', 'SEAT_RIGHT', 'STEERING_HEAT']],
     ['rule_cat_screen_sound', 'sun', ['BRIGHTNESS']]
   ];
-  const qtTiles = () => (state.quick.tiles || QT_DEFAULT).filter((t) => QT[t] && QT[t].ok(caps()));
+  /** Case d'un raccourci perso (#326) : « CUSTOM:<id> », l'identifiant ; sinon null. */
+  const qtCustom = (t) => (String(t).startsWith('CUSTOM:') ? String(t).slice(7) : null);
+  const qtName = (t) => (qtCustom(t) ? customName(qtCustom(t)) : S(QT[t].key));
+  /** Réglages disponibles et raccourcis perso qui existent encore (QuickTiles.entries). */
+  const qtTiles = () => (state.quick.tiles || QT_DEFAULT).filter((t) =>
+    qtCustom(t) ? state.sc.custom.some((x) => x.id === qtCustom(t)) : QT[t] && QT[t].ok(caps()));
   const qtOptions = (t) => {
     const all = QT[t].opts();
     const kept = all.filter(([v]) => state.quick.values[t]?.includes(v));
@@ -1831,7 +2088,7 @@
     hvac_fan: { min: 1, max: 7, value: 3, ok: (k) => k.clim, run: (v) => { car().clim.auto = false; car().clim.fan = v; return true; } },
     air_flow: { min: 0, max: 6, value: 1, ok: (k) => k.clim, run: (v) => {
       const mask = AIR_MASKS[v];
-      car().clim.air = { face: !!(mask & AIR.FACE), feet: !!(mask & AIR.FEET), ws: !!(mask & AIR.WS) }; return true;
+      setAir({ face: !!(mask & AIR.FACE), feet: !!(mask & AIR.FEET), ws: !!(mask & AIR.WS) }); return true;
     } },
     auto_volume: { k: 'clim.autoVol', opts: [0, 1, 2], value: 1, ok: (k) => k.clim },
     recirc: { k: 'clim.loop', opts: [0, 1, 2], value: 2, ok: (k) => k.clim },
@@ -1843,7 +2100,7 @@
     charge_port_lock: { opts: ['LOCK', 'UNLOCK'], ok: anyFirmware, run: setChargePortLock },
     brightness: { k: 'brightness', min: 0, max: 100, value: 50, step: 5, unit: ' %', label: 'rule_sig_brightness', ok: (k) => k.bri },
     volume: { k: 'volume', min: 0, max: () => car().volMax, value: 10, label: 'rule_sig_volume', ok: anyFirmware },
-    volume_step: { min: -10, max: 10, value: 2, ok: anyFirmware, run: (v) => { car().volume = clamp(car().volume + v, 0, car().volMax); return true; } },
+    volume_step: { min: -10, max: 10, value: 2, ok: anyFirmware, run: (v) => { car().volume = clamp(car().volume + v, 0, car().volMax); volPill(car().volume); return true; } },
     aeb: { bool: true, label: 'rule_sig_aeb', ok: anyFirmware, run: (v) => W.bool('aebOn', v) },
     tsr: { bool: true, label: 'rule_sig_tsr', ok: anyFirmware, run: W.tsr },
     esc: { bool: true, label: 'rule_sig_esc', ok: (k) => k.esc, run: W.esc },
@@ -1864,6 +2121,12 @@
   const ruleDrive = () => DRIVE.map((v) => [v, driveName(v)]);
   const ruleRecirc = () => ['INNER', 'OUTSIDE', 'AUTO'].map((v, i) => [v, valTxt('recirc', i)]);
   const ruleBool = (label, cat, read, cap) => ({ label, cat, read, cap, type: 'bool' });
+  /** Puissance batterie (#309) : ce que la batterie fournit, en kW ; négative quand elle reçoit (récupération, charge). */
+  function batPowerKw() {
+    const c = car(); if (c.charge) return c.charge.done ? 0 : -Math.round(c.charge.kw * 10) / 10;
+    if (!c.on) return 0;
+    const v = c.speed; return Math.round((v < 2 ? 1.8 : (125 + 0.0075 * v * v) * v / 1000) * 10) / 10;
+  }
   const ruleNum = (label, cat, read, number, cap, changes = false) => ({ label, cat, read, cap, type: 'number', number, changes });
   const ruleText = (label, cat, read, choices, cap) => ({ label, cat, read, choices, cap, type: 'text' });
   const R_SIGNALS = {
@@ -1876,6 +2139,7 @@
     ENERGY_SAVING: ruleBool('rule_sig_energy_saving', 'driving', () => car().energy),
     DRIVE_MINUTES: ruleNum('rule_sig_drive_minutes', 'driving', () => car().ready ? (Date.now() - (car().ruleReadyAt || Date.now())) / 60000 : 0, [0, 600, 30, 5]),
     SOC: ruleNum('rule_sig_soc', 'battery', () => car().soc, [0, 100, 50, 1, ' %']),
+    BATTERY_POWER: ruleNum('rule_sig_battery_power', 'battery', () => batPowerKw(), [-150, 320, 50, 5, ' kW']),
     RANGE: ruleNum('rule_sig_range', 'battery', () => rangeKm(car().soc), [0, 700, 100, 5, ' km']),
     CHARGING: ruleBool('rule_sig_charging', 'battery', () => !!car().charge && !car().charge.done),
     PLUGGED: ruleBool('rule_sig_plugged', 'battery', () => !!car().charge),
@@ -1929,6 +2193,9 @@
     WIFI_SSID: ruleText('rule_sig_wifi_ssid', 'connections', () => state.rules.android.wifi ? state.rules.android.ssid : null),
     HOTSPOT_ON: ruleBool('rule_sig_hotspot', 'connections', () => state.rules.android.hotspot),
     PROJECTION: ruleBool('rule_sig_projection', 'connections', () => !!car().projection),
+    // Le téléphone en projection (#320) : dans l'entrée « Android Auto / CarPlay », pas dans la liste.
+    PROJECTION_PHONE: { ...ruleText('rule_sig_projection', 'connections', () => { const p = car().projection, d = p && state.bt.devices.find((x) => /iphone/i.test(x.name) === (p === 'CarPlay')); return d ? [d.mac] : []; },
+      () => state.bt.devices.map((d) => [d.mac, d.name])), inside: 'PROJECTION' },
     MEDIA_PLAYING: ruleBool('rule_sig_media_playing', 'screen_sound', () => car().media.playing),
     IN_CALL: ruleBool('rule_sig_in_call', 'connections', () => state.rules.android.call ?? false),
     BRIGHTNESS: ruleNum('rule_sig_brightness', 'screen_sound', () => car().brightness, [0, 100, 50, 5], 'bri', true),
@@ -1937,7 +2204,7 @@
     DATA_MONTH_MB: ruleNum('rule_sig_data_month', 'connections', () => 900, [0, 50000, 500, 50]),
     FIRMWARE: ruleText('rule_sig_firmware', 'system', gen, () => FIRMWARES.filter((f) => f !== 'SWI173').map((f) => [f, f]))
   };
-  const rSignals = () => Object.entries(R_SIGNALS).filter(([, s]) => !s.cap || caps()[s.cap]);
+  const rSignals = () => Object.entries(R_SIGNALS).filter(([, s]) => !s.inside && (!s.cap || caps()[s.cap]));
   const rSignalName = (id) => S(R_SIGNALS[id]?.label || 'rule_unknown');
   const rRead = (id) => { const s = R_SIGNALS[id]; return s && (!s.cap || caps()[s.cap]) ? s.read() : null; };
   const rOps = { yes: 'segment_yes', no: 'segment_no', above: 'rule_op_above', below: 'rule_op_below', is: 'rule_op_is', not: 'rule_op_is_not' };
@@ -2063,7 +2330,7 @@
     run_rule: { cat: 'shortcuts', name: () => S('rule_act_rule'), txt: (a) => S('rule_run_fmt', ruleName(a.id)) },
     notify: { cat: 'screen', def: { msg: '' }, name: () => S('rule_act_notify'), txt: (a) => S('rule_act_notify_fmt', a.msg) },
     speak: { cat: 'screen', def: { msg: '' }, name: () => S('rule_act_speak'), txt: (a) => S('rule_speak_fmt', a.msg) },
-    confirm: { cat: 'flow', def: { msg: '', s: 15, timeoutAnswer: false }, name: () => S('rule_act_confirm'), txt: (a) => S('rule_confirm_fmt', a.msg) },
+    confirm: { cat: 'flow', def: { msg: '', s: 15, then: [], else: [{ k: 'stop' }], none: [{ k: 'stop' }] }, name: () => S('rule_act_confirm'), txt: (a) => S('rule_confirm_fmt', a.msg) },
     wait: { cat: 'flow', def: { s: 10 }, name: () => S('rule_act_wait'), txt: (a) => S('rule_act_wait_fmt', a.s) },
     wait_until: { cat: 'flow', def: { s: 60, until: [] }, name: () => S('rule_act_wait_until'), txt: (a) => S('rule_wait_until_fmt', rConditionSummary(a), a.s) },
     if: { cat: 'flow', name: () => S('rule_act_if'), txt: (a) => S('rule_act_if_fmt', rConditionSummary(a)) },
@@ -2109,7 +2376,8 @@
     CHARGING: { yes: 'rule_trg_charge_start', no: 'rule_trg_charge_end' },
     PLUGGED: { yes: 'rule_trg_plugged', no: 'rule_trg_unplugged' },
     LOCKED: { yes: 'rule_trg_locked', no: 'rule_trg_unlocked' },
-    BT_DEVICE: { is: 'rule_trg_phone', not: 'rule_trg_phone_off' }
+    BT_DEVICE: { is: 'rule_trg_phone', not: 'rule_trg_phone_off' },
+    PROJECTION_PHONE: { is: 'rule_trg_phone', not: 'rule_trg_phone_off' }
   };
   /** Ordre des catégories de la grande fenêtre (Cat de l'éditeur). */
   const R_CATS = ['car', 'time', 'places', 'driving', 'battery', 'climate', 'comfort', 'adas', 'media', 'screen_sound', 'screen_apps', 'connections', 'shortcuts', 'flow', 'system', 'advanced'];
@@ -2122,7 +2390,7 @@
     const k = caps(), out = [];
     const subj = (id, cat, name, modes) => { const m = modes.filter(Boolean); if (m.length) out.push({ id, cat, name, modes: m }); };
     const md = (label, key, pre) => ({ label, k: key, pre: pre || {} });
-    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else)/g) || []).length;
+    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else|none)/g) || []).length;
     if (kind !== 'act') {
       const trigger = kind === 'trg';
       for (const [id, sig] of rSignals()) {
@@ -2136,6 +2404,7 @@
         if (trigger && id === 'FRONT_DOOR') modes = [md(S('rule_event_door'), 'door'), md(S('rule_event_door_close'), 'door_close')];
         if (trigger && (sig.type !== 'number' || sig.changes)) modes.push(md(S(id === 'PROFILE' ? 'rule_trg_profile_changes' :
           sig.type === 'bool' ? 'rule_mode_both' : 'rule_mode_change'), 'changed', { sig: id }));
+        if (id === 'PROJECTION') ['is', 'not'].forEach((op) => modes.push(md(S(trigger ? R_TRIGGER_LABELS.PROJECTION_PHONE[op] : op === 'is' ? 'rule_projection_with' : 'rule_projection_without'), 'compare', { sig: 'PROJECTION_PHONE', op, v: state.bt.devices[0]?.mac ?? '' })));
         subj('sig:' + id, sig.cat, label, modes);
       }
     }
@@ -2195,6 +2464,7 @@
       reg('brightness', 'screen_sound', sc('BRIGHTNESS_UP', up), sc('BRIGHTNESS_DOWN', dn));
       reg('volume', 'screen_sound', md(rSetName('volume_step'), 'set', { key: 'volume_step' }), sc('VOLUME_UP', up), sc('VOLUME_DOWN', dn));
       one('QUICK_SETTINGS', 'screen_apps');
+      one('THEME_TOGGLE', 'screen_apps');
       ['notify', 'open_app'].forEach((key) => tile(key, 'screen_apps'));
       Object.keys(R_ANDROID).forEach((w) => subj('android:' + w, 'screen_apps', S(R_ANDROID[w]), [md(S(R_ANDROID[w]), 'android', { w })]));
       ['wifi', 'bluetooth', 'hotspot'].forEach((key) => reg(key, 'connections'));
@@ -2226,7 +2496,7 @@
     return l;
   }
   function rFits(kind, item, path, ruleId) {
-    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else)/g) || []).length;
+    const depth = (path.match(kind === 'cond' ? /\.children/g : /\.(then|else|none)/g) || []).length;
     if (kind === 'cond' && /\.until$/.test(path) && item.k === 'group') return false;
     if (kind === 'cond') {
       const fits = (c, at) => c.k !== 'group' || (at < 2 && c.children.every((child) => fits(child, at + 1)));
@@ -2235,8 +2505,8 @@
     if (kind !== 'act') return true;
     const fits = (a, at) => {
       if (['run_rule', 'stop_rule'].includes(a.k) && a.id === ruleId) return false;
-      if (a.k !== 'if' && a.k !== 'repeat') return true;
-      return at < 2 && [...a.then, ...(a.else || [])].every((child) => fits(child, at + 1));
+      if (a.k !== 'if' && a.k !== 'repeat' && a.k !== 'confirm') return true;
+      return at < 2 && [...(a.then || []), ...(a.else || []), ...(a.none || [])].every((child) => fits(child, at + 1));
     };
     return fits(item, depth);
   }
@@ -2251,8 +2521,11 @@
   function rNormalizeActions(list) {
     for (const a of list) {
       if (a.k === 'if' && !a.conditions) { a.conditions = a.c ? [a.c] : []; delete a.c; }
+      // Ancienne question (sans branche) : Oui continue, Non arrête, sans réponse selon son réglage (withConfirmBranches).
+      if (a.k === 'confirm' && !a.then) { Object.assign(a, { then: [], else: [{ k: 'stop' }], none: a.timeoutAnswer ? [] : [{ k: 'stop' }] }); delete a.timeoutAnswer; }
       if (a.then) rNormalizeActions(a.then);
       if (a.else) rNormalizeActions(a.else);
+      if (a.none) rNormalizeActions(a.none);
     }
   }
   function rSummary(r) {
@@ -2398,13 +2671,18 @@
           j.push((ready === true ? '✓ ' : '… ') + rTxt('act', a)); continue;
         }
         if (a.k === 'confirm') {
+          // Un bloc depuis #301 : une branche par réponse, puis la suite ; bandeau remplacé ou règle arrêtée, rien ne part.
+          if (!a.then) rNormalizeActions([a]);
           const s = activeSim();
-          const yes = s ? await new Promise((done) => {
-            const result = s.ruleAsk(a.msg, a.s ?? 15, a.timeoutAnswer ?? false);
-            job.wake = () => { if (s.ui.dialog?.type === 'rAsk') s.act('rAskNo'); done(false); };
+          const ans = s ? await new Promise((done) => {
+            const result = s.ruleAsk(a.msg, a.s ?? 15, r.name);
+            job.wake = () => { if (s.ui.dialog?.type === 'rAsk') { const d = s.ui.dialog; s.ui.dialog = null; s.render(); d.done('stop'); } done('stop'); };
             result.then(done);
-          }) : false;
-          j.push((yes ? '✓ ' : '■ ') + rTxt('act', a)); if (!yes) return false; continue;
+          }) : 'stop';
+          j.push((ans === 'yes' ? '✓ ' : ans === 'no' ? '✗ ' : ans === 'none' ? '… ' : '■ ') + rTxt('act', a));
+          if (ans === 'stop') return false;
+          if (await steps(ans === 'yes' ? a.then || [] : ans === 'no' ? a.else || [] : a.none || []) === false) return false;
+          continue;
         }
         // Fait (✓), seulement envoyé (↗) ou refusé (✗), avec la raison (2026-11-14).
         const res = rResult(a);
@@ -2460,11 +2738,11 @@
         if (d.min != null && (!Number.isFinite(v) || v < d.min || v > (typeof d.max === 'function' ? d.max() : d.max))) return false;
         if (a.key === 'hvac_auto') { setClimAuto(v); return true; }
         if (d.run) return d.run(v);
-        carPut(d.k, v); return true;
+        carPut(d.k, v); if (a.key === 'volume') volPill(v); return true;
       }
       case 'profile': { const p = state.profiles.find((x) => x.id === a.id); if (!p) return false; applyProfile(p, { manual: true }); return true; }
       case 'brightness': c.brightness = clamp(a.v, briMin(), 100); return true;
-      case 'volume': c.volume = clamp(a.v, 0, c.volMax); return true;
+      case 'volume': c.volume = clamp(a.v, 0, c.volMax); volPill(c.volume); return true;
       case 'windows': allWindows(a.close ? -1 : 1); return true;
       case 'shortcut': runAction(a.a, null, true); return true;
       case 'run_rule': { const r = state.rules.list.find((x) => x.id === a.id); if (!r) return false; runRule(r, S('rule_trg_manual')); return true; }
@@ -2597,6 +2875,47 @@
       this.render();
       this._toastT = setTimeout(() => { this.ui.toast = null; this.render(); }, ms || 2400);
     }
+    /**
+     * Pastille du volume (VolumeOverlay, #315) : en haut au centre, elle s'étire depuis un rond autour de l'icône et se
+     * replie après la durée réglée. Gardée hors du rendu (reposée par render), sinon son animation repartirait.
+     */
+    volPill(level, max) {
+      const W = 322, H = 56, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let el = this.volEl;
+      const fresh = !el;
+      if (fresh) {
+        el = this.volEl = document.createElement('div');
+        el.className = 'a-volp';
+        el.innerHTML = '<div class="a-volp-c"><div class="a-volp-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor"/></svg><span class="a-volp-b"><i></i></span><b></b></div></div>';
+        this.app.appendChild(el);
+      }
+      const shell = el.firstChild, fade = [el.querySelector('.a-volp-b'), el.querySelector('b')];
+      el.querySelector('path').setAttribute('d', level > 0 ? VOL_UP : VOL_OFF);
+      el.querySelector('i').style.width = (max > 0 ? level / max * 100 : 0) + '%';
+      el.querySelector('b').textContent = level;
+      // Chaque animation part de ce qui est à l'écran : un appui pendant le repli la rouvre de là.
+      const play = (n, from, to, duration, delay, easing) => {
+        n.getAnimations().forEach((a) => a.cancel());
+        return n.animate([from, to], { duration: still ? 1 : duration, delay: still ? 0 : delay, easing: easing || 'linear', fill: 'both' });
+      };
+      const now = (n) => ({ opacity: getComputedStyle(n).opacity });
+      const wide = () => ({ width: shell.offsetWidth + 'px', opacity: getComputedStyle(shell).opacity });
+      if (fresh || this._volClosing) {
+        this._volClosing = false;
+        const a = fresh ? { width: H + 'px', opacity: 0 } : wide(), f = fade.map((n) => (fresh ? { opacity: 0 } : now(n)));
+        play(shell, a, { width: W + 'px', opacity: 1 }, 670, 0, 'cubic-bezier(.2,.8,.2,1)');
+        fade.forEach((n, i) => play(n, f[i], { opacity: 1 }, 250, 367));
+      }
+      clearTimeout(this._volT);
+      this._volT = setTimeout(() => {
+        this._volClosing = true;
+        fade.forEach((n) => play(n, now(n), { opacity: 0 }, 225, 0));
+        play(shell, wide(), { width: H + 'px', opacity: 1 }, 450, 135, 'cubic-bezier(.4,0,.6,1)').finished
+          .then(() => play(shell, wide(), { width: H + 'px', opacity: 0 }, 180, 0).finished)
+          .then(() => { if (this._volClosing && this.volEl === el) { el.remove(); this.volEl = null; this._volClosing = false; } })
+          .catch(() => { /* rouverte pendant le repli : l'animation a été annulée */ });
+      }, state.settings.volShow * 1000);
+    }
     highlight(key) { this.hl = key; this.applyHl(); }
     applyHl() {
       this.app.querySelectorAll('.hl-on').forEach((n) => n.classList.remove('hl-on'));
@@ -2604,7 +2923,11 @@
       const nodes = this.app.querySelectorAll('[data-hl~="' + this.hl + '"]');
       nodes.forEach((n) => n.classList.add('hl-on'));
       const first = nodes[0];
-      const scroller = first && first.closest('.a-scroll');
+      // Zone qui défile : celle de l'écran, ou celle d'une fenêtre (éditeur de module, fiche d'un raccourci).
+      let scroller = first && first.closest('.a-scroll');
+      for (let p = first && first.parentElement; first && !scroller && p && p !== this.app; p = p.parentElement) {
+        const oy = getComputedStyle(p).overflowY; if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) scroller = p;
+      }
       if (first && scroller) {
         // Bloc entièrement visible s'il tient dans la zone (cadre compris), sinon aligné en haut.
         // Positions mesurées à l'écran puis ramenées à l'échelle de l'app (la maquette est réduite
@@ -2646,6 +2969,7 @@
       const positions = {};
       this.app.querySelectorAll('[data-sk]').forEach((n) => { positions[n.getAttribute('data-sk')] = [n.scrollTop, n.scrollLeft]; });
       this.app.innerHTML = this.html();
+      if (this.volEl) this.app.appendChild(this.volEl);
       this.app.querySelectorAll('[data-sk]').forEach((n) => {
         const id = n.getAttribute('data-sk'), deja = id in positions;
         if (deja) { n.scrollTop = positions[id][0]; n.scrollLeft = positions[id][1]; }
@@ -2728,42 +3052,74 @@
       return flFollowed();
     }
     floatHtml() {
-      const id = this.floatProfileId();
+      const id = this.floatProfileId(), u = this.ui;
       // Garde-voiture : plus de bulles du décompte à la fin du programme (PreClimate.actif).
-      if (!id || garage() || this.ui.screen === 'closed' || state.pc ||
-          (state.settings.hideApps && state.settings.hideAppsList.includes(state.appTasks[0] !== 'MG4Control' ? state.appTasks[0] : car().projection || 'MG4Control'))) return '';
-      const set = flSet(id);
-      if (!set.on || !set.list.length) return '';
-      return '<div class="a-floats" style="--fl:' + (state.floating.color || '#A6C8FF') + '">' + set.list.map((b) => {
-        const info = b.content === 'info' && b.info;
-        const on = info ? flInfoBool(b.info) : flKind(b.action) === 'toggle' ? flState(b.action) : null;
-        const flash = this._flFlash && this._flFlash.id === b.id ? this._flFlash.text : null;
-        const h = b.bar ? 30 : Math.round(44 + 52 * b.size / 100);
-        const pos = 'left:' + (b.x * 100).toFixed(2) + '%;' + (b.bar ? 'top:3px' : 'top:' + (b.y * 100).toFixed(2) + '%');
-        // Bulle d'information : la valeur, avec son libellé (le titre tapé, sinon le nom) ou son icône.
-        let text = flash || flTitle(b), inner = null;
-        const fs = b.bar ? Math.min(b.text, 22) : b.text;
-        if (info && !flash) {
-          const v = flInfoValue(b.info, b);
-          text = b.infoStyle === 'label' ? (b.title || flInfoName(b.info)) + ' ' + v : b.infoStyle === 'icon' ? FL_ICON[b.info] + ' ' + v : v;
-          // Icône choisie pour l'information (2026-11-17) : le symbole à la place de la sienne.
-          if (b.infoStyle === 'icon' && b.icon) inner = flIconHtml(b.icon, Math.round(fs * 1.15)) + '<span>' + esc(v) + '</span>';
-        } else if (b.content === 'icon' && !flash) {
-          inner = flIconHtml(flIconRef(b), Math.round(h * (b.bar ? 0.7 : 0.55))) + (b.iconTitle ? '<span>' + esc(flTitle(b)) + '</span>' : '');
-        }
-        return '<button class="a-fl' + (b.bar ? ' bar' : '') + (on === true ? ' lit' : on === false ? ' off' : '') + (flash ? ' flash' : '') + (b.bold ? ' bold' : '') + (this._flHalo === b.id ? ' halo' : '') +
-          (b.dim && this._flHalo !== b.id ? ' dimmed' : '') + '" data-fl="' + b.id + '" style="' + pos + ';height:' + h + 'px;font-size:' + (b.bar ? Math.min(b.text, 22) : b.text) + 'px;' + (b.width ? 'width:' + b.width + 'px;min-width:' + b.width + 'px;max-width:' + b.width + 'px;' : '') + flLookStyle(b, on === true) + (inner ? ';display:inline-flex;align-items:center;justify-content:center;gap:6px' : '') + '">' + (inner || esc(text)) + '</button>';
-      }).join('') + '</div>';
+      if (!id || garage() || u.screen === 'closed' || state.pc) return '';
+      const set = flSet(id), app = frontApp();
+      if (!set.on) return '';
+      // Sur leur page de réglage, tout reste visible pour pouvoir le placer.
+      const page = app === 'MG4Control' && u.screen === 'shortcuts' && String(u.tabs.sc) === 'floating';
+      const l = set.list.filter((b) => page || flShown(b, app));
+      // Changement d'application : ce qui n'a pas la même place s'efface, puis reparaît à la nouvelle (#328).
+      if (this._flApp !== app) {
+        const avant = this._flApp, t = Date.now(), at = (b, a) => { const p = flPlace(b, a); return p.x + ':' + p.y + ':' + !!p.bar; };
+        this._flApp = app;
+        this._flBack = avant ? l.filter((b) => !flShown(b, avant) || at(b, avant) !== at(b, app)).reduce((o, b) => ({ ...o, [b.id]: t }), {}) : {};
+        if (Object.keys(this._flBack).length) setTimeout(() => this.render(), 750);
+      }
+      return l.length ? '<div class="a-floats">' + l.map((b) => (flIsBar(b) ? this.flBarHtml(b, app) : this.flBtnHtml(b, app))).join('') + '</div>' : '';
+    }
+    /** Retour en fondu ; le décalage garde l'animation où elle en est quand l'écran se redessine. */
+    flBackStyle(id) { const d = Date.now() - ((this._flBack || {})[id] || 0); return d < 700 ? 'animation:flback .7s linear -' + d + 'ms both;' : ''; }
+    flBtnHtml(b, app) {
+      const look = flLook(b), p = flPlace(b, app), info = b.content === 'info' && b.info;
+      const on = info ? flInfoBool(b.info) : flKind(b.action) === 'toggle' ? flState(b.action) : null;
+      const flash = this._flFlash && this._flFlash.id === b.id ? this._flFlash.text : null;
+      // Sur la barre noire, le bouton en prend la hauteur ; ailleurs, sa taille.
+      const h = p.bar ? 30 : Math.round(flDp(b.size)), fs = p.bar ? Math.min(b.text, 22) : b.text;
+      const pos = 'left:' + (p.x * 100).toFixed(2) + '%;' + (p.bar ? 'top:3px' : 'top:' + (p.y * 100).toFixed(2) + '%');
+      // Bulle d'information : la valeur, avec son libellé (le titre tapé, sinon le nom) ou son icône.
+      let text = flash || flTitle(b), inner = null;
+      if (info && !flash) {
+        const v = flInfoValue(b.info, b);
+        const st = b.infoStyle || 'label', name = b.title || flInfoName(b.info);
+        text = st === 'label' ? name + ' ' + v : v;
+        // Libellé : au-dessus de la valeur, ou devant elle sur la barre noire. Icône : la sienne, ou le symbole choisi.
+        if (st === 'label' && !p.bar) inner = '<span class="fl-lab"><small>' + esc(name) + '</small>' + esc(v) + '</span>';
+        else if (st === 'icon') inner = flInfoIcon(b, Math.round(fs * 1.15)) + '<span>' + esc(v) + '</span>';
+      } else if (b.content === 'icon' && !flash) {
+        inner = flIconHtml(flIconRef(b), Math.round(h * (p.bar ? 0.7 : 0.55))) + (b.iconTitle ? '<span>' + esc(flTitle(b)) + '</span>' : '');
+      }
+      return '<button class="a-fl' + (p.bar ? ' bar' : '') + (on === true ? ' lit' : on === false ? ' off' : '') + (flash ? ' flash' : '') + (b.bold ? ' bold' : '') + (this._flHalo === b.id ? ' halo' : '') +
+        (look.dim && this._flHalo !== b.id ? ' dimmed' : '') + '" data-fl="' + b.id + '" style="--fl:' + (look.color || COLOR_PALETTE[0]) + ';' + pos + ';' + this.flBackStyle(b.id) + 'height:' + h + 'px;font-size:' + fs + 'px;' + (b.width ? 'width:' + b.width + 'px;min-width:' + b.width + 'px;max-width:' + b.width + 'px;' : '') + flLookStyle(look, on === true) + (inner ? ';display:inline-flex;align-items:center;justify-content:center;gap:6px' : '') + '">' + (inner || esc(text)) + '</button>';
+    }
+    /** Barre flottante (#328) : une seule boîte, une icône par raccourci ; entre deux icônes, un toucher ne lance rien. */
+    flBarHtml(b, app) {
+      const look = flLook(b), p = flPlace(b, app), z = Math.round(flBarSize(b) * FL_K), across = Math.round(flBarAcross(b) * FL_K);
+      const L2 = flBarLen(b) * FL_K / 2 + 6, T2 = (flBarAcross(b) + 28) * FL_K / 2 + 6, w = b.vertical ? T2 : L2, h = b.vertical ? L2 : T2;
+      const cell = (x, i) => {
+        const info = flIsInfo(x), on = info ? flInfoBool(x.info) : flKind(x.action) === 'toggle' ? flState(x.action) : null, name = info ? flInfoName(x.info) : flTitle(x);
+        // Une information garde la largeur de sa plus longue valeur : la barre ne bouge pas.
+        const st = info ? flBarStyle(b, x) : null, cw = info ? (b.vertical ? across : Math.round(flCell(b, x) * FL_K)) : z;
+        const inner = !info ? flBarIcon(x, Math.round(z * 0.66)) : (st === 'value' ? '' : flInfoIcon(x, Math.round(z * (st === 'stack' ? 0.42 : 0.5)))) +
+          '<span style="font-size:' + (z * (st === 'stack' ? 0.3 : 0.38)).toFixed(1) + 'px">' + esc(flInfoValue(x.info, x)) + '</span>';
+        return '<button class="a-fli' + (info ? ' inf ' + st : '') + (on === true ? ' lit' : '') + (this._flHalo === b.id + ':' + i ? ' halo' : '') + '" data-fli="' + i + '" style="width:' + cw + 'px;height:' + z + 'px' +
+          (info ? ';gap:' + (st === 'icon' ? (z * 0.1).toFixed(1) : 0) + 'px' : '') + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + inner + '</button>';
+      };
+      return '<div class="a-flbar' + (b.vertical ? ' v' : '') + (look.dim ? ' dimmed' : '') + '" data-fl="' + b.id + '" data-hl="fl-bar" style="--fl:' + (look.color || COLOR_PALETTE[0]) +
+        ';left:' + clamp(p.x * 1280, w, 1280 - w).toFixed(1) + 'px;top:' + clamp(p.y * 480, h, 480 - h).toFixed(1) + 'px;' + this.flBackStyle(b.id) + 'gap:' + Math.round(flBarGap(b) * FL_K) + 'px;' + flLookStyle(look, false) + '">' +
+        b.items.map(cell).join('') + '</div>';
     }
     /** Appui court : le raccourci ; halo au relâchement, et la valeur un instant pour un réglage pas à pas. */
-    floatPress(id) {
-      const b = flFind(id); if (!b) return;
+    floatPress(id, rang) {
+      const b0 = flFind(id), barre = flIsBar(b0), b = barre ? b0.items[rang] : b0;
+      if (!b) return;
       // Bulle d'information en « affichage seul » : un toucher ne lance rien.
-      if (b.content === 'info' && b.tap === 'none') return;
+      if (!flTapRuns(b)) return;
       const msg = runAction(b.action, b.customId ? { customId: b.customId } : null);
-      this._flHalo = id; clearTimeout(this._flHaloT);
+      this._flHalo = barre ? id + ':' + rang : id; clearTimeout(this._flHaloT);
       this._flHaloT = setTimeout(() => { this._flHalo = null; this.render(); }, 600);
-      if (flKind(b.action) === 'value' && typeof msg === 'string' && msg.indexOf('→') > 0) {
+      if (!barre && flKind(b.action) === 'value' && typeof msg === 'string' && msg.indexOf('→') > 0) {
         this._flFlash = { id, text: msg.split('→').pop().trim() }; clearTimeout(this._flFlashT);
         this._flFlashT = setTimeout(() => { this._flFlash = null; this.render(); }, 1200);
       }
@@ -2792,7 +3148,7 @@
           '<div class="pcs-btns"><button class="mw-b d" data-a="pcStop"><span>' + esc(S('preclim_cancel')) + '</span></button></div></div>';
       }
       if (pc.phase === 'cd') {
-        const line = r.surv ? S('preclim_cd_surv') : r.mode === 'at' ? S('preclim_cd_at', pcClock(pc.started + pc.plan[0][0]), sum(r.temp, false, r.fan)) : S('preclim_cd_now', sum(r.temp, false, r.fan));
+        const line = pcClimOff(r) ? S('preclim_cd_surv') : r.surv ? S('preclim_cd_now', tempC(r.temp)) : r.mode === 'at' ? S('preclim_cd_at', pcClock(pc.started + pc.plan[0][0]), sum(r.temp, false, r.fan)) : S('preclim_cd_now', sum(r.temp, false, r.fan));
         return '<div class="a-pcs" data-hl="preclim-screen"><div class="pcs-cd"><div class="pcs-sec"><b>' + Math.max(0, Math.ceil(pc.left)) + '</b><span>' + esc(S('preclim_cd_unit')) + '</span></div>' +
           '<div class="pcs-cdtxt"><div class="pcs-t">' + esc(S('preclim_cd_title')) + '</div><div class="pcs-p">' + esc(S('preclim_cd_text')) + '</div><div class="pcs-p acc">' + esc(line) + '</div>' +
           (r.dog ? warn('preclim_dog_warning') : r.surv ? warn('preclim_surv_warning', true) : '') + '</div></div>' +
@@ -2807,13 +3163,20 @@
      */
     pcLiveHtml() {
       const pc = state.pc, r = pc.req, c = car(), u = this.ui, m = pcMode(r), img = state.preclim.img[m];
+      // Alerte dissuasive : écran rouge plein, « ENREGISTREMENT VIDÉO EN COURS », un toucher la ferme.
+      if (pc.alert && Date.now() >= pc.alert.until) pc.alert = null;
+      if (pc.alert) {
+        const left = Math.max(1, Math.ceil((pc.alert.until - Date.now()) / 1000));
+        return '<div class="a-pcs pcs-alert" data-a="pcAlertX" data-hl="preclim-alert"><div class="pcs-al-frame"></div>' + MW.warning + '<b>' + esc(S('keeper_alert_title')) + '</b><span>' + esc(S('keeper_alert_sub')) + '</span>' +
+          '<em>' + esc(pcEvLabel(pc.alert.e, true)) + '</em><small>' + esc(S('keeper_alert_back', left)) + '</small></div>';
+      }
       const dur = (x) => clDur(Math.max(0, Math.round(x))), two = (x) => String(x).padStart(2, '0');
       const plan = pc.plan, start = pcClock(Math.floor(pc.started));
       const cur = plan.find(([a, b]) => pc.min >= a && pc.min < b), next = plan.find(([a]) => a > pc.min);
       const at = r.mode === 'at' && !r.dog && !r.surv && !r.camping, idx = Math.max(0, plan.indexOf(cur || next));
       const k = r.camp, cam = !!(r.surv || (r.camping && k.msgCam)), ecall = !!(r.camping && k.msgEcall);
       // Le voile : jamais en mode chien ; en surveillance si le réglage le demande ; le camping suit son propre choix.
-      const mode = r.dog ? 'normal' : r.surv ? (r.survScreen ? r.screen : 'normal') : r.camping ? { dim: 'dim', off: 'off', full: 'normal' }[k.screen] : r.screen;
+      const mode = r.dog ? 'normal' : r.camping ? { dim: 'dim', off: 'off', full: 'normal' }[k.screen] : r.screen;
       // Les boutons s'effacent au bout de 10 s ; un toucher les ramène et ne fait rien d'autre. Fenêtre
       // ouverte, ils restent, et les 10 s repartent à sa fermeture.
       const now = Date.now();
@@ -2830,7 +3193,7 @@
       const fx = veil ? '' : air ? 'air:' + campTrend + ':' + force.toFixed(2) : !img && r.surv ? 'watch' : !img && r.camping ? 'night' : '';
       const fan = S('preclim_fan') + ' ' + (r.camping ? (k.auto ? S('clim_auto').toUpperCase() : k.fan) : r.fan) + (r.camping && !k.ac ? '' : ' · A/C');
       const big = (t) => '<span class="big">' + esc(t) + '</span>';
-      const msg = r.surv ? big(S('preclim_surv_screen_text')) + '\n' + esc(S('preclim_surv_off_title'))
+      const msg = r.surv ? big(S('preclim_surv_screen_text')) + '\n' + esc(pcClimOff(r) ? S('preclim_surv_off_title') : S('preclim_cd_now', tempC(r.temp)))
         : cam ? big(S('preclim_surv_screen_text')) + (ecall ? '\n<b>' + esc(S('preclim_camp_msg_ecall')) + '</b>' : '')
         : r.dog ? big(S('preclim_dog_title')) + '\n' + esc(S('preclim_scene_dog_text'))
         : !cur ? esc(S('preclim_state_wait')) : esc(S('preclim_state_run') + ' · ' + fan);
@@ -2855,8 +3218,13 @@
         status: esc(status) + (r.dog ? '\n<small>' + esc(S('preclim_dog_outside', c.outside + ' °C')) + '</small>' : ''),
         rec: pc.rec ? S('preclim_surv_rec', two(Math.floor(rs / 3600)) + ':' + two(Math.floor(rs / 60) % 60) + ':' + two(rs % 60)) : '',
         low: S('preclim_lock_ok'), low2: S('preclim_scene_threshold', r.camping ? k.soc : r.soc), hint: S(r.surv || r.camping ? 'preclim_scene_unlock' : 'preclim_hint'),
-        tele: [S('preclim_battery', c.soc + ' %'), S('preclim_power', pcPowerW()), pcClock(Math.floor(pc.started + pc.min))].join('  ·  '),
-        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (r.surv ? '' : btn(S('preclim_temp'), 'pcSetTemp')) + (r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : '') +
+        // Batterie à une décimale ; après une minute mesurée, la moyenne et l'énergie du programme suivent (variante A).
+        tele: [S('preclim_battery', S('preclim_value_percent_one', pcNum(pcSoc(), 1))), pc.liveMin >= 1 ? pcPowerW() : S('preclim_power', pcPowerW()),
+          pc.liveMin >= 1 ? S('preclim_power_avg', pcW(pc.wh / (pc.liveMin / 60))) : null, pc.liveMin >= 1 ? pcKwh(pc.wh) : null, pcClock(Math.floor(pc.started + pc.min))].filter(Boolean).join('  ·  '),
+        // Événements de l'application caméra : le dernier en pastille, le nombre dessous (surveillance, camping).
+        event: (r.surv || r.camping) && pc.events.length ? pc.events[pc.events.length - 1] : null, evCount: pc.events.length,
+        flash: r.surv && pc.events.some((e) => e.type === 'impact' && Date.now() - e.t < 6000),
+        btns: (at ? btn(S('preclim_runs'), 'pcRuns') : '') + (pcClimOff(r) ? '' : btn(S('preclim_temp'), 'pcSetTemp')) + (r.camping ? btn(S('preclim_scene_sleep'), 'pcSleep') : '') +
           btn(S('preclim_hide'), 'pcHide') + btn(S('preclim_stop'), 'pcStop'),
       });
     }
@@ -3045,7 +3413,7 @@
       if (k.clim) {
         const cl = c.clim;
         h += this.dashCard('clim', 'clim_card_title',
-          '<div class="dash-panel"><div class="a-row"><span class="lbl">' + esc(S('clim_temperature')) + '</span><span class="a-val" data-out="climTemp">' + cl.temp + '°</span></div>' +
+          '<div class="dash-panel"><div class="a-row"><span class="lbl">' + esc(S('clim_temperature')) + '</span><span class="a-val" data-out="climTemp">' + tempTxt(cl.temp, cl, (t) => t + '°') + '</span></div>' +
           range('climTemp', cl.tMin, cl.tMax, cl.temp) + '</div>' +
           '<div class="dash-panel"><div class="a-row"><span class="lbl">' + esc(S('clim_fan')) + '</span><span class="a-val" data-out="climFan">' + (cl.auto ? esc(S('clim_auto').toUpperCase()) : cl.fan) + '</span></div>' +
           range('climFan', cl.fMin, cl.fMax, cl.fan) + '</div>', 'dash-climate');
@@ -3264,7 +3632,8 @@
         const air = hv.air;
         const has = (bit) => air != null && (air & bit) !== 0;
         // Comme fragment_profile_edit.xml : icône de 28 dp au-dessus d'un texte de 12 sp.
-        const ba = (active, icon, key, v) => '<button class="b air sm' + (active ? ' on' : '') + (off ? ' dis' : '') + '" data-a="hvAir" data-v="' + v + '"' + (off ? ' disabled' : '') + '>' +
+        // En Auto, la voiture règle le sens de l'air (#314) : seuls le dégivrage arrière et « Inchangé » restent réglables.
+        const ba = (active, icon, key, v, no = off || (hv.auto && v !== 'none' && v !== AIR.REAR)) => '<button class="b air sm' + (active ? ' on' : '') + (no ? ' dis' : '') + '" data-a="hvAir" data-v="' + v + '"' + (no ? ' disabled' : '') + '>' +
           (icon ? AIR_ICON[icon] : '') + '<span>' + esc(S(key)) + '</span></button>';
         h += '<div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('profile_hvac_row_clim')) + '</span><div class="a-grid g3" style="flex:1">' +
           b('hvPower', hv.power, esc(S('profile_hvac_on'))) + b('hvAc', hv.ac, esc(S('clim_ac')), null, off) + b('hvAuto', hv.auto, esc(S('clim_auto')), null, off) + '</div></div>' +
@@ -3273,13 +3642,14 @@
           '<div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('profile_hvac_row_autovol')) + '</span><div class="a-grid g4" style="flex:1">' +
           [2, 1, 0].map((n) => b('hvVol', hv.autoVol === n, esc(S(AUTOVOL_KEY[n])), n, off)).join('') + b('hvVol', hv.autoVol == null, esc(S('profile_hvac_unchanged')), 'none', off) + '</div></div>' +
           '<div class="' + dimOff.trim() + '"><div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('clim_temperature')) + '</span><div style="flex:1">' + range('hvTemp', 15, 33, hv.temp, off) + '</div><span class="a-val" data-out="hvTemp">' + esc(S('profile_hvac_temp_value', hv.temp)) + '</span></div>' +
-          '<div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('clim_fan')) + '</span><div style="flex:1">' + range('hvFan', 1, 11, hv.fan, off || hv.auto) + '</div><span class="a-val" data-out="hvFan">' + hv.fan + '</span></div>' +
+          '<div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('clim_fan')) + '</span><div style="flex:1">' + range('hvFan', 1, 11, hv.fan, off || hv.auto) + '</div><span class="a-val" data-out="hvFan">' + (hv.auto ? esc(S('clim_auto')) : hv.fan) + '</span></div>' +
           '<div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('profile_hvac_row_loop')) + '</span><div class="a-grid g4" style="flex:1">' +
           b('hvLoop', hv.loop === 0, esc(S('clim_loop_inner')), 0, off) + b('hvLoop', hv.loop === 1, esc(S('clim_loop_outside')), 1, off) + b('hvLoop', hv.loop === 2, esc(S('clim_loop_auto')), 2, off) + b('hvLoop', hv.loop == null, esc(S('profile_hvac_unchanged')), 'none', off) + '</div></div>' +
           '<div class="a-row"><span class="a-sub" style="min-width:80px;margin:0">' + esc(S('profile_hvac_row_air')) + '</span><div class="a-grid g5" style="flex:1">' +
           ba(has(AIR.FACE), 'face', 'clim_air_face', AIR.FACE) + ba(has(AIR.FEET), 'feet', 'clim_air_feet', AIR.FEET) +
           ba(has(AIR.WS), 'ws', 'clim_air_windshield_front', AIR.WS) + ba(has(AIR.REAR), 'rear', 'clim_air_windshield_rear', AIR.REAR) +
-          ba(air == null, null, 'profile_hvac_unchanged', 'none') + '</div></div></div>';
+          ba(air == null, null, 'profile_hvac_unchanged', 'none') + '</div></div>' +
+          (!off && hv.auto ? '<div class="a-desc" style="padding:0 0 4px 92px">' + esc(S('clim_auto_air_hint')) + '</div>' : '') + '</div>';
       }
       return h + '</div>';
     }
@@ -3298,8 +3668,8 @@
     setLang() {
       const cur = appLang();
       const b = (code) => '<button class="b nc' + (cur === code ? ' on' : '') + '" data-a="lang" data-v="' + code + '">' + esc(S('settings_language_' + code)) + '</button>';
-      return '<div class="a-sec" data-hl="s-lang"><div class="a-h">' + esc(S('settings_language')) + '</div><div class="a-grid g5">' +
-        ['fr', 'en', 'de', 'es', 'pt', 'it', 'tr', 'pl', 'nb', 'cs'].map(b).join('') + '</div></div>';
+      return '<div class="a-sec" data-hl="s-lang"><div class="a-h">' + esc(S('settings_language')) + '</div><div class="a-grid g6">' +
+        ['fr', 'en', 'de', 'es', 'pt', 'it', 'tr', 'pl', 'nb', 'cs', 'ru', 'uk'].map(b).join('') + '</div></div>';
     }
     setUi() {
       const s = state.settings, k = caps();
@@ -3316,10 +3686,6 @@
           '<div class="a-row"><span class="lbl">' + esc(S('settings_fullscreen_switch')) + '</span>' + sw(s.fullscreen, 'fullscreen') + '</div>' + desc('settings_fullscreen_desc') + '</div>' +
         '<div class="a-sec" data-hl="s-hvaczone"><div class="a-h">' + esc(S('floating_hvac_zone')) + '</div>' +
           '<div class="a-row"><span class="lbl">' + esc(S('floating_hvac_zone_desc')) + '</span>' + sw(s.hvacZone, 'hvacZone') + '</div></div>' +
-        '<div class="a-sec" data-hl="s-hideapps"><div class="a-h">' + esc(S('bubble_hide_apps_title')) + '</div>' +
-          '<div class="a-row"><span class="lbl">' + esc(S('bubble_hide_apps_switch')) + '</span>' + sw(s.hideApps, 'hideApps') + '</div>' + desc('bubble_hide_apps_desc') +
-          (s.hideApps ? '<div class="a-row a-imm-selection"><span class="lbl"><small>' + esc(s.hideAppsList.join(', ') || '—') + '</small></span><button class="b" data-a="hideAppsPick">' +
-            esc(S('bubble_hide_apps_dialog_count', s.hideAppsList.length)) + '</button></div>' : '') + '</div>' +
         '<div class="a-sec" data-hl="s-popupdelay"><div class="a-h">' + esc(S('settings_popup_delay')) + '</div>' +
           '<div class="a-row set-level">' + range('popupDelay', 1, 60, popupDelay()) + '<span class="a-val" data-out="popupDelay">' + popupDelay() + ' s</span></div>' + desc('settings_popup_delay_desc') + '</div>' +
         // Pop-up de charge (ChargePopupSettings) : tous les firmwares.
@@ -3338,6 +3704,16 @@
         '<div class="a-sec" data-hl="s-tyre-unit"><div class="a-h">' + esc(S('cluster_layout_tyre_unit')) + '</div><div class="a-grid g3">' +
           Object.entries(TYRE_UNITS).map(([v, lab]) => '<button class="b' + (tyreUnit() === v ? ' on' : '') + '" style="text-transform:none" data-a="tyUnit" data-v="' + v + '">' + esc(lab) + '</button>').join('') + '</div>' +
           desc('settings_tyre_unit_desc') + '</div>' +
+        // Décalage de l'heure affichée (#311) : − / + par minute, 0 = désactivé.
+        '<div class="a-sec" data-hl="s-clockoffset"><div class="a-h">' + esc(S('settings_clock_offset')) + '</div><div class="a-row set-clock"><span class="lbl">' + esc(S('settings_clock_offset_desc')) + '</span>' +
+          '<button class="mw-step big" data-a="clockOffset" data-v="-1" data-rep aria-label="' + esc(S('settings_clock_offset_minus')) + '">' + MW.minus + '</button><b' + (s.clockOffset ? '' : ' class="off"') + '>' +
+          esc(s.clockOffset ? S('settings_clock_offset_value', (s.clockOffset > 0 ? '+' : '\u2212') + Math.abs(s.clockOffset)) : S('settings_clock_offset_off')) + '</b>' +
+          '<button class="mw-step big" data-a="clockOffset" data-v="1" data-rep aria-label="' + esc(S('settings_clock_offset_plus')) + '">' + MW.plus + '</button></div></div>' +
+        // Affichage du volume (#315) : la pastille de MG4Control, ou rien (défaut) ; la durée seulement avec la pastille.
+        '<div class="a-sec" data-hl="s-volume"><div class="a-h">' + esc(S('settings_volume_display')) + '</div><div class="a-grid g2">' +
+          ['mg4', 'none'].map((v) => '<button class="b' + (s.volDisplay === v ? ' on' : '') + '" style="text-transform:none" data-a="volDisplay" data-v="' + v + '">' + esc(S('settings_volume_display_' + v)) + '</button>').join('') + '</div>' +
+          (s.volDisplay === 'mg4' ? '<div class="a-row set-level"><span class="lbl" style="flex:none">' + esc(S('settings_volume_display_duration')) + '</span>' + range('volShow', 1, 10, s.volShow, false, '', 0.5) +
+            '<span class="a-val" data-out="volShow">' + esc(outText('volShow', s.volShow)) + '</span></div>' : '') + desc('settings_volume_display_desc') + '</div>' +
         '</div>' + cl;
     }
     /**
@@ -3389,13 +3765,19 @@
       if (!active) return h + '</div>';
       const tabRow = (tab, key) => {
         const lists = selected.map((c) => JSON.stringify(clList(c, tab))), ids = clList(cfg, tab), mix = lists.some((x) => x !== lists[0]);
-        const chips = ids.map((id, i) => '<span class="clt-chip' + (i === 0 ? ' first' : '') + '"><i>' + (i + 1) + '</i><b>' + esc(clDef(id).name) + '</b>' +
+        const chips = ids.map((id, i) => '<span class="clt-chip' + (i === 0 ? ' first' : '') + (id === CL_NATIVE ? ' native' : '') + '"><i>' + (i + 1) + '</i>' +
+          (id === CL_NATIVE ? '<em aria-hidden="true">' + (tab === 'media' ? '♫' : '⌖') + '</em>' : '') + '<b>' + esc(id === CL_NATIVE ? clNativeName(tab) : clDef(id).name) + '</b>' +
           (i > 0 ? '<button data-a="clTabMove" data-x="' + tab + '" data-v="' + i + '" data-dir="-1" aria-label="' + esc(S('cluster_tab_move_up')) + '">‹</button>' : '') +
           (i < ids.length - 1 ? '<button data-a="clTabMove" data-x="' + tab + '" data-v="' + i + '" data-dir="1" aria-label="' + esc(S('cluster_tab_move_down')) + '">›</button>' : '') +
           '<button data-a="clTabDel" data-x="' + tab + '" data-v="' + i + '" aria-label="' + esc(S('cluster_tab_remove')) + '">✕</button></span>').join('');
+        // Pendant MG4Link (2026-12-20) : la page de l'onglet, ajoutée d'office en dernier, en pointillés grisés, sans
+        // commande — seulement si l'utilisateur ne l'a pas déjà placée lui-même.
+        const auto = mlInstalled() && state.settings.mg4linkPage !== false && !ids.includes(CL_NATIVE);
+        const autoChip = auto ? '<span class="clt-chip native auto" data-hl="cl-mg4link-chip"><i>' + (ids.length + 1) + '</i><em aria-hidden="true">' + (tab === 'media' ? '♫' : '⌖') + '</em><b>' + esc(clNativeName(tab)) + '</b></span>' : '';
         return '<div class="clt-row"><span class="cls-lbl">' + esc(S(key)) + (mix ? '<small class="cls-mixed">' + esc(S('settings_cluster_mixed')) + '</small>' : '') + '</span>' +
-          '<div class="clt-main"><div class="clt-chips">' + chips + '<button class="b sm clt-add" data-a="clTabAdd" data-v="' + tab + '">' + esc(S('cluster_tab_add')) + '</button></div>' +
-          '<div class="a-desc">' + esc(S(ids.length > 1 ? 'cluster_tab_note_many' : ids.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none')) + '</div></div></div>';
+          '<div class="clt-main"><div class="clt-chips">' + chips + autoChip + '<button class="b sm clt-add" data-a="clTabAdd" data-v="' + tab + '">' + esc(S('cluster_tab_add')) + '</button></div>' +
+          '<div class="a-desc">' + esc(S(ids.length > 1 ? 'cluster_tab_note_many' : ids.length ? 'cluster_tab_note_one' : 'cluster_tab_note_none')) + '</div>' +
+          (auto ? '<div class="a-desc">' + esc(S(tab === 'media' ? 'cluster_tab_mg4link_media' : 'cluster_tab_mg4link_nav')) + '</div>' : '') + '</div></div>';
       };
       const usedIn = (id) => {
         const out = [];
@@ -3403,8 +3785,8 @@
         return out;
       };
       const lib = '<div class="a-sub">' + esc(S('cluster_library_title')) + '</div><div class="cll-lib" data-hl="s-cluster-library">' + state.clLib.map((d) => {
-        const slots = ((d.layout || clDefaultLayout(d)).slots || []).filter(Boolean).length, where = usedIn(d.id);
-        const meta = [clTypeName(d.type), d.type === 'graph' ? clgName(d.gInfo) + ' · ' + (d.gKm || 50) + ' km' : d.type === 'tyres' ? '' :
+        const slots = clSlots(d.layout || clDefaultLayout(d)).filter(Boolean).length, where = usedIn(d.id);
+        const meta = [clTypeName(d.type), d.type === 'graph' ? clgName(d.gInfo) + ' · ' + (d.gKm || 50) + ' km' : d.type === 'tyres' || d.type === 'infos' ? '' :
           S(d.style === 'discreet' ? 'settings_cluster_style_discreet' : 'settings_cluster_style_dynamic'), slots ? S('cluster_library_slots', slots) : ''].filter(Boolean).join(' · ');
         return '<button class="cll-card" data-a="clModOpen" data-v="' + d.id + '"><b>' + esc(d.name) + '</b><small>' + esc(meta) + '</small><span>' +
           (where.length ? where.map(esc).join('<br>') : esc(S('cluster_library_unused'))) + '</span></button>';
@@ -3420,9 +3802,54 @@
           '<div class="a-desc">' + esc(S('settings_cluster_refresh_desc')) + '</div>' +
           '<div class="a-sub">' + esc(S('settings_cluster_animation')) + '</div>' +
           '<div class="a-row set-level">' + range('clusterAnim', 2, 20, anim) + '<span class="a-val" data-out="clusterAnim">' + esc(fmtS(cfg.clusterAnim) + ' s') + '</span></div>' +
-          '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div></div>' : '');
+          '<div class="a-desc">' + esc(S('settings_cluster_animation_desc')) + '</div>' +
+          '<div class="a-row" data-hl="s-cluster-presshint"><span class="lbl">' + esc(S('settings_cluster_press_hint')) + '<small>' + esc(S('settings_cluster_press_hint_desc')) + '</small></span>' + sw(!!state.settings.clusterPressHint, 'clPressHint') + '</div>' +
+          this.ccBox() +
+          // Page de l'onglet pendant MG4Link (2026-12-20) : activé par défaut, montré seulement si MG4Link est installé.
+          (mlInstalled() ? '<div class="a-row" data-hl="s-cluster-mg4link"><span class="lbl">' + esc(S('cluster_mg4link_page')) + '<small>' + esc(S('cluster_mg4link_page_desc')) + '</small></span>' + sw(state.settings.mg4linkPage !== false, 'mlPage') + '</div>' : '') +
+          '</div>' : '');
       return h + '<div class="cls-set cls-lib"><div class="a-sub">' + esc(S('cluster_tabs_title')) + '</div><div class="cls-group" data-hl="s-cluster-tabs">' +
         tabRow('nav', 'settings_cluster_row_nav') + tabRow('media', 'settings_cluster_row_media') + '</div>' + lib + commonBox + '</div></div>';
+    }
+    /**
+     * Couleurs de la consommation en direct (2026-12-20) : interrupteur, Automatique / Manuel, la barre à deux
+     * poignées (déplaçables en Manuel), les trois couleurs (le sélecteur du navigateur) et la note.
+     */
+    ccBox() {
+      const c = ccCfg(), auto = c.auto && ccAuto(), sl = ccSeuils(), u = (clMiles() ? 'kWh/100 mi' : 'kWh/100 km'), pc = (wh) => (wh / 400 * 100).toFixed(2) + '%';
+      let h = '<div class="cc-box" data-hl="s-conso-colors"><div class="a-row"><span class="lbl">' + esc(S('cluster_conso_colors')) + '<small>' + esc(S('cluster_conso_colors_desc')) + '</small></span>' + sw(c.on, 'ccOn') + '</div>';
+      if (!c.on) return h + '</div>';
+      const manual = !c.auto;
+      h += '<div class="a-row cc-mode"><span class="lbl">' + esc(S('cluster_conso_tiers')) + '</span><div class="ov-seg mw-seg">' +
+        [['auto', 'cluster_conso_auto'], ['manual', 'cluster_conso_manual']].map(([v, k]) => '<button' + ((v === 'auto') === !!c.auto ? ' class="on"' : '') + ' data-a="ccMode" data-v="' + v + '">' + esc(S(k)) + '</button>').join('') + '</div></div>' +
+        '<div class="cc-bar' + (manual ? ' edit' : '') + '" style="--l:' + pc(sl.low) + ';--h:' + pc(sl.high) + ';--c0:' + c.colors[0] + ';--c1:' + c.colors[1] + ';--c2:' + c.colors[2] + '">' +
+        '<div class="cc-track"></div><b class="cc-v" data-cc="l">' + esc(ccTxt(sl.low)) + '</b><b class="cc-v" data-cc="h">' + esc(ccTxt(sl.high)) + '</b>' +
+        (manual ? '<input type="range" class="cc-h" min="0" max="400" step="5" value="' + sl.low + '" data-c="ccLow" aria-label="' + esc(S('cluster_conso_mid')) + '">' +
+          '<input type="range" class="cc-h" min="0" max="400" step="5" value="' + sl.high + '" data-c="ccHigh" aria-label="' + esc(S('cluster_conso_high')) + '">'
+          : '<i class="cc-k" data-cc="kl"></i><i class="cc-k" data-cc="kh"></i>') +
+        '<span class="cc-min">0</span><span class="cc-max">' + esc((clMiles() ? '64' : '40') + ' ' + u) + '</span></div>' +
+        '<div class="cc-sw">' + ['cluster_conso_low', 'cluster_conso_mid', 'cluster_conso_high'].map((k, i) =>
+          '<label class="cc-c"><span class="cc-dot" style="background:' + c.colors[i] + '"><input type="color" data-c="ccColor" data-x="' + i + '" value="' + c.colors[i] + '" aria-label="' + esc(S(k)) + '"></span>' + esc(S(k)) + '</label>').join('') + '</div>' +
+        '<div class="a-desc">' + esc(manual ? S('cluster_conso_note_manual') : auto ? S('cluster_conso_note_auto', ccTxt(sl.low), ccTxt(sl.high), u) : S('cluster_conso_note_wait')) + '</div>';
+      return h + '</div>';
+    }
+    /** Clic central du joystick (#295) : appui court et long, et les blocs que vise la remise à zéro. */
+    clPressPanel(c) {
+      const d = { ...c, layout: c.L }, el = clPressEligible(d), slots = clSlots(c.L);
+      const row = (long) => {
+        const p = clPressOf(d, long), kinds = ['none'].concat(c.type === 'graph' ? ['view'] : [], ['reset']);
+        const seg = '<div class="ov-seg mw-seg">' + kinds.map((k) => '<button' + (p.kind === k ? ' class="on"' : '') + ' data-a="clPressKind" data-x="' + (long ? 'l' : 's') + '" data-v="' + k + '">' + esc(S('cluster_press_' + k)) + '</button>').join('') + '</div>';
+        let extra = '';
+        if (p.kind === 'reset') {
+          const chosen = clPressTargets(d, p), all = (c.type === 'infos' ? [] : ['g']).concat(slots.map((b, i) => (b ? String(i) : null)).filter(Boolean));
+          extra = '<div class="cl-chips clp-targets">' + all.map((t) => {
+            const ok = el.includes(t), on = chosen.includes(t), nm = t === 'g' ? clTypeName(c.type) : (+t + 1) + ' · ' + clInfoName(slots[+t].info);
+            return '<button class="cl-chip' + (on ? ' on' : '') + (ok ? '' : ' dis') + '" data-a="clPressTarget" data-x="' + (long ? 'l' : 's') + '" data-v="' + t + '"' + (ok ? '' : ' disabled') + '>' + (on ? '✓ ' : '') + esc(nm) + '</button>';
+          }).join('') + '</div>' + (chosen.length ? '' : '<div class="mw-hint">' + esc(S('cluster_press_targets_none')) + '</div>') + '<div class="mw-hint">' + esc(S('cluster_press_reset_note')) + '</div>';
+        } else if (p.kind === 'view') extra = '<div class="mw-hint">' + esc(S('cluster_press_view_graph')) + '</div>';
+        return '<div class="mw-cap">' + esc(S(long ? 'cluster_press_long' : 'cluster_press_short')) + '</div>' + seg + extra;
+      };
+      return '<div class="clp" data-hl="cl-press"><div class="mw-t">' + esc(S('cluster_press_section')) + '</div><div class="mw-hint">' + esc(S('cluster_press_note')) + '</div>' + row(false) + row(true) + '</div>';
     }
     /** Réglages montrés par la carte : ceux du premier profil choisi. */
     clEditCfg() { const p = state.profiles.find((p) => (this.ui.clSel || []).includes(p.id)); return p ? clCfg(p.id) : state.settings; }
@@ -3478,10 +3905,9 @@
         '</span><input class="a-input num" type="number" min="0" max="250" data-c="gateMax" data-fid="gateMax" value="' + s.gateMax + '"' +
         (s.gate ? '' : ' disabled') + ' placeholder="' + esc(S('settings_speed_gate_max_hint')) + '"></label></div>';
       let top = '';
-      // Ce que règle AUTO (issue #160) : sens de l'air et recirculation au choix (la ventilation, toujours : ligne retirée le 2026-11-14).
+      // Ce que règle AUTO (issue #160) : la recirculation au choix (ventilation et sens de l'air toujours : lignes retirées, #314).
       if (k.clim) {
         top += '<div class="a-sec" data-hl="s-autoscope"><div class="a-h">' + esc(S('settings_auto_scope_title')) + '</div><div class="a-desc">' + esc(S('settings_auto_scope_desc')) + '</div>' +
-          row('s-autoscope', S('settings_auto_scope_air'), S(s.scopeAir ? 'settings_auto_scope_air_car' : 'settings_auto_scope_air_kept'), sw(s.scopeAir, 'scopeAir')) +
           row('s-autoscope', S('settings_auto_scope_loop'), S(s.scopeLoop ? 'settings_auto_scope_loop_car' : 'settings_auto_scope_loop_kept'), sw(s.scopeLoop, 'scopeLoop')) +
           '<div class="a-desc">' + esc(S('settings_auto_scope_note')) + '</div></div>';
       }
@@ -3490,6 +3916,11 @@
         row('s-keepac', S('settings_keep_ac'), S('settings_keep_ac_desc'), sw(s.keepAcOff, 'keepAc')) +
         (k.replaceHvac ? row('s-hide-hvac-startup', S('settings_hide_hvac_startup'), S('settings_hide_hvac_startup_desc'), sw(s.hideHvacStartup, 'hideHvacStartup')) +
           (s.hideHvacStartup ? row('s-replace-hvac', S('settings_replace_hvac_panel'), S('settings_replace_hvac_panel_desc'), sw(s.replaceHvac, 'replaceHvac')) : '') : '') + '</div>';
+      // Décalage de la consigne (2026-12-18) : −10 à +10 °C, 0 = désactivé ; la température voulue reste affichée partout.
+      top += '<div class="a-sec" data-hl="s-setpoffset"><div class="a-h">' + esc(S('settings_setpoint_offset')) + '</div><div class="a-row set-clock"><span class="lbl">' + esc(S('settings_setpoint_offset_desc')) + '</span>' +
+        '<button class="mw-step big" data-a="setpOffset" data-v="-1" data-rep aria-label="' + esc(S('settings_setpoint_offset_minus')) + '">' + MW.minus + '</button><b' + (s.setpOffset ? '' : ' class="off"') + '>' +
+        esc(s.setpOffset ? S('settings_setpoint_offset_value', (s.setpOffset > 0 ? '+' : '\u2212') + Math.abs(s.setpOffset)) : S('settings_setpoint_offset_off')) + '</b>' +
+        '<button class="mw-step big" data-a="setpOffset" data-v="1" data-rep aria-label="' + esc(S('settings_setpoint_offset_plus')) + '">' + MW.plus + '</button></div></div>';
       // Relancer la détection du téléphone branché (#251) : démarrage et réveil, désactivé par défaut.
       top += '<div class="a-sec" data-hl="s-projkick"><div class="a-h">' + esc(S('settings_projection_title')) + '</div>' + row('s-projkick', S('settings_projection_kick'), S('settings_projection_kick_desc'), sw(s.projKick, 'projKick')) + '</div>';
       // Applications en plein écran (#248) : juste sous la carte Android Auto · CarPlay.
@@ -3626,15 +4057,7 @@
     /** Page « Garde-voiture » : apparaît quand l'action est attribuée (PreClimateSettings). */
     scPreclim() {
       const p = state.preclim, k = caps();
-      const sl = (id, label, min, max, val, step) => '<div class="a-row"><span class="lbl">' + esc(label) + '</span><div class="pc-step">' +
-        '<button class="b" data-a="pcStep" data-v="' + id + ':-' + step + ':' + min + ':' + max + '"' + (val <= min ? ' disabled' : '') + '>−</button><b>' + esc(outText(id, val)) + '</b>' +
-        '<button class="b" data-a="pcStep" data-v="' + id + ':' + step + ':' + min + ':' + max + '"' + (val >= max ? ' disabled' : '') + '>+</button></div></div>';
-      const scr = (v, key) => '<button class="b' + (p.screen === v ? ' on' : '') + '" data-a="pcScreenMode" data-v="' + v + '">' + esc(S(key)) + '</button>';
       return '<div class="a-sec" data-hl="sc-preclim"><div class="a-h">' + esc(S('shortcuts_cat_preclim')) + '</div><div class="a-desc">' + esc(S('preclim_cfg_hint')) + '</div>' +
-        sl('pcLock', S('preclim_cfg_lock'), 10, 60, p.lock, 5) + sl('pcSoc', S('preclim_cfg_soc'), 10, 40, p.soc, 5) +
-        '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_screen')) + '</span><div class="a-grid g3 sc-screen-modes">' + scr('normal', 'preclim_screen_normal') + scr('dim', 'preclim_screen_dim') + scr('off', 'preclim_screen_off') + '</div></div>' +
-        // La surveillance suit-elle ce réglage ? Non par défaut : l'écran rouge reste allumé (2026-11-13).
-        '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_surv_screen')) + '<small>' + esc(S('preclim_cfg_surv_screen_desc')) + '</small></span>' + sw(p.survScreen, 'pcSurvScreen') + '</div>' +
         (k.cluster ? '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_cluster')) + '<small>' + esc(S('preclim_cfg_cluster_desc')) + '</small></span>' + sw(p.cluster, 'pcCluster') + '</div>' : '') +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cfg_unlock')) + '<small>' + esc(S('preclim_cfg_unlock_desc')) + '</small></span>' + sw(p.unlock, 'pcUnlockSw') + '</div>' +
         '<div class="a-desc" style="margin-top:8px;color:var(--dash-warn)">⚠ ' + esc(S('preclim_cfg_warning')) + '</div></div>' + this.camCard() + this.imgCard();
@@ -3676,100 +4099,143 @@
         // Sans application dashcam : surveillance permise après un avertissement « aucune vidéo » (2026-11-13).
         (p.cam === 'none' ? '<div class="a-row" data-hl="sc-preclim-nocam"><span class="lbl">' + esc(S('preclim_cam_nocam')) + '<small>' + esc(S('preclim_cam_nocam_desc')) + '</small></span>' + sw(p.nocam, 'pcNoCam') + '</div>' : '') +
         '<div class="cam-opts' + (ok ? '' : ' dis') + '">' +
-        '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_auto')) + '<small>' + esc(S('preclim_cam_auto_desc')) + '</small></span>' + sw(p.camAuto && ok, 'pcCamAuto') + '</div>' +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_place')) + '<small>' + esc(S('preclim_cam_place_desc')) + '</small></span></div>' +
         '<div class="a-row"><span class="lbl">' + esc(S('preclim_cam_usb')) + '<small' + (p.usb === 'ok' ? ' style="color:var(--dash-eco)"' : '') + '>' + esc(usb) + '</small></span>' +
         '<button class="b" style="flex:0 0 auto;padding:0 18px" data-a="pcUsbTest"' + (ok ? '' : ' disabled') + '>' + esc(S('preclim_cam_usb_test')) + '</button></div></div>' + demo + '</div>';
     }
-    /** Page « Boutons flottants » : un profil à la fois, ses bulles, l'édition, la copie, les options. */
+    /** Nom : le titre d'un bouton ; pour une barre, son premier élément et le nombre des autres. */
+    flName(b) {
+      const base = (x) => (flIsInfo(x) ? flInfoName(x.info) : flActionName(x));
+      return flIsBar(b) ? base(b.items[0]) + ' + ' + (b.items.length - 1) : b.title || base(b);
+    }
+    /** Page « Boutons flottants », à deux colonnes : la liste à gauche, les réglages de ce qui est choisi à droite. */
     scFloating() {
       const u = this.ui, ps = state.profiles;
       if (!u.flEdit || !ps.some((p) => p.id === u.flEdit)) u.flEdit = flFollowed();
       const pid = u.flEdit;
       if (!pid) return '<div class="a-sec" data-hl="sc-floating"><div class="a-desc">' + esc(S('shortcuts_no_profiles')) + '</div></div>';
-      const set = flSet(pid), prof = ps.find((p) => p.id === pid);
+      const set = flSet(pid), list = set.list;
+      if (!['#style', '#options'].includes(u.flEditing) && !list.some((b) => b.id === u.flEditing)) u.flEditing = list.length ? list[0].id : null;
       const chips = '<div class="fl-ptiles">' + ps.map((p) => '<button class="fl-ptile' + (p.id === pid ? ' on' : '') + '" data-a="flProf" data-v="' + p.id + '"><b>' + esc(p.name) + '</b>' +
-        '<small>' + (p.id === state.activeProfileId ? esc(S('settings_cluster_profile_current')) + ' · ' : '') + flSet(p.id).list.length + '/6</small></button>').join('') + '</div>';
-      let h = '<div class="a-sec" data-hl="sc-floating"><div class="a-h">' + esc(S('shortcuts_cat_floating')) + '</div>' +
-        '<div class="fl-for"><span class="lbl">' + esc(S('floating_profiles_title')) + '</span><span class="a-desc">' + esc(S('floating_profiles_info')) + '</span></div>' + chips +
-        '<div class="a-row fl-switch"><span class="lbl"><b>' + esc(prof ? S('floating_switch_title_profile', prof.name) : S('floating_switch_title')) + '</b><small>' + esc(S(set.on ? 'floating_state_on' : 'floating_state_off')) + '</small></span>' + sw(set.on, 'flOn') + '</div>';
-      const sizeName = (b) => (b.size === 0 ? S('floating_size_small') : b.size === 50 ? S('floating_size_medium') : b.size === 100 ? S('floating_size_large') : S('floating_size_value', b.size));
-      h += '<div data-hl="fl-list">' + (set.list.length ? set.list.map((b, i) => {
-        const open = u.flEditing === b.id;
-        return '<div class="fl-item' + (open ? ' editing' : '') + '"><div class="fl-row"><span class="fl-dot' + (b.bold ? ' bold' : '') + '">' + esc(flTitle(b)) + '</span>' +
-          '<span class="lbl">' + esc(flTitle(b)) + '<small>' + esc(b.bar ? S('floating_loc_bar') + ' · ' + this.actionLabel(b.action, b) : S('floating_summary', this.actionLabel(b.action, b), sizeName(b), b.text)) + '</small></span>' +
-          '<button class="b sm' + (open ? ' on' : '') + '" data-a="flEditB" data-v="' + b.id + '">' + esc(S(open ? 'floating_close' : 'floating_edit')) + '</button>' +
-          (open ? '</div>' + this.flEditor(b, i) : '<button class="b sm danger" data-a="flDel" data-v="' + b.id + '">' + esc(S('floating_delete')) + '</button></div>') + '</div>';
-      }).join('')
-        : '<div class="a-desc" style="padding:10px 0 4px">' + esc(S('floating_empty')) + '</div>') + '</div>' +
-        '<div class="a-grid g2" style="margin-top:8px"><button class="b' + (set.list.length >= 6 ? ' dis' : '') + '" data-a="flAdd"' + (set.list.length >= 6 ? ' disabled' : '') + '>' + esc(set.list.length >= 6 ? S('floating_full') : S('floating_add')) + '</button>' +
-        '<button class="b" data-a="flCopy" data-hl="fl-copy">' + esc(S('floating_copy')) + '</button></div>';
-      // Copie vers d'autres profils : leurs bulles sont remplacées.
-      const others = ps.filter((p) => p.id !== pid);
-      if (others.length) {
-        h += '<div class="fl-copy-panel">' +
-          (u.flCopy ? '<div class="a-desc" style="margin-top:8px">' + esc(S('floating_copy_info', prof ? prof.name : '')) + '</div><div class="cl-chips">' +
-            others.map((p) => '<button class="cl-chip' + (u.flCopy.includes(p.id) ? ' on' : '') + '" data-a="flCopyTo" data-v="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
-            '<div class="a-row"><span class="lbl" style="color:var(--text-secondary)">' + esc(S('floating_copy_note')) + '</span><button class="b sm primary" style="padding:0 16px" data-a="flCopyGo">' + esc(S('floating_copy_go')) + '</button></div>' : '') + '</div>';
+        '<small>' + (p.id === state.activeProfileId ? esc(S('settings_cluster_profile_current')) + ' · ' : '') + esc(S('floating_items_count', flSet(p.id).list.length)) + '</small></button>').join('') + '</div>';
+      const nav = (id, key, hl) => '<button class="b' + (u.flEditing === id ? ' on' : '') + '" data-a="flSel" data-v="' + id + '" data-hl="' + hl + '">' + esc(S(key)) + '</button>';
+      return '<div class="a-sec fl-page" data-hl="sc-floating"><div class="fl-top">' + chips + '<span class="lbl">' + esc(S('floating_shown')) + '</span>' + sw(set.on, 'flOn') + '</div>' +
+        (set.on ? '' : '<div class="a-desc">' + esc(S('floating_state_off')) + '</div>') +
+        '<div class="fl-cols"><div class="fl-list" data-hl="fl-list">' + list.map((b) => '<button class="fl-case' + (u.flEditing === b.id ? ' on' : '') + '" data-a="flSel" data-v="' + b.id + '" aria-label="' + esc(this.flName(b)) + '">' + this.flPreview(b) + '</button>').join('') +
+        '<button class="b" data-a="flAdd" data-hl="fl-add">' + esc(S('floating_add')) + '</button>' +
+        '<hr>' + nav('#style', 'floating_style_common', 'fl-stylebtn') + nav('#options', 'floating_options', 'fl-optbtn') + '</div>' +
+        '<div class="fl-panel" data-hl="fl-edit">' + this.flPanel(list.find((b) => b.id === u.flEditing), set, pid) + '</div></div></div>';
+    }
+    /** L'élément en petit, avec son vrai style ; une valeur ou une icône seule est nommée à côté. */
+    flPreview(b) {
+      const look = flLook(b), st = '--fl:' + (look.color || COLOR_PALETTE[0]) + ';' + flLookStyle(look, false);
+      if (flIsBar(b)) return '<span class="fl-dot bars" style="' + st + '">' + b.items.slice(0, 5).map((x) => flBarIcon(x, 26)).join('') + (b.items.length > 5 ? '<small>+' + (b.items.length - 5) + '</small>' : '') + '</span>';
+      const info = flIsInfo(b), icon = b.content === 'icon', mute = info ? (b.infoStyle || 'label') !== 'label' : icon && !b.iconTitle;
+      return '<span class="fl-dot' + (b.bold ? ' bold' : '') + '" style="' + st + '">' + (icon ? flIconHtml(flIconRef(b), 24) + (b.iconTitle ? esc(flTitle(b)) : '')
+        : info ? (b.infoStyle === 'icon' ? flInfoIcon(b, 22) : '') + (mute ? '—' : '<span class="fl-lab"><small>' + esc(this.flName(b)) + '</small>—</span>') : esc(flTitle(b))) + '</span>' + (mute ? '<span class="fl-mute">' + esc(this.flName(b)) + '</span>' : '');
+    }
+    flRow(key, inner) { return '<div class="fl-r"><span class="lbl">' + esc(S(key)) + '</span>' + inner + '</div>'; }
+    flSeg(a, cur, list) {
+      return '<div class="a-grid g' + list.length + '" style="flex:1">' + list.map(([v, lab]) => '<button class="b' + (String(cur) === String(v) ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(lab) + '</button>').join('') + '</div>';
+    }
+    flSlide(id, min, max, val, step) { return '<div style="flex:1">' + range(id, min, max, val, false, '', step) + '</div><span class="a-val" data-out="' + id + '">' + esc(outText(id, val)) + '</span>'; }
+    flPick(id, cur, list) { return '<select class="a-select" style="flex:1" data-c="' + id + '">' + list.map(([v, lab]) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(lab) + '</option>').join('') + '</select>'; }
+    flPanel(b, set, pid) {
+      const u = this.ui, title = (t) => '<div class="a-title">' + esc(t) + '</div>', note = (t) => '<div class="a-desc">' + esc(t) + '</div>';
+      if (u.flEditing === '#style') return title(S('floating_style_common')) + note(S('floating_style_common_note', set.list.filter((x) => !x.own).length, set.list.length)) + this.flStyleRows(state.floating.style);
+      if (u.flEditing === '#options') return this.flOptions(pid);
+      if (!b) return title(S('floating_empty_title')) + note(S('floating_empty'));
+      const tab = u.flTab || 0, bar = flIsBar(b);
+      return '<div class="fl-head">' + title(this.flName(b)) + '<button class="b" data-a="flShow" data-hl="fl-showin">' + esc(S('floating_show_in', flShowText(b))) + '&nbsp; ▾</button>' +
+        '<button class="b" data-a="flDup">' + esc(S('floating_duplicate')) + '</button><button class="b" data-a="flDel">' + esc(S('floating_delete')) + '</button></div>' +
+        '<div class="a-grid g3 fl-tabs">' + ['floating_field_content', 'floating_tab_size', 'floating_tab_style'].map((k, i) => '<button class="b' + (tab === i ? ' on' : '') + '" data-a="flTab" data-v="' + i + '">' + esc(S(k)) + '</button>').join('') + '</div>' +
+        (tab === 2 ? this.flRow('floating_tab_style', this.flSeg('flOwn', b.own ? 1 : 0, [[0, S('floating_style_follow')], [1, S('floating_style_own')]])) +
+            (b.own ? this.flStyleRows(flLook(b)) : note(S('floating_style_follows')) + '<button class="b" style="margin-top:8px" data-a="flSel" data-v="#style">' + esc(S('floating_style_edit')) + '</button>')
+          : bar ? (tab ? this.flBarSizes(b) : this.flBarContent(b)) : tab ? this.flBtnSizes(b) : this.flBtnContent(b));
+    }
+    /** Couleur, fond, opacité, bordure et atténuation : du style commun, ou d'un élément. */
+    flStyleRows(s) {
+      const col = s.color || COLOR_PALETTE[0], opt = (a, on, key) => '<button class="b' + (on ? ' on' : '') + '" data-a="' + a + '">' + esc(S(key)) + '</button>';
+      return this.flRow('floating_field_color', '<div class="fl-swatches" data-hl="fl-color">' + COLOR_PALETTE.map((c) => '<button class="fl-sw' + (col.toUpperCase() === c ? ' on' : '') + '" style="background:' + c + '" data-a="flColor" data-v="' + c + '" aria-label="' + c + '"></button>').join('') +
+          '<label class="fl-sw wheel"><input type="color" data-c="flColorCode" value="' + esc(col) + '" aria-label="' + esc(S('color_custom')) + '"></label></div>') +
+        this.flRow('floating_field_fill', this.flSeg('flFill', s.fill || 'dark', ['dark', 'tint', 'light', 'black'].map((f) => [f, S('floating_fill_' + f)]))) +
+        this.flRow('floating_field_opacity', this.flSlide('flOpacity', 0, 100, s.opacity == null ? 90 : s.opacity, 5)) +
+        this.flRow('floating_options', '<div class="a-grid g2" style="flex:1">' + opt('flBorder', !s.noBorder, 'floating_field_border') + opt('flDim', !!s.dim, 'floating_field_dim') + '</div>') +
+        (s.dim ? '<div class="a-desc">' + esc(S('floating_dim_hint')) + '</div>' : '');
+    }
+    /** Les éléments, puis ⊕ : le même départ pour un bouton et pour une barre. */
+    flItems(items, sel) {
+      return this.flRow('floating_bar_icons', '<div class="fl-tiles">' + items.map((y, k) => {
+        const info = flIsInfo(y), on = k === sel;
+        return '<button class="fl-tile' + (info ? ' inf' : '') + (on ? ' on' : '') + '" data-a="flIcSel" data-v="' + k + '" aria-label="' + esc(info ? flInfoName(y.info) : flTitle(y)) + '">' +
+          (info ? flInfoIcon(y, 30) + '<span>' + esc(flInfoValue(y.info, y)) + '</span>' : flBarIcon(y, 36)) + '</button>';
+      }).join('') + '<button class="fl-tile" data-a="flAddItem" data-hl="fl-addicon" aria-label="' + esc(S('floating_bar_icon_add')) + '">' + FL_ADD + '</button></div>');
+    }
+    /** Période, unité, énergie brute ou nette, secondes (#329) : sur la ligne « Au toucher ». */
+    flDetails(b) {
+      const units = b.info === 'LIVE_CONSUMPTION' || tripPeriodOk(b.info) ? clBlockUnits(b.info, clMiles()) : [];
+      return (tripPeriodOk(b.info) ? this.flPick('flTripPeriod', b.period || 'ready', TRIP_PERIODS.map((x) => [x, S('trip_period_' + x)])) : '') +
+        (units.length ? this.flPick('flTripUnit', b.unit || units[0][0], units) : '') +
+        (b.info === 'TRIP_ENERGY' || b.info === 'TRIP_COST' ? this.flPick('flTripNet', tripNet(b) ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]]) : '') +
+        (b.info === 'DRIVE_MINUTES' ? '<button class="b' + (b.seconds !== false ? ' on' : '') + '" style="flex:1" data-a="flSeconds" data-hl="fl-seconds">' + esc(S('cluster_layout_seconds')) + '</button>' : '');
+    }
+    flMenu(label, act, v, flex) { return '<button class="b fl-menu" style="flex:' + flex + ' 1 0" data-a="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + '><span>' + esc(label) + '</span>&nbsp; ▾</button>'; }
+    flTapRow(b) { return this.flRow('floating_field_tap', this.flMenu(flTapRuns(b) ? flActionName(b) : S('floating_tap_none'), 'flPickAct', 'tap', 1.3) + (flIsInfo(b) ? this.flDetails(b) : '')); }
+    flIconTile(b) { return '<button class="fl-tile" data-a="flIconPick" aria-label="' + esc(S('floating_icon_pick_title')) + '">' + (flIsInfo(b) ? flInfoIcon(b, 34) : flIconHtml(flIconRef(b), 34)) + '</button>'; }
+    flBtnContent(b) {
+      const c = b.content || 'title', st = b.infoStyle || 'label';
+      const field = (hint) => '<input class="a-input" style="flex:1" type="text" maxlength="24" data-c="flTitle" data-fid="flTitle" value="' + esc(b.title || '') + '" placeholder="' + esc(hint) + '">';
+      const base = this.flName({ ...b, title: null });
+      let h = this.flItems([b], 0) + this.flRow('floating_shows', this.flSeg('flContent', c, [['title', S('floating_content_title')], ['info', S('floating_content_info')], ['icon', S('floating_content_icon')]]));
+      if (c === 'info') {
+        h += this.flRow('floating_field_info', this.flMenu(flInfoName(b.info), 'flInfoPick', '', 1.4) +
+          this.flPick('flInfoStyle', st, ['value', 'label', 'icon'].map((x) => [x, S('floating_info_style_' + x)])) + (st === 'icon' ? this.flIconTile(b) : st === 'label' ? field(S('floating_field_title') + ' : ' + base) : ''));
+        if (b.info === 'TRIP_COST') h += '<div class="a-desc">' + esc(S('cluster_cost_price_note')) + '</div>';
+      } else if (c === 'icon') {
+        h += this.flRow('floating_field_icon', this.flIconTile(b) + this.flMenu(S('floating_icon_pick_title'), 'flIconPick', '', 1) +
+          (b.icon ? '<button class="b" data-a="flIconDef">' + esc(S('color_default')) + '</button>' : '') +
+          '<button class="b' + (b.iconTitle ? ' on' : '') + '" style="flex:1" data-a="flIconTitle">' + esc(S('floating_icon_with_title')) + '</button>');
       }
-      const SW = COLOR_PALETTE;
-      const col = state.floating.color || SW[0];
-      h += '<div class="a-sub fl-opt" data-hl="fl-options">' + esc(S('floating_options')) + '</div>' +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_hide_reverse')) + '</span>' + sw(state.floating.hideReverse, 'flReverse') + '</div>' +
-        '<div data-hl="fl-color"><div class="lbl" style="margin-top:6px">' + esc(S('floating_color')) + '</div><div class="a-desc">' + esc(S('floating_color_desc')) + '</div><div class="fl-swatches">' +
-        SW.map((c) => '<button class="fl-sw' + (col.toUpperCase() === c ? ' on' : '') + '" style="background:' + c + '" data-a="flColor" data-v="' + c + '" aria-label="' + c + '"></button>').join('') +
-        '<label class="fl-sw wheel"><input type="color" data-c="flColorCode" value="' + esc(col) + '" aria-label="' + esc(S('color_custom')) + '"></label></div>' +
-        '<div class="a-row fl-code"><span class="lbl" style="flex:0 0 auto">' + esc(S('color_code')) + '</span><input class="a-input" style="width:130px" maxlength="7" data-c="flColorCode" data-fid="flColorCode" value="' + esc(col.toUpperCase()) + '">' +
-        '<button class="b primary sm" style="padding:0 16px" data-a="flColorDef">' + esc(S('color_default')) + '</button><span style="flex:1"></span></div></div>' +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_reset')) + '</span><button class="b" style="flex:0 0 auto;padding:0 26px" data-a="flReset">' + esc(S('floating_reset_btn')) + '</button></div></div>';
-      return h;
+      if (c === 'title' || (c === 'icon' && b.iconTitle)) h += this.flRow('floating_field_title', field(base));
+      return h + this.flTapRow(b);
     }
-    /** Édition d'une bulle : la vraie bulle suit à l'écran (pas d'aperçu à part). */
-    flEditor(b, i) {
-      const acts = flActions(), cur = b.action === 'CUSTOM' ? 'CUSTOM:' + b.customId : b.action;
-      const opt = (v, label) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>';
-      const loc = (bar, key) => '<button class="b sm' + (!!b.bar === bar ? ' on' : '') + '" data-a="flLoc" data-v="' + (bar ? 1 : 0) + '">' + esc(S(key)) + '</button>';
-      const tick = (v, key) => '<button class="b sm' + (b.size === v ? ' on' : '') + '" data-a="flSizeSet" data-v="' + v + '">' + esc(S(key)) + '</button>';
-      const tmax = b.bar ? 22 : 40;
-      const seg = (a, cur, list) => '<div class="a-grid g' + list.length + '" style="flex:1">' + list.map(([v, key]) => '<button class="b sm' + (cur === v ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(S(key)) + '</button>').join('') + '</div>';
-      const row = (key, inner) => '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S(key)) + '</span>' + inner + '</div>';
-      const rawSeg = (a, cur, list) => '<div class="a-grid g' + list.length + '" style="flex:1">' + list.map(([v, lab]) => '<button class="b sm' + (String(cur) === String(v) ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(lab) + '</button>').join('') + '</div>';
-      const info = b.content === 'info', icon = b.content === 'icon';
-      // Ligne « Icône » (2026-11-17) : l'icône montrée, Choisir… et Par défaut si une autre a été choisie.
-      const iconRow = (icon || (info && b.infoStyle === 'icon')) ? row('floating_field_icon', '<span class="fl-icoprev">' +
-        (flIconRef(b) ? flIconHtml(flIconRef(b), 34) : esc(FL_ICON[b.info] || '')) + '</span><button class="b sm" style="flex:1" data-a="flIconPick">' + esc(S('custom_choose')) + '</button>' +
-        (b.icon ? '<button class="b sm" style="flex:1" data-a="flIconDef">' + esc(S('color_default')) + '</button>' : '<span style="flex:1"></span>')) : '';
-      // Contenu (#236, 2026-11-17) : un titre, comme avant, une information lue sur la voiture, ou une icône.
-      const content = row('floating_field_content', seg('flContent', b.content || 'title', [['title', 'floating_content_title'], ['info', 'floating_content_info'], ['icon', 'floating_content_icon']])) +
-        (icon ? row('floating_field_info_style', seg('flIconTitle', b.iconTitle ? 'title' : 'only', [['only', 'floating_icon_only'], ['title', 'floating_icon_with_title']])) + iconRow : '') +
-        (info ? row('floating_field_info', '<select class="a-select" style="flex:1" data-c="flInfo">' + FL_INFOS.map((x) => '<option value="' + x + '"' + (b.info === x ? ' selected' : '') + '>' + esc(flInfoName(x)) + '</option>').join('') + '</select>') +
-          row('floating_field_info_style', seg('flInfoStyle', b.infoStyle || 'value', [['value', 'floating_info_style_value'], ['label', 'floating_info_style_label'], ['icon', 'floating_info_style_icon']])) + iconRow +
-          // Compteurs de trajet (2026-11-22) : unité, calcul brut / net de l'énergie et période, comme une case de l'écran conducteur.
-          (tripPeriodOk(b.info) ? (clBlockUnits(b.info, clMiles()).length ? row('cluster_layout_unit', rawSeg('flTripUnit', b.unit || clBlockUnits(b.info, clMiles())[0][0], clBlockUnits(b.info, clMiles()))) : '') +
-            (b.info === 'TRIP_ENERGY' ? row('cluster_layout_energy_calc', rawSeg('flTripNet', b.net ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]])) : '') +
-            row('trip_period', rawSeg('flTripPeriod', b.period || 'ready', TRIP_PERIODS.map((x) => [x, S('trip_period_' + x)]))) : '') +
-          row('floating_field_tap', seg('flTap', b.tap || 'action', [['action', 'floating_tap_action'], ['none', 'floating_tap_none']])) : '');
-      // Apparence (#230) : opacité du fond, fond sombre / teinté / clair, bordure, atténuation au repos.
-      const look = '<div class="a-sub" style="margin:10px 0 4px">' + esc(S('floating_look_title')) + '</div>' +
-        row('floating_field_opacity', '<div style="flex:1">' + range('flOpacity', 0, 100, b.opacity == null ? 72 : b.opacity) + '</div><span class="a-val" data-out="flOpacity">' + esc(S('floating_opacity_value', b.opacity == null ? 72 : b.opacity)) + '</span>') +
-        row('floating_field_fill', seg('flFill', b.fill || 'dark', [['dark', 'floating_fill_dark'], ['tint', 'floating_fill_tint'], ['light', 'floating_fill_light'], ['black', 'floating_fill_black']])) +
-        row('floating_field_width', seg('flWidth', b.width ? 'fixed' : 'auto', [['auto', 'floating_width_auto'], ['fixed', 'floating_width_fixed']])) +
-        (b.width ? '<div class="a-row fl-indent"><div style="flex:1">' + range('flWidthV', 60, 240, b.width, false, '', 10) + '</div><span class="a-val" data-out="flWidthV">' + esc(S('floating_width_value', b.width)) + '</span></div>' : '') +
-        row('floating_field_border', seg('flBorder', b.noBorder ? 'none' : 'color', [['color', 'floating_border_color'], ['none', 'floating_border_none']])) +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_field_dim')) + '<small>' + esc(S('floating_dim_hint')) + '</small></span>' + sw(!!b.dim, 'flDim') + '</div>';
-      return '<div class="fl-edit" data-hl="fl-edit"><div class="a-title">' + esc(S('floating_edit_heading_name', flTitle(b))) + '</div>' +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_title')) + '</span><input class="a-input" style="flex:1" type="text" maxlength="24" data-c="flTitle" data-fid="flTitle" value="' + esc(flTitle(b)) + '">' +
-          '<button class="b sm fl-title-reset" data-a="flTitleReset" title="' + esc(S('floating_title_reset')) + '">↺</button></div>' + content +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_action')) + '</span><select class="a-select" style="flex:1" data-c="flAction">' +
-          acts.map((a) => opt(a, S(ACTION_KEY[a]))).join('') + state.sc.custom.map((cs) => opt('CUSTOM:' + cs.id, S('shortcuts_custom_prefix') + ' ' + cs.name)).join('') + '</select></div>' +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_location')) + '</span><div class="a-grid g2" style="flex:1">' + loc(false, 'floating_loc_screen') + loc(true, 'floating_loc_bar') + '</div></div>' +
-        (b.bar ? '<div class="a-desc">' + esc(S('floating_size_bar')) + '</div>'
-          : '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_size')) + '</span><div style="flex:1">' + range('flSize', 0, 100, b.size) + '</div><span class="a-val" data-out="flSize">' + esc(S('floating_size_value', b.size)) + '</span></div>' +
-            '<div class="a-grid g3 fl-indent fl-size-ticks">' + tick(0, 'floating_size_small') + tick(50, 'floating_size_medium') + tick(100, 'floating_size_large') + '</div>') +
-        '<div class="a-row"><span class="lbl" style="flex:0 0 160px">' + esc(S('floating_field_text')) + '</span><div style="flex:1">' + range('flText', 10, tmax, Math.min(b.text, tmax)) + '</div><span class="a-val" data-out="flText">' + esc(S('floating_text_value', Math.min(b.text, tmax))) + '</span></div>' +
-        '<div class="a-row"><span class="lbl">' + esc(S('floating_field_bold')) + '</span>' + sw(b.bold, 'flBold') + '</div>' + look +
-        '<button class="b full" data-a="flEditB" data-v="' + b.id + '">' + esc(S('floating_close')) + '</button></div>';
+    flBtnSizes(b) {
+      const top = b.bar || Object.values(b.places || {}).some((p) => p.bar);
+      return this.flRow('floating_size_button', this.flSlide('flSize', 0, 100, b.size)) + (top ? '<div class="a-desc">' + esc(S('floating_size_bar')) + '</div>' : '') +
+        this.flRow('floating_size_text', this.flSlide('flText', 10, 40, b.text)) +
+        this.flRow('floating_field_bold', this.flSeg('flBold', b.bold ? 1 : 0, [[0, S('segment_no')], [1, S('segment_yes')]])) +
+        this.flRow('floating_field_width', this.flSeg('flWidth', b.width ? 'fixed' : 'auto', [['auto', S('floating_width_auto')], ['fixed', S('floating_width_fixed')]]) + (b.width ? this.flSlide('flWidthV', 60, 240, b.width, 10) : ''));
     }
+    flBarContent(b) {
+      const i = clamp(this.ui.flIcon || 0, 0, b.items.length - 1), x = b.items[i], places = Object.keys(b.places || {});
+      const arrow = (d, key, ok) => '<button class="b sq" data-a="flIcMove" data-v="' + d + '"' + (ok ? '' : ' disabled') + ' aria-label="' + esc(S(key)) + '">' + (d < 0 ? '←' : '→') + '</button>';
+      const order = arrow(-1, 'floating_bar_icon_before', i > 0) + arrow(1, 'floating_bar_icon_after', i < b.items.length - 1) + '<button class="b sq" data-a="flIcDel" aria-label="' + esc(S('floating_bar_icon_remove')) + '">' + FL_TRASH + '</button>';
+      return this.flItems(b.items, i) + (flIsInfo(x)
+        ? this.flRow('floating_field_info', this.flMenu(flInfoName(x.info), 'flInfoPick', '', 1.3) +
+            this.flPick('flInfoStyle', flBarStyle(b, x), (b.vertical ? ['stack', 'value'] : ['icon', 'stack', 'value']).map((k) => [k, S('floating_info_style_' + k)])) + (flChosen(x) === 'value' ? '' : this.flIconTile(x)) + order) + this.flTapRow(x)
+        : this.flRow('floating_field_tap', this.flMenu(flTapRuns(x) ? flActionName(x) : S('floating_tap_none'), 'flPickAct', 'icon', 1) + this.flMenu(S('floating_icon_pick_title'), 'flIconPick', '', 0.7) + order)) +
+        this.flRow('floating_bar_direction', this.flSeg('flVert', b.vertical ? 1 : 0, [[0, S('floating_bar_horizontal')], [1, S('floating_bar_vertical')]])) +
+        '<div class="a-desc">' + esc(places.length ? S('floating_bar_places', places.map(flAppName).join(', ')) : S('floating_bar_places_none')) + '</div>';
+    }
+    flBarSizes(b) {
+      return this.flRow('floating_bar_size', this.flSlide('flBarSize', 44, 96, flBarSize(b))) + this.flRow('floating_bar_gap', this.flSlide('flBarGap', 12, 64, flBarGap(b))) +
+        '<div class="a-desc">' + esc(S(b.vertical ? 'floating_bar_fit_v' : 'floating_bar_fit_h', b.items.length, flBarMax(b))) + '</div>';
+    }
+    flOptions(pid) {
+      const u = this.ui, prof = state.profiles.find((p) => p.id === pid), others = state.profiles.filter((p) => p.id !== pid), d = (k) => '<div class="a-desc" style="margin-top:10px">' + esc(S(k)) + '</div>';
+      return '<div class="a-title">' + esc(S('floating_options')) + '</div>' +
+        '<div class="fl-r"><span class="lbl wide">' + esc(S('floating_hide_reverse')) + '</span>' + sw(state.floating.hideReverse, 'flReverse') + '</div>' +
+        '<div class="fl-r"><span class="lbl wide">' + esc(S('floating_reset')) + '</span><button class="b" data-a="flReset">' + esc(S('floating_reset_btn')) + '</button></div>' + d('floating_places_note') +
+        (!others.length ? '' : !u.flCopy ? '<button class="b" style="margin-top:12px" data-a="flCopy" data-hl="fl-copy">' + esc(S('floating_copy')) + '</button>'
+          : '<div class="a-desc" style="margin-top:12px">' + esc(S('floating_copy_info', prof ? prof.name : '')) + '</div><div class="cl-chips">' +
+            others.map((p) => '<button class="cl-chip' + (u.flCopy.includes(p.id) ? ' on' : '') + '" data-a="flCopyTo" data-v="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+            '<div class="fl-r"><button class="b primary" data-a="flCopyGo">' + esc(S('floating_copy_go')) + '</button><button class="b" data-a="flCopy">' + esc(S('profile_cancel')) + '</button><span class="lbl wide">' + esc(S('floating_copy_note')) + '</span></div>') +
+        d('floating_state_on') + d('floating_profiles_info');
+    }
+    /** Le style réglé : le style commun, ou celui de l'élément choisi. */
+    flStyled() { return this.ui.flEditing === '#style' ? state.floating.style : flFind(this.ui.flEditing); }
+    /** Ce que règle « Choisir une icône » : le bouton choisi, ou l'icône choisie de la barre. */
+    flTarget() { const b = flFind(this.ui.flEditing); return flIsBar(b) ? b.items[clamp(this.ui.flIcon || 0, 0, b.items.length - 1)] : b; }
     /** Page « Raccourcis perso » : la liste, Tester / Modifier / Supprimer, et la création. */
     scCustom() {
       const list = state.sc.custom;
@@ -3914,8 +4380,9 @@
               rs(S('ac_auto_fan_level'), 'rtFan', climB.fMin, climB.fMax, clamp(r.fan, climB.fMin, climB.fMax), r.auto) +
               // Ligne Air (issue #177) : boutons cumulables ; « Inchangé » = la règle n'y touche pas.
               rb(S('profile_hvac_row_air'), bt(S('profile_hvac_unchanged'), 'ruleAir', 'none', r.air == null) +
-                AIR_ROW.map(([bit, key]) => bt(S(key), 'ruleAir', bit, r.air != null && (r.air & bit) !== 0)).join(''), 'auto-air') +
-              '<div class="a-desc" style="margin:0 0 6px">' + esc(r.air != null ? S('ac_auto_air_hint', AIR_ROW.filter(([bit]) => r.air & bit).map(([, key]) => S(key)).join(' + ')) : S('ac_auto_air_unchanged_hint')) + '</div>' +
+                // En Auto, le sens de l'air est à la voiture (#314) : il reste le dégivrage arrière.
+                AIR_ROW.map(([bit, key]) => { const h = bt(S(key), 'ruleAir', bit, r.air != null && (r.air & bit) !== 0); return r.auto && bit !== AIR.REAR ? h.replace('<button class="b sm', '<button disabled class="b sm dis') : h; }).join(''), 'auto-air') +
+              '<div class="a-desc" style="margin:0 0 6px">' + esc(r.auto ? S('clim_auto_air_hint') : r.air != null ? S('ac_auto_air_hint', AIR_ROW.filter(([bit]) => r.air & bit).map(([, key]) => S(key)).join(' + ')) : S('ac_auto_air_unchanged_hint')) + '</div>' +
               rb(S('clim_section_loop'), bt(S('profile_hvac_unchanged'), 'ruleRecirc', -1, rc === -1) + bt(S('recirc_inner'), 'ruleRecirc', 0, rc === 0) +
                 bt(S('recirc_outside'), 'ruleRecirc', 1, rc === 1) + bt(S('recirc_auto'), 'ruleRecirc', 2, rc === 2))
             : '<div class="a-desc" style="margin-top:6px">' + esc(S('ac_auto_rule_off')) + '</div>') + '</div>';
@@ -4650,8 +5117,10 @@
           const sum = catOn(p, 'drive') ? S('drive_section_regen') + ' ' + (p.regenOn !== false ? regenName(p.regen) : S('regen_unchanged'))
             : ['safety', 'comfort'].filter((x) => catOn(p, x)).map((x) => S('profile_cat_' + x)).join(' · ');
           return '<button class="pkp-card' + (on ? ' on' : '') + kf('p:' + p.id) + '" style="width:' + w + 'px" data-a="pkProfile" data-v="' + p.id + '"' + at('p:' + p.id) + '>' +
-            '<span class="pkp-top">' + modePill(p) + '<i></i>' + (on ? '<span class="mw-pill line">' + esc(S('overlay_profile_active')) + '</span>' : '') + '</span>' +
-            '<b>' + esc(p.name) + '</b><small>' + esc(sum) + '</small><i></i><em>' + esc(S(on ? 'overlay_profile_current' : 'overlay_profile_apply')) + '</em></button>';
+            '<span class="pkp-top">' + modePill(p) + '<i></i>' + (on ? '<span class="mw-pill line">' + esc(S('overlay_profile_active')) + '</span>' : '') +
+            // L'étoile désigne le profil par défaut sans l'appliquer (#313) ; au toucher seulement, jamais au joystick.
+            '<span class="pkp-star' + (p.id === state.defaultId ? ' on' : '') + '" role="button" data-a="pkStar" data-hl="pk-star" data-v="' + p.id + '" title="' + esc(S('profile_set_default')) + '" aria-label="' + esc(S('profile_set_default')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + (p.id === state.defaultId ? STAR : STAR_O) + '"/></svg></span></span>' +
+            '<b>' + esc(p.name) + '</b>' + (p.id === state.defaultId ? '<span class="pkp-def">' + esc(S('profile_default_badge')) + '</span>' : '') + '<small>' + esc(sum) + '</small><i></i><em>' + esc(S(on ? 'overlay_profile_current' : 'overlay_profile_apply')) + '</em></button>';
         }).join('') : '<div class="pkp-empty">' + esc(S('shortcuts_no_profiles')) + '</div>';
         // Un préréglage est allumé quand la luminosité lui est égale ; le curseur a sa propre ligne,
         // gauche et droite du joystick le règlent.
@@ -4691,8 +5160,8 @@
         const gauge = '<div class="hvp-gauge"><svg width="' + gw + '" height="' + gh + '" aria-hidden="true"><path class="g-track" d="' + from + '1 1 ' + (cx + e).toFixed(1) + ',' + (cy + e).toFixed(1) + '"/>' +
           (part > 0 ? '<path class="g-val" d="' + from + (part > 2 / 3 ? 1 : 0) + ' 1 ' + gx + ',' + gy + '"/>' : '') +
           '<circle class="g-knob" cx="' + gx + '" cy="' + gy + '" r="9"/><circle class="g-ring" cx="' + gx + '" cy="' + gy + '" r="7.5"/></svg>' +
-          '<div class="hvp-temp"><small>' + esc(S('clim_temperature')) + '</small><div><b>' + cl.temp + '</b><span>°C</span></div></div>' +
-          '<small class="hvp-lim" style="left:' + Math.round(cx - e - 22) + 'px">' + cl.tMin + '°</small><small class="hvp-lim" style="left:' + Math.round(cx + e - 22) + 'px">' + cl.tMax + '°</small></div>';
+          '<div class="hvp-temp"><small>' + esc(S('clim_temperature')) + '</small><div><b>' + tempTxt(cl.temp, cl, String) + '</b>' + (cl.temp > cl.tMin && cl.temp < cl.tMax ? '<span>°C</span>' : '') + '</div></div>' +
+          '<small class="hvp-lim" style="left:' + Math.round(cx - e - 22) + 'px">LOW</small><small class="hvp-lim" style="left:' + Math.round(cx + e - 22) + 'px">HIGH</small></div>';
         const round = (dir, cls, ico) => '<button class="hvp-round ' + cls + hit(dir) + '" data-a="hpKey" data-v="' + dir + '">' + ico + '</button>';
         // En AUTO la voiture n'annonce pas de cran de ventilation : on écrit « AUTO », aucun segment allumé.
         // Clim éteinte (issue #147) : « OFF », aucun segment non plus.
@@ -4739,7 +5208,8 @@
     }
     /**
      * Fenêtre du Garde-voiture (PreClimatePopupOverlay) : « Maintenant » (durée, mode chien,
-     * surveillance) ou « À une heure » (cycles) à gauche ; la clim, ou la surveillance clim coupée, à droite.
+     * surveillance) ou « À une heure » (cycles, en pré-climatisation seulement) à gauche ; la clim à droite.
+     * Surveillance en « Avancés » (2026-12-14) : ses réglages et la caméra à gauche, la clim au choix à droite.
      * Application caméra : celle choisie dans la carte « Caméra de surveillance » (démonstration) ; sans application, Démarrer est grisé.
      */
     /** « Démarrer » validé : la fenêtre se ferme, le décompte part. */
@@ -4754,13 +5224,18 @@
       p.fan ??= car().clim.fan;
       p.at.first = pcFirst(p.at, pcMinute());
       // Le choix du camping n'est jamais retenu ; ses réglages, si.
-      const camping = now && p.camping && !p.dog && !p.surv;
-      pcStart({ ...p, camping, surv: now && p.surv, dog: now && p.dog && !p.surv });
+      const camping = now && p.camping && !p.dog && !p.surv, surv = now && p.surv, dog = now && p.dog && !surv;
+      const g = p.cfg[surv ? 'watch' : dog ? 'dog' : 'warm'];
+      // MG4Control demande la vidéo : surveillance selon son réglage, chien et pré-climatisation (2026-12-18) en Avancés (KeeperModeConfig.records).
+      const record = surv ? g.record : g.adv && g.record;
+      const survClim = surv && g.adv && g.on;
+      pcStart({ ...p, camping, surv, dog, lock: g.lock, soc: g.soc, screen: dog ? 'normal' : g.screen, record, deter: g.deter, survClim, adv: g.adv && (!surv || survClim), clim: JSON.parse(JSON.stringify(g.clim)) });
       p.camping = false;
     }
     preclimPopupHtml() {
       const p = state.preclim, cl = car().clim, now = p.mode === 'now', minute = pcMinute();
       const surv = now && p.surv, dog = now && p.dog && !surv, camp = now && p.camping && !dog && !surv, k = p.camp;
+      const pm = pcPopMode(), g = p.cfg[pm] || p.cfg.warm, adv = camp ? p.campAdv : g.adv;
       const durNow = p.dur;
       const step = (label, val, act, min = false, max = false) => '<div class="pcp-step"><span>' + esc(label) + '</span><button class="mw-step" data-a="' + act + '" data-v="-1" data-rep' + (min ? ' disabled' : '') + '>' + MW.minus + '</button><b>' + esc(val) + '</b><button class="mw-step" data-a="' + act + '" data-v="1" data-rep' + (max ? ' disabled' : '') + '>' + MW.plus + '</button></div>';
       const tabs = '<div class="ov-seg pcp-tabs">' + [['now', 'preclim_mode_now'], ['at', 'preclim_mode_at']].map(([v, key]) => '<button' + (p.mode === v ? ' class="on"' : '') + ' data-a="pcMode" data-v="' + v + '">' + esc(S(key)) + '</button>').join('') + '</div>';
@@ -4774,21 +5249,29 @@
           step(S('preclim_camp_soc'), k.soc + ' %', 'pcCampSoc', k.soc <= 10, k.soc >= 60) +
           (p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], k.record ? '1' : '0', 'pcCampRec') : '') +
           seg(S('preclim_camp_screen'), [['dim', S('preclim_camp_screen_dim')], ['full', S('preclim_camp_screen_full')], ['off', S('preclim_camp_screen_off')]], k.screen, 'pcCampScreen') +
-          '<div class="pcp-row"><span>' + esc(S('preclim_camp_message')) + '</span><div class="pcp-chips">' +
+          // Le message passe sous « Avancés » (2026-12-09).
+          (adv ? '<div class="pcp-row"><span>' + esc(S('preclim_camp_message')) + '</span><div class="pcp-chips">' +
           [['cam', 'preclim_camp_msg_cam', k.msgCam], ['ecall', 'preclim_camp_msg_ecall', k.msgEcall]].map(([v, t, on]) => '<button class="pcp-chip' + (on ? ' on' : '') + '" data-a="pcCampMsg" data-v="' + v + '">' + esc(S(t)) + '</button>').join('') +
-          '</div></div><div class="pcp-text pcp-kept">' + esc(S('preclim_camp_kept')) + '</div></div>';
+          '</div></div>' : '') + '<div class="pcp-text pcp-kept">' + esc(S('preclim_camp_kept')) + '</div></div>';
       } else if (now) {
         left = '<div class="ov-cap">' + esc(S(surv ? 'preclim_surv_caption' : 'preclim_now_caption')) + '</div><div class="ov-seg pcp-durs">' +
           [15, 30, 60, 120].map((m) => { const off = dog && m !== 120, on = dog ? m === 120 : durNow === m; return '<button class="' + (on ? 'on' : '') + (off ? ' dis' : '') + '" data-a="pcDur" data-v="' + m + '"' + (off ? ' disabled' : '') + '>' + esc(clDur(m)) + '</button>'; }).join('') + '</div>' +
-          (surv ? '<div class="pcp-text">' + esc(S('preclim_surv_stops', p.soc)) + '</div>' : '');
+          (surv ? '<div class="pcp-text">' + esc(S('preclim_surv_stops', p.cfg.watch.soc)) + '</div>' : '');
       } else {
         const a = p.at;
         left = step(S('preclim_first'), pcClock(pcFirst(a, minute)), 'pcAtTime') + step(S('preclim_run'), clDur(a.run), 'pcAtRun', a.run === 5, a.run === 60) +
           step(S('preclim_runs'), String(a.runs), 'pcAtRuns', a.runs === 1, a.runs === 5) +
           (a.runs > 1 ? step(S('preclim_pause'), clDur(a.pause), 'pcAtPause', a.pause === 10, a.pause === 120) : '');
       }
+      // Avancés, colonne de gauche : délai, batterie minimum, puis l'écran (pré-climatisation, surveillance)
+      // ou la vidéo (chien, si l'application caméra se pilote). Surveillance : l'alerte dissuasive, la vidéo
+      // et l'état de la caméra s'y ajoutent (2026-12-14), plus bas.
+      if (adv && !camp) left += '<div class="pcp-adv" data-hl="preclim-adv">' + step(S('preclim_cfg_lock'), S('preclim_value_seconds', g.lock), 'pcCfgLock', g.lock <= 10, g.lock >= 60) +
+        step(S('preclim_camp_soc'), S('preclim_value_percent', g.soc), 'pcCfgSoc', g.soc <= 10, g.soc >= 40) +
+        (pm !== 'dog' ? seg(S('preclim_cfg_screen'), [['normal', S('preclim_screen_normal')], ['dim', S('preclim_screen_dim')], ['off', S('preclim_screen_off')]], g.screen, 'pcCfgScreen') : '') +
+        (pm !== 'watch' && p.cam === 'ok' ? seg(S('preclim_camp_record'), [['0', S('segment_no')], ['1', S('segment_yes')]], g.record ? '1' : '0', 'pcCfgRec') : '') + '</div>';
       const warn = (key, red) => '<div class="pcp-warn' + (red ? ' red' : '') + '">' + MW.warning + '<span>' + esc(S(key)) + '</span></div>';
-      const cam = p.cam, filmera = surv && cam === 'ok' && p.camAuto, camName = this.camName();
+      const cam = p.cam, filmera = surv && cam === 'ok' && p.cfg.watch.record, camName = this.camName();
       const camLine = filmera ? '<div class="pcp-cam"><i></i>' + esc(S('preclim_surv_cam_on', camName)) + ' · ' + esc(S('preclim_surv_cam_usb_ok', appLang() === 'fr' ? '41 Go' : '41 GB')) + '</div>' : '';
       const ban = !surv || filmera ? null : cam === 'ok' ? [S('preclim_surv_ban_off_title'), S('preclim_surv_ban_off_text', camName), false]
         : cam === 'old' ? [S('preclim_surv_ban_old_title', camName), S('preclim_surv_ban_old_text'), false]
@@ -4796,36 +5279,60 @@
         : p.nocam ? [S('preclim_cam_nocam_warn_title'), S('preclim_surv_ban_novideo_text'), false]
         : [S('preclim_surv_ban_none_title'), S('preclim_surv_ban_none_text'), true];
       const banner = ban ? '<div class="pcp-ban' + (ban[2] ? ' red' : '') + '" data-hl="preclim-cam-ban">' + (ban[2] ? MW.cam : MW.warning) + '<div><b>' + esc(ban[0]) + '</b><span>' + esc(ban[1]) + '</span></div></div>' : '';
-      const blocked = surv && cam === 'none' && !p.nocam;
+      const ouiNon = (key, on, act) => seg(S(key), [['0', S('segment_no')], ['1', S('segment_yes')]], on ? '1' : '0', act);
+      if (surv && adv) left += '<div class="pcp-adv"><div data-hl="preclim-deter">' + ouiNon('preclim_cfg_alert', g.deter, 'pcCfgDeter') + '</div>' +
+        (cam === 'ok' ? ouiNon('preclim_camp_record', g.record, 'pcCfgRec') : '') + banner + camLine + '</div>';
+      const blocked = surv && cam === 'none' && !p.nocam, survClim = surv && adv && g.on;
       const fan = p.fan ?? cl.fan;
       const fanBar = '<div class="pcp-fan-bar" aria-hidden="true">' +
         Array.from({ length: cl.fMax - cl.fMin + 1 }, (_, i) => '<i' + (i + cl.fMin <= fan ? ' class="on"' : '') + '></i>').join('') + '</div>';
       const right = camp
         // Clim du camping : température, AUTO ou manuel (ventilation), A/C, recirculation.
-        ? step(S('preclim_temp'), S('preclim_value_celsius', k.temp), 'pcCampTemp', k.temp <= cl.tMin, k.temp >= cl.tMax) +
+        ? step(S('preclim_temp'), tempC(k.temp), 'pcCampTemp', k.temp <= cl.tMin, k.temp >= cl.tMax) +
           seg(S('preclim_camp_hvac_mode'), [['1', S('clim_auto')], ['0', S('preclim_camp_manual')]], k.auto ? '1' : '0', 'pcCampAuto') +
           (k.auto ? '' : step(S('preclim_fan'), String(k.fan), 'pcCampFan', k.fan <= cl.fMin, k.fan >= cl.fMax)) +
-          seg('A/C', [['0', S('segment_no')], ['1', S('segment_yes')]], k.ac ? '1' : '0', 'pcCampAc') +
-          seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(k.loop), 'pcCampLoop')
-        : surv
+          // Sens de l'air, options et recirculation : sous « Avancés » (2026-12-09).
+          (adv ? this.pcAirRow(k.air, k.auto) + this.pcOptRow(k) + seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(k.loop), 'pcCampLoop') : '')
+        : surv && !adv
         // L'avertissement caméra prend la place du texte « 0,2 kW » (proposition 1, 2026-11-08).
         ? '<div class="ov-cap">' + esc(S('preclim_surv_off_title')) + '</div>' + (banner || '<div class="pcp-text">' + esc(S('preclim_surv_off_text')) + '</div>') + camLine + warn('preclim_surv_warning', true)
-        : '<div class="ov-cap">' + esc(S('preclim_clim_caption')) + '</div>' + step(S('preclim_temp'), S('preclim_value_celsius', p.temp ?? cl.temp), 'pcTemp') + step(S('preclim_fan'), String(fan), 'pcFan') + fanBar +
-          (dog ? warn('preclim_dog_warning') : '') + '<div class="pcp-text pcp-current">' + esc(S('preclim_current', S('preclim_summary', cl.temp + ' °C', cl.auto ? S('clim_auto') : cl.fan))) + '</div>';
+        : '<div class="ov-cap">' + esc(S('preclim_clim_caption')) + '</div>' +
+          // Surveillance en « Avancés » : clim coupée (par défaut) ou allumée, avec les réglages du mode chien.
+          (surv ? '<div data-hl="preclim-surv-clim">' + seg(S('clim_card_title'), [['0', S('preclim_surv_clim_off')], ['1', S('preclim_surv_clim_on')]], g.on ? '1' : '0', 'pcCfgOn') + '</div>' : '') +
+          (surv && !survClim ? '<div class="pcp-text pcp-off">' + esc(S('preclim_surv_off_text')) + '</div>' + warn('preclim_surv_warning', true) : step(S('preclim_temp'), tempC(p.temp ?? cl.temp), 'pcTemp') + step(S('preclim_fan'), String(fan), 'pcFan') + fanBar +
+          // Avancés : la clim du camping pour la pré-climatisation et le mode chien.
+          (adv ? '<div class="pcp-adv" data-hl="preclim-adv-clim">' + seg(S('preclim_camp_hvac_mode'), [['1', S('clim_auto')], ['0', S('preclim_camp_manual')]], g.clim.auto ? '1' : '0', 'pcClAuto') +
+            (g.clim.auto ? seg(S('clim_section_autovol'), [['2', S('rule_level_low')], ['1', S('rule_level_medium')], ['0', S('rule_level_high')]], String(g.clim.vol), 'pcClVol') : '') +
+            this.pcAirRow(g.clim.air, g.clim.auto) + this.pcOptRow(g.clim) + seg(S('clim_section_loop'), [['0', S('recirc_inner')], ['1', S('recirc_outside')], ['2', S('recirc_auto')]], String(g.clim.loop), 'pcClLoop') + '</div>' : '') +
+          (surv ? warn('preclim_surv_warning', true) : (dog ? warn('preclim_dog_warning') : '') +
+            '<div class="pcp-text pcp-current">' + esc(S('preclim_current', S('preclim_summary', tempC(cl.temp), cl.auto ? S('clim_auto') : cl.fan))) + '</div>'));
       const plan = pcPlan({ ...p, dur: durNow, dog, surv, camping: false }, minute), off = pcClock(minute + plan[plan.length - 1][1]);
       const times = plan.map(([start]) => pcClock(minute + start)).join(' · ');
       const starts = pcFirst(p.at, minute) - minute < 1 ? S('preclim_tomorrow', times) : times;
-      const planTxt = surv ? S('preclim_plan_surv', off) : dog ? S('preclim_plan_dog', off) : camp ? S('preclim_plan_camp', campDelay(k.delay), k.soc) : now ? S('preclim_plan_now', off) : S('preclim_plan_at', starts, off);
+      const planTxt = survClim ? S('preclim_plan_surv_on', tempC(p.temp ?? cl.temp), off) : surv ? S('preclim_plan_surv', off) : dog ? S('preclim_plan_dog', off) : camp ? S('preclim_plan_camp', campDelay(k.delay), k.soc) : now ? S('preclim_plan_now', off) : S('preclim_plan_at', starts, off);
       const modes = now ? '<button class="ov-tile pcp-mode' + (dog ? ' on' : '') + '" data-a="pcDog" aria-pressed="' + dog + '">' + MW.paw + '<span>' + esc(S('preclim_dog')) + '</span></button>' +
         '<button class="ov-tile pcp-mode surv' + (surv ? ' on' : '') + '" data-a="pcSurv" data-hl="preclim-surv" aria-pressed="' + surv + '">' + MW.cam + '<span>' + esc(S('preclim_surv')) + '</span></button>' +
         // Tuile « Camping » (#194) : toujours proposée en « Maintenant », READY ou non.
         '<button class="ov-tile pcp-mode' + (camp ? ' on' : '') + '" data-a="pcCamp" data-hl="preclim-camp-tile" aria-pressed="' + camp + '">' + MW.tent + '<span>' + esc(S('preclim_camp_short')) + '</span></button>' : '';
-      const icon = surv ? MW.cam : camp ? MW.tent : MW.fan;
+      const icon = surv ? MW.cam : camp ? MW.tent : dog ? MW.paw : MW.fan;
       return '<div class="a-scrim" data-a="pcBg"><div class="ov-card pcp' + (surv ? ' surv' : '') + '" data-hl="preclim-popup">' +
-        '<div class="ov-head">' + icon + '<div class="ov-title">' + esc(S(surv ? 'preclim_surv' : camp ? 'preclim_camp' : 'preclim_title')) + '</div><button class="ov-x" data-a="pcClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
-        '<div class="pcp-body"><div class="ov-pan pcp-left">' + (camp ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
+        '<div class="ov-head">' + icon + '<div class="ov-title">' + esc(S(surv ? 'preclim_surv' : camp ? 'preclim_camp' : dog ? 'preclim_dog' : 'preclim_title')) + '</div>' +
+        '<button class="pcp-advb' + (adv ? ' on' : '') + '" data-a="pcAdv" data-hl="preclim-adv-chip" aria-pressed="' + adv + '">' + MW.tune + '<span>' + esc(S('preclim_advanced')) + '</span></button>' +
+        '<button class="pcp-gear" data-a="pcGear" data-hl="preclim-gear" aria-label="' + esc(S('preclim_settings_open')) + '" title="' + esc(S('preclim_settings_open')) + '">' + MW.gear + '</button><button class="ov-x" data-a="pcClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>' +
+        '<div class="pcp-body' + (adv ? ' adv' : '') + '"><div class="ov-pan pcp-left">' + (camp || surv || dog ? '' : tabs) + left + '</div><div class="ov-pan pcp-right">' + right + '</div></div>' +
         '<div class="pcp-foot"><span>' + esc(planTxt) + '</span>' + modes + '<button class="mw-b sm" data-a="pcClose"><span>' + esc(S('preclim_cancel')) + '</span></button>' +
-        '<button class="mw-b sm ' + (blocked ? 'off' : surv ? 'd' : 'p') + '" data-a="pcGo"' + (blocked ? ' disabled' : '') + '><span>' + esc(S('preclim_start')) + '</span></button></div></div></div>';
+        '<button class="mw-b sm ' + (blocked ? 'off' : 'p') + '" data-a="pcGo"' + (blocked ? ' disabled' : '') + '><span>' + esc(S('preclim_start')) + '</span></button></div></div></div>';
+    }
+    /** Sens de l'air de la clim avancée : visage, pieds, pare-brise ; grisé en AUTO, où la voiture le choisit (#314). */
+    pcAirRow(mask, auto) {
+      const b = (bit, ic, key) => '<button class="pcp-air' + (mask & bit ? ' on' : '') + '" data-a="pcClAir" data-v="' + bit + '"' + (auto ? ' disabled' : '') + ' aria-label="' + esc(S(key)) + '" aria-pressed="' + !!(mask & bit) + '">' + AIR_ICON[ic] + '</button>';
+      return '<div class="pcp-row' + (auto ? ' dis' : '') + '"><span>' + esc(S('clim_section_airflow')) + '</span><div class="pcp-airs">' + b(AIR.FACE, 'face', 'clim_air_face') + b(AIR.FEET, 'feet', 'clim_air_feet') + b(AIR.WS, 'ws', 'clim_air_windshield_front') + '</div></div>';
+    }
+    /** Options cumulables : A/C, ECO et dégivrage arrière (les deux derniers si la voiture les expose). */
+    pcOptRow(k) {
+      const c = (v, key, on) => '<button class="pcp-chip' + (on ? ' on' : '') + '" data-a="pcClOpt" data-v="' + v + '" aria-pressed="' + !!on + '">' + esc(S(key)) + '</button>';
+      return '<div class="pcp-row"><span>' + esc(S('rule_sec_options')) + '</span><div class="pcp-chips end">' + c('ac', 'clim_ac', k.ac) +
+        (caps().ecoHvac !== false ? c('eco', 'clim_eco', k.eco) : '') + c('rear', 'clim_air_windshield_rear', k.air & AIR.REAR) + '</div></div>';
     }
     /**
      * Pop-up de charge (overlay_charge_popup.xml, 1140 × 400 dp) : à gauche le niveau, la barre qui
@@ -5011,7 +5518,7 @@
     assigned(action) {
       const sc = state.sc;
       if (Object.values(sc.map).includes(action) || sc.adv.some((x) => x.action === action)) return true;
-      if (Object.values(state.floating.sets).some((set) => set.list.some((b) => b.action === action))) return true;
+      if (Object.values(state.floating.sets).some((set) => flAll(set).some((b) => b.action === action))) return true;
       return state.rules.list.some((r) => JSON.stringify(r.act).indexOf('"a":"' + action + '"') >= 0);
     }
     /** Touches des cartes : les deux ★, celles qui portent un raccourci avancé, celles ajoutées par capture. */
@@ -5102,18 +5609,20 @@
     scQuick() {
       const mine = qtTiles(), k = caps();
       const groups = QT_GROUPS.map(([label, icon, tiles]) => [label, icon, tiles.filter((t) => QT[t].ok(k))])
-        .filter(([, , tiles]) => tiles.length);
+        .filter(([, , tiles]) => tiles.length)
+        // Raccourcis perso (#326) : toujours proposée ; vide, elle renvoie vers leur page.
+        .concat([['shortcuts_cat_custom', 'bolt', state.sc.custom.map((x) => 'CUSTOM:' + x.id)]]);
       const current = groups.find(([label]) => label === this.ui.qsCat) || groups[0];
       const head = (key, extra = '') => '<div class="a-h sc-quick-head"><span>' + esc(S(key)) + '</span>' + extra + '</div>';
       const row = (t, i) => {
-        const all = QT[t].opts(), kept = qtOptions(t).map(([v]) => v);
+        const perso = !!qtCustom(t), all = perso ? [] : QT[t].opts(), kept = perso ? [] : qtOptions(t).map(([v]) => v);
         const values = all.length > 2 ? '<div class="qs-values"><div class="qs-values-head"><span>' +
           esc(S('quick_values_label')) + '</span>' + (kept.length === 2 ? '<span>' + esc(S('quick_values_toggle')) + '</span>' : '') +
           '</div><div class="cl-chips">' + all.map(([v, label]) => '<button class="cl-chip' + (kept.includes(v) ? ' on' : '') +
             '" data-a="qsOption" data-x="' + t + '" data-v="' + esc(JSON.stringify(v)) + '" aria-pressed="' + kept.includes(v) +
             '">' + esc(label) + '</button>').join('') + '</div></div>' : '';
         return '<div class="qs-entry"><div class="qs-row"><span class="qs-rank">' + (i + 1) + '</span><span class="lbl">' +
-          esc(S(QT[t].key)) + '</span>' + (QT[t].stop ? '<span class="qs-stop">' + esc(S('quick_stopped_only')) + '</span>' : '') +
+          esc(qtName(t)) + '</span>' + (QT[t]?.stop ? '<span class="qs-stop">' + esc(S('quick_stopped_only')) + '</span>' : '') +
           '<button class="b sm" data-a="qsUp" data-v="' + i + '"' + (i ? '' : ' disabled') + '>↑</button>' +
           '<button class="b sm" data-a="qsDown" data-v="' + i + '"' + (i < mine.length - 1 ? '' : ' disabled') + '>↓</button>' +
           '<button class="b sm" data-a="qsDel" data-v="' + t + '">−</button></div>' + values + '</div>';
@@ -5121,19 +5630,22 @@
       const tile = (t) => {
         const added = mine.includes(t);
         return '<button class="b qs-catalog-tile" data-a="qsAdd" data-v="' + t + '"' +
-          (added || mine.length >= QT_MAX ? ' disabled' : '') + '><span>' + esc(S(QT[t].key)) + '</span>' +
-          (QT[t].stop ? '<small>' + esc(S('quick_stopped_only')) + '</small>' : '') + '<b>' + (added ? '✓' : '+') + '</b></button>';
+          (added || mine.length >= QT_MAX ? ' disabled' : '') + '><span>' + esc(qtName(t)) + '</span>' +
+          (QT[t]?.stop ? '<small>' + esc(S('quick_stopped_only')) + '</small>' : '') + '<b>' + (added ? '✓' : '+') + '</b></button>';
       };
       const cats = groups.map(([label, icon]) => '<button class="cl-chip' + (current?.[0] === label ? ' on' : '') +
         '" data-a="qsCat" data-v="' + label + '">' + (icon === 'battery' ? MW.battery : ico(icon)) + esc(S(label)) + '</button>').join('');
-      const preview = mine.map((t) => '<div class="qs-tile"><span>' + esc(S(QT[t].key)) + '</span><b>' + esc(qtValue(t)) + '</b></div>').join('') +
+      const preview = mine.map((t) => '<div class="qs-tile"><span>' + esc(qtName(t)) + '</span><b>' + esc(qtCustom(t) ? S('quick_action_run') : qtValue(t)) + '</b></div>').join('') +
         (mine.length < QT_MAX ? '<div class="qs-tile qs-add">+ ' + esc(S('quick_choose_tiles')) + '</div>' : '');
       return '<div class="sc-quick-columns"><div class="a-sec" data-hl="qs-mine">' +
         head('quick_card_mine', '<span>' + mine.length + ' / ' + QT_MAX + '</span>') +
         '<div class="a-desc">' + esc(S('quick_hint_mine')) + '</div><div class="qs-order">' + mine.map(row).join('') + '</div></div>' +
         '<div class="a-sec" data-hl="qs-add">' + head('quick_card_add', '<span>' + esc(S('quick_by_firmware')) + '</span>') +
         '<div class="qs-cats cl-chips" data-sk="qs-cats">' + cats + '</div><div class="a-grid g3 qs-catalog">' +
-        (current ? current[2].map(tile).join('') : '') + '</div><div class="qs-actions"><button class="b" data-a="qsDefaults">' +
+        (current ? current[2].map(tile).join('') : '') + '</div>' +
+        (current && current[0] === 'shortcuts_cat_custom' && !current[2].length ? '<div class="a-desc">' + esc(S('quick_custom_empty')) +
+          '</div><div class="qs-actions"><button class="b" data-a="qsGoCustom">' + esc(S('shortcuts_cat_custom')) + '</button></div>' : '') +
+        '<div class="qs-actions"><button class="b" data-a="qsDefaults">' +
         esc(S('quick_defaults')) + '</button></div></div></div>' +
         '<div class="a-sec" data-hl="qs-preview">' + head('quick_card_preview') + '<div class="qs-grid">' + preview +
         '</div><div class="qs-actions"><button class="b primary" data-a="qsOpen">' + esc(S('quick_title')) + '</button></div></div>';
@@ -5150,6 +5662,9 @@
     quickHtml(o) {
       const tiles = qtTiles(), moving = car().speed > 3;
       const grid = tiles.map((t, i) => {
+        // Raccourci perso (#326) : « Lancer », puis « Lancé » un instant ; la fenêtre reste ouverte.
+        if (qtCustom(t)) return '<div class="qs-cell"><button class="qs-tile' + (o.ran === t ? ' lit' : '') + '" data-a="qsRun" data-v="' + esc(t) + '"><span>' +
+          esc(qtName(t)) + '</span><b>' + esc(S(o.ran === t ? 'quick_action_done' : 'quick_action_run')) + '</b></button></div>';
         const off = moving && QT[t].stop, opts = qtOptions(t), two = opts.length === 2, yn = two && opts.some(([v]) => v === true);
         const lit = yn && QT[t].get() === true;
         // Bulle des valeurs, accrochée à la tuile (au-dessus ; en dessous pour la première rangée).
@@ -5211,7 +5726,7 @@
         const pv = kind + '|' + path + '|' + i;
         // Un seul ⋮ par ligne, comme l'éditeur : Modifier, Monter, Descendre, Dupliquer, Copier, Couper, Supprimer.
         const tools = '<button class="rl-more" data-a="rLineMenu" data-v="' + pv + '" aria-label="⋮">⋮</button>';
-        let h = '<div class="rl-line" style="margin-left:' + depth * 26 + 'px"><button class="rl-txt" data-a="rEditLine" data-v="' + kind + '|' + path + '|' + i + '">' + esc(rTxt(kind, it)) + '</button>' + tools + '</div>';
+        let h = '<div class="rl-line"' + (kind === 'act' && it.k === 'confirm' ? ' data-hl="rule-confirm"' : '') + ' style="margin-left:' + depth * 26 + 'px"><button class="rl-txt" data-a="rEditLine" data-v="' + kind + '|' + path + '|' + i + '">' + esc(rTxt(kind, it)) + '</button>' + tools + '</div>';
         // « Bouton, bulle ou automatisation » : ce qui la lance (RuleLaunchers), ou comment la lancer.
         if (kind === 'trg' && it.k === 'manual') {
           const by = this.ruleLaunchers(r.id);
@@ -5222,6 +5737,8 @@
         if (kind === 'act' && it.k === 'wait_until') h += branch('cond', 'until', 'rule_if_condition', it.until);
         if (kind === 'act' && (it.k === 'if' || it.k === 'repeat')) h += branch('act', 'then', it.k === 'if' ? 'rule_sec_then' : null, it.then);
         if (kind === 'act' && it.k === 'if') h += branch('act', 'else', 'rule_if_else', it.else);
+        // Question (#301) : Si Oui, Si Non, Sans réponse, puis la suite.
+        if (kind === 'act' && it.k === 'confirm') h += branch('act', 'then', 'rule_confirm_if_yes', it.then || []) + branch('act', 'else', 'rule_confirm_if_no', it.else || []) + branch('act', 'none', 'rule_confirm_no_answer', it.none || []);
         return h;
 
         function branch(type, field, label, children) {
@@ -5275,21 +5792,21 @@
         out.push(S('rule_manual_wheel_fmt', this.wheelName(btn === 'btn1' ? 17 : 286), press(p)));
       });
       (sc.adv || []).forEach((m) => { if (m.action === 'RUN_RULE' && m.ruleId === id) out.push(S('rule_manual_wheel_fmt', this.wheelName(m.key), press(m.press))); });
-      Object.keys(state.floating.sets).forEach((pid) => state.floating.sets[pid].list.forEach((b) => {
+      Object.keys(state.floating.sets).forEach((pid) => flAll(state.floating.sets[pid]).forEach((b) => {
         if (b.action === 'RUN_RULE' && (b.ruleId || (b.extra || {}).ruleId) === id) out.push(S('rule_manual_bubble_fmt', b.title || S(ACTION_KEY.RUN_RULE)));
       }));
       const lance = (l) => l.some((a) => (a.k === 'run_rule' && a.id === id) ||
-        (a.then && lance(a.then)) || (a.else && lance(a.else)));
+        (a.then && lance(a.then)) || (a.else && lance(a.else)) || (a.none && lance(a.none)));
       state.rules.list.forEach((x) => { if (x.id !== id && lance(x.act)) out.push(S('rule_manual_rule_fmt', x.name)); });
       return Array.from(new Set(out));
     }
-    /** Question Oui / Non d'une automatisation (bandeau en bas de l'écran) : sans réponse, Non. */
-    ruleAsk(msg, seconds = popupDelay(), timeoutAnswer = false) {
+    /** Question Oui / Non d'une automatisation : « yes », « no », « none » sans réponse, « stop » si un autre bandeau la remplace. */
+    ruleAsk(msg, seconds = popupDelay(), rule = '') {
       return new Promise((ok) => {
-        if (this.ui.dialog?.type === 'rAsk') this.act('rAskNo');
-        this.ui.dialog = { type: 'rAsk', msg, done: ok };
+        if (this.ui.dialog?.type === 'rAsk') { const d = this.ui.dialog; clearTimeout(this._askT); d.done('stop'); }
+        this.ui.dialog = { type: 'rAsk', msg, rule, done: ok };
         clearTimeout(this._askT);
-        this._askT = setTimeout(() => { const d = this.ui.dialog; if (d && d.type === 'rAsk') { this.ui.dialog = null; this.render(); d.done(timeoutAnswer); } }, seconds * 1000);
+        this._askT = setTimeout(() => { const d = this.ui.dialog; if (d && d.type === 'rAsk') { this.ui.dialog = null; this.render(); d.done('none'); } }, seconds * 1000);
         this.render();
       });
     }
@@ -5343,13 +5860,17 @@
             const gi = c.gInfo || 'consumption';
             const top = '<div class="mw-t">' + esc(S('cluster_module_section')) + '</div>' + cap('cluster_module_name') +
               '<input class="a-input cll-name" maxlength="28" data-c="clModName" data-fid="clModName" value="' + esc(c.name) + '" aria-label="' + esc(S('cluster_module_name')) + '">' +
-              cap('cluster_module_center') + opt('clModType', c.type, CL_TYPES.map((t) => [t, clTypeName(t)])) +
+              cap('cluster_module_center') + opt('clModType', c.type, CL_TYPES.map((t) => [t, t === 'infos' ? S('cluster_center_none') : clTypeName(t)])) +
+              // Sans jauge (2026-12-12) : ni style, ni unité, ni place — chaque case a les siens.
+              (c.type === 'infos' ? '<div class="mw-hint">' + esc(S('cluster_center_none_note')) + '</div>' : '') +
               (c.type === 'consumption' || c.type === 'power' ? cap('settings_cluster_row_style') +
                 opt('clLayStyle', c.style, [['dynamic', S('settings_cluster_style_dynamic')], ['discreet', S('settings_cluster_style_discreet')]]) : '') +
               (c.type === 'consumption' || (c.type === 'graph' && gi === 'consumption') ? cap('cluster_module_unit') +
-                opt('clModUnit', c.unit || 'wh', [['wh', clMiles() ? 'Wh/mi' : 'Wh/km'], ['kwh', clMiles() ? 'kWh/100 mi' : 'kWh/100 km']]) : '');
+                opt('clModUnit', c.unit || 'wh', [['wh', clMiles() ? 'Wh/mi' : 'Wh/km'], ['kwh', clMiles() ? 'kWh/100 mi' : 'kWh/100 km']]) : '') + this.clPressPanel(c);
             const pos = cap('cluster_layout_position') + opt('clLayPos', L.gauge || 'middle', [['top', S('cluster_layout_position_top')], ['middle', S('cluster_layout_position_middle')], ['bottom', S('cluster_layout_position_bottom')]]);
-            if (c.type === 'tyres') {
+            if (c.type === 'infos') {
+              panel = top;
+            } else if (c.type === 'tyres') {
               panel = top + '<div class="mw-t">' + esc(clTypeName('tyres')) + '</div>' + pos;
             } else if (c.type === 'graph') {
               panel = top + '<div class="mw-t">' + esc(S('settings_cluster_graph')) + '</div>' + pos + cap('cluster_graph_info') +
@@ -5364,7 +5885,8 @@
             } else {
               panel = top + '<div class="mw-t">' + esc(S('cluster_layout_gauge')) + '</div>' + pos +
                 cap('cluster_layout_thickness') + opt('clLayThickness', L.thickness || 'normal', ['thin', 'normal', 'thick'].map((x) => [x, S('cluster_layout_thickness_' + x)])) +
-                color('cluster_layout_color_consumption', 'consumptionColor', CL.warn) + color('cluster_layout_color_regen', 'regenColor', CL.accent) +
+                (c.type === 'consumption' && ccCfg().on ? cap('cluster_layout_color_consumption') + '<div class="mw-hint" data-hl="cl-conso-note">' + esc(S('cluster_layout_color_by_consumption')) + '</div>'
+                  : color('cluster_layout_color_consumption', 'consumptionColor', CL.warn)) + color('cluster_layout_color_regen', 'regenColor', CL.accent) +
                 (c.type === 'consumption' ? swRow('cluster_layout_average_cursor', L.averageCursor ?? (c.style === 'discreet'), 'clLayAverage') +
                   swRow('cluster_layout_consumption_kw', !!L.consKw, 'clLayConsKw') + (L.consKw ? cap('cluster_layout_power_unit') + hpOpt('clLayHp', L.powerUnit) : '')
                   : cap('cluster_layout_power_unit') + hpOpt('clLayHp', L.powerUnit) + swRow('cluster_layout_power_consumption', L.powerCons !== false, 'clLayPowerCons'));
@@ -5381,22 +5903,29 @@
                   '<button class="b' + (b.icon ? '' : ' hid') + '" data-a="clLayIconDef">' + esc(S('color_default')) + '</button></div>' : '') +
                 cap('cluster_layout_size') + opt('clLayBSize', b.size || 'M', ['S', 'M', 'L'].map((v) => [v, v])) +
                 // Couleur de la valeur (2026-11-22) : pas pour une pastille, qui a la couleur de son mode.
-                (clStyleOf(b) !== 'pill' ? color('cluster_layout_value_color', 'color', b.info === 'TRIP_REGEN' ? L.regenColor || CL.accent : CL.text, true) +
-                  '<div class="mw-hint">' + esc(S('cluster_layout_value_color_note')) + '</div>' : '') +
+                // Couleurs par tranches actives (2026-12-20) : une note à la place de la couleur fixe d'une case Consommation en direct.
+                (clStyleOf(b) === 'pill' ? '' : b.info === 'LIVE_CONSUMPTION' && ccCfg().on ? cap('cluster_layout_value_color') + '<div class="mw-hint" data-hl="cl-conso-note">' + esc(S('cluster_layout_color_by_consumption')) + '</div>'
+                  : color('cluster_layout_value_color', 'color', b.info === 'TRIP_REGEN' ? L.regenColor || CL.accent : CL.text, true) +
+                  '<div class="mw-hint">' + esc(S('cluster_layout_value_color_note')) + '</div>') +
                 (units.length ? cap('cluster_layout_unit') + opt('clLayBUnit', b.unit || units[0][0], units) : '') +
-                (b.info === 'TRIP_ENERGY' ? cap('cluster_layout_energy_calc') + opt('clLayBNet', b.net ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]]) +
-                  '<div class="mw-hint">' + esc(S('cluster_layout_energy_note')) + '</div>' : '') +
+                (b.info === 'TRIP_ENERGY' || b.info === 'TRIP_COST' ? cap('cluster_layout_energy_calc') + opt('clLayBNet', tripNet(b) ? 1 : 0, [[0, S('cluster_layout_energy_gross')], [1, S('cluster_layout_energy_net')]]) +
+                  '<div class="mw-hint">' + esc(S('cluster_layout_energy_note')) + '</div>' +
+                  (b.info === 'TRIP_COST' ? '<div class="mw-hint">' + esc(S('cluster_cost_price_note')) + '</div>' : '') : '') +
+                (b.info === 'TRIP_SPEED' ? '<div class="mw-hint">' + esc(S('cluster_avg_speed_note')) + '</div>' : '') +
+                (b.info === 'DRIVE_MINUTES' ? cap('cluster_layout_seconds') + opt('clLayBSec', b.seconds === false ? 0 : 1, [[1, S('segment_yes')], [0, S('segment_no')]]) + '<div class="mw-hint">' + esc(S('cluster_layout_seconds_note')) + '</div>' : '') +
                 (tripPeriodOk(b.info) ? cap('trip_period') + opt('clLayBPeriod', b.period || 'ready', TRIP_PERIODS.map((x) => [x, S('trip_period_' + x)])) +
                   '<div class="mw-hint">' + esc(S('trip_period_note')) + '</div>' : '') +
                 (dist ? cap('settings_distance_unit') + opt('clLayBDist', b.distance || 'auto', [['auto', S('cluster_layout_distance_auto')], ['km', S('cluster_distance_km')], ['mi', S('cluster_distance_miles')]]) : '') +
                 (c.sel % 2 === 0 ? (L.slots[c.sel + 1] ? '<div class="mw-hint">' + esc(S('cluster_layout_wide_busy', c.sel + 2)) + '</div>' : swRow('cluster_layout_wide', !!b.wide, 'clLayBWide')) : '') +
-                B(S('cluster_layout_clear'), 'clLayInfo', 'sm') : '<div class="mw-hint">' + esc(S('cluster_layout_empty_note')) + '</div>');
+                B(S('cluster_layout_clear'), 'clLayInfo', 'sm') : '<div class="mw-hint">' + esc(S(L.noGauge ? 'cluster_layout_empty_note_infos' : 'cluster_layout_empty_note')) + '</div>');
           }
           return win(1440, '<div class="cll-head"><div class="mw-t">' + esc(S('cluster_layout_title')) + '</div>' +
             '<div class="mw-s">' + esc(S('cluster_module_subtitle', c.name || clTypeName(c.type))) + '</div></div>' +
             '<div class="cll-body"><div class="cll-left"><svg class="cll-sq" viewBox="0 0 260 260" data-clprev="' + c.type + '" data-cllay role="img"></svg>' +
             '<div class="cll-instruction">' + esc(S('cluster_layout_hint')) + '</div></div><div class="cll-panel" data-sk="clpanel">' + panel + '</div></div>' +
             '<div class="mw-acts cll-acts">' + (c.nouveau ? '' : B(S('cluster_module_duplicate'), 'clModDup') + B(S('cluster_module_delete'), 'clModDel')) +
+            // Sans jauge à toucher, les réglages du module (nom, centre, joystick) ont leur bouton.
+            (c.type === 'infos' ? '<button class="mw-b cll-modset' + (c.sel === 'g' ? ' on' : '') + '" data-a="clLaySel" data-v="g"><span>' + esc(S('cluster_module_settings')) + '</span></button>' : '') +
             B(S('cluster_layout_reset'), 'clLayReset') + B(S('profile_cancel'), 'dlgClose') + B(S('rule_save'), 'clLaySave', 'p') + '</div>', 'set-dialog cll-modal', 'cl-layout');
         }
         case 'clModDel': {
@@ -5406,16 +5935,23 @@
         }
         case 'clTabPick': {
           const have = clList(this.clEditCfg(), d.tab);
-          const items = state.clLib.filter((m) => !have.includes(m.id)).map((m) => '<button class="mw-choice" data-a="clTabPicked" data-v="' + m.id + '"><b>' + esc(m.name) +
+          // La page d'origine d'abord, une seule fois par onglet, puis les modules pas encore là.
+          const items = (have.includes(CL_NATIVE) ? '' : '<button class="mw-choice" data-a="clTabPicked" data-v="' + CL_NATIVE + '" data-hl="cl-native"><b>' + esc(clNativeName(d.tab)) + '</b><small>' + esc(S('cluster_native_page_desc')) + '</small></button>') +
+            state.clLib.filter((m) => !have.includes(m.id)).map((m) => '<button class="mw-choice" data-a="clTabPicked" data-v="' + m.id + '"><b>' + esc(m.name) +
             '</b><small>' + esc(clTypeName(m.type)) + '</small></button>').join('');
           return win(1040, head(MW.list, S('cluster_tab_pick_title')) + '<div class="mw-grid long">' + items + '</div><div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + '</div>', 'set-dialog', 'cl-tab-pick');
         }
-        case 'hideApps': {
-          const sel = d.draft, apps = ['Android Auto', 'CarPlay'].concat(APPS.filter((n) => n !== 'MG Launcher' && n !== 'MG4Control'));
-          return win(1040, head(MW.list, S('bubble_hide_apps_dialog_title'), S('bubble_hide_apps_dialog_count', sel.length)) +
-            '<div class="mw-grid long">' + apps.map((n) => '<button class="mw-choice' + (sel.includes(n) ? ' on' : '') + '" data-a="hideAppsToggle" data-v="' + esc(n) + '">' + appIcon(n) +
-              '<b>' + esc(n) + '</b></button>').join('') + '</div>' +
-            '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('rule_save'), 'hideAppsSave', 'p') + '</div>', 'set-dialog', 'hide-apps');
+        case 'flShow': {
+          // « Afficher dans » (ShowAppsDialog) : une case par application, recherche, tout cocher / décocher.
+          const b = flFind(d.id); if (!b) return '';
+          const all = flShowApps(), q = d.q.trim().toLowerCase(), l = all.filter((n) => flAppName(n).toLowerCase().includes(q)), search = esc(S('dialog_search'));
+          return win(1100, head(MW.list, S('floating_show_title', this.flName(b)), S('floating_show_ticked', d.on.length, all.length)) +
+            '<div class="fls-top"><input class="a-input mw-imsearch" data-c="flShowQ" data-fid="flShowQ" aria-label="' + search + '" placeholder="' + search + '" value="' + esc(d.q) + '">' +
+            B(S('floating_show_all'), 'flShowAll', '', 1) + B(S('floating_show_none'), 'flShowAll', '', 0) + '</div>' +
+            '<div class="fls-list" data-sk="flshow">' + (l.map((n) => { const on = d.on.includes(n);
+              return '<button class="fls-app' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" data-a="flShowTick" data-v="' + esc(n) + '"><i aria-hidden="true"></i>' + appIcon(n) + '<b>' + esc(flAppName(n)) + '</b></button>'; }).join('') ||
+              '<div class="mw-imempty">' + esc(S('immersive_empty')) + '</div>') + '</div>' +
+            '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('profile_save'), 'flShowSave', 'p') + '</div>', 'set-dialog', 'fl-show');
         }
         case 'clLayoutPick': {
           const c = this.ui.clLay, cur = c.L.slots[c.sel]?.info ?? null;
@@ -5520,7 +6056,8 @@
             '<div class="mw-acts">' + B(S('nav_close'), 'dlgClose', 'p') + '</div>');
         }
         case 'rAsk':
-          return confirm({ title: d.msg || '?', yes: S('rule_on'), no: S('rule_off'), yesAct: 'rAskYes', noAct: 'rAskNo' });
+          // Le nom de l'automatisation en titre, la question au milieu, sur deux lignes au plus (#301).
+          return confirm({ title: d.rule || S('rule_act_confirm'), html: '<span class="rask-q">' + esc(d.msg || '?') + '</span>', yes: S('rule_on'), no: S('rule_off'), yesAct: 'rAskYes', noAct: 'rAskNo' });
         case 'rDelete':
           return confirm({ tone: 'danger', title: S('rule_delete_confirm_fmt', ruleName(d.id)), yes: S('rule_delete'), no: S('profile_cancel'), yesAct: 'rDelOk' });
         case 'wkMenu': {
@@ -5674,8 +6211,7 @@
           '<button class="mw-choice' + (it.a === a ? ' on' : '') + '" data-a="rvSet" data-v="' + esc('a=' + JSON.stringify(a)) + '"><b>' + esc(S(ACTION_KEY[a])) + '</b></button>').join('') + '</div>'; break;
         case 'notify': case 'speak': case 'confirm':
           body = input('msg', S(it.k === 'notify' ? 'rule_notify_title' : it.k === 'speak' ? 'rule_speak_title' : 'rule_confirm_title'));
-          if (it.k === 'confirm') body += stepper('s', S('rule_confirm_delay'), ' s', 5, 120) +
-            choose('timeoutAnswer', S('rule_confirm_no_answer'), [[false, S('rule_confirm_no_answer_stop')], [true, S('rule_confirm_no_answer_go')]]);
+          if (it.k === 'confirm') body += stepper('s', S('rule_confirm_delay'), ' s', 5, 120);
           break;
         case 'if': body = '<div class="mw-hint">' + esc(rConditionSummary(it)) + '</div>'; break;
         default: body = '<div class="mw-cm">' + esc(rTxt(d.kind, it)) + '</div>';
@@ -5710,7 +6246,7 @@
         it.radius = 200;
       }
       if (k === 'compare' && R_SIGNALS[it.sig]?.choices && !R_SIGNALS[it.sig].choices().length) {
-        return this.toast(S(it.sig === 'BT_DEVICE' ? 'rule_no_phones' : 'rule_no_profiles'));
+        return this.toast(S(['BT_DEVICE', 'PROJECTION_PHONE'].includes(it.sig) ? 'rule_no_phones' : 'rule_no_profiles'));
       }
       if (kind === 'cond' && k === 'time_range') { it.a0 = 22; it.a1 = 0; it.b0 = 6; it.b1 = 0; }
       if (kind === 'trg' && !R_MOMENTS.includes(k)) it.for = 0;
@@ -5737,8 +6273,7 @@
         // Réglages 2.7.0
         case 'navSide': state.settings.navSide = v; commit(); return true;
         case 'keepAc': state.settings.keepAcOff = !state.settings.keepAcOff; commit(); return true;
-        case 'flColor': state.floating.color = v; commit(); return true;
-        case 'flColorDef': state.floating.color = null; commit(); return true;
+        case 'flColor': { const o = this.flStyled(); if (o) o.color = v; commit(); return true; }
         case 'stProf': u.stProf = v || null; u.statsOpen = null; u.stTripsShown = u.stChargesShown = ST_PAGE_SIZE; this.render(); return true;
         case 'stBand': {
           const bands = state.stats.bands ??= {};
@@ -5783,6 +6318,15 @@
         case 'qsCard':
           if (u.overlay?.type === 'quick') { u.overlay.left = popupDelay(); u.overlay.sel = null; this.render(); }
           return true;
+        case 'qsGoCustom': this.go('shortcuts', 'custom'); return true;
+        case 'qsRun': {
+          const o = u.overlay; if (!o) return true;
+          o.left = popupDelay(); o.sel = null; o.ran = v;
+          runCustom({ customId: qtCustom(v) });
+          commit();
+          setTimeout(() => { if (u.overlay === o && o.ran === v) { o.ran = null; this.render(); } }, 1200);
+          return true;
+        }
         case 'qsConfigure':
           this.closeOverlay(); u.qsPage = true; this.go('shortcuts', 'quick'); return true;
         case 'qsTile': {
@@ -5895,7 +6439,7 @@
           u.dialog = { type: 'rImport' }; this.render(); return true;
         }
         case 'rImpBack': u.dialog = { type: 'rImport' }; this.render(); return true;
-        case 'rAskYes': case 'rAskNo': { const d = u.dialog; clearTimeout(this._askT); u.dialog = null; this.render(); if (d && d.done) d.done(a === 'rAskYes'); return true; }
+        case 'rAskYes': case 'rAskNo': { const d = u.dialog; clearTimeout(this._askT); u.dialog = null; this.render(); if (d && d.done) d.done(a === 'rAskYes' ? 'yes' : 'no'); return true; }
         // Éditeur
         case 'rEditOn': if (e) { e.rule.on = !e.rule.on; this.render(); } return true;
         case 'rOptReady': if (e) { e.rule.opt.ready = !e.rule.opt.ready; this.render(); } return true;
@@ -5931,7 +6475,7 @@
           const [kind, path, i] = v.split('|'), it = rList(e.rule, path)[+i];
           const copy = rClone(it); if (copy.k === 'time_range') { copy.a0 = copy.a[0]; copy.a1 = copy.a[1]; copy.b0 = copy.b[0]; copy.b1 = copy.b[1]; }
           if (copy.k === 'place' || copy.k === 'navigate') copy.radius = 200;
-          if (copy.k === 'confirm') { copy.s ??= 15; copy.timeoutAnswer ??= false; }
+          if (copy.k === 'confirm') { copy.s ??= 15; rNormalizeActions([copy]); }
           if (copy.k === 'sound') { copy.sound ??= 'beep'; copy.volume ??= 70; }
           if (copy.k === 'variable' && kind === 'cond' && !copy.op) copy.op = 'yes';
           u.dialog = { type: 'rVal', kind, path, idx: +i, item: copy }; this.render(); return true;
@@ -6093,13 +6637,13 @@
           // Chaque langue s'écrit dans SA langue ; la question est redite en anglais sous le titre.
           const tile = (code) => '<button class="mw-lang" data-a="pickLang" data-v="' + code + '"><b>' + esc(S('settings_language_' + code)) + '</b><span>' + code.toUpperCase() + '</span></button>';
           const title = S('settings_language_pick_title'), en = 'Choose your language';
-          return win(820, '<span class="mw-badge mid">' + MW.language + '</span><div class="mw-ct">' + esc(title) + '</div>' + (title !== en ? '<div class="mw-s center">' + en + '</div>' : '') +
-            [['fr', 'en', 'de', 'es', 'pt'], ['it', 'tr', 'pl', 'nb', 'cs']].map((r) => '<div class="mw-langs">' + r.map(tile).join('') + '</div>').join(''), 'c set-dialog', 'language-dialog');
+          return win(1080, '<span class="mw-badge mid">' + MW.language + '</span><div class="mw-ct">' + esc(title) + '</div>' + (title !== en ? '<div class="mw-s center">' + en + '</div>' : '') +
+            [['fr', 'en', 'de', 'es', 'pt', 'it'], ['tr', 'pl', 'nb', 'cs', 'ru', 'uk']].map((r) => '<div class="mw-langs">' + r.map(tile).join('') + '</div>').join(''), 'c set-dialog', 'language-dialog');
         }
         case 'update': {
           // Trois états sous le même en-tête (UpdateDialogManager) : les nouveautés et les actions,
           // le téléchargement, l'installation à la main. Hors Wi-Fi, une confirmation passe devant.
-          if (d.step === 'data') return confirm({ tone: 'warn', title: S('update_data_warn_title'), msg: S('update_data_warn_message'),
+          if (d.step === 'data') return confirm({ tone: 'warn', title: S('update_data_warn_title'), msg: S('update_data_warn_message', ' ' + S('update_data_warn_size', (8.7).toLocaleString(clLoc()))),
             yes: S('update_continue'), no: S('update_cancel'), yesAct: 'updDownload', noAct: 'updBack', cls: 'set-dialog' });
           const top = head(MW.download, S('update_available_title'), null, '<span class="mw-vers"><span class="mw-pillv">v' + esc(APP_VERSION) + '</span>' + MW.arrow + '<span class="mw-pillv acc">v2.x.x</span></span>');
           if (d.step === 'progress') return win(1100, top + '<div class="mw-pan mt16"><div class="mw-status">' + esc(S('update_downloading_pct', d.pct || 0)) + '</div><div class="mw-prog"><i style="width:' + (d.pct || 0) + '%"></i></div></div>' +
@@ -6155,7 +6699,29 @@
           return confirm({ title: S('profile_api_request_title', 'Launcher'), msg: S('profile_api_request_msg'), yes: S('profile_api_allow'), yesAct: 'papiYes', no: S('profile_api_deny'), noAct: 'papiNo' });
         case 'pcSetTemp':
           return '<div class="pcs-dlg">' + win(640, '<div class="mw-ct">' + esc(S('preclim_scene_setpoint')) + '</div><div class="pcs-step">' + B('−', 'pcSetTempStep', '', -1) +
-            '<b>' + esc(S('preclim_value_celsius', d.v)) + '</b>' + B('+', 'pcSetTempStep', '', 1) + '</div><div class="mw-acts tall">' + B(S('preclim_cancel'), 'dlgClose') + B(S('preclim_unlock_ok'), 'pcSetTempOk', 'p') + '</div>', 'c', 'keeper-temp') + '</div>';
+            '<b>' + esc(tempC(d.v)) + '</b>' + B('+', 'pcSetTempStep', '', 1) + '</div><div class="mw-acts tall">' + B(S('preclim_cancel'), 'dlgClose') + B(S('preclim_unlock_ok'), 'pcSetTempOk', 'p') + '</div>', 'c', 'keeper-temp') + '</div>';
+        case 'pcSum': {
+          // Bilan de fin (KeeperEventsPopup) : les événements s'il y en a, puis la consommation.
+          const ev = d.events || [], camp = d.m === 'camp';
+          const endKey = { back: 'unlocked', stopped: 'stopped', done: 'done', battery: 'battery', driving: 'driving' }[d.kind] || 'done';
+          const endTxt = ev.length ? S('keeper_events_end_' + endKey) : (endKey === 'unlocked' || endKey === 'stopped' ? S('keeper_summary_end_' + endKey) : S('keeper_events_end_' + endKey));
+          const title = ev.length ? S(camp ? 'keeper_events_title_night' : 'keeper_events_title_away') : S('keeper_summary_title_' + { warm: 'preclim', dog: 'dog', watch: 'surv', camp: 'camp' }[d.m]);
+          const sub = ev.length ? S('keeper_events_subtitle', S(PC_NAME[d.m]), d.from, d.to, endTxt) : S('keeper_summary_subtitle', d.from, d.to, endTxt);
+          const nb = (t) => ev.filter((e) => t.includes(e.type)).length;
+          const chips = [['impact', 'keeper_events_chip_impact', ['impact']], ['person', 'keeper_events_chip_person', ['person']], ['motion', 'keeper_events_chip_motion', ['vehicle', 'movement']]]
+            .map(([c, k, t]) => nb(t) ? '<span class="ks-chip ' + pcEvColor(t[0]) + '">' + esc(P(k, nb(t))) + '</span>' : '').join('');
+          const list = ev.slice().reverse().map((e) => '<div class="ks-ev"><i class="pcs-evcar s-' + (e.side || 'all') + ' ' + pcEvColor(e.type) + '"></i><div><b><i class="ks-dot ' + pcEvColor(e.type) + '"></i>' + esc(pcEvLabel(e, false)) + '</b>' +
+            '<small>' + esc(S('keeper_events_full_rate', 30)) + '</small></div><span>' + esc(pcClock(e.at)) + '</span></div>').join('');
+          const h = Math.floor(d.min / 60), mn = Math.round(d.min % 60), dur = h ? S('cluster_duration_hm', h, mn) : S('cluster_duration_min', mn);
+          const s0 = Math.round(d.soc0 * 10) / 10, s1 = Math.round(d.soc1 * 10) / 10, dl = Math.round((s1 - s0) * 10) / 10;
+          const tile = (k, v, sm) => '<div class="ks-tile"><small>' + esc(S(k)) + '</small><b>' + esc(v) + '</b>' + (sm ? '<em>' + esc(sm) + '</em>' : '') + '</div>';
+          const conso = '<div class="ks-h">' + esc(S('keeper_summary_energy_head')) + '</div><div class="ks-tiles">' + tile('keeper_summary_energy', pcKwh(d.wh)) + tile('keeper_summary_average', pcW(d.wh / (d.min / 60))) +
+            tile('keeper_summary_battery', S('keeper_summary_soc_delta', (dl < 0 ? '−' : dl > 0 ? '+' : '') + pcNum(Math.abs(dl), 1)), S('keeper_summary_soc', pcNum(s0, 1), pcNum(s1, 1))) + tile('keeper_summary_duration', dur) + '</div>';
+          const body = ev.length ? '<div class="ks-cols"><div class="ks-evs"><div class="ks-h">' + esc(S('keeper_summary_events')) + '</div><div class="ks-chips">' + chips + '</div><div class="ks-list">' + list + '</div>' +
+            '<div class="mw-hint">' + esc(S('keeper_events_note')) + '</div></div><div class="ks-con">' + conso + '</div></div>' : conso;
+          return win(ev.length ? 950 : 590, head(ev.length ? MW.cam : MW.bolt, title, sub, '', ev.length ? 'danger' : '') + body +
+            '<div class="mw-acts">' + (ev.length ? B(S('keeper_events_open', 'Rivela 360'), 'pcSumOpen') : '') + B('OK', 'dlgClose', 'p') + '</div>', 'keeper-sum', 'preclim-summary');
+        }
         case 'pcStopQ':
           return '<div class="pcs-dlg">' + confirm({ tone: 'danger', title: S('preclim_scene_exit'), yes: S('preclim_stop'), no: S('preclim_cancel'), yesAct: 'pcStopYes' }) + '</div>';
         case 'pcRuns': {
@@ -6233,11 +6799,11 @@
         case 'flIcon': {
           // Choix de l'icône (BubbleIcons.choisir) : catégories à gauche, recherche, grille.
           // Case de l'écran conducteur (2026-11-26) : symboles seuls, « Récentes » = les autres cases, le défaut marqué.
-          const cl = !!d.cl, b = cl ? null : flFind(this.ui.flEditing); if (!cl && !b) return '';
-          const cur = cl ? d.cur : flIconRef(b), q = d.q.trim().toLowerCase();
-          const recents = cl ? d.recents : flSet(this.floatProfileId() || '').list.filter((o) => o.id !== b.id && o.icon && (b.content === 'icon' || o.icon.startsWith('sym:'))).map((o) => o.icon);
+          const cl = !!d.cl, b = cl ? null : this.flTarget(); if (!cl && !b) return '';
+          const app = !cl && !flIsInfo(b) && (b.content === 'icon' || flIsBar(flFind(this.ui.flEditing))), cur = cl ? d.cur : app ? b.icon || (flApps(b)[0] ? 'app:' + flApps(b)[0] : null) : flIconRef(b), q = d.q.trim().toLowerCase();
+          const recents = cl ? d.recents : flAll(flSet(this.floatProfileId() || '')).filter((o) => o.id !== b.id && o.icon && (o.icon.startsWith('sym:') || (app && o.icon.startsWith('app:')))).map((o) => o.icon);
           const cats = [];
-          if (!cl && b.content === 'icon' && flApps(b).length) cats.push(['app', S('floating_icon_cat_app'), flApps(b).map((a) => 'app:' + a)]);
+          if (app && flApps(b).length) cats.push(['app', S('floating_icon_cat_app'), flApps(b).map((a) => 'app:' + a)]);
           if (recents.length) cats.push(['recent', S('rule_cat_recent'), [...new Set(recents)]]);
           FL_SYM_CATS.forEach(([k, key, ns]) => cats.push([k, S(key), ns.map((n) => 'sym:' + n)]));
           const words = (ref) => (ref.slice(4).replace(/_/g, ' ') + ' ' + cats.filter((c) => c[2].includes(ref)).map((c) => c[1]).join(' ')).toLowerCase();
@@ -6262,12 +6828,31 @@
             '<div class="mw-grid' + (items.length > 12 ? ' long' : '') + '" data-sk="pick">' + items.map((it) => '<button class="mw-choice' + (it.v === d.cur ? ' on' : '') + '" data-a="' + d.type + '" data-v="' + esc(it.v) + '">' + it.mark + '<b>' + esc(it.label) + '</b></button>').join('') + '</div>' +
             '<div class="mw-acts">' + B(S('profile_cancel'), 'pickCancel') + '</div>', '', 'mw-pick');
         }
-        case 'pickCustom': case 'pickFloat': case 'sndImport': {
+        case 'flNew':
+          // Nouveau bouton ou élément de plus : « Raccourci » ou « Information », puis la liste (choisirNouveau).
+          return win(1040, head(MW.list, S(d.for === 'item' ? 'floating_bar_icon_add' : 'floating_new_button')) + '<div class="mw-grid two">' +
+            [['pickFloat', FL_SYM.touch_app[0], 'floating_new_shortcut', 'floating_new_shortcut_hint'], ['flInfo', FL_INFO_ICO, 'floating_content_info', 'floating_new_info_hint']].map(([t, ico, k, hint]) =>
+              '<button class="mw-choice" data-a="flNewGo" data-v="' + t + '">' + clIcoSvg([24, ico]) + '<b>' + esc(S(k)) + '</b><small>' + esc(S(hint)) + '</small></button>').join('') + '</div>' +
+            '<div class="mw-acts">' + B(S('profile_cancel'), 'pickCancel') + '</div>', '', 'fl-new');
+        case 'pickFloat': case 'flInfo': {
+          // À la création : grande fenêtre avec « Retour ». Sinon la fenêtre compacte, trois tuiles par rangée (AppDialog.choisir).
+          const info = d.type === 'flInfo', q = (d.q || '').trim().toLocaleLowerCase(appLang()), search = esc(S('dialog_search'));
+          const all = info ? FL_INFOS.map((i) => [i, flInfoName(i), clIcoSvg(clIcoOf(i))])
+            : flActions().map((a) => [a, S(ACTION_KEY[a]), scIcoSvg(a)]).concat(state.sc.custom.map((cs) => ['CUSTOM:' + cs.id, S('shortcuts_custom_prefix') + ' ' + cs.name, scIcoSvg('CUSTOM')]));
+          const title = S(info ? 'floating_info_pick_title' : 'floating_choose_action'), big = d.for === 'button' || d.for === 'item';
+          const tiles = all.filter((x) => x[1].toLocaleLowerCase(appLang()).includes(q)).map(([v, label, ico]) => '<button class="mw-choice' + (big ? '' : ' cp') + (v === d.cur ? ' on' : '') + '" data-a="' + d.type + 'Ok" data-v="' + esc(v) + '">' + ico + '<b>' + esc(label) + '</b></button>').join('') ||
+            '<div class="mw-imempty">' + esc(S('dialog_search_none')) + '</div>';
+          const field = '<input class="a-input ' + (big ? 'rp-q' : 'mw-imsearch') + '" data-c="flPickQ" data-fid="flPickQ" aria-label="' + search + '" placeholder="' + search + '" value="' + esc(d.q || '') + '">';
+          if (big) return win(1180, '<div class="rp-top">' + B('‹ ' + S('dialog_back'), 'flNewBack') + '<span class="mw-t">' + esc(title) + '</span>' + field + B(S('profile_cancel'), 'pickCancel') + '</div>' +
+            '<div class="rp-body"><div class="rp-grid four" data-sk="flpick">' + tiles + '</div></div>', 'rp', 'mw-pick');
+          return win(1040, head(MW.list, title) + field + '<div class="mw-grid compact" data-sk="flpick">' + tiles + '</div>' +
+            '<div class="mw-acts">' + B(S('profile_cancel'), 'pickCancel') + (d.for === 'tap' ? B(S('floating_tap_none'), 'flTapNone') : '') + '</div>', '', 'mw-pick');
+        }
+        case 'pickCustom': case 'sndImport': {
           // Même grille que le choix d'une application.
           const items = d.type === 'pickCustom' ? state.sc.custom.map((cs) => ({ v: cs.id, label: cs.name, mark: '<span class="fl-dot">★</span>' }))
-            : d.type === 'sndImport' ? USB_SOUNDS.map(([f, sec]) => ({ v: f, label: f + ' · ' + S('sound_seconds', fmtS(sec * 1000)), mark: MW.music }))
-            : flActions().map((a) => ({ v: a, label: S(ACTION_KEY[a]), mark: '' })).concat(state.sc.custom.map((cs) => ({ v: 'CUSTOM:' + cs.id, label: S('shortcuts_custom_prefix') + ' ' + cs.name, mark: '' })));
-          const title = d.type === 'pickCustom' ? S('custom_pick_title') : d.type === 'sndImport' ? S('sound_import_title', d.index + 1) : S('floating_choose_action');
+            : USB_SOUNDS.map(([f, sec]) => ({ v: f, label: f + ' · ' + S('sound_seconds', fmtS(sec * 1000)), mark: MW.music }));
+          const title = d.type === 'pickCustom' ? S('custom_pick_title') : S('sound_import_title', d.index + 1);
           const sub = d.type === 'sndImport' ? S('sound_import_subtitle') : null;
           return win(1040, head(d.type === 'sndImport' ? MW.music : MW.list, title, sub) +
             '<div class="mw-grid' + (items.length > 12 ? ' long' : '') + '" data-sk="pick">' + items.map((it) => '<button class="mw-choice" data-a="' + d.type + 'Ok" data-v="' + esc(it.v) + '">' + it.mark + '<b>' + esc(it.label) + '</b></button>').join('') + '</div>' +
@@ -6287,11 +6872,26 @@
           else if (cs.kind === 'LINK') fields = field(S('custom_field_link'), input('csLink', cs.link, S('custom_hint_link')));
           else fields = field(S('custom_field_url'), input('csUrl', cs.url, S('custom_hint_url'))) +
             field(S('custom_field_method'), '<div class="ov-seg mw-seg sm">' + ['GET', 'POST'].map((m) => '<button' + ((cs.method || 'POST') === m ? ' class="on"' : '') + ' data-a="csMethod" data-v="' + m + '">' + m + '</button>').join('') + '</div>') +
-            field(S('custom_field_body'), input('csBody', cs.body, S('custom_hint_body')), S('custom_webhook_note'));
-          return win(1040, head(MW.edit, S('custom_title'), S('custom_subtitle')) + '<div class="mw-pan mt14">' + field(S('custom_field_name'), input('csName', cs.name)) +
+            field(S('custom_field_body'), input('csBody', cs.body, S('custom_hint_body'))) +
+            field(S('custom_field_token'), '<input class="a-input" type="password" data-c="csToken" data-fid="csToken" value="' + esc(cs.token || '') + '" placeholder="' + esc(S('custom_hint_token')) + '">') +
+            '<div data-hl="cs-ask">' + field(S('custom_field_ask'), '<div class="ov-seg mw-seg sm">' + ['none', 'time', 'number', 'text'].map((m) => '<button' + ((cs.ask || 'none') === m ? ' class="on"' : '') + ' data-a="csAsk" data-v="' + m + '">' + esc(S('custom_ask_' + m)) + '</button>').join('') + '</div>') +
+            ((cs.ask || 'none') !== 'none' ? field(S('custom_field_question'), input('csQuestion', cs.question, S('custom_hint_question')), S('custom_ask_note')) : '') + '</div>' +
+            '<div class="cs-note">' + esc(S('custom_webhook_note')) + '</div>';
+          return win(1040, head(MW.edit, S('custom_title'), S('custom_subtitle')) + '<div class="mw-pan mt14 cs-scroll" data-sk="cs">' + field(S('custom_field_name'), input('csName', cs.name)) +
             '<div class="ov-seg mw-seg" style="margin:10px 0">' + CS_KINDS.map((x) => '<button' + (cs.kind === x ? ' class="on"' : '') + ' data-a="csKind" data-v="' + x + '">' + esc(S(CS_KIND_KEY[x])) + '</button>').join('') + '</div>' +
             fields + (d.problem ? '<div class="mw-warn" style="margin-top:8px">' + esc(d.problem) + '</div>' : '') + '</div>' +
             '<div class="mw-acts">' + B(S('custom_test'), 'csDlgTest') + B(S('profile_cancel'), 'dlgClose') + B(S('custom_save'), 'csSave', 'p') + '</div>');
+        }
+        case 'garageRescue':
+          return confirm({ tone: 'warn', ico: MW.warning, title: S('garage_rescue_title'), msg: S('garage_rescue_msg'), yes: S('garage_rescue_disable'), no: S('garage_rescue_keep'), yesAct: 'garageRescueOff' });
+        case 'csAsk': {
+          // Valeur demandée à l'envoi (WebhookAskDialog) : le nom en titre, la question dessous.
+          const cs = state.sc.custom.find((x) => x.id === d.id) || {}, [hh, mm] = String(d.v).split(':');
+          const st = (x, val) => '<button class="mw-step big" data-a="csAskStep" data-x="' + x + '" data-v="-1" data-rep>' + MW.minus + '</button><b>' + esc(val) + '</b><button class="mw-step big" data-a="csAskStep" data-x="' + x + '" data-v="1" data-rep>' + MW.plus + '</button>';
+          const body = cs.ask === 'time' ? '<div class="cs-time">' + st('h', hh) + '<span>:</span>' + st('m', mm) + '</div>'
+            : '<input class="a-input cs-askin" type="' + (cs.ask === 'number' ? 'text" inputmode="decimal' : 'text') + '" data-c="csAskVal" data-fid="csAskVal" value="' + esc(d.v) + '" placeholder="' + esc(cs.ask === 'number' ? S('custom_ask_number_hint') : '') + '">';
+          return win(760, '<div class="mw-ct">' + esc(cs.name || '') + '</div><div class="mw-s center">' + esc(cs.question || cs.name || '') + '</div>' + body +
+            '<div class="mw-acts">' + B(S('profile_cancel'), 'dlgClose') + B(S('custom_ask_send'), 'csAskSend', 'p') + '</div>', 'c set-dialog', 'cs-ask-dialog');
         }
         case 'replace':
           return confirm({ ico: MW.swap, title: S('adv_sc_replace_title'), yes: S('adv_sc_replace_ok'), no: S('profile_cancel'), yesAct: 'replaceOk',
@@ -6484,6 +7084,7 @@
             this.ui.dialog[id === 'kiZoom' ? 'zoom' : 'dim'] = +t.value; pcFramePaint(this.app, this.ui.dialog);
           }
           if (id === 'pkBri' && this.ui.overlay) this.ui.overlay.left = popupDelay();
+          if (id === 'ccLow' || id === 'ccHigh') ccBarLive(t);
         } else if (t.getAttribute('data-c') === 'eName' && this.ui.edit) {
           this.ui.edit.name = t.value;
         } else if (t.getAttribute('data-c') === 'rName' && this.ui.rEdit) {
@@ -6494,10 +7095,10 @@
           this.ui.dialog[t.dataset.x] = t.value;
         } else if (t.getAttribute('data-c') === 'rQ' && this.ui.dialog) {
           this.ui.dialog.q = t.value; this.render();   // recherche de la grande fenêtre, à chaque lettre
-        } else if (t.getAttribute('data-c') === 'actPickQ' && this.ui.dialog?.type === 'actPick') {
+        } else if ((t.getAttribute('data-c') === 'actPickQ' && this.ui.dialog?.type === 'actPick') || (t.getAttribute('data-c') === 'flPickQ' && this.ui.dialog)) {
           this.ui.dialog.q = t.value;
           this.render();
-        } else if (t.getAttribute('data-c') === 'flIconQ' && this.ui.dialog?.type === 'flIcon') {
+        } else if ((t.getAttribute('data-c') === 'flIconQ' && this.ui.dialog?.type === 'flIcon') || (t.getAttribute('data-c') === 'flShowQ' && this.ui.dialog?.type === 'flShow')) {
           this.ui.dialog.q = t.value;
           this.render();
         } else if (t.getAttribute('data-c') === 'immQuery' && this.ui.dialog?.type === 'immApps') {
@@ -6524,25 +7125,38 @@
         const b = e.target.closest('[data-fl]');
         if (!b) return;
         e.preventDefault();
-        const id = b.getAttribute('data-fl'), x0 = e.clientX, y0 = e.clientY, rect = this.app.getBoundingClientRect();
-        let drag = false, moved = false, pos = null;
+        const id = b.getAttribute('data-fl'), x0 = e.clientX, y0 = e.clientY, rect = this.app.getBoundingClientRect(), r0 = b.getBoundingClientRect();
+        const it = flFind(id), barre = flIsBar(it), icone = e.target.closest('[data-fli]'), rang = icone ? +icone.getAttribute('data-fli') : null;
+        const cx = r0.left + r0.width / 2 - x0, cy = r0.top + r0.height / 2 - y0, hw = r0.width / rect.width / 2, hh = r0.height / rect.height / 2;
+        let drag = false, moved = false, pos = null, haut = b.classList.contains('bar');
         const timer = setTimeout(() => { drag = true; this._drag = true; b.classList.add('moving'); }, LONG_MS);
         const move = (ev) => {
           if (!drag) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { moved = true; clearTimeout(timer); } return; }
-          pos = [clamp((ev.clientX - rect.left) / rect.width, 0.04, 0.96), clamp((ev.clientY - rect.top) / rect.height, 0.08, 0.94)];
-          b.style.left = (pos[0] * 100) + '%';
-          if (!b.classList.contains('bar')) b.style.top = (pos[1] * 100) + '%';
+          const x = (ev.clientX + cx - rect.left) / rect.width, y = (ev.clientY + cy - rect.top) / rect.height;
+          if (barre) {
+            // Une barre passe par-dessus la barre noire du haut, sans changer de taille.
+            pos = { x: clamp(x, hw, 1 - hw), y: clamp(y, hh, 1 - hh) };
+            b.style.left = pos.x * 1280 + 'px'; b.style.top = pos.y * 480 + 'px';
+            return;
+          }
+          // Lâché sur la barre noire, un bouton en prend la hauteur ; il la rend en sortant.
+          haut = y < (haut ? 0.11 : 0.07);
+          pos = { x: clamp(x, 0.04, 0.96), y: haut ? 0.06 : clamp(y, 0.12, 0.94) };
+          if (haut) pos.bar = true;
+          b.classList.toggle('bar', haut);
+          b.style.height = (haut ? 30 : Math.round(44 + 52 * it.size / 100)) + 'px';
+          b.style.left = (pos.x * 100) + '%'; b.style.top = haut ? '3px' : (pos.y * 100) + '%';
         };
         const up = () => {
           clearTimeout(timer);
           window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
           if (drag) {
             this._drag = false;
-            const it = flFind(id);
-            if (it && pos) { it.x = pos[0]; if (!it.bar) it.y = pos[1]; }
+            // Place retenue pour l'application à l'écran ; ailleurs, la dernière utilisée.
+            if (it && pos) { Object.assign(it, { x: pos.x, y: pos.y, bar: !!pos.bar }); it.places = { ...it.places, [frontApp()]: pos }; }
             return commit();
           }
-          if (!moved) this.floatPress(id);
+          if (!moved) this.floatPress(id, rang);
         };
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
       });
@@ -6911,10 +7525,11 @@
         case 'pcUnlockSw': state.preclim.unlock = !state.preclim.unlock; return r();
         case 'pcCam': state.preclim.cam = v === 'two' ? 'ok' : v; state.preclim.cam2 = v === 'two'; state.preclim.usb = null; return r();
         case 'pcCamSel': if (state.preclim.camSel !== +v) { state.preclim.camSel = +v; state.preclim.usb = null; } return r();
-        case 'pcCamAuto': if (state.preclim.cam === 'ok') state.preclim.camAuto = !state.preclim.camAuto; return r();
         case 'pcUsbTest': state.preclim.usb = 'testing'; r(); setTimeout(() => { if (state.preclim.usb === 'testing') { state.preclim.usb = 'ok'; commit(); } }, 1200); return;
         // Garde-voiture : écran de suivi
         case 'pcHide': if (state.pc) state.pc.hidden = true; return r();
+        case 'pcAlertX': if (state.pc) { state.pc.alert = null; state.pc.wake = Date.now(); } return r();
+        case 'pcSumOpen': u.dialog = null; return this.toast(L('Simulation · ouverture de Rivela 360', 'Simulation · opening Rivela 360'));
         case 'pcStop': {
           const pc = state.pc;
           if (!pc) return;
@@ -6950,14 +7565,23 @@
         case 'kiReset': u.dialog = { type: 'kiReset', m: v }; return r();
         case 'kiResetOk': state.preclim.img[u.dialog.m] = null; u.dialog = null; return commit();
         case 'pcWake': if (state.pc) { state.pc.wake = Date.now(); state.pc.sleep = false; } return r();
-        case 'pcScreenMode': state.preclim.screen = v; return r();
-        case 'pcSurvScreen': state.preclim.survScreen = !state.preclim.survScreen; return r();
         case 'pcNoCam': if (state.preclim.nocam) { state.preclim.nocam = false; return r(); } u.dialog = { type: 'pcNoCam' }; return r();
         case 'pcNoCamOk': state.preclim.nocam = true; u.dialog = null; return r();
-        case 'pcStep': {
-          const [id, d, min, max] = v.split(':'), key = id === 'pcLock' ? 'lock' : 'soc';
-          state.preclim[key] = clamp(state.preclim[key] + +d, +min, +max); return r();
-        }
+        // Fenêtre du Garde-voiture : « Avancés » et réglages du mode montré (2026-12-09).
+        case 'pcAdv': { const p = state.preclim, m = pcPopMode(); if (m === 'camp') p.campAdv = !p.campAdv; else p.cfg[m].adv = !p.cfg[m].adv; return r(); }
+        case 'pcGear': this.closeOverlay(); u.screen = 'shortcuts'; u.tabs.sc = 'preclim'; return r();
+        case 'pcCfgLock': { const g = state.preclim.cfg[pcPopMode()]; g.lock = clamp(g.lock + n * 5, 10, 60); return r(); }
+        case 'pcCfgSoc': { const g = state.preclim.cfg[pcPopMode()]; g.soc = clamp(g.soc + n * 5, 10, 40); return r(); }
+        case 'pcCfgScreen': state.preclim.cfg[pcPopMode()].screen = v; return r();
+        case 'pcCfgRec': state.preclim.cfg[pcPopMode()].record = v === '1'; return r();
+        case 'pcCfgOn': state.preclim.cfg.watch.on = v === '1'; return r();
+        case 'pcCfgDeter': state.preclim.cfg.watch.deter = v === '1'; return r();
+        case 'pcClAuto': state.preclim.cfg[pcPopMode()].clim.auto = v === '1'; return r();
+        case 'pcClVol': state.preclim.cfg[pcPopMode()].clim.vol = +v; return r();
+        case 'pcClLoop': state.preclim.cfg[pcPopMode()].clim.loop = +v; return r();
+        case 'pcClOpt': { const k = pcPopMode() === 'camp' ? state.preclim.camp : state.preclim.cfg[pcPopMode()].clim; if (v === 'rear') k.air ^= AIR.REAR; else k[v] = !k[v]; return r(); }
+        // Sens de l'air : le dernier allumé reste allumé (KeeperClimate.toggleAir).
+        case 'pcClAir': { const k = pcPopMode() === 'camp' ? state.preclim.camp : state.preclim.cfg[pcPopMode()].clim, m = k.air ^ +v; if (m & (AIR.FACE | AIR.FEET | AIR.WS)) k.air = m; return r(); }
         case 'pcCluster': state.preclim.cluster = !state.preclim.cluster; return r();
         case 'hpAc': if (u.overlay) u.overlay.left = u.overlay.total; c.clim.ac = !c.clim.ac; return r();
         // Chauffages : le niveau d'un siège se choisit d'un toucher — l'application y amène la voiture
@@ -6971,9 +7595,10 @@
           if (v === 'rear') { c.clim.defR = !c.clim.defR; return r(); }
           const next = Object.assign({}, c.clim.air, { [v]: !c.clim.air[v] });
           if (!next.face && !next.feet && !next.ws) return;
-          autoTouched('air'); c.clim.air = next; return r();
+          setAir(next); return r();
         }
         case 'pkBri': c.brightness = n; if (u.overlay) u.overlay.left = popupDelay(); return r();
+        case 'pkStar': { const p = state.profiles.find((x) => x.id === v); if (!p) return; state.defaultId = v; clSync(); if (u.overlay) u.overlay.left = popupDelay(); r(); return this.toast(S('profile_default_set', p.name)); }
         case 'pkProfile': { const p = state.profiles.find((x) => x.id === v); this.closeOverlay(); if (p) applyProfile(p, { manual: true }); return; }
         case 'pkPower': this.closeOverlay(); return this.askPowerOff();
         // Garde-voiture : comme le raccourci — la fenêtre, ou l'écran de suivi pendant un programme.
@@ -7012,7 +7637,7 @@
           const f = { airFace: 'face', airFeet: 'feet', airWs: 'ws' }[a];
           const next = Object.assign({}, c.clim.air, { [f]: !c.clim.air[f] });
           if (!next.face && !next.feet && !next.ws) return;
-          autoTouched('air'); c.clim.air = next; return r();
+          setAir(next); return r();
         }
         case 'hvOn': e.hvac.enabled = !e.hvac.enabled; return this.render();
         case 'hvPower': e.hvac.power = !e.hvac.power; return this.render();
@@ -7027,6 +7652,7 @@
           return this.render();
         }
         case 'garage': s.garage = !s.garage; return r();
+        case 'garageRescueOff': s.garage = false; u.dialog = null; this.toast(S('settings_garage_mode') + ' · ' + S('rule_off')); return r();
         case 'profMoment': s.profMoment = v; return r();
         case 'readyDefault': s.readyDefault = !s.readyDefault; return r();
         case 'cluster': return this.clEditSet('cluster', !(u.clSel?.length ? u.clSel.every((id) => clCfg(id).cluster) : s.cluster));
@@ -7066,8 +7692,7 @@
         }
         case 'clModType': {
           const c = u.clLay; if (c.type === v) return;
-          const wasTyres = c.type === 'tyres'; c.type = v;
-          if (v === 'tyres' || wasTyres) c.L = clDefaultLayout(c);
+          clWithType(c, v);
           c.sel = 'g'; return this.render();
         }
         case 'clModUnit': u.clLay.unit = v; return this.render();
@@ -7104,11 +7729,13 @@
         }
         case 'clTabDel': return this.clEditList(el.dataset.x, (l) => l.filter((_, j) => j !== +v));
         case 'tyUnit': s.tyreUnit = v; return commit();
+        case 'clockOffset': s.clockOffset = clamp((s.clockOffset || 0) + +v, -60, 60); return commit();
+        case 'setpOffset': s.setpOffset = clamp((s.setpOffset || 0) + +v, -10, 10); return commit();
+        case 'ccOn': { const c = ccCfg(); c.on = !c.on; return commit(); }
+        case 'ccMode': ccCfg().auto = v === 'auto'; return commit();
+        case 'mlPage': s.mg4linkPage = s.mg4linkPage === false; clMirror(); return commit();
+        case 'volDisplay': s.volDisplay = v; return commit();
         case 'tyBg': case 'tyClose': return this.closeOverlay();
-        case 'hideApps': s.hideApps = !s.hideApps; return r();
-        case 'hideAppsPick': u.dialog = { type: 'hideApps', draft: s.hideAppsList.slice() }; return this.render();
-        case 'hideAppsToggle': { const l = u.dialog.draft, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); return this.render(); }
-        case 'hideAppsSave': s.hideAppsList = u.dialog.draft.slice(); u.dialog = null; return r();
         case 'cgCtl': {
           const ch = car().charge; if (!ch) return;
           setChargeControl(ch.stopped || ch.done ? 'START' : 'STOP');
@@ -7151,17 +7778,24 @@
         case 'clLayBSize': u.clLay.L.slots[u.clLay.sel].size = v; return this.render();
         case 'clLayBUnit': u.clLay.L.slots[u.clLay.sel].unit = v; return this.render();
         case 'clLayBDist': u.clLay.L.slots[u.clLay.sel].distance = v === 'auto' ? null : v; return this.render();
-        case 'clLayBNet': u.clLay.L.slots[u.clLay.sel].net = v === '1' || null; return this.render();
+        case 'clLayBNet': { const b = u.clLay.L.slots[u.clLay.sel]; b.net = tripNetVal(b.info, v === '1'); return this.render(); }
+        case 'clLayBSec': u.clLay.L.slots[u.clLay.sel].seconds = v === '0' ? false : null; return this.render();
         case 'clLayBPeriod': u.clLay.L.slots[u.clLay.sel].period = v === 'ready' ? null : v; return this.render();
         case 'clLayBWide': {
           const b = u.clLay.L.slots[u.clLay.sel];
           b.wide = !b.wide; return this.render();
         }
         case 'clLayReset': u.clLay.L = clDefaultLayout(u.clLay); u.clLay.sel = 'g'; return this.render();
+        case 'clPressHint': this.clCommon('clusterPressHint', !state.settings.clusterPressHint); return;
+        case 'clPressKind': { const c = u.clLay, f = el.dataset.x === 'l' ? 'pressLong' : 'pressShort'; c[f] = v === 'none' ? null : { kind: v }; return this.render(); }
+        case 'clPressTarget': {
+          const c = u.clLay, f = el.dataset.x === 'l' ? 'pressLong' : 'pressShort', d = { ...c, layout: c.L }, p = clPressOf(d, f === 'pressLong'), cur = clPressTargets(d, p);
+          c[f] = { kind: 'reset', targets: clPressEligible(d).filter((t) => (t === v ? !cur.includes(t) : cur.includes(t))) }; return this.render();
+        }
         case 'clLaySave': {
           const c = u.clLay; u.dialog = null; u.clLay = null;
           const def = { id: c.id, name: (c.name || '').trim() || clTypeName(c.type), type: c.type, style: c.style || 'dynamic', unit: c.unit || 'wh', layout: rClone(c.L),
-            gInfo: c.gInfo, gKm: c.gKm, gPoints: c.gPoints, gLine: c.gLine, gAvg: c.gAvg, gMinMax: c.gMinMax };
+            pressShort: c.pressShort || null, pressLong: c.pressLong || null, gInfo: c.gInfo, gKm: c.gKm, gPoints: c.gPoints, gLine: c.gLine, gAvg: c.gAvg, gMinMax: c.gMinMax };
           const i = state.clLib.findIndex((d) => d.id === c.id);
           if (i >= 0) state.clLib[i] = def; else state.clLib.push(def);
           clMirror(); return commit();
@@ -7187,41 +7821,104 @@
         case 'androidSet': return this.toast(L('Simulation : sur la voiture, l\'écran des paramètres Android s\'ouvre (le launcher de la voiture n\'y donne pas accès).',
           'Simulation: in the car, the Android settings screen opens (the car\'s launcher offers no way there).'), 3600);
         case 'rescue': s.rescue = !s.rescue; return r();
-        case 'scopeAir': s.scopeAir = !s.scopeAir; return r();
         case 'scopeLoop': s.scopeLoop = !s.scopeLoop; return r();
         case 'noop': return;
         // Boutons flottants
-        case 'flProf': u.flEdit = v; u.flEditing = null; u.flCopy = null; return this.render();
+        case 'flProf': u.flEdit = v; if (!['#style', '#options'].includes(u.flEditing)) u.flEditing = null; u.flCopy = null; return this.render();
         case 'flOn': { const st2 = flSet(u.flEdit); st2.on = !st2.on; return r(); }
-        case 'flAdd': if (flSet(u.flEdit).list.length >= 6) return this.toast(S('floating_full')); u.dialog = { type: 'pickFloat' }; return this.render();
-        case 'pickFloatOk': {
-          const list = flSet(u.flEdit).list, [act, cid] = v.split(':');
-          const b = { id: uid(), action: act, customId: cid || null, title: null, size: 50, text: 16, bold: false, bar: false, x: 0.86, y: clamp(0.25 + list.length * 0.13, 0.2, 0.9) };
-          list.push(b); u.flEditing = b.id; u.dialog = null; return r();
+        case 'flSel': u.flEditing = v; u.flIcon = 0; u.flCopy = null; return this.render();
+        case 'flTab': u.flTab = n; return this.render();
+        case 'flAdd': u.dialog = { type: 'flNew', for: 'button' }; return this.render();
+        // ⊕ : la place d'un raccourci se vérifie avant d'ouvrir la liste ; une information, plus large, est revue après.
+        case 'flAddItem': {
+          const b = flFind(u.flEditing), bar = flIsBar(b) ? b : flToBar({ ...b }, flNew(''));
+          if (flIsBar(b) ? b.items.length >= flBarMax(b) : !flBarFits(bar)) return this.toast(S('floating_bar_no_room'));
+          u.dialog = { type: 'flNew', for: 'item' }; return this.render();
         }
-        case 'flEditB': u.flEditing = u.flEditing === v ? null : v; return this.render();
-        case 'flDel': { const st2 = flSet(u.flEdit); st2.list = st2.list.filter((x) => x.id !== v); if (u.flEditing === v) u.flEditing = null; return r(); }
-        case 'flTitleReset': { const b = flFind(u.flEditing); if (b) b.title = null; return r(); }
-        case 'flLoc': { const b = flFind(u.flEditing); if (b) { b.bar = v === '1'; if (b.bar) b.text = Math.min(b.text, 22); } return r(); }
-        case 'flSizeSet': { const b = flFind(u.flEditing); if (b) b.size = n; return r(); }
-        case 'flBold': { const b = flFind(u.flEditing); if (b) b.bold = !b.bold; return r(); }
-        case 'flContent': {
-          const b = flFind(u.flEditing);
-          if (b && (b.content || 'title') !== v) { b.content = v === 'info' || v === 'icon' ? v : null; b.icon = null; if (v === 'info' && !b.info) b.info = 'SOC'; }
+        case 'flNewGo': u.dialog = { type: v, for: u.dialog.for, q: '' }; return this.render();
+        case 'flNewBack': u.dialog = { type: 'flNew', for: u.dialog.for }; return this.render();
+        case 'flPickAct': { const t2 = this.flTarget(); u.dialog = { type: 'pickFloat', for: v, q: '', cur: !flTapRuns(t2) ? null : t2.action === 'CUSTOM' ? 'CUSTOM:' + t2.customId : t2.action }; return this.render(); }
+        case 'flInfoPick': u.dialog = { type: 'flInfo', for: 'info', q: '', cur: this.flTarget().info }; return this.render();
+        case 'pickFloatOk': case 'flInfoOk': {
+          const list = flSet(u.flEdit).list, b = flFind(u.flEditing), to = u.dialog.for, info = a === 'flInfoOk'; u.dialog = null;
+          if (to === 'button') {
+            const x = info ? flNewInfo(v, 'label') : flNew(v);
+            Object.assign(x, flSpot(list.filter((o) => !flIsBar(o)).length)); list.push(x); u.flEditing = x.id; u.flTab = 0; return r();
+          }
+          if (to === 'item') {
+            const x = info ? flNewInfo(v) : flNewIcon(v);
+            const next = flIsBar(b) ? { ...b, items: [...b.items, x] } : flToBar({ ...b }, x);
+            if (!flBarFits(next)) { r(); return this.toast(S('floating_bar_no_room')); }
+            if (flIsBar(b)) b.items.push(x); else flToBar(b, x);
+            u.flIcon = b.items.length - 1; return r();
+          }
+          const t2 = this.flTarget(), old = { ...t2 };
+          if (info) {
+            // Un symbole choisi pour l'information d'avant est gardé ; une icône d'application, non.
+            Object.assign(t2, { content: 'info', info: v, unit: null, net: null, period: null, seconds: null, icon: old.content === 'info' && (old.icon || '').startsWith('sym:') ? old.icon : null });
+            if (old.info !== v && flIsBar(b)) t2.title = null;
+          } else {
+            const x = flNew(v);
+            if (to === 'icon') { t2.title = null; if (t2.action !== x.action) t2.icon = null; }
+            // L'icône qu'un titre ne montre pas ne resterait que dans une barre.
+            else if (!t2.content) t2.icon = null;
+            Object.assign(t2, { action: x.action, customId: x.customId, tap: null });
+          }
+          if (flIsBar(b) && !flBarFits(b)) { Object.assign(t2, old); r(); return this.toast(S('floating_bar_no_room')); }
           return r();
         }
-        case 'flIconTitle': { const b = flFind(u.flEditing); if (b) b.iconTitle = v === 'title'; return r(); }
+        case 'flTapNone': { const b = this.flTarget(); if (b) b.tap = 'none'; u.dialog = null; return r(); }
+        case 'flDup': {
+          const list = flSet(u.flEdit).list, i = list.findIndex((x) => x.id === u.flEditing); if (i < 0) return true;
+          const c = JSON.parse(JSON.stringify(list[i])); c.id = uid(); c.places = null; c.bar = false;
+          if (c.items) c.items.forEach((x) => { x.id = uid(); });
+          // À la première place libre, sous l'original puis à côté.
+          const step = c.items ? [0.3, 0.18] : [0.13, 0.13], libre = (x, y) => !list.some((o) => Math.abs(o.x - x) < step[0] / 2 && Math.abs(o.y - y) < step[1] / 2);
+          for (let k = 1; k < 48; k++) { const x = clamp(((list[i].x - step[0] * Math.floor(k / 6)) % 0.86 + 0.86) % 0.86 + 0.07, 0.07, 0.93), y = 0.14 + (list[i].y - 0.14 + step[1] * (k % 6)) % 0.78; const px = k < 6 ? list[i].x : x; if (libre(px, y)) { c.x = px; c.y = y; break; } }
+          list.splice(i + 1, 0, c); u.flEditing = c.id; return r();
+        }
+        case 'flDel': { const st2 = flSet(u.flEdit); st2.list = st2.list.filter((x) => x.id !== u.flEditing); u.flEditing = null; return r(); }
+        case 'flBold': { const b = flFind(u.flEditing); if (b) b.bold = v === '1'; return r(); }
+        case 'flSeconds': { const b = this.flTarget(); if (b) b.seconds = b.seconds === false ? null : false; return r(); }
+        // Barre flottante : ses icônes et son sens ; refusée si elle ne tient plus à l'écran.
+        case 'flIcSel': u.flIcon = n; return this.render();
+        case 'flIcMove': { const l = flFind(u.flEditing).items, i = clamp(u.flIcon || 0, 0, l.length - 1), k = i + n; if (k >= 0 && k < l.length) { [l[i], l[k]] = [l[k], l[i]]; u.flIcon = k; } return r(); }
+        case 'flIcDel': { const b = flFind(u.flEditing), l = b.items; l.splice(clamp(u.flIcon || 0, 0, l.length - 1), 1); u.flIcon = Math.min(u.flIcon || 0, l.length - 1); if (l.length === 1) flToButton(b); return r(); }
+        case 'flVert': { const b = flFind(u.flEditing); if (!flBarFits({ ...b, vertical: v === '1' })) return this.toast(S('floating_bar_no_room')); b.vertical = v === '1' || null; return r(); }
+        // « Afficher dans » : la liste des applications, enregistrée à la fin.
+        case 'flShow': { const b = flFind(u.flEditing); u.dialog = { type: 'flShow', id: b.id, q: '', on: flShowApps().filter((x) => flShown(b, x)), only: !!(b.showIn && b.showIn.only) }; return this.render(); }
+        case 'flShowTick': { const l = u.dialog.on, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); return this.render(); }
+        case 'flShowAll': u.dialog.on = v === '1' ? flShowApps() : []; u.dialog.only = v !== '1'; return this.render();
+        case 'flShowSave': { const b = flFind(u.dialog.id); if (b) b.showIn = flShowRule(u.dialog.on, u.dialog.only); u.dialog = null; return r(); }
+        // Style : commun, ou le sien, qui part du style commun du moment.
+        case 'flOwn': {
+          const b = flFind(u.flEditing), c = state.floating.style; if (!b) return true;
+          if (v === '1' && !b.own) Object.assign(b, { own: true, color: c.color || COLOR_PALETTE[0], opacity: c.opacity, fill: c.fill, noBorder: c.noBorder, dim: c.dim });
+          else if (v === '0') { b.own = false; FL_LOOK.forEach((k) => { b[k] = null; }); }
+          return r();
+        }
+        case 'flContent': {
+          const b = flFind(u.flEditing);
+          if (!b || (b.content || 'title') === v) return true;
+          // L'information se choisit tout de suite ; sans choix, le bouton reste ce qu'il est.
+          if (v === 'info') return this.act('flInfoPick');
+          // Créé pour une information, sans raccourci : il en garde le nom et l'icône, et ne fait toujours rien au toucher.
+          const own = !b.action && b.info ? { from: b.info, icon: b.icon || 'info:' + b.info } : { icon: b.action ? null : b.icon };
+          Object.assign(b, { content: v === 'icon' ? v : null, info: null, infoStyle: null, iconTitle: v === 'icon' ? b.iconTitle : null }, own);
+          return r();
+        }
+        case 'flIconTitle': { const b = flFind(u.flEditing); if (b) b.iconTitle = !b.iconTitle; return r(); }
         case 'flIconDef': { const b = flFind(u.flEditing); if (b) b.icon = null; return r(); }
         case 'flIconPick': {
-          const b = flFind(u.flEditing); if (!b) return true;
-          const cur = flIconRef(b);
-          const cat = b.content === 'icon' && flApps(b).length ? 'app' : (FL_SYM_CATS.find((c) => cur && c[2].includes(cur.slice(4))) || FL_SYM_CATS[0])[0];
+          const b = this.flTarget(); if (!b) return true;
+          const cur = b.icon || flIconRef(b);
+          const cat = !flIsInfo(b) && (b.content === 'icon' || flIsBar(flFind(u.flEditing))) && flApps(b).length ? 'app' : (FL_SYM_CATS.find((c) => cur && c[2].includes(cur.slice(4))) || FL_SYM_CATS[0])[0];
           u.dialog = { type: 'flIcon', cat, q: '' }; return this.render();
         }
         case 'flIconCat': if (u.dialog) { u.dialog.cat = v; u.dialog.q = ''; } return this.render();
         case 'flIconSet': {
           if (u.dialog?.cl) { const s0 = u.clLay.L.slots[u.clLay.sel]; if (s0) s0.icon = v === u.dialog.def ? null : v; u.dialog = { type: 'clLayout' }; return this.render(); }
-          const b = flFind(u.flEditing); if (b) b.icon = v; u.dialog = null; return r();
+          const b = this.flTarget(); if (b) b.icon = v; u.dialog = null; return r();
         }
         case 'clIconBack': u.dialog = { type: 'clLayout' }; return this.render();
         case 'clLayIconDef': { const s0 = u.clLay.L.slots[u.clLay.sel]; if (s0) s0.icon = null; return this.render(); }
@@ -7233,18 +7930,13 @@
           const cat = (FL_SYM_CATS.find((c) => cur && c[2].includes(cur.slice(4))) || FL_SYM_CATS[0])[0];
           u.dialog = { type: 'flIcon', cl: true, cur, def, recents, cat, q: '' }; return this.render();
         }
-        case 'flInfoStyle': { const b = flFind(u.flEditing); if (b) b.infoStyle = v; return r(); }
-        case 'flTripUnit': { const b = flFind(u.flEditing); if (b) b.unit = v; return r(); }
-        case 'flTripNet': { const b = flFind(u.flEditing); if (b) b.net = v === '1' || null; return r(); }
-        case 'flTripPeriod': { const b = flFind(u.flEditing); if (b) b.period = v === 'ready' ? null : v; return r(); }
-        case 'flTap': { const b = flFind(u.flEditing); if (b) b.tap = v === 'none' ? 'none' : null; return r(); }
-        case 'flFill': { const b = flFind(u.flEditing); if (b) b.fill = v === 'dark' ? null : v; return r(); }
+        case 'flFill': { const o = this.flStyled(); if (o) o.fill = v === 'dark' ? null : v; return r(); }
         // Largeur (#222) : Automatique = celle du texte ; Fixe = 60 à 240 dp par pas de 10, 110 au départ.
         case 'flWidth': { const b = flFind(u.flEditing); if (b) b.width = v === 'fixed' ? (b.width || 110) : null; return r(); }
-        case 'flBorder': { const b = flFind(u.flEditing); if (b) b.noBorder = v === 'none' || null; return r(); }
-        case 'flDim': { const b = flFind(u.flEditing); if (b) b.dim = !b.dim || null; return r(); }
+        case 'flBorder': { const o = this.flStyled(); if (o) o.noBorder = !o.noBorder || null; return r(); }
+        case 'flDim': { const o = this.flStyled(); if (o) o.dim = !o.dim || null; return r(); }
         case 'flReverse': state.floating.hideReverse = !state.floating.hideReverse; return r();
-        case 'flReset': flSet(u.flEdit).list.forEach((b, i) => { b.x = 0.86; b.y = clamp(0.25 + i * 0.13, 0.2, 0.9); }); r(); return this.toast(S('floating_reset_done'));
+        case 'flReset': [false, true].forEach((q) => flSet(u.flEdit).list.filter((b) => flIsBar(b) === q).forEach((b, i) => Object.assign(b, q ? { x: 0.5, y: 0.3 + 0.18 * (i % 4) } : flSpot(i), { bar: false, places: null }))); r(); return this.toast(S('floating_reset_done'));
         case 'flCopy': u.flCopy = u.flCopy ? null : []; return this.render();
         case 'flCopyTo': { const i = u.flCopy.indexOf(v); if (i >= 0) u.flCopy.splice(i, 1); else u.flCopy.push(v); return this.render(); }
         case 'flCopyGo': {
@@ -7252,7 +7944,7 @@
           if (!src.length) return this.toast(S('floating_copy_empty'));
           if (!u.flCopy || !u.flCopy.length) return this.toast(S('floating_copy_choose'));
           // Identifiants neufs : chaque profil garde des bulles à lui.
-          u.flCopy.forEach((id) => { flSet(id).list = src.map((b) => Object.assign({}, b, { id: uid() })); });
+          u.flCopy.forEach((id) => { flSet(id).list = src.map((b) => Object.assign(JSON.parse(JSON.stringify(b)), { id: uid() })); });
           const names = u.flCopy.map((id) => (state.profiles.find((p) => p.id === id) || {}).name).join(', ');
           u.flCopy = null; r(); return this.toast(S('floating_copy_done', names));
         }
@@ -7267,6 +7959,16 @@
         case 'csTest': runCustom({ customId: v }); return;
         case 'csKind': u.dialog.cs.kind = v; u.dialog.problem = null; return this.render();
         case 'csMethod': u.dialog.cs.method = v; return this.render();
+        case 'csAsk': u.dialog.cs.ask = v; return this.render();
+        // Fenêtre de la valeur demandée : heure (pas de 5 min), nombre ou texte, puis Envoyer.
+        case 'csAskStep': { const d = u.dialog; let [h, m] = d.v.split(':').map(Number); if (el.dataset.x === 'h') h = (h + n + 24) % 24; else m = (m + n * 5 + 60) % 60; d.v = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return this.render(); }
+        case 'csAskSend': {
+          const d = u.dialog, cs = sc.custom.find((x) => x.id === d.id); u.dialog = null;
+          if (!cs) return this.render();
+          cs.last = d.v; this.render();
+          hud((cs.method || 'POST') + ' ' + csFill(cs.url, d.v) + (cs.method === 'GET' ? '' : ' · ' + csFill(cs.body, d.v)) + (cs.token ? ' · Authorization: Bearer ••••' : ''));
+          return this.toast(S('custom_webhook_result', cs.name, 200));
+        }
         case 'csDlgTest': case 'csSave': {
           const d = u.dialog, pb = customProblem(d.cs);
           if (pb) { d.problem = pb; return this.render(); }
@@ -7432,29 +8134,46 @@
       const c = car(), u = this.ui, sc = state.sc;
       const num = (min, max, def) => { const x = parseInt(t.value, 10); return isNaN(x) ? def : clamp(x, min, max); };
       if (id.startsWith('sndVol')) { const sl = state.sound.slots[+id.slice(6)]; if (sl) sl.vol = +t.value; return commit(); }
-      const d = u.dialog, fb = flFind(u.flEditing);
+      const d = u.dialog, fb = flFind(u.flEditing), ft = fb && this.flTarget();
       switch (id) {
         case 'climTemp': acAfterTemp(c.clim.ac); c.clim.temp = +t.value; return commit();
         case 'climFan': setClimAuto(false); c.clim.fan = +t.value; return commit();
-        case 'pcLock': state.preclim.lock = +t.value; return commit();
-        case 'pcSoc': state.preclim.soc = +t.value; return commit();
-        case 'flColorCode': state.floating.color = parseColor(t.value) ?? state.floating.color; return commit();
+        case 'flColorCode': { const o = this.flStyled(); if (o) o.color = parseColor(t.value) ?? o.color; return commit(); }
+        case 'flInfoStyle': case 'flTripUnit': case 'flTripNet': case 'flTripPeriod': {
+          if (!ft) return;
+          const [k, val] = { flInfoStyle: ['infoStyle', t.value], flTripUnit: ['unit', t.value], flTripNet: ['net', tripNetVal(ft.info, t.value === '1')], flTripPeriod: ['period', t.value === 'ready' ? null : t.value] }[id], old = ft[k];
+          ft[k] = val;
+          if (flIsBar(fb) && !flBarFits(fb)) { ft[k] = old; this.toast(S('floating_bar_no_room')); }
+          return commit();
+        }
+        // Barre : ramenée à la plus grande valeur qui tient à l'écran.
+        case 'flBarSize': case 'flBarGap': {
+          if (!fb) return;
+          const k = id === 'flBarSize' ? 'sizeDp' : 'gapDp', min = id === 'flBarSize' ? 44 : 12; let x = +t.value;
+          while (x > min && !flBarFits({ ...fb, [k]: x })) x--;
+          fb[k] = x; if (x !== +t.value) this.toast(S('floating_bar_no_room')); return commit();
+        }
+        case 'ccColor': { const col = parseColor(t.value); if (col) ccCfg().colors[+t.dataset.x] = col; return commit(); }
+        case 'ccLow': case 'ccHigh': {
+          const c = ccCfg(), x = +t.value;
+          Object.assign(c, id === 'ccLow' ? ccClamp(Math.min(x, c.high - 5), c.high) : ccClamp(c.low, Math.max(x, c.low + 5)));
+          return commit();
+        }
         case 'clLayColor': {
           const color = parseColor(t.value);
           if (u.clLay && color) { if (t.dataset.x === 'slot') u.clLay.L.slots[u.clLay.sel].color = color; else u.clLay.L[t.dataset.x] = color; }
           return this.render();
         }
         case 'flTitle': if (fb) { const v = t.value.trim().slice(0, 24); fb.title = !v || v === flActionName(fb) ? null : v; } return commit();
-        case 'flAction': if (fb) { const [act, cid] = t.value.split(':'); fb.action = act; fb.customId = cid || null; } return commit();
-        case 'flInfo': if (fb) fb.info = t.value; return commit();
-        case 'flOpacity': if (fb) fb.opacity = clamp(Math.round(+t.value / 5) * 5, 0, 100); return commit();
+        case 'flOpacity': { const o = this.flStyled(); if (o) o.opacity = clamp(Math.round(+t.value / 5) * 5, 0, 100); return commit(); }
         case 'flWidthV': if (fb) fb.width = clamp(Math.round(+t.value / 10) * 10, 60, 240); return commit();
         // Taille de la bulle : aimantée à ±3 % autour de Petit, Moyen et Grand.
         case 'flSize': if (fb) { let v = +t.value; [0, 50, 100].forEach((m) => { if (Math.abs(v - m) <= 3) v = m; }); fb.size = v; } return commit();
         case 'flText': if (fb) fb.text = +t.value; return commit();
-        case 'csName': case 'csApp': case 'csFn': case 'csAction': case 'csTarget': case 'csExtras': case 'csLink': case 'csUrl': case 'csBody':
-          if (d && d.cs) { d.cs[{ csName: 'name', csApp: 'app', csFn: 'fn', csAction: 'action', csTarget: 'target', csExtras: 'extras', csLink: 'link', csUrl: 'url', csBody: 'body' }[id]] = t.value; d.problem = null; }
+        case 'csName': case 'csApp': case 'csFn': case 'csAction': case 'csTarget': case 'csExtras': case 'csLink': case 'csUrl': case 'csBody': case 'csToken': case 'csQuestion':
+          if (d && d.cs) { d.cs[{ csName: 'name', csApp: 'app', csFn: 'fn', csAction: 'action', csTarget: 'target', csExtras: 'extras', csLink: 'link', csUrl: 'url', csBody: 'body', csToken: 'token', csQuestion: 'question' }[id]] = t.value; d.problem = null; }
           return this.render();
+        case 'csAskVal': if (d && d.type === 'csAsk') d.v = t.value; return;
         case 'pkBri': c.brightness = +t.value; if (u.overlay) u.overlay.left = popupDelay(); return commit();
         case 'doorLevel': state.door.level = +t.value; return commit();
         case 'eName': if (u.edit) u.edit.name = t.value; return;
@@ -7483,6 +8202,7 @@
         case 'waTime': state.winAuto.time = +t.value; return commit();
         case 'waDelay': state.winAuto.delay = +t.value; return commit();
         case 'popupDelay': state.settings.popupDelay = clamp(+t.value, 1, 60); return commit();
+        case 'volShow': state.settings.volShow = clamp(+t.value, 1, 10); return commit();
         case 'clusterRefresh': return this.clCommon('clusterRefresh', clamp(Math.round(+t.value), 1, 10) * 100);
         case 'clusterAnim': return this.clCommon('clusterAnim', clamp(Math.round(+t.value), 2, 20) * 100);
         case 'waBeepVol': state.winAuto.beepVol = +t.value; return commit();
@@ -7593,6 +8313,22 @@
             if (u.screen === 'shortcuts' && u.tabs.sc === 'quick' && !u.dialog) this.openQuick();
           }, 350);
           return true;
+        // 2.7.2 : thème de MG4Control, raccourci perso dans les Réglages rapides (#326), LOW / HIGH (#325).
+        case 'themeToggle': give('THEME_TOGGLE', 'btn1_single'); u.screen = 'shortcuts'; u.tabs.sc = 'classic'; commit(); this.highlight('sc-btn1'); return true;
+        case 'quickCustom': {
+          if (!state.sc.custom.length) state.sc.custom.push({ id: 'cs-garage', name: L('Porte de garage', 'Garage door'), kind: 'WEBHOOK', url: 'https://maison.example/api/garage', method: 'POST' });
+          const t = 'CUSTOM:' + state.sc.custom[0].id, tiles = qtTiles();
+          if (!tiles.includes(t)) state.quick.tiles = (tiles.length >= QT_MAX ? tiles.slice(0, QT_MAX - 1) : tiles).concat([t]);
+          give('QUICK_SETTINGS', 'btn2_long');
+          u.screen = 'shortcuts'; u.tabs.sc = 'quick'; u.qsCat = 'shortcuts_cat_custom'; commit();
+          clearTimeout(this._quickDemoT);
+          this._quickDemoT = setTimeout(() => { if (u.screen === 'shortcuts' && u.tabs.sc === 'quick' && !u.dialog) this.openQuick(); }, 350);
+          return true;
+        }
+        case 'lowHigh':
+          if (caps().clim && !this.assigned('HVAC_POPUP')) { state.sc.map.btn2_single = 'HVAC_POPUP'; delete state.sc.extra.btn2_single; }
+          car().clim.temp = car().clim.tMax; car().clim.power = true; commit();
+          this.openHvacPopup(); return true;
         case 'driveCycle': give('DRIVE_MODE_CYCLE', 'btn2_single'); u.screen = 'shortcuts'; u.tabs.sc = 'drivemode'; commit(); this.highlight('sc-drivemode'); return true;
         case 'runRule':
           give('RUN_RULE', 'btn1_long', { ruleId: (state.rules.list[0] || {}).id });
@@ -7606,12 +8342,14 @@
           if (r) this.extAct('rEdit', r.id);
           return true;
         }
-        case 'bubbleColor': u.screen = 'shortcuts'; u.tabs.sc = 'floating'; commit(); this.highlight('fl-color'); return true;
+        case 'bubbleColor': case 'commonStyle': this.demo('floating'); u.flEditing = '#style'; commit(); this.highlight(name === 'bubbleColor' ? 'fl-color' : 'fl-edit'); return true;
         // Bulle d'information (#236) et apparence (#230) : une bulle d'exemple, ouverte en édition.
-        case 'infoBubble': case 'bubbleLook': case 'altitude': case 'iconBubble': {
+        case 'infoBubble': case 'bubbleLook': case 'altitude': case 'iconBubble': case 'avgSpeed': {
           this.demo('floating');
-          const set = flSet(flFollowed() || ''), b = set.list[0]; if (!b) return true;
+          const set = flSet(flFollowed() || ''), b = set.list.find((x) => !flIsBar(x)); if (!b) return true;
+          u.flTab = name === 'bubbleLook' ? 2 : 0;
           if (name === 'infoBubble') { b.content = 'info'; b.info = 'SOC'; b.infoStyle = 'icon'; b.tap = 'none'; }
+          else if (name === 'avgSpeed') Object.assign(b, { content: 'info', info: 'TRIP_SPEED', infoStyle: 'label', tap: 'none', period: 'charge', title: null });
           else if (name === 'altitude') { b.content = 'info'; b.info = 'ALTITUDE'; b.infoStyle = 'icon'; b.tap = 'none'; }
           else if (name === 'iconBubble') {
             // Bulle-icône (2026-11-17) : YouTube, lancée par un raccourci perso, avec son icône.
@@ -7619,7 +8357,7 @@
             if (!cs) { cs = { id: 'cs_yt', name: 'YouTube', kind: 'APP', app: 'YouTube' }; state.sc.custom.push(cs); }
             Object.assign(b, { action: 'CUSTOM', customId: cs.id, content: 'icon', icon: null, iconTitle: false, title: '' });
           }
-          else { b.fill = 'tint'; b.opacity = 55; b.dim = true; }
+          else Object.assign(b, { own: true, color: '#F97316', fill: 'tint', opacity: 55, dim: true });
           u.flEditing = b.id; commit(); this.highlight('fl-edit'); return true;
         }
         case 'keepAc': u.screen = 'settings'; u.tabs.set = 2; commit(); this.highlight('s-keepac'); return true;
@@ -7739,24 +8477,33 @@
           if (!caps().clim) return this.toast(L('Garde-voiture : climatisation non exposée par ce firmware. Changez de firmware au-dessus de la maquette.', 'Car keeper: climate not exposed by this firmware. Switch firmware above the mockup.'), 3600);
           if (!this.assigned('PRE_CLIMATE')) { state.sc.map.btn2_single = 'PRE_CLIMATE'; delete state.sc.extra.btn2_single; }
           if (name === 'preclimCfg') { u.screen = 'shortcuts'; u.tabs.sc = 'preclim'; return commit(); }
-          if (state.pc) { pcEnd(state.pc.phase === 'cd' ? 'cancelled' : 'stopped'); }
+          pcQuiet();
           const c = car(); c.speed = 0; c.inPark = true; c.locked = false; if (!c.on) { c.on = true; c.ready = true; }
           state.preclim.dog = name === 'dogMode'; state.preclim.surv = name === 'surveillance'; state.preclim.camping = false;
           this.closeOverlay();
-          if (name === 'preclimRun') { state.preclim.mode = 'now'; pcStart({ ...state.preclim, lock: 8, dur: 15, temp: state.preclim.temp ?? c.clim.temp, fan: state.preclim.fan ?? c.clim.fan }); return; }
+          if (name === 'preclimRun') { state.preclim.mode = 'now'; pcStart({ ...state.preclim, lock: 8, soc: state.preclim.cfg.warm.soc, screen: state.preclim.cfg.warm.screen, record: false, adv: false, dur: 15, temp: state.preclim.temp ?? c.clim.temp, fan: state.preclim.fan ?? c.clim.fan }); return; }
           state.preclim.mode = 'now'; u.overlay = { type: 'preclim' }; return commit();
         }
-        case 'floating': {
-          const id = flFollowed();
+        case 'floating': case 'floatingBars': case 'barInfo': case 'showIn': {
+          const id = flFollowed(), icons = (l) => l.map(flNewIcon);
+          pcQuiet(); state.car.projection = null; visitApp('MG4Control');
           if (id) {
             const set = flSet(id); set.on = true;
             if (!set.list.length) set.list.push(
-              { id: uid(), action: 'HVAC_AC_TOGGLE', customId: null, title: null, size: 50, text: 16, bold: false, bar: false, x: 0.88, y: 0.3 },
-              { id: uid(), action: 'HVAC_TEMP_UP', customId: null, title: null, size: 0, text: 16, bold: true, bar: false, x: 0.88, y: 0.5 },
-              { id: uid(), action: 'HVAC_POPUP', customId: null, title: L('Clim', 'Climate'), size: 0, text: 16, bold: false, bar: true, x: 0.62, y: 0 });
-            u.flEdit = id;
+              { ...flNew('HVAC_AC_TOGGLE'), size: 20, x: 0.74, y: 0.9 }, { ...flNew('HVAC_TEMP_UP'), size: 20, bold: true, x: 0.9, y: 0.9 },
+              { ...flNew('HVAC_POPUP'), title: L('Clim', 'Climate'), size: 0, bar: true, x: 0.92, y: 0.06 });
+            let b = set.list.find(flIsBar);
+            if (!b) set.list.push(b = { id: uid(), items: icons(['PROJECTION', 'OPEN_APP', 'HVAC_AC_TOGGLE', 'HVAC_POPUP']), x: 0.42, y: 0.9 });
+            // Des informations à côté des raccourcis ; la première est ouverte en réglage.
+            if (name === 'barInfo' && !b.items.some(flIsInfo)) b.items.splice(3, 9, flNewInfo('OUTSIDE_TEMP'), flNewInfo('VOLUME'), flNewInfo('SOC'));
+            u.flEdit = id; u.flTab = 0; u.flIcon = 0;
+            u.flEditing = name === 'floating' ? set.list.find((x) => !flIsBar(x)).id : b.id;
+            if (name === 'barInfo') u.flIcon = b.items.findIndex(flIsInfo);
+            if (name === 'showIn') { b.showIn = { only: true, apps: ['Android Auto'] }; u.dialog = null; }
           }
-          u.screen = 'shortcuts'; u.tabs.sc = 'floating'; return commit();
+          u.screen = 'shortcuts'; u.tabs.sc = 'floating'; commit();
+          if (name === 'showIn') { this.act('flShow'); return this.highlight('fl-show'); }
+          return name === 'floatingBars' || name === 'barInfo' ? this.highlight('fl-bar') : undefined;
         }
         case 'customSc': u.screen = 'shortcuts'; u.tabs.sc = 'custom'; return this.render();
         case 'projection': case 'hvacZone': {
@@ -7863,7 +8610,113 @@
           if (b && name === 'slotColor') b.color = '#22C55E';
           return this.render();
         }
+        // 2.7.2 (suite) : coût du trajet, heure décalée, pastille de volume, son en cours, étoile, module sans jauge.
+        case 'tripCost': {
+          pcQuiet(); this.demo('clusterLayout'); const c = u.clLay; if (!c) return true;
+          let i = clSlots(c.L).findIndex((b) => b && b.info === 'TRIP_COST');
+          if (i < 0) { i = 3; c.L.slots[i] = { info: 'TRIP_COST', style: 'label' }; clTidySlots(c.L.slots); }
+          c.sel = i; this.render(); return this.highlight('cl-layout');
+        }
+        case 'liveInfos': {
+          pcQuiet(); this.demo('clusterLayout'); const c = u.clLay; if (!c) return true;
+          let i = clSlots(c.L).findIndex((b) => b && b.info === 'LIVE_CONSUMPTION');
+          if (i < 0) { i = 3; c.L.slots[2] = { info: 'POWER', style: 'label' }; c.L.slots[i] = { info: 'LIVE_CONSUMPTION', style: 'label' }; clTidySlots(c.L.slots); }
+          c.sel = i; this.render(); return this.highlight('cl-layout');
+        }
+        case 'clusterInfos': {
+          pcQuiet(); this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          if (!clDef('mi')) { const d = { id: 'mi', name: S('cluster_type_infos'), type: 'infos', style: 'dynamic', unit: 'wh', layout: null }; d.layout = clDefaultLayout(d); state.clLib.push(d); }
+          return this.act('clModOpen', 'mi');
+        }
+        case 'clockOffset': u.screen = 'settings'; u.tabs.set = 1; if (!state.settings.clockOffset) state.settings.clockOffset = 5; return commit();
+        case 'setpointOffset': u.screen = 'settings'; u.tabs.set = 2; if (!state.settings.setpOffset) state.settings.setpOffset = 5; commit(); this.highlight('s-setpoffset'); return true;
+        case 'volumePill': u.screen = 'settings'; u.tabs.set = 1; state.settings.volDisplay = 'mg4'; commit(); runAction('VOLUME_UP'); return true;
+        case 'volumeSound':
+          u.screen = 'settings'; u.tabs.set = 1; state.settings.volDisplay = 'mg4'; car().navPrompt = true; commit(); runAction('VOLUME_DOWN');
+          this.toast(L('Annonce GPS en cours : Volume − baisse la voix, pas la musique. Arrêtez l’annonce dans le véhicule virtuel pour retrouver le média.', 'GPS prompt playing: Volume − lowers the voice, not the music. Stop the prompt in the virtual vehicle to get the media back.'), 5200); return true;
+        case 'pickerStar': this.openPicker(); return this.highlight('pk-star');
         case 'backup': u.screen = 'settings'; u.tabs.set = 3; commit(); this.highlight('s-backup'); return true;
+        // 2.7.2 : Garde-voiture « Avancés », événements caméra, alerte dissuasive, bilan de fin.
+        // (Une démonstration arrête d'abord un programme en cours, sans bilan : son écran couvrirait tout.)
+        case 'keeperAdvanced': {
+          this.demo('preclim'); if (u.overlay?.type !== 'preclim') return true;
+          state.preclim.cfg.warm.adv = true; commit(); this.highlight('preclim-adv-chip'); return true;
+        }
+        // La clim pendant la surveillance : la fenêtre, « Avancés » coché et la clim allumée.
+        case 'survClimate': {
+          this.demo('surveillance'); if (u.overlay?.type !== 'preclim') return true;
+          if (state.preclim.cam === 'none' && !state.preclim.nocam) state.preclim.cam = 'ok';
+          state.preclim.cfg.watch.adv = true; state.preclim.cfg.watch.on = true; commit(); this.highlight('preclim-surv-clim'); return true;
+        }
+        case 'keeperEvents': case 'deterrent': {
+          this.demo('surveillance'); if (u.overlay?.type !== 'preclim') return true;
+          if (state.preclim.cam === 'none' && !state.preclim.nocam) state.preclim.cam = 'ok';
+          state.preclim.cfg.watch.deter = true; this.pcLaunch(); if (!state.pc) return true;
+          state.pc.left = 0; state.pc.phase = 'live'; car().locked = true; state.pc.wake = Date.now();
+          pcEvent('vehicle'); if (name === 'deterrent') pcEvent('person');
+          this.toast(L('Véhicule virtuel › Caméra 360 (Rivela) : Choc, Personne, Véhicule.', 'Virtual vehicle › 360 camera (Rivela): Impact, Person, Vehicle.'), 4200);
+          return true;
+        }
+        case 'keeperSummary': {
+          pcQuiet();
+          const t = pcMinute();
+          u.overlay = null; u.dialog = { type: 'pcSum', kind: 'back', m: 'watch', wh: 128, min: 92, soc0: 84.3, soc1: 83.9, from: pcClock(Math.floor(t - 92)), to: pcClock(Math.floor(t)),
+            events: [{ type: 'movement', side: 'front', at: Math.floor(t - 70) }, { type: 'vehicle', side: 'rear', dist: 5, at: Math.floor(t - 43) }, { type: 'person', side: 'left', dist: 2, at: Math.floor(t - 16) }, { type: 'impact', level: 'high', at: Math.floor(t - 12) }] };
+          this.render(); return true;
+        }
+        // Écran conducteur : clic central du joystick, page d'origine.
+        case 'clusterPress': {
+          pcQuiet();
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          const d = clDef('mc') || state.clLib[0]; if (!d) return true;
+          if (!d.pressLong) d.pressLong = { kind: 'reset' };
+          state.joyCluster = true; this.act('clModOpen', d.id); this.highlight('cl-press'); return true;
+        }
+        case 'clusterNative': {
+          pcQuiet();
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          this.act('clTabAdd', 'nav'); this.highlight('cl-native'); return true;
+        }
+        // MG4Link (#327) : installé dans une version qui sait s'effacer ; la page de l'onglet s'ajoute d'office.
+        case 'mg4link': {
+          pcQuiet();
+          car().mg4Link = 'compatible'; state.settings.mg4linkPage = true;
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          ['navMods', 'mediaMods'].forEach((f) => { const cfg = this.clEditCfg(); if (cfg[f]) cfg[f] = cfg[f].filter((id) => id !== CL_NATIVE); });
+          clMirror(); commit(); return this.highlight('cl-mg4link-chip');
+        }
+        // Couleurs de la consommation en direct : l'option ouverte dans les réglages communs, en Automatique.
+        case 'consoColors': {
+          pcQuiet();
+          this.demo('clusterLibrary'); if (!caps().cluster) return true;
+          const c = ccCfg(); c.on = true; c.auto = true; u.clAdv = true;
+          commit(); return this.highlight('s-conso-colors');
+        }
+        // Mes automatisations : puissance batterie, question à trois branches.
+        case 'batteryPower': {
+          pcQuiet();
+          u.rEdit = { rule: rNew({ id: 'blank', trg: [], cond: [], act: [] }), isNew: true }; u.screen = 'ruleEdit';
+          u.dialog = { type: 'rPick', kind: 'trg', path: 'trg', q: S('rule_sig_battery_power'), cat: null }; this.render(); return true;
+        }
+        // Android Auto avec un téléphone précis (#320) : les quatre choix de la condition.
+        case 'projPhone': {
+          pcQuiet();
+          u.rEdit = { rule: rNew({ id: 'blank', trg: [], cond: [], act: [] }), isNew: true }; u.screen = 'ruleEdit';
+          u.dialog = { type: 'rPick', kind: 'cond', path: 'cond', q: '', cat: null }; this.extAct('rPickOk', 'sig:PROJECTION'); return true;
+        }
+        case 'confirmBlock': {
+          pcQuiet();
+          const rule = rNew({ id: 'blank', trg: [{ k: 'manual' }], cond: [], act: [{ k: 'confirm', msg: L('Préchauffer la voiture ?', 'Preheat the car?'), s: 15, then: [{ k: 'notify', msg: L('Préchauffage lancé', 'Preheating started') }], else: [{ k: 'stop' }], none: [{ k: 'notify', msg: L('Pas de réponse', 'No answer') }] }] });
+          rule.name = L('Préchauffage', 'Preheating'); u.rEdit = { rule, isNew: true }; u.screen = 'ruleEdit'; this.render(); this.highlight('rule-confirm'); return true;
+        }
+        case 'webhookAsk': {
+          pcQuiet();
+          u.screen = 'shortcuts'; u.tabs.sc = 'custom';
+          u.dialog = { type: 'custom', cs: { id: null, name: L('Chauffage demain', 'Heating tomorrow'), kind: 'WEBHOOK', url: 'https://maison.example/api/departure', method: 'POST',
+            body: '{"date":"{tomorrow}","time":"{value}"}', token: 'secret', ask: 'time', question: L('Heure de chauffage demain', 'Heating time tomorrow') } };
+          this.render(); this.highlight('cs-ask'); return true;
+        }
+        case 'garageRescue': pcQuiet(); state.settings.garage = true; u.screen = 'settings'; u.tabs.set = 2; u.dialog = { type: 'garageRescue' }; commit(); return true;
         case 'preclimUnlimited': case 'camping': {
           this.demo('preclim'); if (!state.preclim || u.overlay?.type !== 'preclim') return true;
           state.preclim.dog = false; state.preclim.surv = false; state.preclim.camping = true;
@@ -7880,7 +8733,6 @@
           if (!caps().track) return this.toast(L('Track mode : seulement sur SWI133 et SWI68 (XPower). Changez de firmware au-dessus de la maquette.', 'Track mode: only on SWI133 and SWI68 (XPower). Switch firmware above the mockup.'), 3600);
           if (!this.assigned('TRACK_MODE')) { state.sc.map.btn2_single = 'TRACK_MODE'; delete state.sc.extra.btn2_single; }
           u.screen = 'shortcuts'; u.tabs.sc = 'classic'; return commit();
-        case 'hideApps': u.screen = 'settings'; u.tabs.set = 1; state.settings.hideApps = true; commit(); return this.highlight('s-hideapps');
         case 'turnSignal':
           this.demo('ruleEdit');
           return this.toast(L('Déclencheur ou condition : catégorie Voiture › Clignotant. Le clignotant se manœuvre dans le véhicule virtuel.', 'Trigger or condition: Car category › Turn signal. Operate the turn signal in the virtual vehicle.'), 4600);
@@ -7898,7 +8750,7 @@
   const FL_TOGGLE = ['ONE_PEDAL', 'ENERGY_SAVING_TOGGLE', 'TSR_TOGGLE', 'ESC_TOGGLE', 'DROWSINESS_TOGGLE', 'STEERING_HEAT_TOGGLE', 'HVAC_TOGGLE', 'HVAC_AC_TOGGLE',
     'DEFROST_FRONT_TOGGLE', 'DEFROST_REAR_TOGGLE', 'AUTO_HIGH_BEAM_TOGGLE', 'BATTERY_HEAT_TOGGLE', 'OVERSPEED_ALARM', 'SPEED_LIMIT_TONE', 'SOUND_WARNING'];
   const FL_VALUE = ['REGEN_CYCLE', 'DROWSINESS_SEN_CYCLE', 'SEAT_HEAT_LEFT_CYCLE', 'SEAT_HEAT_RIGHT_CYCLE', 'HVAC_TEMP_UP', 'HVAC_TEMP_DOWN', 'HVAC_FAN_UP', 'HVAC_FAN_DOWN',
-    'HVAC_RECIRC_CYCLE', 'BRIGHTNESS_UP', 'BRIGHTNESS_DOWN', 'VOLUME_UP', 'VOLUME_DOWN', 'HVAC_AUTO_VOLUME_CYCLE', 'AEB_CYCLE', 'ADAS_CYCLE'];
+    'HVAC_RECIRC_CYCLE', 'BRIGHTNESS_UP', 'BRIGHTNESS_DOWN', 'VOLUME_UP', 'VOLUME_DOWN', 'HVAC_AUTO_VOLUME_CYCLE', 'AEB_CYCLE', 'ADAS_CYCLE', 'THEME_TOGGLE'];
   /** Bascule : fond plein quand elle est activée ; réglage pas à pas : sa valeur un instant après l'appui. */
   const flKind = (a) => (FL_TOGGLE.includes(a) ? 'toggle' : FL_VALUE.includes(a) ? 'value' : 'none');
   function flState(a) {
@@ -7908,13 +8760,13 @@
       BATTERY_HEAT_TOGGLE: c.batHeat, OVERSPEED_ALARM: c.overspeed, SPEED_LIMIT_TONE: c.speedTone, SOUND_WARNING: c.sound })[a];
   }
   /** Nom du raccourci de la bulle (titre par défaut : il suit l'action tant qu'il n'a pas été modifié). */
-  const flActionName = (b) => (b.action === 'CUSTOM' ? customName(b.customId) : S(ACTION_KEY[b.action] || 'floating_unknown_action'));
+  const flActionName = (b) => (!b.action && b.from ? flInfoName(b.from) : b.action === 'CUSTOM' ? customName(b.customId) : S(ACTION_KEY[b.action] || 'floating_unknown_action'));
   const flTitle = (b) => b.title || flActionName(b);
   /** Symboles des bulles (2026-11-17) : un extrait des 190 de l'appli (Material Icons outlined, Apache 2.0), tracés recopiés. */
   const FL_SYM = {"one_pedal":["M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5v1.8h6v-1.8zM9,9.1v1.8h6v-1.8zM9,12.7v1.8h6v-1.8zM10,19h4v3h-4z"],"car_door":["M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"fan_auto":["M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"directions_car":["M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z","M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0"],"electric_car":["M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z","M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0","M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"speed":["M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z","M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"garage":["M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z","M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0","M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0","M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z"],"local_parking":["M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"key":["M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"lock":["M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"warning":["M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"highlight":["M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z"],"videocam":["M15,8v8H5V8h10m1,-2H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4V7c0,-0.55 -0.45,-1 -1,-1z"],"ac_unit":["M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"air":["M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"thermostat":["M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"whatshot":["M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z"],"water_drop":["M12,2c-5.33,4.55 -8,8.48 -8,11.8c0,4.98 3.8,8.2 8,8.2s8,-3.22 8,-8.2C20,10.48 17.33,6.55 12,2zM12,20c-3.35,0 -6,-2.57 -6,-6.2c0,-2.34 1.95,-5.44 6,-9.14c4.05,3.7 6,6.79 6,9.14C18,17.43 15.35,20 12,20zM7.83,14c0.37,0 0.67,0.26 0.74,0.62c0.41,2.22 2.28,2.98 3.64,2.87c0.43,-0.02 0.79,0.32 0.79,0.75c0,0.4 -0.32,0.73 -0.72,0.75c-2.13,0.13 -4.62,-1.09 -5.19,-4.12C7.01,14.42 7.37,14 7.83,14z"],"severe_cold":["M12,10.41l4,-4l-1.41,-1.41l-2.59,2.59l0,-3.59l-2,0l0,3.59l-2.59,-2.59l-1.41,1.41l4,4l0,1.59l-1.59,0l-4,-4l-1.41,1.41l2.59,2.59l-3.59,0l0,2l3.59,0l-2.59,2.59l1.41,1.41l4,-4l1.59,0l0,1.59l-4,4l1.41,1.41l2.59,-2.59l0,3.59l2,0l0,-3.59l2.59,2.59l1.41,-1.41l-4,-4l0,-1.59l1.59,0l4,4l1.41,-1.41l-2.59,-2.59l3.59,0l0,-2l-8,0z","M19,2h2v5h-2z","M19,8h2v2h-2z"],"wb_sunny":["M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"hvac":["M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z","M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z"],"battery_full":["M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"battery_charging_full":["M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"bolt":["M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"ev_station":["M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"power":["M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"power_settings_new":["M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"play_arrow":["M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z"],"pause":["M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z"],"skip_next":["M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z"],"music_note":["M12,3l0.01,10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55C7.79,13 6,14.79 6,17s1.79,4 4.01,4S14,19.21 14,17L14,7h4L18,3h-6zM10.01,19c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"],"headphones":["M12,3c-4.97,0 -9,4.03 -9,9v7c0,1.1 0.9,2 2,2h4v-8H5v-1c0,-3.87 3.13,-7 7,-7s7,3.13 7,7v1h-4v8h4c1.1,0 2,-0.9 2,-2v-7C21,7.03 16.97,3 12,3zM7,15v4H5v-4H7zM19,19h-2v-4h2V19z"],"radio":["M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z","M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"podcasts":["M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"volume_up":["M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"mic":["M12,14c1.66,0 3,-1.34 3,-3V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6C9,12.66 10.34,14 12,14z","M17,11c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5H5c0,3.53 2.61,6.43 6,6.92V21h2v-3.08c3.39,-0.49 6,-3.39 6,-6.92H17z"],"smart_display":["M9.5,7.5l0,9l7,-4.5z","M20,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.9 21.1,4 20,4zM20,18.01H4V5.99h16V18.01z"],"map":["M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"navigation":["M12,7.27l4.28,10.43 -3.47,-1.53 -0.81,-0.36 -0.81,0.36 -3.47,1.53L12,7.27M12,2L4.5,20.29l0.71,0.71L12,18l6.79,3 0.71,-0.71L12,2z"],"home":["M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z"],"work":["M20,6h-4L16,4c0,-1.11 -0.89,-2 -2,-2h-4c-1.11,0 -2,0.89 -2,2v2L4,6c-1.11,0 -1.99,0.89 -1.99,2L2,19c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM14,6h-4L10,4h4v2z"],"restaurant":["M16,6v8h3v8h2L21,2c-2.76,0 -5,2.24 -5,4zM11,9L9,9L9,2L7,2v7L5,9L5,2L3,2v7c0,2.21 1.79,4 4,4v9h2v-9c2.21,0 4,-1.79 4,-4L13,2h-2v7z"],"local_cafe":["M16,5v8c0,1.1 -0.9,2 -2,2L8,15c-1.1,0 -2,-0.9 -2,-2L6,5h10m4,-2L4,3v10c0,2.21 1.79,4 4,4h6c2.21,0 4,-1.79 4,-4v-3h2c1.11,0 2,-0.89 2,-2L22,5c0,-1.11 -0.89,-2 -2,-2zM18,8L18,5h2v3h-2zM20,19L2,19v2h18v-2z"],"flag":["M12.36,6l0.4,2H18v6h-3.36l-0.4,-2H7V6h5.36M14,4H5v17h2v-7h5.6l0.4,2h7V6h-5.6L14,4z"],"terrain":["M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"phone":["M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"bluetooth":["M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"wifi":["M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"apps":["M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z"],"star":["M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2L9.19,8.63L2,9.24l5.46,4.73L5.82,21L12,17.27z"],"favorite":["M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z"],"settings":["M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"],"schedule":["M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"dark_mode":["M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"light_mode":["M12,9c1.65,0 3,1.35 3,3s-1.35,3 -3,3s-3,-1.35 -3,-3S10.35,9 12,9M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S14.76,7 12,7L12,7zM2,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S1.45,13 2,13zM20,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S19.45,13 20,13zM11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1S11,1.45 11,2zM11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1C11.45,19 11,19.45 11,20zM5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0s0.39,-1.03 0,-1.41L5.99,4.58zM18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0c0.39,-0.39 0.39,-1.03 0,-1.41L18.36,16.95zM19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L19.42,5.99zM7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L7.05,18.36z"],"pets":["M4.5,9.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M9,5.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M15,5.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M19.5,9.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0","M17.34,14.86c-0.87,-1.02 -1.6,-1.89 -2.48,-2.91 -0.46,-0.54 -1.05,-1.08 -1.75,-1.32 -0.11,-0.04 -0.22,-0.07 -0.33,-0.09 -0.25,-0.04 -0.52,-0.04 -0.78,-0.04s-0.53,0 -0.79,0.05c-0.11,0.02 -0.22,0.05 -0.33,0.09 -0.7,0.24 -1.28,0.78 -1.75,1.32 -0.87,1.02 -1.6,1.89 -2.48,2.91 -1.31,1.31 -2.92,2.76 -2.62,4.79 0.29,1.02 1.02,2.03 2.33,2.32 0.73,0.15 3.06,-0.44 5.54,-0.44h0.18c2.48,0 4.81,0.58 5.54,0.44 1.31,-0.29 2.04,-1.31 2.33,-2.32 0.31,-2.04 -1.3,-3.49 -2.61,-4.8z"],"person":["M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"shopping_cart":["M15.55,13c0.75,0 1.41,-0.41 1.75,-1.03l3.58,-6.49c0.37,-0.66 -0.11,-1.48 -0.87,-1.48L5.21,4l-0.94,-2L1,2v2h2l3.6,7.59 -1.35,2.44C4.52,15.37 5.48,17 7,17h12v-2L7,15l1.1,-2h7.45zM6.16,6h12.15l-2.76,5L8.53,11L6.16,6zM7,18c-1.1,0 -1.99,0.9 -1.99,2S5.9,22 7,22s2,-0.9 2,-2 -0.9,-2 -2,-2zM17,18c-1.1,0 -1.99,0.9 -1.99,2s0.89,2 1.99,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"],"lightbulb":["M9,21c0,0.55 0.45,1 1,1h4c0.55,0 1,-0.45 1,-1v-1L9,20v1zM12,2C8.14,2 5,5.14 5,9c0,2.38 1.19,4.47 3,5.74L8,17c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1v-2.26c1.81,-1.27 3,-3.36 3,-5.74 0,-3.86 -3.14,-7 -7,-7zM14.85,13.1l-0.85,0.6L14,16h-4v-2.3l-0.85,-0.6C7.8,12.16 7,10.63 7,9c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,1.63 -0.8,3.16 -2.15,4.1z"],"touch_app":["M18.19,12.44l-3.24,-1.62c1.29,-1 2.12,-2.56 2.12,-4.32c0,-3.03 -2.47,-5.5 -5.5,-5.5s-5.5,2.47 -5.5,5.5c0,2.13 1.22,3.98 3,4.89v3.26c-2.15,-0.46 -2.02,-0.44 -2.26,-0.44c-0.53,0 -1.03,0.21 -1.41,0.59L4,16.22l5.09,5.09C9.52,21.75 10.12,22 10.74,22h6.3c0.98,0 1.81,-0.7 1.97,-1.67l0.8,-4.71C20.03,14.32 19.38,13.04 18.19,12.44zM17.84,15.29L17.04,20h-6.3c-0.09,0 -0.17,-0.04 -0.24,-0.1l-3.68,-3.68l4.25,0.89V6.5c0,-0.28 0.22,-0.5 0.5,-0.5c0.28,0 0.5,0.22 0.5,0.5v6h1.76l3.46,1.73C17.69,14.43 17.91,14.86 17.84,15.29zM8.07,6.5c0,-1.93 1.57,-3.5 3.5,-3.5s3.5,1.57 3.5,3.5c0,0.95 -0.38,1.81 -1,2.44V6.5c0,-1.38 -1.12,-2.5 -2.5,-2.5c-1.38,0 -2.5,1.12 -2.5,2.5v2.44C8.45,8.31 8.07,7.45 8.07,6.5z"],"rocket_launch":["M6,15c-0.83,0 -1.58,0.34 -2.12,0.88C2.7,17.06 2,22 2,22s4.94,-0.7 6.12,-1.88C8.66,19.58 9,18.83 9,18C9,16.34 7.66,15 6,15zM6.71,18.71c-0.28,0.28 -2.17,0.76 -2.17,0.76s0.47,-1.88 0.76,-2.17C5.47,17.11 5.72,17 6,17c0.55,0 1,0.45 1,1C7,18.28 6.89,18.53 6.71,18.71zM17.42,13.65L17.42,13.65c6.36,-6.36 4.24,-11.31 4.24,-11.31s-4.95,-2.12 -11.31,4.24l-2.49,-0.5C7.21,5.95 6.53,6.16 6.05,6.63L2,10.69l5,2.14L11.17,17l2.14,5l4.05,-4.05c0.47,-0.47 0.68,-1.15 0.55,-1.81L17.42,13.65zM7.41,10.83L5.5,10.01l1.97,-1.97l1.44,0.29C8.34,9.16 7.83,10.03 7.41,10.83zM13.99,18.5l-0.82,-1.91c0.8,-0.42 1.67,-0.93 2.49,-1.5l0.29,1.44L13.99,18.5zM16,12.24c-1.32,1.32 -3.38,2.4 -4.04,2.73l-2.93,-2.93c0.32,-0.65 1.4,-2.71 2.73,-4.04c4.68,-4.68 8.23,-3.99 8.23,-3.99S20.68,7.56 16,12.24zM15,11c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2S13.9,11 15,11z"]};
   const FL_SYM_CATS = [["car","rule_cat_car",["directions_car","electric_car","speed","garage","local_parking","key","lock","warning","highlight","videocam","one_pedal","car_door"]],["climate","rule_cat_climate",["ac_unit","air","thermostat","whatshot","water_drop","severe_cold","wb_sunny","hvac","fan_auto"]],["battery","rule_cat_battery",["battery_full","battery_charging_full","bolt","ev_station","power","power_settings_new"]],["media","rule_cat_media",["play_arrow","pause","skip_next","music_note","headphones","radio","podcasts","volume_up","mic","smart_display"]],["places","rule_cat_places",["map","navigation","home","work","restaurant","local_cafe","flag","terrain","phone","bluetooth","wifi","apps"]],["misc","floating_icon_cat_misc",["star","favorite","settings","schedule","dark_mode","light_mode","pets","person","shopping_cart","lightbulb","touch_app","rocket_launch"]]];
   /** Bulles d'information (#236) : des valeurs lues par les automatisations, et l'heure. */
-  const FL_INFOS = ['SOC', 'RANGE', 'OUTSIDE_TEMP', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'AC_ON', 'TIME', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'ALTITUDE', 'ODOMETER', 'DRIVE_MINUTES', 'CHARGE_CURRENT', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
+  const FL_INFOS = ['SOC', 'RANGE', 'OUTSIDE_TEMP', 'TIME', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'BATTERY_POWER', 'LIVE_CONSUMPTION', 'AC_ON', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST', 'ALTITUDE', 'ODOMETER', 'DRIVE_MINUTES', 'CHARGE_CURRENT', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
   /** Pneus (2026-11-20) : nom, et valeur dans l'unité de pression choisie (température en °C). */
   const TYRE_SIG = {
     TYRE_PRESSURE_MIN: ['rule_sig_tyre_min', () => tyreMin(), true], TYRE_PRESSURE_FL: ['rule_sig_tyre_fl', () => car().tyres.FL[0], true],
@@ -7927,14 +8779,44 @@
   const flInfoName = (i) => S({ SOC: 'rule_sig_soc', RANGE: 'rule_sig_range', OUTSIDE_TEMP: 'rule_sig_outside_temp', SPEED: 'rule_sig_speed', HVAC_TEMP: 'rule_key_hvac_temp',
     DRIVE_MODE: 'rule_sig_drive_mode', REGEN: 'rule_key_regen', PROFILE: 'rule_sig_profile', VOLUME: 'rule_sig_volume', AC_ON: 'rule_key_ac', TIME: 'floating_info_time', ALTITUDE: 'rule_sig_altitude',
     DRIVE_MINUTES: 'rule_sig_drive_minutes', TYRE_ALERT: 'rule_sig_tyre_alert', CHARGE_CURRENT: 'charge_popup_current', ODOMETER: 'rule_sig_odometer',
-    TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_REGEN: 'cluster_info_trip_regen' }[i] || TYRE_SIG[i]?.[0]);
-  const FL_ICON = { SOC: '🔋', RANGE: '🛣', OUTSIDE_TEMP: '🌡', SPEED: '⏱', HVAC_TEMP: '🌡', DRIVE_MODE: '⚙', REGEN: '♻', PROFILE: '☆', VOLUME: '🔊', AC_ON: '❄', TIME: '🕒', ALTITUDE: '⛰', DRIVE_MINUTES: '⏱', TYRE_ALERT: '🛞', ODOMETER: '⏲', TRIP_AVERAGE: '📈', TRIP_DISTANCE: '🛣', TRIP_ENERGY: '⚡', TRIP_REGEN: '♻' };
+    TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_SPEED: 'cluster_graph_info_speed', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_REGEN: 'cluster_info_trip_regen', TRIP_COST: 'cluster_info_trip_cost', BATTERY_POWER: 'rule_sig_battery_power', LIVE_CONSUMPTION: 'cluster_info_live_consumption' }[i] || TYRE_SIG[i]?.[0]);
+  /** Largeur, en dp, de la case d'une information (BarCells.widths) : ses plus longues valeurs, écrites comme les vraies. */
+  const FL_MAX = { SOC: '100', RANGE: '288', OUTSIDE_TEMP: '-28,8', SPEED: '188', HVAC_TEMP: '28', VOLUME: '28', ALTITUDE: '2 888', ODOMETER: '188 888', BATTERY_POWER: '-188,0', TIME: '22:58',
+    TRIP_AVERAGE: '28,8', TRIP_DISTANCE: '888,8', TRIP_SPEED: '188', TRIP_ENERGY: '88,88', TRIP_REGEN: '28,88', TRIP_COST: '88,88' };
+  function flWidest(x) {
+    const i = x.info, now = flInfoValue(i, x);
+    if (i === 'DRIVE_MODE') return DRIVE.map(driveName);
+    if (i === 'REGEN') return ['OFF', ...REGEN_SELECTABLE].map(regenName);
+    if (i === 'PROFILE') return state.profiles.map((p) => p.name).concat('—');
+    if (i === 'AC_ON') return ['ON', 'OFF'];
+    if (i === 'TYRE_ALERT') return [S('rule_on'), S('rule_off')];
+    if (i === 'CHARGE_CURRENT') return CHARGE_CURRENTS.map(chargeCurrentText);
+    if (i === 'DRIVE_MINUTES') return x.seconds === false ? ['58 min', '9:58 h'] : ['9:58:48'];
+    if (i === 'LIVE_CONSUMPTION') return ['-188,8 kW', '-188 ' + (clBlockUnits(i, clMiles()).find(([k]) => k === x.unit) || clBlockUnits(i, clMiles())[0])[1]];
+    // Le nombre le plus long, avec l'unité de la vraie valeur.
+    return [now, (FL_MAX[i] || '288') + now.replace(/^[-−]?[\d\s.,:]+/, (m) => (/\s$/.test(m) ? ' ' : ''))];
+  }
+  let flPen = null;
+  const flText = (t) => { flPen ??= document.createElement('canvas').getContext('2d'); flPen.font = '500 100px ' + (getComputedStyle(document.querySelector('.sim-screen') || document.body).fontFamily || 'sans-serif'); return flPen.measureText(t).width / 100; };
+  function flInfoWidth(b, x) {
+    const side = flBarSize(b), st = flBarStyle(b, x), txt = Math.max(...flWidest(x).map(flText)) * side * (st === 'stack' ? 0.3 : 0.38);
+    return Math.ceil(Math.min(txt + (st === 'icon' ? side * 0.6 : 0) + 0.12 * side, side * 5)) + 2;
+  }
+  /** Pictogrammes de la page : information, ⊕ et corbeille (ic_sym_info, ic_sym_add_circle, ic_sym_delete). */
+  const FL_INFO_ICO = 'M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z';
+  const FL_ADD = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM17,13h-4v4h-2v-4L7,13v-2h4L11,7h2v4h4v2z"/></svg>';
+  const FL_TRASH = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16,9v10H8V9h8m-1.5,-6h-5l-1,1H5v2h14V4h-3.5l-1,-1zM18,7H6v12c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7z"/></svg>';
   function flInfoValue(i, b) {
     const c = car(), mi = clMiles();
     // Compteurs de trajet, temps depuis READY et odomètre : comme une case de l'écran conducteur (unité, brut / net, période).
     if (tripPeriodOk(i) || i === 'ODOMETER') {
-      const v = clBlocks({ slots: [{ info: i, style: 'value', unit: b && b.unit, net: b && b.net, period: b && b.period }] }, { avgWh: 168, regenWh: 180, km: 12.4, kwh: 2.1, mi })[0].value;
+      const v = clBlocks({ slots: [{ info: i, style: 'value', unit: b && b.unit, net: b && b.net, period: b && b.period, seconds: b && b.seconds }] }, { avgWh: 168, regenWh: 180, km: 12.4, kwh: 2.1, mi })[0].value;
       return v[0] + (v[1] ? ' ' + v[1] : '');
+    }
+    // Consommation en direct (2026-12-14) : le calcul de la case de l'écran conducteur.
+    if (i === 'LIVE_CONSUMPTION') {
+      const v = clBlocks({ slots: [{ info: i, style: 'value', unit: b && b.unit }] }, { kw: batPowerKw(), kmh: c.speed, mi })[0].value;
+      return v[1] ? v[0] + ' ' + v[1] : '—';
     }
     switch (i) {
       case 'SOC': return Math.round(c.soc) + ' %';
@@ -7947,8 +8829,9 @@
       case 'PROFILE': { const p = activeProfile(); return p ? p.name : '—'; }
       case 'VOLUME': return String(c.volume);
       case 'AC_ON': return c.clim.ac ? 'ON' : 'OFF';
-      case 'TIME': return nowHM();
+      case 'TIME': return shownHM();
       case 'ALTITUDE': return altTxt(mi).join(' ');
+      case 'BATTERY_POWER': return batPowerKw().toLocaleString(appLang() === 'en' ? 'en-GB' : appLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kW';
       case 'DRIVE_MINUTES': return clChrono();
       case 'CHARGE_CURRENT': return chargeCurrentText(CHARGE_CURRENTS[c.acCurrent - 1]);
       case 'TYRE_ALERT': return S(tyreAny() ? 'rule_on' : 'rule_off');
@@ -7960,7 +8843,10 @@
     FL_SYM[n].map((d) => '<path fill="currentColor" d="' + d + '"/>').join('') + '</svg>' : '');
   const flAppIco = (name, px) => appIcon(name).replace('class="mw-appico" style="', 'class="mw-appico" style="width:' + px + 'px;height:' + px + 'px;font-size:' +
     Math.round(px * 0.5) + 'px;border-radius:' + Math.round(px * 0.25) + 'px;flex:none;');
-  const flIconHtml = (ref, px) => (ref && ref.startsWith('app:') ? flAppIco(ref.slice(4), px) : ref && ref.startsWith('sym:') ? flSymSvg(ref.slice(4), px) : '');
+  const flSized = (svg, px) => svg.replace('<svg ', '<svg width="' + px + '" height="' + px + '" ');
+  const flIconHtml = (ref, px) => (ref && ref.startsWith('app:') ? flAppIco(ref.slice(4), px) : ref && ref.startsWith('sym:') ? flSymSvg(ref.slice(4), px) : ref && ref.startsWith('act:') ? flSized(scIcoSvg(ref.slice(4)), px) : ref && ref.startsWith('info:') ? flSized(clIcoSvg(clIcoOf(ref.slice(5))), px) : '');
+  /** L'icône d'une information : le symbole choisi, sinon la sienne. */
+  const flInfoIcon = (b, px) => flSized(clIcoSvg(clIcoOf(b.info, b.icon)), px);
   /** Les applis que lance une bulle (BubbleIcon.apps) : raccourci perso Application, projection, MG4Control. */
   function flApps(b) {
     if (b.action === 'CUSTOM') { const cs = state.sc.custom.find((c) => c.id === b.customId); return cs && cs.kind === 'APP' && cs.app ? [cs.app] : []; }
@@ -7969,13 +8855,15 @@
     return [];
   }
   /** L'icône montrée (BubbleIcon.resolve) ; `null` pour une information sans icône choisie (la sienne). */
-  const flIconRef = (b) => (b.content === 'icon' ? b.icon || (flApps(b)[0] ? 'app:' + flApps(b)[0] : 'sym:touch_app') : b.content === 'info' && b.icon ? b.icon : null);
+  const flIconRef = (b) => (b.content === 'icon' ? (b.icon === 'act' ? 'act:' + b.action : b.icon) || (flApps(b)[0] ? 'app:' + flApps(b)[0] : 'sym:touch_app') : b.content === 'info' && b.icon ? b.icon : null);
+  /** Icône d'une barre (BubbleIcons.forBar) : celle choisie, sinon celle de l'application lancée, sinon le pictogramme du raccourci. */
+  const flBarIcon = (x, px) => (flIsInfo(x) ? flInfoIcon(x, px) : x.icon && x.icon !== 'act' ? flIconHtml(x.icon, px) : flApps(x)[0] ? flAppIco(flApps(x)[0], px) : x.action ? flSized(scIcoSvg(x.action), px) : flSymSvg('touch_app', px));
   /** Une valeur oui / non colore la bulle comme une bascule. */
   const flInfoBool = (i) => (i === 'AC_ON' ? !!car().clim.ac : null);
   /** Apparence d'une bulle (#230) : fond (opacité, sombre / teinté / clair / noir #222), bordure ; rien de réglé = l'allure d'avant. */
   function flLookStyle(b, lit) {
     if (b.opacity == null && !b.fill && !b.noBorder) return '';
-    const a = (b.opacity == null ? 72 : lit ? Math.max(60, b.opacity) : b.opacity) / 100, fill = b.fill || 'dark';
+    const a = (b.opacity == null ? 90 : lit ? Math.max(60, b.opacity) : b.opacity) / 100, fill = b.fill || 'dark';
     let st = '';
     if (!lit) st += 'background:' + (fill === 'light' ? 'rgba(238,242,248,' + a + ');color:#0B1220' : fill === 'black' ? 'rgba(0,0,0,' + a + ')' : fill === 'tint' ? 'color-mix(in srgb, var(--fl, #A6C8FF) ' + Math.round(40 * a) + '%, rgba(28,28,32,' + a + '))' : 'rgba(28,28,32,' + a + ')') + ';';
     if (b.noBorder) st += 'border-color:transparent;';
@@ -7989,6 +8877,8 @@
   const PC_MODES = ['warm', 'dog', 'watch', 'camp'];
   const PC_NAME = { warm: 'preclim_title', dog: 'preclim_dog', watch: 'preclim_surv', camp: 'preclim_camp' };
   const pcMode = (r) => r.camping ? 'camp' : r.surv ? 'watch' : r.dog ? 'dog' : 'warm';
+  /** Le mode que montre la fenêtre de lancement (« À une heure » = pré-climatisation). */
+  const pcPopMode = () => { const p = state.preclim; return p.mode !== 'now' ? 'warm' : p.surv ? 'watch' : p.dog ? 'dog' : p.camping ? 'camp' : 'warm'; };
   /** Place de la photo dans l'écran de la maquette (1280 × 480) : la gauche est pour les textes. */
   const PC_PHOTO = { x: 333, w: 947, h: 480 };
   /** Décalage de la photo d'origine : dégager le grand titre (surveillance) ou la tente (camping). */
@@ -8033,10 +8923,12 @@
       '<div class="pcs-shade"></div><div class="pcs-edge"></div>' + (o.fx ? '<canvas class="pcs-fx" width="1280" height="480" data-fx="' + o.fx + '" aria-hidden="true"></canvas>' : '') +
       '<div class="pcs-top"><span class="pcs-logo"></span><span>' + esc(S(PC_NAME[o.m])) + '</span><span class="pcs-tele">' + esc(o.tele) + '</span></div>' +
       '<div class="pcs-main"><div class="pcs-title' + (o.red ? ' red' : '') + '" style="font-size:' + o.size + 'px">' + (o.cam ? MW.cam : '') + '<span>' + esc(o.title) + '</span></div><div class="pcs-msg">' + o.msg + '</div>' +
-      (o.temp == null ? '' : '<div class="pcs-th"><b class="pcs-deg' + o.tempCls + '">' + esc(S('preclim_value_celsius', o.temp)) + '</b><span><i>' + esc(o.setpoint) + '</i>' + (o.outside ? '<i>' + esc(o.outside) + '</i>' : '') + '</span></div>') +
-      (o.bar == null ? '' : '<div class="pcs-bar"><i style="width:' + (o.bar * 100).toFixed(1) + '%"></i></div>') + '<div class="pcs-stat">' + o.status + '</div></div>' +
+      (o.temp == null ? '' : '<div class="pcs-th"><b class="pcs-deg' + o.tempCls + '">' + esc(tempC(o.temp)) + '</b><span><i>' + esc(o.setpoint) + '</i>' + (o.outside ? '<i>' + esc(o.outside) + '</i>' : '') + '</span></div>') +
+      (o.bar == null ? '' : '<div class="pcs-bar"><i style="width:' + (o.bar * 100).toFixed(1) + '%"></i></div>') +
+      (o.event ? '<div class="pcs-ev ' + pcEvColor(o.event.type) + '" data-hl="preclim-event"><i class="pcs-evcar s-' + (o.event.side || 'all') + '"></i><span>' + esc(pcEvLabel(o.event, true)) + '</span></div>' : '') +
+      '<div class="pcs-stat">' + o.status + '</div>' + (o.event ? '<div class="pcs-evn">' + esc(P('keeper_event_count', o.evCount)) + '</div>' : '') + '</div>' +
       '<div class="pcs-low"><div class="pcs-ll"><div>' + (o.rec ? '<span class="pcs-rec" data-hl="preclim-rec"><i></i>' + esc(o.rec) + '</span>' : '') + '<span>' + esc(o.low) + '</span><span>' + esc(o.low2) + '</span></div><div>' + esc(o.hint) + '</div></div>' +
-      '<div class="pcs-bs' + (o.bs || '') + '"' + (o.bsAge != null ? ' style="animation-delay:-' + o.bsAge + 'ms"' : '') + '>' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame"></div>' : '') + '</div>';
+      '<div class="pcs-bs' + (o.bs || '') + '"' + (o.bsAge != null ? ' style="animation-delay:-' + o.bsAge + 'ms"' : '') + '>' + o.btns + '</div></div>' + (o.frame ? '<div class="pcs-frame' + (o.flash ? ' flash' : '') + '"></div>' : '') + '</div>';
   }
   // Les animations sont des fonctions du temps : la maquette redessine tout à chaque relevé, elles
   // reprennent donc où elles en étaient. 25 images par seconde, seulement tant qu'un écran en a une.
@@ -8116,11 +9008,30 @@
     requestAnimationFrame(loop);
   }
   /** Puissance tirée de la batterie pendant le Garde-voiture (#210) : lissée, arrondie à 10 W. */
-  function pcPowerW() {
-    const pc = state.pc; if (!pc) return '';
-    const r = pc.req, on = !r.surv && pc.plan.some(([a, b]) => pc.min >= a && pc.min < b);
-    const w = Math.round(((on ? 900 + Math.abs(r.temp - car().outside) * 90 + r.fan * 55 : 0) + (r.surv ? 210 : 170) + Math.sin(Date.now() / 7000) * 25) / 10) * 10;
-    return w.toLocaleString(appLang() === 'en' ? 'en-GB' : appLang()) + ' W';
+  function pcPowerNum() {
+    const pc = state.pc; if (!pc) return 0;
+    const r = pc.req, on = !pcClimOff(r) && pc.plan.some(([a, b]) => pc.min >= a && pc.min < b), t = r.camping ? r.camp.temp : r.temp, f = r.camping ? r.camp.fan : r.fan;
+    return Math.round(((on ? 900 + Math.abs(t - car().outside) * 90 + f * 55 : 0) + (r.surv ? 210 : 170) + Math.sin(Date.now() / 7000) * 25) / 10) * 10;
+  }
+  const pcW = (w) => (Math.round(w / 10) * 10).toLocaleString(appLang() === 'en' ? 'en-GB' : appLang()) + ' W';
+  function pcPowerW() { return state.pc ? pcW(pcPowerNum()) : ''; }
+  /** Batterie pendant le programme, une décimale : le niveau du curseur moins ce que le programme a tiré (64 kWh). */
+  function pcSoc() { const pc = state.pc, c = car(); return pc && pc.soc0 != null ? Math.max(0, c.soc - pc.wh / 640) : c.soc; }
+  const pcNum = (v, d) => v.toLocaleString(appLang() === 'en' ? 'en-GB' : appLang(), { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pcKwh = (wh) => { const k = wh / 1000; return pcNum(k, k < 0.1 ? 2 : k < 100 ? 1 : 0) + ' kWh'; };
+  /** Événement de l'application caméra (DashcamEvents.label) : « Personne · côté gauche · ~2 m · 22:14 ». */
+  const PC_EV = { impact: 'keeper_event_impact', person: 'keeper_event_person', vehicle: 'keeper_event_vehicle', movement: 'keeper_event_movement' };
+  const pcEvLabel = (e, time) => [S(PC_EV[e.type]), e.level ? S('keeper_event_level_' + e.level) : S('keeper_event_side_' + e.side), e.dist ? S('keeper_event_distance', e.dist) : null, time ? pcClock(e.at) : null].filter(Boolean).join(' · ');
+  const pcEvColor = (t) => t === 'impact' ? 'red' : t === 'person' ? 'orange' : 'yellow';
+  /** L'application caméra signale un événement (dock du véhicule virtuel) : surveillance et camping seulement. */
+  function pcEvent(type) {
+    const pc = state.pc;
+    if (!pc || pc.phase !== 'live' || !(pc.req.surv || pc.req.camping)) return false;
+    const e = { type, at: Math.floor(pc.started + pc.min), side: type === 'impact' ? null : type === 'person' ? 'left' : 'rear', dist: type === 'person' ? 1 : type === 'vehicle' ? 5 : null, level: type === 'impact' ? 'high' : null, t: Date.now() };
+    pc.events.push(e);
+    // Alerte dissuasive (variante B) : choc, ou personne à 2 m au plus, en surveillance, 30 s au plus.
+    if (pc.req.surv && pc.req.deter && (type === 'impact' || (type === 'person' && e.dist <= 2))) pc.alert = { e, until: Date.now() + 30000 };
+    pc.wake = Date.now(); commit(); return true;
   }
   // ── Petits composants HTML ────────────────────────────────────────────────
   /**
@@ -8175,17 +9086,29 @@
     const p = max > min ? ((val - min) / (max - min)) * 100 : 0;
     return '<input type="range" class="a-slider ' + (cls || '') + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + val + '" data-c="' + id + '" style="--p:' + p + '%"' + (disabled ? ' disabled' : '') + '>';
   }
+  /** Barre des couleurs de la consommation : les poignées gardent 5 Wh/km d'écart, les tranches et les chiffres suivent. */
+  function ccBarLive(t) {
+    const bar = t.closest('.cc-bar'); if (!bar) return;
+    const lo = bar.querySelector('[data-c=ccLow]'), hi = bar.querySelector('[data-c=ccHigh]');
+    // La barre va de 0 à 400 Wh/km, les seuils de 50 à 400 (ConsumptionColors.MIN / MAX).
+    if (+lo.value < 50) lo.value = 50;
+    if (t === lo && +lo.value > +hi.value - 5) lo.value = +hi.value - 5;
+    if (t === hi && +hi.value < +lo.value + 5) hi.value = +lo.value + 5;
+    bar.style.setProperty('--l', (+lo.value / 4).toFixed(2) + '%'); bar.style.setProperty('--h', (+hi.value / 4).toFixed(2) + '%');
+    bar.querySelector('[data-cc=l]').textContent = ccTxt(+lo.value); bar.querySelector('[data-cc=h]').textContent = ccTxt(+hi.value);
+  }
   /** Libellé affiché à côté d'un curseur pendant le glissement. */
   function outText(id, v) {
     if (String(id).startsWith('sndVol')) return S('sound_row_volume', v);
     switch (id) {
       case 'pcLock': return S('preclim_value_seconds', +v);
       case 'pcSoc': return S('preclim_value_percent', +v);
-      case 'flSize': return S('floating_size_value', +v);
+      case 'flSize': return +v <= 3 ? S('floating_size_small') : Math.abs(v - 50) <= 3 ? S('floating_size_medium') : +v >= 97 ? S('floating_size_large') : S('floating_size_value', +v);
       case 'flOpacity': return S('floating_opacity_value', Math.round(+v / 5) * 5);
       case 'flWidthV': return S('floating_width_value', Math.round(+v / 10) * 10);
       case 'flText': return S('floating_text_value', +v);
-      case 'climTemp': return v + '°';
+      case 'flBarSize': case 'flBarGap': return S('floating_width_value', +v);
+      case 'climTemp': return tempTxt(+v, car().clim, (t) => t + '°');
       case 'pkBri': return v + '%';
       case 'hvTemp': case 'rtTgtHot': case 'rtTgtCold': return S('profile_hvac_temp_value', v);
       case 'rtThrHot': return '\u2265 ' + v + ' °C';
@@ -8193,6 +9116,7 @@
       case 'waSpeed': return v + ' km/h';
       case 'waTime': return v + ' min';
       case 'waDelay': case 'popupDelay': return v + ' s';
+      case 'volShow': return (+v).toLocaleString(clLoc(), { maximumFractionDigits: 1 }) + ' s';
       case 'clusterRefresh': case 'clusterAnim': return fmtS(+v * 100) + ' s';
       case 'waBeepVol': case 'batThr': case 'briDay': case 'briNight': return v + ' %';
       case 'bhMin': return S('batheat_auto_minutes_value', v);
@@ -8215,6 +9139,9 @@
   // Pictogrammes des pop-ups et fenêtres « modernes » : tracés repris tels quels des drawables de
   // l'application (res/drawable/ic_hvac_*.xml, ic_overlay_*.xml, ic_dialog_*.xml, ic_heat_level_*.xml),
   // par le script qui a servi à écrire ce bloc. Blancs dans l'application, ils prennent ici la couleur du texte.
+  const VOL_UP = 'M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z';
+  const VOL_OFF = 'M4.34,2.93L2.93,4.34 7.29,8.7 7,9L3,9v6h4l5,5v-6.59l4.18,4.18c-0.65,0.49 -1.38,0.88 -2.18,1.11v2.06c1.34,-0.3 2.57,-0.92 3.61,-1.75l2.05,2.05 1.41,-1.41L4.34,2.93zM10,15.17L7.83,13L5,13v-2h2.83l0.88,-0.88L10,11.41v3.76zM19,12c0,0.82 -0.15,1.61 -0.41,2.34l1.53,1.53c0.56,-1.17 0.88,-2.48 0.88,-3.87 0,-4.28 -2.99,-7.86 -7,-8.77v2.06c2.89,0.86 5,3.54 5,6.71zM12,4l-1.88,1.88L12,7.76zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v1.79l2.48,2.48c0.01,-0.08 0.02,-0.16 0.02,-0.24z';
+  const STAR = 'M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2L9.19,8.63L2,9.24l5.46,4.73L5.82,21L12,17.27z', STAR_O = 'M22,9.24l-7.19,-0.62L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21 12,17.27 18.18,21l-1.63,-7.03L22,9.24zM12,15.4l-3.76,2.27 1,-4.28 -3.32,-2.88 4.38,-0.38L12,6.1l1.71,4.04 4.38,0.38 -3.32,2.88 1,4.28L12,15.4z';
   const MW = {
     fan: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z" fill="currentColor"/></svg>',
     close: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z" fill="currentColor"/></svg>',
@@ -8262,6 +9189,8 @@
     eco: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z" fill="currentColor"/></svg>',
     tent: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11,14l4,6h6l-9,-16l-9,16h6l4,-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     paw: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="9.5" r="2.5" fill="currentColor"/><circle cx="9" cy="5.5" r="2.5" fill="currentColor"/><circle cx="15" cy="5.5" r="2.5" fill="currentColor"/><circle cx="19.5" cy="9.5" r="2.5" fill="currentColor"/><path d="M17.34,14.86c-0.87,-1.02 -1.6,-1.89 -2.48,-2.91c-0.46,-0.54 -1.05,-1.08 -1.75,-1.32c-0.11,-0.04 -0.22,-0.07 -0.33,-0.09c-0.25,-0.04 -0.52,-0.04 -0.78,-0.04s-0.53,0 -0.79,0.05c-0.11,0.02 -0.22,0.05 -0.33,0.09c-0.7,0.24 -1.28,0.78 -1.75,1.32c-0.87,1.02 -1.6,1.89 -2.48,2.91c-1.31,1.31 -2.92,2.76 -2.62,4.79c0.29,1.02 1.02,2.03 2.33,2.32c0.73,0.15 3.06,-0.44 5.54,-0.44h0.18c2.48,0 4.81,0.58 5.54,0.44c1.31,-0.29 2.04,-1.31 2.33,-2.32c0.31,-2.04 -1.3,-3.49 -2.61,-4.8z" fill="currentColor"/></svg>',
+    tune: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zM21,13v-2H11v2h10zM15,9h2V7h4V5h-4V3h-2v6z" fill="currentColor"/></svg>',
+    gear: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg>',
     cam: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,10.5V7c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4z" fill="currentColor"/></svg>',
     music: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55c-2.21,0 -4,1.79 -4,4s1.79,4 4,4s4,-1.79 4,-4V7h4V3h-6z" fill="currentColor"/></svg>',
     download: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,4 V15 M7.5,10.5 L12,15 L16.5,10.5 M5,19.5 H19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -8467,11 +9396,16 @@
       '<div class="dock-f"><span data-l10n="dock-doors"></span><div class="dock-row"><button type="button" class="dock-btn" data-door="L"></button><button type="button" class="dock-btn" data-door="R"></button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-turn"></span><div class="dock-row"><button type="button" class="dock-btn" data-turn="LEFT">◀</button><button type="button" class="dock-btn" data-turn="HAZARD">⚠</button><button type="button" class="dock-btn" data-turn="RIGHT">▶</button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-tyres"></span><div class="dock-row"><button type="button" class="dock-btn" data-d="tyreLow"></button></div></div>' +
-      '<div class="dock-f"><span data-l10n="dock-media"></span><div class="dock-row dock-media"><b data-o="vol"></b></div></div>' +
+      // Application caméra qui envoie ses événements (Rivela 360) : seulement pendant une surveillance ou un camping.
+      '<div class="dock-f"><span data-l10n="dock-cam-ev"></span><div class="dock-row"><button type="button" class="dock-btn" data-ev="impact"></button><button type="button" class="dock-btn" data-ev="person"></button><button type="button" class="dock-btn" data-ev="vehicle"></button></div></div>' +
+      '<div class="dock-f"><span data-l10n="dock-media"></span><div class="dock-row dock-media"><b data-o="vol"></b><button type="button" class="dock-btn" data-d="navPrompt"></button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-active"></span><div class="dock-row dock-media"><b data-o="active"></b></div></div>' +
       '<label class="dock-f"><span>MG4Dash</span><select data-d="mg4Dash">' +
       '<option value="absent">' + L('Non installé', 'Not installed') + '</option><option value="outdated">' + L('Ancienne version', 'Older version') + '</option>' +
       '<option value="compatible">' + L('Version compatible', 'Compatible version') + '</option></select></label>' +
+      '<label class="dock-f"><span>MG4Link</span><select data-d="mg4Link">' +
+      '<option value="absent">' + L('Non installé', 'Not installed') + '</option><option value="outdated">' + L('Avant 2.3.1-beta16', 'Before 2.3.1-beta16') + '</option>' +
+      '<option value="compatible">' + L('2.3.1-beta16 ou plus récent', '2.3.1-beta16 or later') + '</option></select></label>' +
       '<label class="dock-f"><span>' + L('Sièges et volant chauffants', 'Heated seats and wheel') + '</span><select data-d="heatEq">' +
       '<option value="none">' + L('Aucun', 'None') + '</option><option value="onoff">' + L('Sièges On/Off et volant', 'On/Off seats and wheel') + '</option>' +
       '<option value="full">' + L('Sièges 3 niveaux et volant', '3-level seats and wheel') + '</option><option value="seats">' + L('Sièges 3 niveaux seuls', '3-level seats only') + '</option></select></label>' +
@@ -8489,6 +9423,7 @@
     const q = (s) => el.querySelector(s);
     q('[data-d=fw]').addEventListener('change', (e) => setFirmware(e.target.value));
     q('[data-d=mg4Dash]').addEventListener('change', (e) => { car().mg4Dash = e.target.value; commit(); });
+    q('[data-d=mg4Link]').addEventListener('change', (e) => { car().mg4Link = e.target.value; clMirror(); commit(); });
     q('[data-d=heatEq]').addEventListener('change', (e) => {
       const c = car();
       c.heatEq[caps().a9 ? 'a9' : 'old'] = e.target.value;
@@ -8515,7 +9450,7 @@
     q('[data-d=graphHistory]').addEventListener('input', (e) => { car().graphHistoryKm = +e.target.value; commit(); });
     q('[data-d=frontApp]').addEventListener('change', (e) => {
       car().projection = ['Android Auto', 'CarPlay'].includes(e.target.value) ? e.target.value : null;
-      visitApp(e.target.value); commit();
+      visitApp(e.target.value); clMirror(); commit();
     });
     // Batterie : franchir le seuil en roulant déclenche le profil, une fois par épisode.
     q('[data-d=soc]').addEventListener('input', (e) => { car().soc = +e.target.value; batteryAutomation(null); commit(); });
@@ -8538,6 +9473,11 @@
     });
     q('[data-o=bt]').addEventListener('click', (e) => { const b = e.target.closest('[data-mac]'); if (b) toggleBt(b.getAttribute('data-mac')); });
     el.querySelectorAll('[data-turn]').forEach((b) => b.addEventListener('click', () => { const c = car(), v = b.getAttribute('data-turn'); c.turn = c.turn === v ? 'OFF' : v; commit(); }));
+    el.querySelectorAll('[data-ev]').forEach((b) => b.addEventListener('click', () => {
+      const t = b.getAttribute('data-ev');
+      setLog(pcEvent(t) ? '📹 ' + L('Rivela 360 signale : ', 'Rivela 360 reports: ') + b.textContent + (t !== 'vehicle' && state.pc && state.pc.alert ? L(' → alerte dissuasive', ' → deterrent alert') : '')
+        : '📹 ' + L('Lancez d’abord une surveillance ou un camping (Garde-voiture).', 'Start a surveillance or camping first (Car keeper).'));
+    }));
     q('[data-d=tyreLow]').addEventListener('click', () => {
       const t = car().tyres;
       t.RL = t.RL[2] ? [248, 15, 0] : [196, 17, 3];
@@ -8566,6 +9506,8 @@
     });
     // Portes : déverrouiller arrête le Garde-voiture (« Bon retour »), la voiture reste allumée.
     q('[data-d=lock]').addEventListener('click', () => { const c = car(); c.locked = !c.locked; setLog(c.locked ? '🔒 ' + L('Portes verrouillées', 'Doors locked') : '🔓 ' + L('Portes déverrouillées', 'Doors unlocked')); commit(); });
+    // Annonce de navigation : pendant qu'elle parle, Volume + / − règle sa voix et plus le média.
+    q('[data-d=navPrompt]').addEventListener('click', () => { const c = car(); c.navPrompt = !c.navPrompt; setLog(c.navPrompt ? '🗣 ' + L('Annonce GPS en cours : les raccourcis Volume + / − règlent sa voix.', 'GPS prompt playing: the Volume + / − shortcuts set its voice.') : L('Annonce GPS terminée : les raccourcis Volume + / − règlent de nouveau le média.', 'GPS prompt over: the Volume + / − shortcuts set the media again.')); commit(); });
     q('[data-d=reset]').addEventListener('click', () => { reset(); setLog(L('Véhicule virtuel réinitialisé.', 'Virtual vehicle reset.')); });
     bindWheel(q('.dock-wheel'));
     const log = q('.dock-log');
@@ -8581,16 +9523,18 @@
         'dock-active': L('Profil en cours (dernier appliqué)', 'Current profile (last applied)'),
         'dock-soc': L('Batterie', 'Battery'), 'dock-lights': L('Feux', 'Lights'), 'dock-charge': L('Borne de recharge', 'Charger'),
         'dock-climate': L('Climatisation', 'Climate'), 'dock-climate-button': L('Touche climatisation', 'Climate button'),
-        'dock-turn': L('Clignotant', 'Turn signal'), 'dock-tyres': L('Pneus', 'Tyres'),
+        'dock-turn': L('Clignotant', 'Turn signal'), 'dock-tyres': L('Pneus', 'Tyres'), 'dock-cam-ev': L('Caméra 360 (Rivela)', '360 camera (Rivela)'),
         'dock-graph-history': L('Historique du graphique', 'Graph history'), 'dock-front-app': L('Application au premier plan', 'Foreground app')
       };
       el.querySelectorAll('[data-l10n]').forEach((n) => { n.textContent = L10N[n.getAttribute('data-l10n')] || ''; });
       el.querySelectorAll('[data-turn]').forEach((b) => b.classList.toggle('on', c.turn === b.getAttribute('data-turn')));
+      [['impact', L('Choc', 'Impact')], ['person', L('Personne à 1 m', 'Person at 1 m')], ['vehicle', L('Véhicule', 'Vehicle')]].forEach(([t, x]) => { q('[data-ev=' + t + ']').textContent = x; });
       q('[data-d=tyreLow]').textContent = c.tyres.RL[2] ? L('Regonfler', 'Inflate') : L('Pneu AR gauche bas', 'Low rear left tyre');
       q('.dock-sum').textContent = L('Véhicule virtuel', 'Virtual vehicle') + ' · ' + (state.fw === 'UNKNOWN' && state.forced ? 'UNKNOWN→' + state.forced : state.fw) + ' · ' + c.speed + ' km/h · ' + c.outside + ' °C';
       q('[data-d=fw]').value = state.fw;
       q('[data-hvac-panel]').hidden = !caps().replaceHvac;
       q('[data-d=mg4Dash]').value = c.mg4Dash;
+      q('[data-d=mg4Link]').value = c.mg4Link || 'absent';
       q('[data-d=heatEq]').value = c.heatEq[k.a9 ? 'a9' : 'old'];
       q('[data-d=heatEq]').disabled = !k.known;
       // Des sièges sans niveaux : famille A9 seulement. SWI173 n'a jamais de volant chauffant.
@@ -8632,7 +9576,8 @@
         b.textContent = (s === 'L' ? L('Gauche', 'Left') : L('Droite', 'Right')) + ' : ' + (c.doors[s] ? L('ouverte', 'open') : L('fermée', 'closed'));
         b.classList.toggle('on', c.doors[s]);
       });
-      q('[data-o=vol]').textContent = S(AUDIO_LABEL[c.media.source] || 'audio_source_radio') + ' · ' + c.volume + ' / ' + c.volMax + (c.media.playing ? '  ▶ ' : '  ⏸ ') + L('piste ', 'track ') + c.media.track;
+      q('[data-o=vol]').textContent = S(AUDIO_LABEL[c.media.source] || 'audio_source_radio') + ' · ' + c.volume + ' / ' + c.volMax + (c.media.playing ? '  ▶ ' : '  ⏸ ') + L('piste ', 'track ') + c.media.track + (c.navPrompt ? L(' · voix GPS ', ' · GPS voice ') + c.navVol + ' / ' + c.volMax : '');
+      q('[data-d=navPrompt]').textContent = '🗣 ' + L('Annonce GPS', 'GPS prompt'); q('[data-d=navPrompt]').classList.toggle('on', c.navPrompt);
       q('[data-d=ignition]').textContent = '⏻ ' + (!c.on ? L('Démarrer le véhicule', 'Start the vehicle') : c.ready ? L('Simuler un démarrage', 'Simulate a start-up') : L('Revenir en READY', 'Back to READY'));
       q('[data-d=reset]').textContent = L('Réinitialiser', 'Reset');
       q('[data-d=lock]').textContent = c.locked ? '🔓 ' + L('Déverrouiller', 'Unlock') : '🔒 ' + L('Verrouiller', 'Lock');
@@ -8805,20 +9750,22 @@
     // Graduations en Wh/km, libellées dans l'unité choisie : l'anneau, lui, ne change pas.
     CG_TICKS.cons.forEach((w) => { h += clGrad(cx, cy, 80, 135 + 270 * consFraction(w), clTick(w, g.unit)); });
     h += clArc(cx, cy, 80, 135, 270, CL.track, thickness);
-    if (st) h += clArc(cx, cy, 80, 135, 270 * g.part, st.regen ? g.regen : g.conso, thickness);
+    const v = g.value != null ? g.value : st ? st.value : 0;
+    // Couleurs de la consommation en direct (2026-12-20) : en roulant, l'anneau et le grand chiffre prennent celle de la tranche.
+    const tier = st && st.unit === 'WH_PER_KM' ? ccColor(v, ccPalette()) : null;
+    if (st) h += clArc(cx, cy, 80, 135, 270 * g.part, st.regen ? g.regen : tier || g.conso, thickness);
     if (g.averageCursor && g.avgWh > 0) {
       const angle = (135 + 270 * consFraction(g.avgWh * (g.mi ? MI_KM : 1))) * Math.PI / 180;
       const radius = 80 - thickness / 2 - 7;
       h += '<circle cx="' + (cx + radius * Math.cos(angle)).toFixed(1) + '" cy="' + (cy + radius * Math.sin(angle)).toFixed(1) + '" r="3.5" fill="' + CL.text + '"/>';
     }
-    const v = g.value != null ? g.value : st ? st.value : 0;
     let big = ['–', ''];
     if (st && st.unit === 'WH_PER_KM') big = clCons(v, g.unit, g.mi);
     // En roulant, la récupération s'écrit en consommation négative (issue #158) ; sous 5 km/h, les kW.
     else if (st && st.unit === 'KW_REGEN') { const w = regenWhPerKm(-v, g.kmh); big = w != null ? clCons(w, g.unit, g.mi) : ['↓' + clKw(g.hp ? v * CH_KW : v), hpWord(g, S('cluster_regen_kw'))]; }
     else if (st) big = [clKw(g.hp ? v * CH_KW : v), hpWord(g, S('cluster_stopped_kw'))];
     const recup = !!st && st.unit === 'KW_REGEN';
-    h += clTxt(big[0], cx, cy + 16, big[0].length > 3 ? 46 : 54, recup ? g.regen : CL.text, 500);
+    h += clTxt(big[0], cx, cy + 16, big[0].length > 3 ? 46 : 54, recup ? g.regen : tier || CL.text, 500);
     h += clTxt(big[1], cx, cy + 40, 13, recup ? g.regen : CL.text2);
     // Les kW sous l'unité, en roulant (issue #229), en chevaux si choisi.
     if (g.consKw && g.kw != null && st && (st.unit === 'WH_PER_KM' || st.unit === 'KW_REGEN'))
@@ -8855,7 +9802,7 @@
     const v = g.value != null ? g.value : st && st.value;
     if (st && v != null) {
       if (st.unit === 'KW_REGEN') h += clBar(66 - 36 * regenFraction(v), 66, g.regen, thickness);
-      else if (st.unit === 'WH_PER_KM') h += clBar(72, X(v * f), avg != null && v > avg ? g.conso : CL.eco, thickness);
+      else if (st.unit === 'WH_PER_KM') h += clBar(72, X(v * f), ccColor(v, ccPalette()) || (avg != null && v > avg ? g.conso : CL.eco), thickness);
     }
     CG_TICKS.cons.forEach((w) => { h += clNotch(X(w), CG_TICKS.dConsLab.includes(w) ? clTick(w, g.unit) : null, false); });
     h += clTxt(S('cluster_regen'), 48, 152, 11, g.regen, null, 'middle', 0) + clTxt((g.unit === 'kwh' ? 'kWh/100 ' : 'Wh/') + (g.mi ? 'mi' : 'km'), 230, 168, 11, CL.discret, null, 'end', 0);
@@ -8922,7 +9869,7 @@
       // Sans limite : le temps écoulé à la place du temps restant.
       const ran = clDur(Math.max(0, Math.round(p.ran)));
       return h + clTxt(S('preclim_unlimited_label'), 130, 78, 13, CL.text2) + clTxt(ran, 130, 126, ran.length > 6 ? 40 : 50, CL.text, 500) +
-        '<rect x="30" y="146" width="200" height="6" rx="3" fill="' + CL.track + '"/>' + clTxt(S('preclim_value_celsius', p.temp), 130, 184, 14, CL.text) +
+        '<rect x="30" y="146" width="200" height="6" rx="3" fill="' + CL.track + '"/>' + clTxt(tempC(p.temp), 130, 184, 14, CL.text) +
         clTxt(S('cluster_preclim_unlimited', ran), 130, 220, 12, CL.text2) + clTxt('🔒 ' + S('preclim_lock_ok'), 130, 242, 11, CL.discret);
     }
     const big = clDur(Math.max(0, Math.round(p.left)));
@@ -8930,9 +9877,9 @@
       clTxt(big, 130, 126, big.length > 6 ? 40 : 50, p.surv ? col : CL.text, 500);
     h += '<rect x="30" y="146" width="200" height="6" rx="3" fill="' + CL.track + '"/>';
     if (p.surv) {
-      h += clTxt(L('Clim coupée · écran allumé', 'Climate off · screen on'), 130, 184, 13, CL.text2);
+      h += clTxt(p.survClim ? S('cluster_surv_state_on', tempC(p.temp)) : S('cluster_surv_state'), 130, 184, 13, CL.text2);
     } else {
-      h += clTxt((p.cycle ? S('preclim_cycle', p.cycle[0], p.cycle[1]) + ' · ' : '') + S('preclim_value_celsius', p.temp), 130, 184, 14, p.running ? CL.text : CL.discret);
+      h += clTxt((p.cycle ? S('preclim_cycle', p.cycle[0], p.cycle[1]) + ' · ' : '') + tempC(p.temp), 130, 184, 14, p.running ? CL.text : CL.discret);
     }
     return h + clTxt(S('preclim_stop_at', p.off), 130, 220, 12, CL.text2) + clTxt('🔒 ' + S('preclim_lock_ok'), 130, 242, 11, CL.discret);
   }
@@ -8967,11 +9914,11 @@
 
   // ── Écran conducteur V2 (issue #229) : la jauge et jusqu'à 4 cases d'information ──
   /**
-   * Informations proposées pour une case, dans l'ordre de l'application (ClusterInfo.choices) : les 5 du
-   * combiné, puis les plus utiles des bulles (BubbleInfo.FIRST), puis les autres signaux. Sans
+   * Informations proposées pour une case, dans l'ordre de l'application (ClusterInfo.choices) : les 7 du
+   * combiné (puissance et consommation en direct d'abord, 2026-12-14), puis les plus utiles des bulles (BubbleInfo.FIRST), puis les autres signaux. Sans
    * firmware, réseau Wi-Fi, téléphone, données, soleil, clé, projection, média ni appel.
    */
-  const CL_INFOS = ['TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_ENERGY', 'TRIP_REGEN', 'POWER',
+  const CL_INFOS = ['POWER', 'LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST',
     'SOC', 'RANGE', 'OUTSIDE_TEMP', 'TIME', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'CHARGE_LIMIT', 'CHARGE_CURRENT', 'ALTITUDE', 'ODOMETER',
     'READY', 'GEAR', 'CHARGING', 'HVAC_ON', 'ONE_PEDAL', 'ENERGY_SAVING', 'AEB', 'TSR', 'ESC', 'DROWSINESS', 'OVERSPEED_ALARM',
     'AC_ON', 'HVAC_AUTO', 'HVAC_ECO', 'FAN', 'RECIRC', 'DEFROST_FRONT', 'DEFROST_REAR', 'SEAT_HEAT_LEFT', 'SEAT_HEAT_RIGHT',
@@ -9027,14 +9974,14 @@
     HOTSPOT_ON: ['rule_sig_hotspot', () => clOnOff(false)],
   };
   const clInfoName = (i) => S({ PROFILE: 'rule_sig_profile', DRIVE_MODE: 'rule_sig_drive_mode', TRIP_AVERAGE: 'cluster_info_trip_average', TRIP_REGEN: 'cluster_info_trip_regen',
-    TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_ENERGY: 'cluster_info_trip_energy', POWER: 'cluster_info_power', SOC: 'rule_sig_soc', RANGE: 'rule_sig_range',
+    TRIP_DISTANCE: 'cluster_info_trip_distance', TRIP_SPEED: 'cluster_graph_info_speed', TRIP_ENERGY: 'cluster_info_trip_energy', TRIP_COST: 'cluster_info_trip_cost', POWER: 'cluster_info_power', LIVE_CONSUMPTION: 'cluster_info_live_consumption', SOC: 'rule_sig_soc', RANGE: 'rule_sig_range',
     OUTSIDE_TEMP: 'rule_sig_outside_temp', SPEED: 'rule_sig_speed', TIME: 'floating_info_time', ALTITUDE: 'rule_sig_altitude', ODOMETER: 'rule_sig_odometer' }[i] || CL_SIG[i]?.[0] || TYRE_SIG[i]?.[0]);
   /** Affichages proposés (ClusterInfo.styles) : pastille, valeur, icône pour le profil et le mode ; valeur, libellé, icône sinon. */
   const clPillOk = (i) => i === 'PROFILE' || i === 'DRIVE_MODE';
   const clInfoStyles = (i) => (clPillOk(i) ? ['pill', 'value', 'icon'] : ['value', 'label', 'icon']);
-  const CL_DIST_INFOS = ['TRIP_AVERAGE', 'TRIP_DISTANCE', 'SPEED', 'RANGE', 'ALTITUDE', 'ODOMETER'];
+  const CL_DIST_INFOS = ['LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'SPEED', 'RANGE', 'ALTITUDE', 'ODOMETER'];
   /** Libellés courts au-dessus de la valeur (ClusterBlocks.court, issue #268) ; sinon le nom de l'information, en capitales. */
-  const CL_SHORT = { TRIP_AVERAGE: 'cluster_trip_avg', TRIP_REGEN: 'cluster_regen', TRIP_DISTANCE: 'cluster_lbl_trip_distance', TRIP_ENERGY: 'cluster_lbl_trip_energy',
+  const CL_SHORT = { POWER: 'settings_cluster_power', LIVE_CONSUMPTION: 'settings_cluster_consumption', TRIP_AVERAGE: 'cluster_trip_avg', TRIP_REGEN: 'cluster_regen', TRIP_DISTANCE: 'cluster_lbl_trip_distance', TRIP_SPEED: 'cluster_lbl_trip_speed', TRIP_ENERGY: 'cluster_lbl_trip_energy', TRIP_COST: 'cluster_lbl_trip_cost',
     OUTSIDE_TEMP: 'cluster_lbl_outside_temp', HVAC_TEMP: 'cluster_lbl_hvac_temp', DRIVE_MINUTES: 'cluster_lbl_drive_time', DRIVE_MODE: 'cluster_lbl_drive_mode',
     REGEN: 'cluster_lbl_regen_level', CHARGE_LIMIT: 'cluster_lbl_charge_limit', CHARGE_CURRENT: 'cluster_lbl_charge_current', TYRE_PRESSURE_MIN: 'cluster_lbl_tyre_min',
     TYRE_PRESSURE_FL: 'cluster_lbl_tyre_fl', TYRE_PRESSURE_FR: 'cluster_lbl_tyre_fr', TYRE_PRESSURE_RL: 'cluster_lbl_tyre_rl', TYRE_PRESSURE_RR: 'cluster_lbl_tyre_rr',
@@ -9047,6 +9994,7 @@
       return [['wh', 'Wh/' + unit], ['kwh', 'kWh/100 ' + unit], ['km', unit + '/kWh']];
     }
     if (info === 'TRIP_REGEN' || info === 'TRIP_ENERGY') return [['kwh', 'kWh'], ['wh', 'Wh']];
+    if (info === 'LIVE_CONSUMPTION') { const unit = miles ? 'mi' : 'km'; return [['kwh', 'kWh/100 ' + unit], ['wh', 'Wh/' + unit]]; }
     if (info === 'POWER') return [['kw', 'kW'], ['hp', S('cluster_unit_hp')]];
     return [];
   }
@@ -9058,7 +10006,7 @@
   /** Pictogrammes des cases (InfoIcons.of), tracés recopiés des drawables ic_cat_* / ic_info_* (24 × 24, trait de 2). */
   /** Pictogrammes des informations : ceux de l'application (InfoIcons, un symbole plein par information,
    * 2026-11-26) — [côté du viewBox, tracé, 1 = evenodd]. Généré depuis les vecteurs de l'application. */
-const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"AEB":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z"],"ALTITUDE":[24,"M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"BATTERY_HEAT":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z"],"BRIGHTNESS":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"BT_DEVICE":[24,"M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z"],"BT_ON":[24,"M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"CHARGE_CURRENT":[24,"M21,14c0,-0.55 -0.45,-1 -1,-1h-2v2h2C20.55,15 21,14.55 21,14z M20,17h-2v2h2c0.55,0 1,-0.45 1,-1C21,17.45 20.55,17 20,17z M12,14h-2v4h2c0,1.1 0.9,2 2,2h3v-8h-3C12.9,12 12,12.9 12,14z M5,13c0,-1.1 0.9,-2 2,-2h1.5c1.93,0 3.5,-1.57 3.5,-3.5S10.43,4 8.5,4H5C4.45,4 4,4.45 4,5c0,0.55 0.45,1 1,1h3.5C9.33,6 10,6.67 10,7.5S9.33,9 8.5,9H7c-2.21,0 -4,1.79 -4,4c0,2.21 1.79,4 4,4h2v-2H7C5.9,15 5,14.1 5,13z"],"CHARGE_DC":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"CHARGE_LIMIT":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"CHARGING":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"DATA_MONTH_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DATA_TODAY_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DEFROST_FRONT":[960,"M480,160Q580,160 688.5,176Q797,192 926,227L839,688L761,673L834,286Q730,262 644,251Q558,240 480,240Q402,240 316,251Q230,262 126,286L199,673L121,688L34,227Q163,192 271.5,176Q380,160 480,160ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DEFROST_REAR":[960,"M760,720L760,640L800,640Q800,640 800,640Q800,640 800,640L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,640Q160,640 160,640Q160,640 160,640L200,640L200,720L160,720Q127,720 103.5,696.5Q80,673 80,640L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,640Q880,673 856.5,696.5Q833,720 800,720L760,720ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DRIVE_MINUTES":[24,"M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9s9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7S15.87,20 12,20z"],"DRIVE_MODE":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z"],"DROWSINESS":[24,"M18.5,3H6C4.9,3 4,3.9 4,5v5.71c0,3.83 2.95,7.18 6.78,7.29c3.96,0.12 7.22,-3.06 7.22,-7v-1h0.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,3 18.5,3zM16,5v3H6V5H16zM16,10v1c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5v-1M18.5,8H18V5h0.5C19.33,5 20,5.67 20,6.5S19.33,8 18.5,8zM4,19h16v2H4V19z"],"ENERGY_SAVING":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z"],"ESC":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z"],"FAN":[24,"M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z"],"FIRMWARE":[24,"M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"],"FRONT_DOOR":[24,"M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"GEAR":[24,"M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"HOTSPOT_ON":[24,"M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"HVAC_AUTO":[24,"M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"HVAC_ECO":[24,"M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z"],"HVAC_ON":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"HVAC_TEMP":[24,"M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"IN_CALL":[24,"M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"KEY_AWAY":[24,"M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"LOCKED":[24,"M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"MEDIA_PLAYING":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z"],"NIGHT":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"ODOMETER":[24,"M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"ONE_PEDAL":[24,"M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5h6v1.8h-6zM9,9.1h6v1.8h-6zM9,12.7h6v1.8h-6zM10,19h4v3h-4z",1],"OUTSIDE_TEMP":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z"],"OVERSPEED_ALARM":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z"],"PLUGGED":[24,"M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"PROFILE":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"PROJECTION":[24,"M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z"],"RANGE":[24,"M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"READY":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"RECIRC":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z"],"REGEN":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"],"SEAT_HEAT_LEFT":[960,"M801,502L735,458L748,437Q754,428 757,418.5Q760,409 760,398Q760,384 755,371Q750,358 740,348Q719,327 707.5,299.5Q696,272 696,242Q696,219 702.5,198Q709,177 721,158L734,138L801,182L787,203Q781,212 778.5,221.5Q776,231 776,242Q776,256 781,269Q786,282 796,292Q817,313 828.5,340.5Q840,368 840,398Q840,421 833.5,442Q827,463 815,482L801,502ZM633,502L567,458L580,437Q586,428 589,418.5Q592,409 592,398Q592,384 587,371Q582,358 572,348Q551,327 539.5,299.5Q528,272 528,242Q528,219 534.5,198Q541,177 553,158L566,138L633,182L619,203Q613,212 610.5,221.5Q608,231 608,242Q608,256 613,269Q618,282 628,292Q649,313 660.5,340.5Q672,368 672,398Q672,421 665.5,442Q659,463 647,482L633,502ZM466,502L399,458L413,437Q419,428 422,418.5Q425,409 425,398Q425,384 419.5,371Q414,358 404,348Q383,327 371.5,299.5Q360,272 360,242Q360,219 366,198Q372,177 385,158L399,138L466,182L452,203Q446,211 443,221Q440,231 440,242Q440,256 445,269Q450,282 460,292Q481,313 492.5,340.5Q504,368 504,398Q504,421 497.5,442Q491,463 479,482L466,502ZM302,840Q275,840 254,823.5Q233,807 225,781L129,408Q125,393 122.5,377.5Q120,362 120,346Q120,318 126.5,291Q133,264 146,239Q155,221 171.5,210.5Q188,200 208,200Q231,200 248,217Q265,234 265,257Q265,268 261,278Q257,288 249,296Q230,316 226.5,342.5Q223,369 234,394L254,436Q283,499 301.5,566Q320,633 320,703L320,747Q337,736 356,728Q375,720 396,720L600,720Q634,720 657.5,743.5Q681,767 681,800L681,840L302,840Z"],"SEAT_HEAT_RIGHT":[960,"M561,502L495,458L508,437Q514,428 517,418.5Q520,409 520,398Q520,384 514.5,371Q509,358 499,348Q478,327 467,299.5Q456,272 456,242Q456,219 462.5,198Q469,177 481,158L494,138L561,182L547,203Q541,212 538,221.5Q535,231 535,242Q535,256 540.5,269Q546,282 556,292Q577,313 588,340.5Q599,368 599,398Q599,421 593,442Q587,463 575,482L561,502ZM393,502L327,458L340,437Q346,428 349,418.5Q352,409 352,398Q352,384 346.5,371Q341,358 331,348Q310,327 299,299.5Q288,272 288,242Q288,219 294.5,198Q301,177 313,158L326,138L393,182L379,203Q373,212 370,221.5Q367,231 367,242Q367,256 372.5,269Q378,282 388,292Q409,313 420,340.5Q431,368 431,398Q431,421 425,442Q419,463 407,482L393,502ZM225,502L159,458L173,437Q179,428 181.5,418.5Q184,409 184,398Q184,384 179,371Q174,358 164,348Q143,327 131.5,299.5Q120,272 120,242Q120,219 126,198Q132,177 145,158L159,138L225,182L211,203Q205,211 202,221Q199,231 199,242Q199,256 204.5,269Q210,282 220,292Q241,313 252.5,340.5Q264,368 264,398Q264,421 257.5,442Q251,463 239,482L225,502ZM279,840L279,800Q279,767 302,743.5Q325,720 359,720L563,720Q584,720 603,728Q622,736 639,747L639,703Q639,633 658,566Q677,499 706,436L725,394Q736,369 733,342.5Q730,316 711,296Q703,288 699,278Q695,268 695,257Q695,234 711.5,217Q728,200 751,200Q771,200 788,210.5Q805,221 814,239Q827,264 833.5,291Q840,318 840,346Q840,362 838,377.5Q836,393 831,408L735,781Q727,807 705.5,823.5Q684,840 657,840L279,840Z"],"SOC":[24,"M17,5v16c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1V5c0,-0.55 0.45,-1 1,-1h2V2h4v2h2C16.55,4 17,4.45 17,5zM15,6H9v4h6V6z"],"SPEED":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"STEERING_HEAT":[960,"M881,382L815,338L828,317Q834,308 837,298.5Q840,289 840,278Q840,264 835,251Q830,238 820,228Q799,207 787.5,179.5Q776,152 776,122Q776,99 782.5,78Q789,57 801,38L814,18L881,62L867,83Q861,92 858.5,101.5Q856,111 856,122Q856,136 861,149Q866,162 876,172Q897,193 908.5,220.5Q920,248 920,278Q920,301 913.5,322Q907,343 895,362L881,382ZM713,382L647,338L660,317Q666,308 669,298.5Q672,289 672,278Q672,264 667,251Q662,238 652,228Q631,207 619.5,179.5Q608,152 608,122Q608,99 614.5,78Q621,57 633,38L646,18L713,62L699,83Q693,92 690.5,101.5Q688,111 688,122Q688,136 693,149Q698,162 708,172Q729,193 740.5,220.5Q752,248 752,278Q752,301 745.5,322Q739,343 727,362L713,382ZM520,797Q629,783 706,706Q783,629 797,520L640,520L520,670L520,797ZM546,382L479,338L493,317Q499,308 502,298.5Q505,289 505,278Q505,264 499.5,251Q494,238 484,228Q463,207 451.5,179.5Q440,152 440,122Q440,99 446,78Q452,57 465,38L479,18L546,62L532,83Q526,91 523,101Q520,111 520,122Q520,136 525,149Q530,162 540,172Q561,193 572.5,220.5Q584,248 584,278Q584,301 577.5,322Q571,343 559,362L546,382ZM163,520Q177,629 254,706Q331,783 440,797L440,670L320,520L163,520ZM163,440L878,440Q879,450 879.5,460Q880,470 880,480Q880,563 848.5,636Q817,709 763,763Q709,817 636,848.5Q563,880 480,880Q397,880 324,848.5Q251,817 197,763Q143,709 111.5,636Q80,563 80,480Q80,345 159,240.5Q238,136 360,98L360,184Q281,216 227.5,283.5Q174,351 163,440Z"],"SUN_UP":[24,"M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"TIME":[24,"M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"TRIP_AVERAGE":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z"],"TRIP_DISTANCE":[24,"M19,15.18V7c0,-2.21 -1.79,-4 -4,-4s-4,1.79 -4,4v10c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2V8.82C8.16,8.4 9,7.3 9,6c0,-1.66 -1.34,-3 -3,-3S3,4.34 3,6c0,1.3 0.84,2.4 2,2.82V17c0,2.21 1.79,4 4,4s4,-1.79 4,-4V7c0,-1.1 0.9,-2 2,-2s2,0.9 2,2v8.18c-1.16,0.41 -2,1.51 -2,2.82c0,1.66 1.34,3 3,3s3,-1.34 3,-3C21,16.7 20.16,15.6 19,15.18zM6,7C5.45,7 5,6.55 5,6s0.45,-1 1,-1s1,0.45 1,1S6.55,7 6,7zM18,19c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1s1,0.45 1,1S18.55,19 18,19z"],"TRIP_ENERGY":[24,"M12,2.02c-5.51,0 -9.98,4.47 -9.98,9.98s4.47,9.98 9.98,9.98 9.98,-4.47 9.98,-9.98S17.51,2.02 12,2.02zM12,19.98c-4.4,0 -7.98,-3.58 -7.98,-7.98S7.6,4.02 12,4.02 19.98,7.6 19.98,12 16.4,19.98 12,19.98zM12.75,5l-4.5,8.5h3.14L11.39,19l4.36,-8.5h-3z"],"TRIP_REGEN":[24,"M15,10c0,-0.55 0.45,-1 1,-1s1,0.45 1,1c0,0.55 -0.45,1 -1,1S15,10.55 15,10zM8,9h5V7H8V9zM22,7.5v6.97l-2.82,0.94L17.5,21L12,21v-2h-2v2l-5.5,0C4.5,21 2,12.54 2,9.5S4.46,4 7.5,4l5,0c0.91,-1.21 2.36,-2 4,-2C17.33,2 18,2.67 18,3.5c0,0.21 -0.04,0.4 -0.12,0.58c-0.14,0.34 -0.26,0.73 -0.32,1.15l2.27,2.27H22zM20,9.5h-1L15.5,6c0,-0.65 0.09,-1.29 0.26,-1.91C14.79,4.34 14,5.06 13.67,6L7.5,6C5.57,6 4,7.57 4,9.5c0,1.88 1.22,6.65 2.01,9.5L8,19v-2h6v2l2.01,0l1.55,-5.15L20,13.03V9.5z"],"TSR":[24,"M20,10h-3L17,8.86c1.72,-0.45 3,-2 3,-3.86h-3L17,4c0,-0.55 -0.45,-1 -1,-1L8,3c-0.55,0 -1,0.45 -1,1v1L4,5c0,1.86 1.28,3.41 3,3.86L7,10L4,10c0,1.86 1.28,3.41 3,3.86L7,15L4,15c0,1.86 1.28,3.41 3,3.86L7,20c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1v-1.14c1.72,-0.45 3,-2 3,-3.86h-3v-1.14c1.72,-0.45 3,-2 3,-3.86zM15,19L9,19L9,5h6v14zM12,18c0.83,0 1.5,-0.67 1.5,-1.5S12.83,15 12,15s-1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,13.5c0.83,0 1.5,-0.67 1.5,-1.5s-0.67,-1.5 -1.5,-1.5 -1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,9c0.83,0 1.5,-0.67 1.5,-1.5S12.83,6 12,6s-1.5,0.67 -1.5,1.5S11.17,9 12,9z"],"TURN_SIGNAL":[24,"M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"],"TYRE_ALERT":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"TYRE_PRESSURE_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_MIN":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_MAX":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"VOLUME":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"WIFI_ON":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"WIFI_SSID":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"]};
+const CL_INFO_ICON = {"BATTERY_POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"TRIP_SPEED":[24,"M11,17c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1zM11,3v4h2L13,5.08c3.39,0.49 6,3.39 6,6.92 0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-1.68 0.59,-3.22 1.58,-4.42L12,13l1.41,-1.41 -6.8,-6.8v0.02C4.42,6.45 3,9.05 3,12c0,4.97 4.02,9 9,9 4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9h-1zM18,12c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1 0.45,1 1,1 1,-0.45 1,-1zM6,12c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1z"],"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-2v20zM3,14h2v-4L3,10v4zM15,18h2L17,6h-2v12zM19,10v4h2v-4h-2z"],"TRIP_COST":[24,"M15,18.5c-2.51,0 -4.68,-1.42 -5.76,-3.5H15l1,-2H8.58c-0.05,-0.33 -0.08,-0.66 -0.08,-1s0.03,-0.67 0.08,-1H15l1,-2H9.24C10.32,6.92 12.5,5.5 15,5.5c1.61,0 3.09,0.59 4.23,1.57L21,5.3C19.41,3.87 17.3,3 15,3c-3.92,0 -7.24,2.51 -8.48,6H3l-1,2h4.06C6.02,11.33 6,11.66 6,12s0.02,0.67 0.06,1H3l-1,2h4.52c1.24,3.49 4.56,6 8.48,6c2.31,0 4.41,-0.87 6,-2.3l-1.78,-1.77C18.09,17.91 16.62,18.5 15,18.5z"],"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"AEB":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z"],"ALTITUDE":[24,"M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"BATTERY_HEAT":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z"],"BRIGHTNESS":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"BT_DEVICE":[24,"M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z"],"BT_ON":[24,"M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"CHARGE_CURRENT":[24,"M21,14c0,-0.55 -0.45,-1 -1,-1h-2v2h2C20.55,15 21,14.55 21,14z M20,17h-2v2h2c0.55,0 1,-0.45 1,-1C21,17.45 20.55,17 20,17z M12,14h-2v4h2c0,1.1 0.9,2 2,2h3v-8h-3C12.9,12 12,12.9 12,14z M5,13c0,-1.1 0.9,-2 2,-2h1.5c1.93,0 3.5,-1.57 3.5,-3.5S10.43,4 8.5,4H5C4.45,4 4,4.45 4,5c0,0.55 0.45,1 1,1h3.5C9.33,6 10,6.67 10,7.5S9.33,9 8.5,9H7c-2.21,0 -4,1.79 -4,4c0,2.21 1.79,4 4,4h2v-2H7C5.9,15 5,14.1 5,13z"],"CHARGE_DC":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"CHARGE_LIMIT":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"CHARGING":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"DATA_MONTH_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DATA_TODAY_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DEFROST_FRONT":[960,"M480,160Q580,160 688.5,176Q797,192 926,227L839,688L761,673L834,286Q730,262 644,251Q558,240 480,240Q402,240 316,251Q230,262 126,286L199,673L121,688L34,227Q163,192 271.5,176Q380,160 480,160ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DEFROST_REAR":[960,"M760,720L760,640L800,640Q800,640 800,640Q800,640 800,640L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,640Q160,640 160,640Q160,640 160,640L200,640L200,720L160,720Q127,720 103.5,696.5Q80,673 80,640L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,640Q880,673 856.5,696.5Q833,720 800,720L760,720ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DRIVE_MINUTES":[24,"M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9s9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7S15.87,20 12,20z"],"DRIVE_MODE":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z"],"DROWSINESS":[24,"M18.5,3H6C4.9,3 4,3.9 4,5v5.71c0,3.83 2.95,7.18 6.78,7.29c3.96,0.12 7.22,-3.06 7.22,-7v-1h0.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,3 18.5,3zM16,5v3H6V5H16zM16,10v1c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5v-1M18.5,8H18V5h0.5C19.33,5 20,5.67 20,6.5S19.33,8 18.5,8zM4,19h16v2H4V19z"],"ENERGY_SAVING":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z"],"ESC":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z"],"FAN":[24,"M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z"],"FIRMWARE":[24,"M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"],"FRONT_DOOR":[24,"M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"GEAR":[24,"M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"HOTSPOT_ON":[24,"M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"HVAC_AUTO":[24,"M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"HVAC_ECO":[24,"M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z"],"HVAC_ON":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"HVAC_TEMP":[24,"M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"IN_CALL":[24,"M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"KEY_AWAY":[24,"M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"LOCKED":[24,"M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"MEDIA_PLAYING":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z"],"NIGHT":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"ODOMETER":[24,"M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"ONE_PEDAL":[24,"M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5h6v1.8h-6zM9,9.1h6v1.8h-6zM9,12.7h6v1.8h-6zM10,19h4v3h-4z",1],"OUTSIDE_TEMP":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z"],"OVERSPEED_ALARM":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z"],"PLUGGED":[24,"M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"PROFILE":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"PROJECTION":[24,"M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z"],"RANGE":[24,"M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"READY":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"RECIRC":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z"],"REGEN":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"],"SEAT_HEAT_LEFT":[960,"M801,502L735,458L748,437Q754,428 757,418.5Q760,409 760,398Q760,384 755,371Q750,358 740,348Q719,327 707.5,299.5Q696,272 696,242Q696,219 702.5,198Q709,177 721,158L734,138L801,182L787,203Q781,212 778.5,221.5Q776,231 776,242Q776,256 781,269Q786,282 796,292Q817,313 828.5,340.5Q840,368 840,398Q840,421 833.5,442Q827,463 815,482L801,502ZM633,502L567,458L580,437Q586,428 589,418.5Q592,409 592,398Q592,384 587,371Q582,358 572,348Q551,327 539.5,299.5Q528,272 528,242Q528,219 534.5,198Q541,177 553,158L566,138L633,182L619,203Q613,212 610.5,221.5Q608,231 608,242Q608,256 613,269Q618,282 628,292Q649,313 660.5,340.5Q672,368 672,398Q672,421 665.5,442Q659,463 647,482L633,502ZM466,502L399,458L413,437Q419,428 422,418.5Q425,409 425,398Q425,384 419.5,371Q414,358 404,348Q383,327 371.5,299.5Q360,272 360,242Q360,219 366,198Q372,177 385,158L399,138L466,182L452,203Q446,211 443,221Q440,231 440,242Q440,256 445,269Q450,282 460,292Q481,313 492.5,340.5Q504,368 504,398Q504,421 497.5,442Q491,463 479,482L466,502ZM302,840Q275,840 254,823.5Q233,807 225,781L129,408Q125,393 122.5,377.5Q120,362 120,346Q120,318 126.5,291Q133,264 146,239Q155,221 171.5,210.5Q188,200 208,200Q231,200 248,217Q265,234 265,257Q265,268 261,278Q257,288 249,296Q230,316 226.5,342.5Q223,369 234,394L254,436Q283,499 301.5,566Q320,633 320,703L320,747Q337,736 356,728Q375,720 396,720L600,720Q634,720 657.5,743.5Q681,767 681,800L681,840L302,840Z"],"SEAT_HEAT_RIGHT":[960,"M561,502L495,458L508,437Q514,428 517,418.5Q520,409 520,398Q520,384 514.5,371Q509,358 499,348Q478,327 467,299.5Q456,272 456,242Q456,219 462.5,198Q469,177 481,158L494,138L561,182L547,203Q541,212 538,221.5Q535,231 535,242Q535,256 540.5,269Q546,282 556,292Q577,313 588,340.5Q599,368 599,398Q599,421 593,442Q587,463 575,482L561,502ZM393,502L327,458L340,437Q346,428 349,418.5Q352,409 352,398Q352,384 346.5,371Q341,358 331,348Q310,327 299,299.5Q288,272 288,242Q288,219 294.5,198Q301,177 313,158L326,138L393,182L379,203Q373,212 370,221.5Q367,231 367,242Q367,256 372.5,269Q378,282 388,292Q409,313 420,340.5Q431,368 431,398Q431,421 425,442Q419,463 407,482L393,502ZM225,502L159,458L173,437Q179,428 181.5,418.5Q184,409 184,398Q184,384 179,371Q174,358 164,348Q143,327 131.5,299.5Q120,272 120,242Q120,219 126,198Q132,177 145,158L159,138L225,182L211,203Q205,211 202,221Q199,231 199,242Q199,256 204.5,269Q210,282 220,292Q241,313 252.5,340.5Q264,368 264,398Q264,421 257.5,442Q251,463 239,482L225,502ZM279,840L279,800Q279,767 302,743.5Q325,720 359,720L563,720Q584,720 603,728Q622,736 639,747L639,703Q639,633 658,566Q677,499 706,436L725,394Q736,369 733,342.5Q730,316 711,296Q703,288 699,278Q695,268 695,257Q695,234 711.5,217Q728,200 751,200Q771,200 788,210.5Q805,221 814,239Q827,264 833.5,291Q840,318 840,346Q840,362 838,377.5Q836,393 831,408L735,781Q727,807 705.5,823.5Q684,840 657,840L279,840Z"],"SOC":[24,"M17,5v16c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1V5c0,-0.55 0.45,-1 1,-1h2V2h4v2h2C16.55,4 17,4.45 17,5zM15,6H9v4h6V6z"],"SPEED":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"STEERING_HEAT":[960,"M881,382L815,338L828,317Q834,308 837,298.5Q840,289 840,278Q840,264 835,251Q830,238 820,228Q799,207 787.5,179.5Q776,152 776,122Q776,99 782.5,78Q789,57 801,38L814,18L881,62L867,83Q861,92 858.5,101.5Q856,111 856,122Q856,136 861,149Q866,162 876,172Q897,193 908.5,220.5Q920,248 920,278Q920,301 913.5,322Q907,343 895,362L881,382ZM713,382L647,338L660,317Q666,308 669,298.5Q672,289 672,278Q672,264 667,251Q662,238 652,228Q631,207 619.5,179.5Q608,152 608,122Q608,99 614.5,78Q621,57 633,38L646,18L713,62L699,83Q693,92 690.5,101.5Q688,111 688,122Q688,136 693,149Q698,162 708,172Q729,193 740.5,220.5Q752,248 752,278Q752,301 745.5,322Q739,343 727,362L713,382ZM520,797Q629,783 706,706Q783,629 797,520L640,520L520,670L520,797ZM546,382L479,338L493,317Q499,308 502,298.5Q505,289 505,278Q505,264 499.5,251Q494,238 484,228Q463,207 451.5,179.5Q440,152 440,122Q440,99 446,78Q452,57 465,38L479,18L546,62L532,83Q526,91 523,101Q520,111 520,122Q520,136 525,149Q530,162 540,172Q561,193 572.5,220.5Q584,248 584,278Q584,301 577.5,322Q571,343 559,362L546,382ZM163,520Q177,629 254,706Q331,783 440,797L440,670L320,520L163,520ZM163,440L878,440Q879,450 879.5,460Q880,470 880,480Q880,563 848.5,636Q817,709 763,763Q709,817 636,848.5Q563,880 480,880Q397,880 324,848.5Q251,817 197,763Q143,709 111.5,636Q80,563 80,480Q80,345 159,240.5Q238,136 360,98L360,184Q281,216 227.5,283.5Q174,351 163,440Z"],"SUN_UP":[24,"M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"TIME":[24,"M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"TRIP_AVERAGE":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z"],"TRIP_DISTANCE":[24,"M19,15.18V7c0,-2.21 -1.79,-4 -4,-4s-4,1.79 -4,4v10c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2V8.82C8.16,8.4 9,7.3 9,6c0,-1.66 -1.34,-3 -3,-3S3,4.34 3,6c0,1.3 0.84,2.4 2,2.82V17c0,2.21 1.79,4 4,4s4,-1.79 4,-4V7c0,-1.1 0.9,-2 2,-2s2,0.9 2,2v8.18c-1.16,0.41 -2,1.51 -2,2.82c0,1.66 1.34,3 3,3s3,-1.34 3,-3C21,16.7 20.16,15.6 19,15.18zM6,7C5.45,7 5,6.55 5,6s0.45,-1 1,-1s1,0.45 1,1S6.55,7 6,7zM18,19c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1s1,0.45 1,1S18.55,19 18,19z"],"TRIP_ENERGY":[24,"M12,2.02c-5.51,0 -9.98,4.47 -9.98,9.98s4.47,9.98 9.98,9.98 9.98,-4.47 9.98,-9.98S17.51,2.02 12,2.02zM12,19.98c-4.4,0 -7.98,-3.58 -7.98,-7.98S7.6,4.02 12,4.02 19.98,7.6 19.98,12 16.4,19.98 12,19.98zM12.75,5l-4.5,8.5h3.14L11.39,19l4.36,-8.5h-3z"],"TRIP_REGEN":[24,"M15,10c0,-0.55 0.45,-1 1,-1s1,0.45 1,1c0,0.55 -0.45,1 -1,1S15,10.55 15,10zM8,9h5V7H8V9zM22,7.5v6.97l-2.82,0.94L17.5,21L12,21v-2h-2v2l-5.5,0C4.5,21 2,12.54 2,9.5S4.46,4 7.5,4l5,0c0.91,-1.21 2.36,-2 4,-2C17.33,2 18,2.67 18,3.5c0,0.21 -0.04,0.4 -0.12,0.58c-0.14,0.34 -0.26,0.73 -0.32,1.15l2.27,2.27H22zM20,9.5h-1L15.5,6c0,-0.65 0.09,-1.29 0.26,-1.91C14.79,4.34 14,5.06 13.67,6L7.5,6C5.57,6 4,7.57 4,9.5c0,1.88 1.22,6.65 2.01,9.5L8,19v-2h6v2l2.01,0l1.55,-5.15L20,13.03V9.5z"],"TSR":[24,"M20,10h-3L17,8.86c1.72,-0.45 3,-2 3,-3.86h-3L17,4c0,-0.55 -0.45,-1 -1,-1L8,3c-0.55,0 -1,0.45 -1,1v1L4,5c0,1.86 1.28,3.41 3,3.86L7,10L4,10c0,1.86 1.28,3.41 3,3.86L7,15L4,15c0,1.86 1.28,3.41 3,3.86L7,20c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1v-1.14c1.72,-0.45 3,-2 3,-3.86h-3v-1.14c1.72,-0.45 3,-2 3,-3.86zM15,19L9,19L9,5h6v14zM12,18c0.83,0 1.5,-0.67 1.5,-1.5S12.83,15 12,15s-1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,13.5c0.83,0 1.5,-0.67 1.5,-1.5s-0.67,-1.5 -1.5,-1.5 -1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,9c0.83,0 1.5,-0.67 1.5,-1.5S12.83,6 12,6s-1.5,0.67 -1.5,1.5S11.17,9 12,9z"],"TURN_SIGNAL":[24,"M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"],"TYRE_ALERT":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"TYRE_PRESSURE_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_MIN":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_MAX":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"VOLUME":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"WIFI_ON":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"WIFI_SSID":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"]};
   /** Pictogramme d'une case : le symbole choisi (« sym:<nom> », 2026-11-26), sinon celui de l'information. */
   function clIcoOf(info, ref) {
     const n = ref && ref.startsWith('sym:') ? ref.slice(4) : null;
@@ -9078,6 +10026,19 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
   }
   /** Places (ClusterLayouts.geometry) : rangées de 40 px ; une rangée vide disparaît, sauf en édition. */
   function clGeo(L, edit) {
+    if (L.noGauge) {
+      // Sans jauge : Info 1-2 en haut, 3-4 en bas, les rangées du centre se partagent le reste (ClusterLayouts.grid).
+      const s = clSlots(L), used = (r) => edit || s[r * 2] || s[r * 2 + 1], cells = [];
+      const row = (r, y, h) => {
+        if (s[r * 2]?.wide && !s[r * 2 + 1]) cells.push({ slot: r * 2, x: 4, y, w: 252, h });
+        else cells.push({ slot: r * 2, x: 4, y, w: 124, h }, { slot: r * 2 + 1, x: 132, y, w: 124, h });
+      };
+      const haut = used(0) ? 40 : 0, bas = used(1) ? 40 : 0, centre = [2, 3, 4].filter(used), h = (260 - haut - bas) / Math.max(1, centre.length);
+      if (haut) row(0, 0, 40);
+      centre.forEach((r, i) => row(r, haut + i * h, h));
+      if (bas) row(1, 220, 40);
+      return { cells, gauge: null };
+    }
     const sl = L.slots || [], A = edit || sl[0] || sl[1], B = edit || sl[2] || sl[3];
     const order = L.gauge === 'top' ? 'GAB' : L.gauge === 'bottom' ? 'ABG' : 'AGB';
     const rows = order.split('').filter((x) => x === 'G' || (x === 'A' ? A : B)), gh = 260 - (rows.length - 1) * 40, out = { cells: [], gauge: null };
@@ -9098,7 +10059,13 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       if (!b) return null;
       const st = clStyleOf(b), mi = clBlockMiles(b, d.mi), factor = mi ? MI_KM : 1, dist = mi ? 'mi' : 'km';
       // Compteurs de trajet : ceux de la période choisie pour la case (READY par défaut).
-      const dd = tripPeriodOk(b.info) ? tripOf(d, b.period) : d;
+      let dd = tripPeriodOk(b.info) ? tripOf(d, b.period) : d;
+      const zk = (state.settings.clusterShown || '') + ':' + (L.slots || []).indexOf(b), z = state.clZero && state.clZero[zk];
+      if (z && tripPeriodOk(b.info)) {
+        if (z.pending) Object.assign(z, { pending: false, km: dd.km || 0, kwh: dd.kwh || 0, regenWh: dd.regenWh || 0 });
+        const km = Math.max(0, (dd.km || 0) - z.km), kwh = Math.max(0, (dd.kwh || 0) - z.kwh), regenWh = Math.max(0, (dd.regenWh || 0) - z.regenWh);
+        dd = { ...dd, km, kwh, regenWh, avgWh: km < 0.2 ? null : (kwh * 1000 - regenWh) / km };
+      }
       // Pas de « -0 » : une énergie nette presque nulle s'affiche 0.
       const energy = (kwh, sign) => { if (kwh == null) return ['–', null]; if (Math.abs(kwh) < 0.005) kwh = 0;
         return b.unit === 'wh' ? [sign + Math.round(kwh * 1000), 'Wh'] : [sign + kwh.toLocaleString(clLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 'kWh']; };
@@ -9111,24 +10078,71 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
         case 'TRIP_AVERAGE': value = clAvg(dd.avgWh, b.unit || 'wh', mi); break;
         case 'TRIP_REGEN': value = energy(dd.regenWh == null ? null : dd.regenWh / 1000, '+'); col = L.regenColor || CL.accent; break;
         case 'TRIP_DISTANCE': if (dd.km != null) value = [cl1(dd.km / factor), dist]; break;
+        case 'TRIP_SPEED': { const v = tripSpeed(dd.km, b.period); value = v == null ? ['—', null] : [String(Math.round(v / factor)), mi ? 'mph' : 'km/h']; break; }
         // Énergie consommée (2026-11-21) : brute par défaut ; nette = récupération déduite, peut être négative.
         case 'TRIP_ENERGY': value = energy(dd.kwh == null ? null : b.net ? dd.kwh - (dd.regenWh || 0) / 1000 : dd.kwh, ''); break;
-        case 'DRIVE_MINUTES': value = [chronoPeriod(b.period), null]; break;
+        // Coût du trajet (2026-12-11) : l'énergie de la période × le prix moyen des charges ; nette par défaut. Pas de « -0,00 ».
+        case 'TRIP_COST': if (dd.kwh != null) {
+          const cost = (tripNet(b) ? dd.kwh - (dd.regenWh || 0) / 1000 : dd.kwh) * tripPrice();
+          value = [(Math.abs(cost) < 0.005 ? 0 : cost).toLocaleString(clLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), state.stats.currency];
+        } break;
+        case 'DRIVE_MINUTES': { const v = chronoPeriod(b.period, b.seconds); value = Array.isArray(v) ? v : [v, null]; break; }
         case 'ODOMETER': value = [Math.round(c.odo / factor).toLocaleString(clLoc()), dist]; break;
-        case 'POWER': value = d.kw == null ? ['–', null] : b.unit === 'hp' ? [String(Math.round(d.kw * CH_KW)), hpU] : [clKw(d.kw), 'kW']; break;
+        // Signée, comme dans l'application : négative en récupération.
+        case 'POWER': value = d.kw == null ? ['–', null] : b.unit === 'hp' ? [String(Math.round(d.kw * CH_KW)), hpU] : [(d.kw <= -0.05 ? '-' : '') + clKw(d.kw), 'kW']; break;
+        // Consommation en direct (2026-12-14) : le calcul de la jauge ; négative et colorée en récupération. Sous 5 km/h
+        // (2026-12-20) : la puissance en kW, signée, en blanc ; en roulant, la couleur de sa tranche si l'option est active.
+        case 'LIVE_CONSUMPTION': { const v = d.kmh ?? c.speed; if (d.kw == null) break;
+          if (v < 5) { const t = clKw(d.kw); value = [(d.kw < 0 && /[1-9]/.test(t) ? '-' : '') + t, 'kW']; break; }
+          const wh = d.kw * 1000 / v * factor, x = b.unit === 'wh' ? String(Math.round(Math.abs(wh))) : Math.abs(wh) / 10 < 99.95 ? cl1(Math.abs(wh) / 10) : String(Math.round(Math.abs(wh) / 10));
+          const neg = wh < 0 && /[1-9]/.test(x); value = [(neg ? '-' : '') + x, (b.unit === 'wh' ? 'Wh/' : 'kWh/100 ') + dist];
+          col = neg ? L.regenColor || CL.accent : ccColor(d.kw * 1000 / v, ccPalette()); break; }
         case 'SOC': value = [String(Math.round(c.soc)), '%']; break;
         case 'RANGE': value = [String(Math.round(rangeKm(c.soc) / factor)), dist]; break;
         case 'SPEED': value = [String(Math.round((d.kmh ?? c.speed) / factor)), mi ? 'mph' : 'km/h']; break;
         case 'OUTSIDE_TEMP': value = [c.outside.toLocaleString(clLoc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }), '°C']; break;
-        case 'TIME': value = [nowHM(), null]; break;
+        case 'TIME': value = [shownHM(), null]; break;
         case 'ALTITUDE': value = altTxt(mi); break;
         default: if (CL_SIG[b.info]) value = CL_SIG[b.info][1](c); else if (TYRE_SIG[b.info]) value = tyreValue(b.info);
       }
       // Couleur de la valeur (2026-11-22) : le chiffre seul, jamais sur « – » ; elle remplace celle de la récupération.
-      return { style: st, info: b.info, icon: b.icon, size: b.size, label, value, col: b.color && !pill && value[0] !== '–' ? b.color : col, pill };
+      // Consommation en direct avec les couleurs par tranches (2026-12-20) : la couleur fixe est ignorée.
+      const fixed = b.color && !(b.info === 'LIVE_CONSUMPTION' && ccCfg().on) ? b.color : null;
+      return { style: st, info: b.info, icon: b.icon, size: b.size, label, value, col: fixed && !pill && value[0] !== '–' ? fixed : col, pill };
     });
   }
+  /** Valeur, unité et libellé d'une case du centre (ClusterLayouts.centerText) : plus grands si elle est haute et large. */
+  function clCenterText(size, h, wide) {
+    const [s, m, l] = wide && h >= 150 ? [34, 46, 60] : wide && h >= 80 ? [24, 34, 46] : h >= 80 ? [20, 28, 36] : [17, 23, 29];
+    const v = size === 'S' ? s : size === 'L' ? l : m;
+    return [v, clamp(v * 0.5, 11, 24), h >= 80 ? 13 : 12];
+  }
+  /** Une case du centre, sans jauge (ClusterGaugeView.blocCentre) : les mêmes affichages, en plus grand et au milieu. */
+  function clCenterSvg(b, c) {
+    const cx = c.x + c.w / 2, mid = c.y + c.h / 2, dispo = c.w - 10;
+    if (b.pill) {
+      const col = MODE_COL[b.pill.mode] || CL.text2, name = b.pill.text.length > 8 ? b.pill.text.slice(0, 7) + '…' : b.pill.text, w = name.length * 7.7 + 30, e = Math.min(1.3, dispo / w);
+      return '<g transform="translate(' + cx + ' ' + mid.toFixed(1) + ') scale(' + e.toFixed(3) + ')"><rect x="' + (-w / 2).toFixed(1) + '" y="-11" width="' + w.toFixed(1) + '" height="22" rx="11" fill="' + col + '" fill-opacity=".25"/><circle cx="' + (12 - w / 2).toFixed(1) +
+        '" cy="0" r="3.5" fill="' + col + '"/><text x="' + (21 - w / 2).toFixed(1) + '" y="4.5" font-size="11" font-weight="500" letter-spacing="1" fill="' + col + '">' + esc(name) + '</text></g>';
+    }
+    const [tv, tu, tl] = clCenterText(b.size, c.h, c.w > 130);
+    const width = (v, u) => b.value[0].length * v * 0.55 + (b.value[1] ? (b.value[1].length + 1) * u * 0.55 : 0);
+    const val = (x, y, f, anchor) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + (tv * f).toFixed(1) + '" font-weight="500" fill="' + (b.col || CL.text) + '">' + esc(b.value[0]) +
+      (b.value[1] ? '<tspan font-size="' + (tu * f).toFixed(1) + '" font-weight="400" fill="' + CL.text2 + '"> ' + esc(b.value[1]) + '</tspan>' : '') + '</text>';
+    const fit = (w) => clamp(dispo / w, 0.4, 1);
+    if (b.style === 'label') {
+      const t = b.label.toLocaleUpperCase(appLang()), size = clamp(dispo / (t.length * 0.68), 8, tl), top = mid - (tl * 0.72 + 8 + tv * 0.72) / 2;
+      return clTxt(t, cx, top + tl * 0.72, +size.toFixed(1), CL.text2, null, 'middle', 0.5) + val(cx, top + tl * 0.72 + 8 + tv * 0.72, fit(width(tv, tu)), 'middle');
+    }
+    if (b.style === 'icon') {
+      const l = width(tv, tu), f = fit(tv + 3 + 8 + l), side = (tv + 3) * f, x0 = cx - (side + 8 * f + l * f) / 2, ico = clIcoOf(b.info, b.icon);
+      return '<g transform="translate(' + x0.toFixed(1) + ' ' + (mid - side / 2).toFixed(1) + ') scale(' + (side / ico[0]).toFixed(4) + ')"><path d="' + ico[1] + '" fill="' + CL.text2 + '"' + (ico[2] ? ' fill-rule="evenodd"' : '') + '/></g>' +
+        val(x0 + side + 8 * f, mid + tv * f * 0.36, f, 'start');
+    }
+    return val(cx, mid + tv * 0.36, fit(width(tv, tu)), 'middle');
+  }
   function clBlockSvg(b, c) {
+    if (c.slot >= 4) return clCenterSvg(b, c);
     const left = c.slot % 2 === 0, cx = c.x + c.w / 2, mid = c.y + c.h / 2;
     if (b.pill) {
       // La pastille : à gauche dans une case de gauche, à droite dans une case de droite.
@@ -9157,7 +10171,8 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
     const inner = { ...g, noFoot: true, thicknessFactor, averageCursor: L.averageCursor ?? (g.style === 'discreet'),
       conso: L.consumptionColor || CL.warn, regen: L.regenColor || CL.accent, discreteConso: L.consumptionColor || CL.clair };
     let h;
-    if (g.mod === 'tyres' || g.mod === 'graph') h = g.mod === 'tyres' ? clTyresSvg(z) : clGraphSvg(z, g);
+    if (!z) h = '';   // centre « Aucun » : des cases à la place de la jauge
+    else if (g.mod === 'tyres' || g.mod === 'graph') h = g.mod === 'tyres' ? clTyresSvg(z) : clGraphSvg(z, g);
     else {
       const gauge = g.style === 'discreet' ? (g.mod === 'power' ? clDiscreetPower(inner) : clDiscreetCons(inner)) : (g.mod === 'power' ? clPower(inner) : clConsumption(inner));
       const e = Math.min(z.h / (bot - top), 1), tx = (260 - 260 * e) / 2, ty = z.y + (z.h - (bot - top) * e) / 2 - top * e;
@@ -9168,11 +10183,11 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       const b = (g.blocks || [])[c.slot];
       if (b) h += clBlockSvg(b, c);
       else if (ed) h += '<rect x="' + (c.x + 1) + '" y="' + (c.y + 3) + '" width="' + (c.w - 2) + '" height="' + (c.h - 6) + '" rx="8" fill="none" stroke="' + CL.cran + '" stroke-dasharray="4 3"/>' +
-        clTxt('+ ' + S('cluster_layout_slot_fmt', c.slot + 1), c.x + c.w / 2, c.y + 24, 11, CL.discret);
+        clTxt('+ ' + S('cluster_layout_slot_fmt', c.slot + 1), c.x + c.w / 2, c.y + c.h / 2 + 4, 11, CL.discret);
       if (ed) h += '<rect class="cll-hit" x="' + c.x + '" y="' + c.y + '" width="' + c.w + '" height="' + c.h + '" rx="8" fill="transparent" stroke="' + (ed.drop === c.slot ? CL.warn : ed.sel === c.slot ? CL.accent : 'none') + '" stroke-width="2" data-a="clLaySel" data-v="' + c.slot + '"/>';
     });
-    if (ed) h += '<rect class="cll-hit" x="2" y="' + (z.y + 2) + '" width="256" height="' + (z.h - 4) + '" rx="10" fill="transparent" stroke="' + (ed.sel === 'g' ? CL.accent : 'none') + '" stroke-width="2" data-a="clLaySel" data-v="g"/>';
-    if (ed && typeof ed.drop === 'string') {
+    if (ed && z) h += '<rect class="cll-hit" x="2" y="' + (z.y + 2) + '" width="256" height="' + (z.h - 4) + '" rx="10" fill="transparent" stroke="' + (ed.sel === 'g' ? CL.accent : 'none') + '" stroke-width="2" data-a="clLaySel" data-v="g"/>';
+    if (ed && z && typeof ed.drop === 'string') {
       const box = clGeo({ ...L, gauge: ed.drop }, true).gauge;
       h += '<rect x="2" y="' + (box.y + 2) + '" width="256" height="' + (box.h - 4) + '" rx="10" fill="none" stroke="' + CL.warn + '" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>';
     }
@@ -9188,7 +10203,7 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
   function tyreCarSvg(x0, y0, cw, ch, wheelCol, pal = TYRE_PAL_POPUP) {
     let h = '';
     [['FL', -1, 0.24], ['FR', 1, 0.24], ['RL', -1, 0.73], ['RR', 1, 0.73]].forEach(([w, side, f]) => {
-      h += '<rect x="' + (side < 0 ? x0 - 6 : x0 + cw - 2).toFixed(1) + '" y="' + (y0 + ch * f - ch * 0.1).toFixed(1) + '" width="8" height="' + (ch * 0.2).toFixed(1) + '" rx="3" fill="' + wheelCol(w) + '"/>';
+      h += '<rect x="' + (side < 0 ? x0 - 6 : x0 + cw - 2).toFixed(1) + '" y="' + (y0 + ch * f - ch * 0.1).toFixed(1) + '" width="8" height="' + (ch * 0.2).toFixed(1) + '" rx="3" fill="' + wheelCol(w) + '" stroke="' + pal.line + '" stroke-width="' + pal.lw + '"/>';   // contour des roues (#279, 2026-12-02)
     });
     const r = cw * 0.45;
     return h + '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + ch.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + pal.body + '" stroke="' + pal.line + '" stroke-width="' + pal.lw + '"/>' +
@@ -9309,7 +10324,13 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
     return html + (d.gLine ? guides(true, false) + data + guides(false, true) : data + guides(true, true));
   }
 
-  /** Nom du module en pastille 1,2 s après « Module suivant ». */
+  /** Aide du clic central, 3 s en bas du module (« Appui : Vue · Maintien : Zéro »). */
+  function clHintSvg() {
+    const h = state.clHint; if (!h || performance.now() > h.until) return '';
+    const l = Math.min(250, h.text.length * 6.6 + 24);
+    return '<rect x="' + (130 - l / 2).toFixed(1) + '" y="230" width="' + l.toFixed(1) + '" height="24" rx="12" fill="#1B2638" fill-opacity=".92"/>' + clTxt(h.text, 130, 246, 11, CL.text, 500, 'middle');
+  }
+  /** Bandeau du module (clic central : vue, remise à zéro), par-dessus le dessin. */
   function clBannerSvg() {
     const b = state.clBanner; if (!b || performance.now() > b.until) return '';
     const l = Math.min(244, b.text.length * 7.4 + 28);
@@ -9358,7 +10379,7 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       '<div class="cl-screen"><svg class="cl-sq" viewBox="0 0 260 260" role="img"></svg></div>' +
       '<div class="cl-ctl">' +
         '<div class="dock-f"><span data-o="modl"></span><div class="dock-row"><button type="button" class="dock-btn" data-cltab="nav"></button><button type="button" class="dock-btn" data-cltab="media"></button></div></div>' +
-        '<div class="dock-f"><span data-o="joyl"></span><div class="dock-row"><button type="button" class="dock-btn" data-joy></button><button type="button" class="dock-btn" data-clstep="-1"></button><button type="button" class="dock-btn" data-clstep="1"></button></div></div>' +
+        '<div class="dock-f"><span data-o="joyl"></span><div class="dock-row"><button type="button" class="dock-btn" data-joy></button><button type="button" class="dock-btn" data-clstep="-1"></button><button type="button" class="dock-btn" data-clstep="1"></button><button type="button" class="dock-btn" data-clpress="s"></button><button type="button" class="dock-btn" data-clpress="l"></button></div></div>' +
         '<div class="dock-f"><span data-o="stylel"></span><div class="dock-row"><button type="button" class="dock-btn" data-clstyle="dynamic"></button><button type="button" class="dock-btn" data-clstyle="discreet"></button></div></div>' +
         '<div class="dock-f"><span data-o="unitl"></span><div class="dock-row"><button type="button" class="dock-btn" data-clunit="wh"></button><button type="button" class="dock-btn" data-clunit="kwh"></button></div></div>' +
         '<div class="dock-row"><button type="button" class="dock-btn" data-run="accel"></button><button type="button" class="dock-btn" data-run="brake"></button><button type="button" class="dock-btn" data-run="charge"></button></div>' +
@@ -9382,11 +10403,18 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
         svg.innerHTML = '<rect width="260" height="260" fill="' + CL.bg + '"/>' + clTxt(S('cluster_tab_note_none'), 130, 134, 11, CL.text2, null, 'middle');
         return;
       }
-      svg.innerHTML = clBannerSvg() + clusterSvg(Object.assign({ id: 'clw', mod, style: s.clusterStyle, unit: s.clusterUnit, avgUnit, graph: clDef(s.clusterShown),
+      if (s.clusterShown === CL_NATIVE && !car().charge && !state.pc) {
+        // Page d'origine : MG4Control ne dessine rien, l'affichage de la voiture reparaît dessous.
+        svg.innerHTML = '<rect width="260" height="260" fill="#0b1220"/><path d="M-10 200 L120 120 L270 150 M60 270 L120 120 L150 -10 M200 270 L170 150" stroke="#26324a" stroke-width="14" fill="none"/>' +
+          '<path d="M120 120 L170 150 L200 270" stroke="#3b82f6" stroke-width="6" fill="none"/><path d="M130 214 l10 -24 l10 24 l-10 -6z" fill="#fff"/>' +
+          (mlSession() ? '<rect x="80" y="18" width="100" height="26" rx="13" fill="#000" fill-opacity=".55"/>' + clTxt('MG4Link', 130, 36, 13, '#cfe0ff', 500, 'middle') : '') + clBannerSvg();
+        return;
+      }
+      svg.innerHTML = clusterSvg(Object.assign({ id: 'clw', mod, style: s.clusterStyle, unit: s.clusterUnit, avgUnit, graph: clDef(s.clusterShown),
         st: target, part: shown.part, value: shown.value, kw: smoothed, kmh: speed,
         avgWh, regenWh: trip.regenKwh * 1000, charge: clChargeInfo('clw'),
         mi, full: clPowerFull(), preclim: pcClusterInfo() },
-        clLayoutArgs(clLayoutOf(s), { avgWh, regenWh: trip.regenKwh * 1000, km: trip.km, kwh: trip.kwh, kw: smoothed, kmh: speed, mi })));
+        clLayoutArgs(clLayoutOf(s), { avgWh, regenWh: trip.regenKwh * 1000, km: trip.km, kwh: trip.kwh, kw: smoothed, kmh: speed, mi }))) + clHintSvg() + clBannerSvg();
     }
 
     /** Nouveau relevé : la jauge et le chiffre partent de ce qui est à l'écran (ClusterGaugeView.montrer). */
@@ -9447,6 +10475,8 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       if (tb) { state.clTab = tb.getAttribute('data-cltab'); clMirror(); commit(); return; }
       if (e.target.closest('[data-joy]')) { state.joyCluster = !state.joyCluster; commit(); return; }
       // Haut et Bas : ceux du joystick droit, comme sur le volant du véhicule virtuel.
+      const prs = e.target.closest('[data-clpress]');
+      if (prs) { const m = clPress(prs.getAttribute('data-clpress') === 'l'); if (m) { hud(m); emit('cluster', { code: 301, name: m }); } commit(); draw(); return; }
       const stp = e.target.closest('[data-clstep]');
       if (stp) { const c = stp.getAttribute('data-clstep') === '1' ? 298 : 297, m = clJoystick(c); if (m) { hud(m); emit('cluster', { code: c, name: m }); } commit(); setTimeout(draw, 1300); return; }
       // Style et unité sont ceux du module affiché : les changer ici les change dans la bibliothèque.
@@ -9485,6 +10515,10 @@ const CL_INFO_ICON = {"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V
       el.querySelectorAll('[data-clstep]').forEach((b) => {
         b.textContent = b.getAttribute('data-clstep') === '1' ? L('▼ Suivant', '▼ Next') : L('▲ Précédent', '▲ Previous');
         b.disabled = !state.joyCluster || !k.cluster || !s.cluster || !!ch || !!state.pc || clList(s, state.clTab || 'nav').length < 2;
+      });
+      el.querySelectorAll('[data-clpress]').forEach((b) => {
+        b.textContent = b.getAttribute('data-clpress') === 'l' ? L('● Clic long', '● Long press') : L('● Clic', '● Press');
+        b.disabled = !state.joyCluster || !k.cluster || !s.cluster || !!ch || !!state.pc;
       });
       el.querySelectorAll('[data-clstyle]').forEach((b) => {
         const v = b.getAttribute('data-clstyle');

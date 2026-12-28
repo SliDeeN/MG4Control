@@ -70,8 +70,9 @@ object RuleRefs {
                 val c = cond(b.condition, d + 1)
                 val oui = actions(b.then, d + 1)
                 val non = actions(b.otherwise, d + 1)
-                if (c === b.condition && oui === b.then && non === b.otherwise) b
-                else b.copy(condition = c, then = oui, otherwise = non)
+                val muet = actions(b.noAnswer, d + 1)
+                if (c === b.condition && oui === b.then && non === b.otherwise && muet === b.noAnswer) b
+                else b.copy(condition = c, then = oui, otherwise = non, noAnswer = muet)
             }
         }
         return rule.copy(

@@ -51,9 +51,10 @@ object RuleLaunchers {
             }
         }
 
-        // Bulles flottantes : celles de chaque profil, ou les communes sans profil.
-        val jeux = if (profils.isEmpty()) listOf(null to FloatingButtonSettings.legacyButtons(ctx))
-            else profils.map { it.name to FloatingProfiles.buttonsOf(it) }
+        // Bulles et icônes des barres flottantes : celles de chaque profil, ou les communes sans profil.
+        val jeux = if (profils.isEmpty()) listOf(null to FloatingButtonSettings.legacyButtons(ctx) +
+                FloatingButtonSettings.legacyBars(ctx).flatMap { it.items.orEmpty() })
+            else profils.map { it.name to FloatingProfiles.allButtonsOf(it) }
         jeux.forEach { (profil, bulles) ->
             bulles.filter { it.action == ShortcutAction.RUN_RULE.name && it.customId == ruleId }.forEach { b ->
                 val titre = b.customTitle?.takeIf { it.isNotBlank() } ?: b.actionLabel.ifBlank { "?" }

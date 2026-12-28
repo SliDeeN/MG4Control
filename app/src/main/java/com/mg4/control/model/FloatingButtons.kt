@@ -1,6 +1,7 @@
 package com.mg4.control.model
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Boutons de raccourci flottants (2026-10-23) — les règles, sans Android.
@@ -32,10 +33,10 @@ data class FloatingButton(
     val x: Float = 0.92f,
     val y: Float = 0.5f,
     /**
-     * Bouton de la barre noire du haut (2026-10-24) : à la hauteur de la barre, déplacé de gauche
-     * à droite seulement, jamais sur la languette de la clim. [x] est alors le centre en proportion
-     * de la largeur de la barre ([FloatingButtons.TOP_AUTO] : place à choisir à la pose), [y] ne
-     * sert plus. `null` = bouton sur l'écran (Gson : un bouton d'avant la fonction n'en a pas).
+     * Bouton de la barre noire du haut (2026-10-24) : à la hauteur de la barre. [x] est alors le
+     * centre en proportion de la largeur de l'écran réel ([FloatingButtons.TOP_AUTO] : place à choisir
+     * à la pose), [y] ne sert plus. `null` = bouton sur l'écran. Plus une option depuis le 2026-12-22 :
+     * c'est l'endroit où l'utilisateur lâche la bulle qui le décide.
      */
     val topBar: Boolean? = null,
     /** Texte en gras (2026-10-24, sa demande) ; `null` = normal. */
@@ -59,7 +60,7 @@ data class FloatingButton(
      */
     val widthDp: Int? = null,
     // Bulle d'information (issue #236, 2026-11-10) ; `null` partout = bulle-titre d'avant ([BubbleInfo]).
-    /** Information affichée : nom d'un [RuleSignal] ou [BubbleInfo.TIME] ; `null` = le titre. */
+    /** Information affichée : nom d'un [RuleSignal], [BubbleInfo.TIME] ou clé de [ClusterInfo] ; `null` = le titre. */
     val info: String? = null,
     /** [BubbleInfo.STYLE_VALUE], [BubbleInfo.STYLE_LABEL] (défaut) ou [BubbleInfo.STYLE_ICON]. */
     val infoStyle: String? = null,
@@ -77,17 +78,29 @@ data class FloatingButton(
     val icon: String? = null,
     // Compteurs de trajet dans une bulle (2026-11-22) ; `null` partout = comme sur l'écran conducteur
     // par défaut : unité par défaut, énergie brute, depuis READY.
-    /** Unité d'un compteur de trajet ([ClusterInfo.units]). */
+    /** Unité d'un compteur de trajet ou de la consommation en direct ([ClusterInfo.units]). */
     val unit: String? = null,
     /** Énergie consommée nette (récupération déduite) ; `null` = brute. */
     val net: Boolean? = null,
     /** Période ([TripPeriod.key]) ; `null` = depuis READY. */
     val period: String? = null,
+    /** « Durée depuis READY » avec ses secondes (issue #329, 2026-12-22) ; `null` = oui, comme avant. */
+    val seconds: Boolean? = null,
+    /**
+     * Place retenue par application (issue #328, 2026-12-22), voir [FloatingPlaces] ; [x] et [y] restent
+     * la dernière place utilisée. `null` = la même partout, comme avant.
+     */
+    val places: Map<String, FloatingPlace>? = null,
+    /** Son propre style (`true`) ou le style commun (`false`) ; `null` = jamais choisi ([BubbleStyles.isOwn]). */
+    val ownStyle: Boolean? = null,
+    /** Applications où elle s'affiche ([ShowApps]) ; `null` = partout. */
+    val showIn: ShowIn? = null,
+    /** Rang dans la liste de la page, boutons et barres mêlés ([FloatingMerge.order]) ; `null` = à la suite. */
+    val pos: Int? = null,
 )
 
 object FloatingButtons {
 
-    const val MAX = 6
     const val SIZE_DEFAULT = 50
     const val TEXT_MIN = 10
     /** 40 depuis le 2026-10-24 (30 avant) : texte plus grand demandé après essai. */
@@ -139,6 +152,13 @@ object FloatingButtons {
 
     fun inTopBar(button: FloatingButton): Boolean = button.topBar == true
 
+    /**
+     * Bulle déplacée, haut à [top] px de l'écran réel : est-elle dans la barre noire de [barH] px ?
+     * Elle y entre au-dessus du milieu de la barre et n'en sort que sous elle : un glissé de côté un
+     * peu de travers ne l'en fait pas tomber.
+     */
+    fun inBarWhileMoving(top: Float, barH: Int, inBar: Boolean): Boolean = if (inBar) top <= barH else top < barH / 2f
+
     /** Taille du texte affichée : bornée, et [TOP_TEXT_MAX] au plus dans la barre. */
     fun textFor(button: FloatingButton): Int =
         clampText(button.textSp).let { if (inTopBar(button)) it.coerceAtMost(TOP_TEXT_MAX) else it }
@@ -156,24 +176,10 @@ object FloatingButtons {
     fun topBarExact(want: Float, w: Float, barW: Float): Float = want.coerceIn(0f, (barW - w).coerceAtLeast(0f))
 
     /**
-     * Origine de la fenêtre de la barre du haut, confirmée avant d'être suivie (2026-11-21) : une
-     * mesure prise pendant qu'un déplacement de fenêtre n'est pas encore appliqué est fausse. Une
-     * valeur [measured] différente de [current] n'est retenue que si la mesure précédente
-     * ([candidate]) disait déjà la même chose. Rend (origine retenue, nouveau candidat).
-     */
-    /**
-     * Origine possible des fenêtres de la barre (issue #266, 2026-11-22) : 0 (menu caché, ou à droite
-     * en conduite à droite) ou la largeur du menu affiché à gauche, [railPx]. Toute autre mesure vient
-     * d'une fenêtre qu'Android a ramenée dans sa zone : la suivre décalait toutes les bulles, qui se
-     * faisaient ramener à leur tour — elles filaient vers la droite, un pas par seconde.
+     * Ce que le menu de la voiture peut prendre d'un côté de l'écran : rien (caché, ou de l'autre côté), ou
+     * sa largeur, [railPx]. Toute autre mesure est écartée (issue #266, 2026-11-22).
      */
     fun plausibleTopOffset(measured: Int, railPx: Int): Boolean = measured == 0 || measured == railPx
-
-    fun confirmTopOffset(current: Int?, candidate: Int?, measured: Int): Pair<Int?, Int?> = when (measured) {
-        current -> current to null
-        candidate -> measured to null
-        else -> current to measured
-    }
 
     /**
      * Bord gauche (px) d'un bouton de [w] px dans une barre de [barW] px : au plus près de [want],
@@ -211,16 +217,44 @@ object FloatingButtons {
         return t.takeIf { it.isNotEmpty() && it != actionLabel }
     }
 
-    /** Place d'une nouvelle bulle : en colonne sur la droite, sous les précédentes. */
-    fun defaultPosition(index: Int): Pair<Float, Float> = 0.92f to (0.22f + 0.13f * index).coerceAtMost(0.9f)
+    /** Bulles par colonne, à leur place d'origine. */
+    private const val PAR_COLONNE = 6
+    private const val COLONNES = 7
+
+    /**
+     * Place d'une nouvelle bulle : en colonne sur la droite, sous les précédentes, puis dans la colonne
+     * d'à côté — plus de limite de nombre depuis le 2026-12-22.
+     */
+    fun defaultPosition(index: Int): Pair<Float, Float> =
+        0.92f - 0.14f * (index / PAR_COLONNE % COLONNES) to 0.22f + 0.13f * (index % PAR_COLONNE)
+
+    /**
+     * Place d'une copie : la première libre après ([x], [y]), par pas de [stepY] vers le bas (puis en
+     * repartant du haut), puis de [stepX] vers la gauche. [taken] : les places prises, la sienne comprise.
+     */
+    fun freeNear(x: Float, y: Float, stepX: Float, stepY: Float, taken: List<Pair<Float, Float>>): Pair<Float, Float> {
+        fun ramener(v: Float) = BORD + ((v - BORD) % PLAGE + PLAGE) % PLAGE
+        for (colonne in 0..COLONNES) for (rang in 0..COLONNES) {
+            if (colonne == 0 && rang == 0) continue
+            val cx = if (colonne == 0) x else ramener(x - stepX * colonne)
+            val cy = if (rang == 0) y else ramener(y + stepY * rang)
+            if (taken.none { abs(it.first - cx) < stepX / 2 && abs(it.second - cy) < stepY / 2 }) return cx to cy
+        }
+        return x to ramener(y + stepY)
+    }
+
+    /** Centres possibles d'une copie : de [BORD] à [BORD] + [PLAGE]. */
+    private const val BORD = 0.07f
+    private const val PLAGE = 0.86f
 
     /**
      * Coin haut-gauche (px) d'une bulle de [w]×[h] dont le centre est en ([cx], [cy]) (proportions),
      * gardée entière dans un écran de [ecranW]×[ecranH].
      */
     fun topLeft(cx: Float, cy: Float, w: Int, h: Int, ecranW: Int, ecranH: Int): Pair<Int, Int> {
-        val x = (cx * ecranW - w / 2f).toInt().coerceIn(0, (ecranW - w).coerceAtLeast(0))
-        val y = (cy * ecranH - h / 2f).toInt().coerceIn(0, (ecranH - h).coerceAtLeast(0))
+        // Arrondi, pas tronqué : une bulle revenait un pixel plus haut que là où elle avait été lâchée.
+        val x = (cx * ecranW - w / 2f).roundToInt().coerceIn(0, (ecranW - w).coerceAtLeast(0))
+        val y = (cy * ecranH - h / 2f).roundToInt().coerceIn(0, (ecranH - h).coerceAtLeast(0))
         return x to y
     }
 

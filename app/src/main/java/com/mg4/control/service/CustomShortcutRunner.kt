@@ -56,13 +56,34 @@ object CustomShortcutRunner {
             annoncer(app, LocaleHelper.applyLocale(app).getString(R.string.custom_missing))
             return
         }
-        executer(app, c) { r ->
+        fun lancer(valeur: String?) = executer(app, c, valeur) { r ->
             if (!r.ok || CustomShortcuts.kindOf(c) == CustomKind.WEBHOOK) annoncer(app, r.texte)
+        }
+        // Issue #303 : une valeur à demander d'abord, par-dessus l'écran — sauf raccourci en défaut,
+        // qui dit tout de suite ce qui ne va pas.
+        val ask = CustomShortcuts.askOf(c)
+        if (ask == null || BuildConfig.OFFLINE || CustomShortcuts.problem(c) { estAppliUtilisateur(app, it) } != null) {
+            lancer(null)
+            return
+        }
+        main.post {
+            val themed = android.view.ContextThemeWrapper(
+                com.mg4.control.util.ThemeHelper.withAppTheme(LocaleHelper.applyLocale(app)), R.style.Theme_MG4Control)
+            runCatching {
+                com.mg4.control.ui.WebhookAskDialog.demander(themed, c, superpose = true) { v ->
+                    // La valeur envoyée sera proposée la fois suivante.
+                    CustomShortcutSettings.get(app, c.id)?.let { CustomShortcutSettings.save(app, it.copy(lastValue = v)) }
+                    lancer(v)
+                }
+            }.onFailure { AppLogger.w(TAG, "« ${c.name} » : fenêtre de saisie impossible (${it.javaClass.simpleName} ${it.message})") }
         }
     }
 
-    /** Lance [c], enregistré ou non (« Tester ») ; [fin] reçoit le résultat, sur le fil principal. */
-    fun executer(ctx: Context, c: CustomShortcut, fin: (Resultat) -> Unit) {
+    /**
+     * Lance [c], enregistré ou non (« Tester ») ; [fin] reçoit le résultat, sur le fil principal.
+     * [valeur] : la réponse à la valeur demandée d'un webhook (issue #303), mise à la place de `{value}`.
+     */
+    fun executer(ctx: Context, c: CustomShortcut, valeur: String? = null, fin: (Resultat) -> Unit) {
         val loc = LocaleHelper.applyLocale(ctx)
         fun rendre(ok: Boolean, texte: String) = main.post { fin(Resultat(ok, texte)) }
         val probleme = CustomShortcuts.problem(c) { estAppliUtilisateur(ctx, it) }
@@ -77,9 +98,20 @@ object CustomShortcutRunner {
                 rendre(false, loc.getString(R.string.custom_webhook_offline))
                 return
             }
+            // Une date tirée de l'horloge d'usine (réveil) serait fausse : on n'envoie pas.
+            if (CustomShortcuts.usesDate(c) && !com.mg4.control.model.StatsTracker.clockPlausible(System.currentTimeMillis())) {
+                AppLogger.w(TAG, "« ${c.name} » webhook non envoyé : horloge pas encore à l'heure")
+                rendre(false, loc.getString(R.string.custom_failed, c.name, loc.getString(R.string.custom_clock_wrong)))
+                return
+            }
             reseau.post {
-                val r = appeler(c)
-                AppLogger.i(TAG, "« ${c.name} » webhook ${CustomShortcuts.methodOf(c)} ${CustomShortcuts.maskUrl(c.url)} → " +
+                val r = appeler(c, valeur)
+                // Jamais la valeur ni le jeton au journal : seulement qu'ils sont là.
+                val details = listOfNotNull(
+                    CustomShortcuts.askOf(c)?.let { "valeur ${it.key} ${if (valeur == null) "absente" else "${valeur.length} car."}" },
+                    "jeton".takeIf { CustomShortcuts.authorization(c) != null },
+                ).joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
+                AppLogger.i(TAG, "« ${c.name} » webhook ${CustomShortcuts.methodOf(c)} ${CustomShortcuts.maskUrl(c.url)}$details → " +
                     (r.first?.toString() ?: "erreur ${r.second}"))
                 val code = r.first
                 if (code != null) rendre(code in 200..299, loc.getString(R.string.custom_webhook_result, c.name, code))
@@ -118,16 +150,20 @@ object CustomShortcutRunner {
     }
 
     /** Code HTTP, ou `null` et la raison. Fil réseau. */
-    private fun appeler(c: CustomShortcut): Pair<Int?, String?> = runCatching {
+    private fun appeler(c: CustomShortcut, valeur: String?): Pair<Int?, String?> = runCatching {
         val methode = CustomShortcuts.methodOf(c)
-        val cx = (URL(c.url!!.trim()).openConnection() as HttpURLConnection).apply {
+        val jour = java.time.LocalDate.now()
+        val auth = CustomShortcuts.authorization(c)
+        val cx = (URL(CustomShortcuts.fillUrl(c.url!!.trim(), valeur, jour)).openConnection() as HttpURLConnection).apply {
             requestMethod = methode
             connectTimeout = DELAI_RESEAU_MS
             readTimeout = DELAI_RESEAU_MS
-            instanceFollowRedirects = true
+            // Avec un jeton, pas de redirection : il ne doit partir que vers l'adresse saisie.
+            instanceFollowRedirects = auth == null
+            auth?.let { setRequestProperty("Authorization", it) }
         }
         try {
-            val corps = c.body
+            val corps = CustomShortcuts.fillBody(c.body, valeur, jour)
             if (methode == "POST" && !corps.isNullOrEmpty()) {
                 cx.doOutput = true
                 cx.setRequestProperty("Content-Type", CustomShortcuts.contentType(corps))
@@ -155,6 +191,7 @@ object CustomShortcutRunner {
         CustomShortcuts.Problem.LINK -> R.string.custom_problem_link
         CustomShortcuts.Problem.URL -> R.string.custom_problem_url
         CustomShortcuts.Problem.KIND -> R.string.custom_problem_kind
+        CustomShortcuts.Problem.TOKEN -> R.string.custom_problem_token
     })
 
     // ── Fonctions proposées par les applis installées ───────────────────────

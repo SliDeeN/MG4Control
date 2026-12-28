@@ -15,6 +15,7 @@ import com.mg4.control.R
  * droite, arrière gauche, arrière droite). Dessinée dans une boîte 200 × 400, mise à l'échelle.
  * Couleurs propres et contour (issue #279, 2026-11-26) : peinte avant aux couleurs des cases, elle
  * se confondait avec le fond de la fenêtre (contraste ≈ 1,1), surtout en thème clair au soleil.
+ * Les roues portent le même contour (second retour de l'issue, 2026-12-02).
  */
 class TyreCarView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
@@ -43,6 +44,7 @@ class TyreCarView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             roue.color = couleurs.getOrElse(i) { couleurs.last() }
             r.set(x, y, x + 30f, y + 72f)
             canvas.drawRoundRect(r, 10f, 10f, roue)
+            canvas.drawRoundRect(r, 10f, 10f, contour)
         }
         r.set(32f, 14f, 168f, 386f)
         canvas.drawRoundRect(r, 58f, 58f, corps)

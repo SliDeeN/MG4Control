@@ -388,6 +388,58 @@ class CustomRuleTest {
         assertEquals(2, r.done)
     }
 
+    // ── Demander confirmation en bloc (#301) ────────────────────────────────
+
+    private fun msg(t: String) = RuleAction(RuleAction.Type.NOTIFY, text = t)
+    private val question301 = RuleAction(RuleAction.Type.CONFIRM, text = "Vitres ?", seconds = 15,
+        then = listOf(msg("oui")), otherwise = listOf(msg("non")), noAnswer = listOf(msg("muet")))
+
+    private suspend fun repondre(r: ConfirmAnswer): List<String> {
+        val fx = Faux().also { it.reponse = r }
+        RuleRun(fx).run(listOf(question301, msg("suite")))
+        return fx.faits
+    }
+
+    @Test
+    fun `question en bloc, chaque reponse a sa branche puis la suite`() = runBlocking {
+        assertEquals(listOf("q:Vitres ?", "msg:oui", "msg:suite"), repondre(ConfirmAnswer.YES))
+        assertEquals(listOf("q:Vitres ?", "msg:non", "msg:suite"), repondre(ConfirmAnswer.NO))
+        assertEquals(listOf("q:Vitres ?", "msg:muet", "msg:suite"), repondre(ConfirmAnswer.TIMEOUT))
+        assertEquals("interrompue = arrêt", listOf("q:Vitres ?"), repondre(ConfirmAnswer.INTERRUPTED))
+    }
+
+    @Test
+    fun `arreter dans une branche arrete toute l'automatisation`() = runBlocking {
+        val fx = Faux().also { it.reponse = ConfirmAnswer.NO }
+        RuleRun(fx).run(listOf(question301.copy(otherwise = listOf(RuleAction(RuleAction.Type.STOP))), msg("suite")))
+        assertEquals(listOf("q:Vitres ?"), fx.faits)
+    }
+
+    @Test
+    fun `ancienne question convertie a l'identique`() {
+        val stop = listOf(RuleAction(RuleAction.Type.STOP))
+        val ancienne = RuleAction(RuleAction.Type.CONFIRM, text = "Clim ?", seconds = 20, value = "yes")
+        val b = RuleLogic.withConfirmBranches(ancienne)
+        assertEquals(emptyList<RuleAction>(), b.then)
+        assertEquals(stop, b.otherwise)
+        assertEquals("sans réponse = oui : on continue", emptyList<RuleAction>(), b.noAnswer)
+        assertNull("le réglage est passé dans la branche", b.value)
+        assertEquals(stop, RuleLogic.withConfirmBranches(ancienne.copy(value = "no")).noAnswer)
+        assertEquals(stop, RuleLogic.withConfirmBranches(ancienne.copy(value = null)).noAnswer)
+        // Déjà en bloc : rien ne bouge.
+        assertEquals(question301, RuleLogic.withConfirmBranches(question301))
+    }
+
+    @Test
+    fun `les branches de la question sont parcourues partout`() {
+        val r = CustomRule(id = "q", name = "Q", actions = listOf(question301.copy(
+            noAnswer = listOf(RuleAction(RuleAction.Type.SET_VARIABLE, key = "A", value = "1"),
+                RuleAction(RuleAction.Type.IF, condition = RuleCondition(RuleCondition.Type.PLACE, text = "p1"))))))
+        val n = RuleLogic.renameVariable(r, "A", "B")
+        assertEquals("B", n.actions[0].noAnswer!![0].key)
+        assertEquals(setOf("p1"), RuleLogic.places(r))
+    }
+
     // ── Enregistrement ──────────────────────────────────────────────────────
 
     @Test

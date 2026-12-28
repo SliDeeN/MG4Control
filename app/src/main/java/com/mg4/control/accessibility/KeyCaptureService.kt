@@ -131,7 +131,9 @@ class KeyCaptureService : AccessibilityService() {
     private val ouvrirApp = Runnable {
         AppLogger.i(TAG, "raccourci de secours : clic central tenu ${SECOURS_MS / 1000} s → ouverture de MG4Control")
         runCatching {
+            // En mode Garage, MG4Control propose d'en sortir (2026-12-07, variante B).
             startActivity(Intent(this, MainActivity::class.java)
+                .putExtra(com.mg4.control.ui.GarageRescueDialog.EXTRA_RESCUE, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }.onFailure { AppLogger.w(TAG, "raccourci de secours : ouverture impossible — ${it.message}") }
     }
@@ -302,6 +304,26 @@ class KeyCaptureService : AccessibilityService() {
             // appui que le système a vu commencer lui reviennent.
             if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
             if (!AdvancedShortcuts.isEnabled(this)) return false
+
+            // Joystick droit basculé sur l'écran conducteur ou la clim (2026-12-13) : la touche y agit, la
+            // voiture la reçoit et le raccourci ne part pas — ni court, ni double, ni long. Nos pop-ups
+            // pilotés au joystick sont déjà passés, plus haut. Ce que commande le joystick n'est lu que
+            // pour une touche qui porte un raccourci.
+            if (com.mg4.control.model.ClusterJoystick.isJoystick(code) && AdvancedShortcuts.isClaimedNow(this, code)) {
+                val focus = com.mg4.control.hardware.SwcFocus.lire(avecZone = false)
+                if (com.mg4.control.model.ClusterJoystick.leftToCar(code, focus.mode)) {
+                    AppLogger.i(TAG, "touche $code — joystick hors médias (${focus.detail}) → laissée à la voiture")
+                    return false
+                }
+                // Clic central sur l'écran conducteur (issue #295, 2026-12-04) : il revient au module
+                // affiché, qui le reçoit par la touche système. Un raccourci avancé sur la même touche ne
+                // doit pas passer avant (vu en voiture : AA/CarPlay à la place de la remise à zéro).
+                if (focus.mode == com.mg4.control.model.ClusterJoystick.MODE_CLUSTER &&
+                    com.mg4.control.service.ClusterModuleOverlay.prendLeClicCentral(this)) {
+                    AppLogger.i(TAG, "touche $code — joystick sur l'écran conducteur → laissée au module")
+                    return false
+                }
+            }
 
             // Seules les touches qui portent une action pour le profil ACTIF sont interceptées.
             // Tout le reste traverse : c'est ce qui garantit qu'un bug ici ne peut pas paralyser

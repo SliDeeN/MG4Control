@@ -64,6 +64,14 @@ class RuleRefsTest {
     }
 
     @Test
+    fun `links inside the no-answer branch of a question are relinked`() {
+        val r = CustomRule(id = "Q", name = "Q", actions = listOf(RuleAction(RuleAction.Type.CONFIRM, text = "?",
+            then = emptyList(), otherwise = emptyList(), noAnswer = listOf(RuleAction(RuleAction.Type.PROFILE, profileId = "pr1")))))
+        assertEquals(listOf(RuleRef(RefKind.PROFILE, "pr1")), RuleRefs.of(r))
+        assertEquals("pr9", RuleRefs.rewrite(r) { "pr9" }.actions[0].noAnswer!![0].profileId)
+    }
+
+    @Test
     fun `navigate keeps coordinates and relinks a place id`() {
         val r = CustomRule(id = "N", name = "Nav", actions = listOf(
             RuleAction(RuleAction.Type.NAVIGATE, text = "p9"),

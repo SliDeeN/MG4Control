@@ -113,6 +113,7 @@ object ClusterProfiles {
                     com.mg4.control.model.ClusterModule.POWER -> com.mg4.control.R.string.settings_cluster_power
                     com.mg4.control.model.ClusterModule.TYRES -> com.mg4.control.R.string.settings_cluster_tyres
                     com.mg4.control.model.ClusterModule.GRAPH -> com.mg4.control.R.string.settings_cluster_graph
+                    com.mg4.control.model.ClusterModule.INFOS -> com.mg4.control.R.string.cluster_type_infos
                 })
             }
             val nouvelId = { java.util.UUID.randomUUID().toString().take(12) }

@@ -46,6 +46,15 @@ class RuleClipboardTest {
     }
 
     @Test
+    fun `une question en bloc compte comme un bloc`() {
+        val q = RuleAction(RuleAction.Type.CONFIRM, text = "?", then = emptyList(), otherwise = emptyList(), noAnswer = listOf(si()))
+        assertEquals(2, RuleClipboard.actionDepth(q))
+        assertEquals(1, RuleClipboard.actionDepth(q.copy(noAnswer = emptyList())))
+        assertEquals("ancienne forme : action simple", 0, RuleClipboard.actionDepth(RuleAction(RuleAction.Type.CONFIRM, text = "?")))
+        assertTrue(RuleClipboard.runsRule(q.copy(noAnswer = listOf(RuleAction(RuleAction.Type.RUN_RULE, text = "moi"))), "moi"))
+    }
+
+    @Test
     fun `une automatisation ne se lance pas elle-meme`() {
         val lance = RuleAction(RuleAction.Type.RUN_RULE, text = "moi")
         assertTrue(RuleClipboard.runsRule(lance, "moi"))

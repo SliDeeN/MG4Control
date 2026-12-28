@@ -2316,6 +2316,18 @@
 
                     </LinearLayout>
 
+                    <!-- Issue #314 : en Auto, la voiture règle la ventilation et le sens de l'air. -->
+                    <TextView
+                        android:id="@+id/tv_hvac_air_auto_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:paddingStart="78dp"
+                        android:text="@string/clim_auto_air_hint"
+                        android:textColor="@color/dash_text_lo"
+                        android:textSize="16sp"
+                        android:visibility="gone" />
+
                 </LinearLayout>
                     </LinearLayout>
 

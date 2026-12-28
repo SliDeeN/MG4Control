@@ -36,6 +36,9 @@ object RuleClipboard {
         return when (a.type) {
             RuleAction.Type.IF -> 1 + maxOf(liste(a.then), liste(a.otherwise), rootDepth(a.condition))
             RuleAction.Type.REPEAT -> 1 + liste(a.then)
+            // Question en bloc (#301) ; l'ancienne forme, sans branche, reste une action simple.
+            RuleAction.Type.CONFIRM -> if (a.then == null && a.otherwise == null && a.noAnswer == null) 0
+                else 1 + maxOf(liste(a.then), liste(a.otherwise), liste(a.noAnswer))
             else -> 0
         }
     }
@@ -53,6 +56,6 @@ object RuleClipboard {
     fun runsRule(a: RuleAction, ruleId: String, guard: Int = 0): Boolean {
         if (guard > 16) return false
         if (a.type == RuleAction.Type.RUN_RULE && a.text == ruleId) return true
-        return (a.then.orEmpty() + a.otherwise.orEmpty()).any { runsRule(it, ruleId, guard + 1) }
+        return (a.then.orEmpty() + a.otherwise.orEmpty() + a.noAnswer.orEmpty()).any { runsRule(it, ruleId, guard + 1) }
     }
 }

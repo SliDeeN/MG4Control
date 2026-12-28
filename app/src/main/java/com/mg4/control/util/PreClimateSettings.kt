@@ -4,6 +4,9 @@ import android.content.Context
 import com.mg4.control.model.CampingConfig
 import com.mg4.control.model.CampingPlan
 import com.mg4.control.model.CampingScreen
+import com.mg4.control.model.KeeperClimate
+import com.mg4.control.model.KeeperMode
+import com.mg4.control.model.KeeperModeConfig
 import com.mg4.control.model.PreClimateMode
 import com.mg4.control.model.PreClimatePlan
 import com.mg4.control.model.PreClimateRequest
@@ -26,6 +29,7 @@ object PreClimateSettings {
     private const val KEY_SCREEN_OFF = "preclim_screen_off"
     private const val KEY_SCREEN_MODE = "preclim_screen_mode"
     private const val KEY_SURV_SCREEN = "preclim_surv_follows_screen"
+    private const val KEY_DETERRENT = "preclim_surv_deterrent_alert"
     private const val KEY_SURV_NOCAM = "preclim_surv_without_camera"
     private const val KEY_MAX = "preclim_max_min"
     private const val KEY_RUN = "preclim_run_min"
@@ -130,6 +134,65 @@ object PreClimateSettings {
             .apply()
     }
 
+    // ── Réglages par mode (2026-12-09, refonte du Garde-voiture, point 2) ─────
+    // Pré-climatisation, chien et surveillance ont chacun leurs réglages, retenus ; jamais vus, ils
+    // partent des anciens réglages communs de la page Garde-voiture (délai, seuil, écran, vidéo, alerte).
+
+    private fun cle(mode: KeeperMode, nom: String) = "keeper_${mode.cle}_$nom"
+
+    fun keeper(ctx: Context, mode: KeeperMode): KeeperModeConfig {
+        val p = prefs(ctx)
+        fun k(nom: String) = cle(mode, nom)
+        val ecranDepart = when (mode) {
+            KeeperMode.WATCH -> if (survFollowsScreen(ctx)) screenMode(ctx) else PreClimateScreenMode.NORMAL
+            KeeperMode.DOG -> PreClimateScreenMode.NORMAL
+            else -> screenMode(ctx)
+        }
+        val d = KeeperClimate()
+        return KeeperModeConfig(
+            advanced = p.getBoolean(k("advanced"), false),
+            delayS = PreClimatePlan.clampLock(p.getInt(k("delay_s"), lockSeconds(ctx))),
+            minSoc = PreClimatePlan.clampSoc(p.getInt(k("min_soc"), minSoc(ctx))),
+            screen = PreClimateScreenMode.entries.firstOrNull { it.name == p.getString(k("screen"), null) } ?: ecranDepart,
+            record = p.getBoolean(k("record"), mode == KeeperMode.WATCH && dashcamAuto(ctx)),
+            deterrent = p.getBoolean(k("deterrent"), deterrentAlert(ctx)),
+            climate = KeeperClimate(
+                auto = p.getBoolean(k("auto"), d.auto),
+                autoVolume = p.getInt(k("auto_volume"), d.autoVolume),
+                airMask = p.getInt(k("air"), d.airMask),
+                ac = p.getBoolean(k("ac"), d.ac),
+                eco = p.getBoolean(k("eco"), d.eco),
+                recirc = p.getInt(k("recirc"), d.recirc),
+            ).normalized(),
+            climateOn = p.getBoolean(k("climate_on"), false),
+        )
+    }
+
+    fun saveKeeper(ctx: Context, mode: KeeperMode, c: KeeperModeConfig) {
+        fun k(nom: String) = cle(mode, nom)
+        val cl = c.climate.normalized()
+        prefs(ctx).edit()
+            .putBoolean(k("advanced"), c.advanced)
+            .putInt(k("delay_s"), PreClimatePlan.clampLock(c.delayS))
+            .putInt(k("min_soc"), PreClimatePlan.clampSoc(c.minSoc))
+            .putString(k("screen"), c.screen.name)
+            .putBoolean(k("record"), c.record)
+            .putBoolean(k("deterrent"), c.deterrent)
+            .putBoolean(k("auto"), cl.auto)
+            .putInt(k("auto_volume"), cl.autoVolume)
+            .putInt(k("air"), cl.airMask)
+            .putBoolean(k("ac"), cl.ac)
+            .putBoolean(k("eco"), cl.eco)
+            .putInt(k("recirc"), cl.recirc)
+            .putBoolean(k("climate_on"), c.climateOn)
+            .apply()
+    }
+
+    /** Camping : ses réglages moins utilisés (message, sens de l'air, options, recirculation) sous « Avancés ». */
+    fun campingAdvanced(ctx: Context): Boolean = prefs(ctx).getBoolean(cle(KeeperMode.CAMP, "advanced"), false)
+    fun setCampingAdvanced(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(cle(KeeperMode.CAMP, "advanced"), on).apply()
+
+    /** Ancien délai commun, point de départ des réglages par mode ([keeper]). */
     fun lockSeconds(ctx: Context): Int = PreClimatePlan.clampLock(prefs(ctx).getInt(KEY_LOCK, PreClimatePlan.DEFAULT_LOCK_S))
     fun setLockSeconds(ctx: Context, s: Int) = prefs(ctx).edit().putInt(KEY_LOCK, PreClimatePlan.clampLock(s)).apply()
 
@@ -153,6 +216,13 @@ object PreClimateSettings {
      */
     fun survFollowsScreen(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SURV_SCREEN, false)
     fun setSurvFollowsScreen(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_SURV_SCREEN, on).apply()
+
+    /**
+     * Alerte dissuasive (2026-12-03) : sur un choc ou une personne tout près, l'écran de surveillance passe en
+     * grand sur fond rouge. Activée par défaut : elle ne part que sur un événement sérieux.
+     */
+    fun deterrentAlert(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DETERRENT, true)
+    fun setDeterrentAlert(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_DETERRENT, on).apply()
 
     /**
      * Surveillance permise sans appli dashcam (2026-11-13) : écran d'avertissement et clim coupée,

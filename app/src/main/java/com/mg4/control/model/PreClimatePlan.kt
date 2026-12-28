@@ -36,7 +36,7 @@ data class PreClimateRequest(
     val dog: Boolean = false,
     /**
      * Surveillance (issue #180, 2026-10-30) : comme le mode chien — voiture allumée et verrouillée,
-     * écran allumé —, mais clim COUPÉE, pour qu'une appli caméra 360° enregistre en boucle ; l'écran
+     * écran allumé —, mais clim COUPÉE (sauf [survClimate]), pour qu'une appli caméra 360° enregistre en boucle ; l'écran
      * prévient les passants. « Maintenant » seulement, exclusive du mode chien, durée au choix
      * (2 h au plus).
      */
@@ -48,7 +48,15 @@ data class PreClimateRequest(
      * surveillance ; jamais mémorisé comme choisi (la tuile n'existe qu'en READY, avec un avertissement).
      */
     val camping: CampingConfig? = null,
-)
+    /**
+     * Surveillance avec la clim allumée (2026-12-14) : choix des « Avancés » de ce mode
+     * ([KeeperModeConfig.climateOn]), posé au démarrage, jamais mémorisé ici.
+     */
+    val survClimate: Boolean = false,
+) {
+    /** La clim reste coupée pendant tout le programme. */
+    val climateOff: Boolean get() = surveillance && !survClimate
+}
 
 /** Ce que montre l'écran central pendant le camping (2026-11-24). */
 enum class CampingScreen {
@@ -340,9 +348,9 @@ object PreClimatePlan {
 
     // ── Consigne changée pendant le programme ────────────────────────────────
 
-    /** Permise sauf en surveillance, où la clim est coupée, dans les bornes de la voiture. */
+    /** Permise sauf en surveillance clim coupée, dans les bornes de la voiture. */
     fun canChangeTemp(req: PreClimateRequest, celsius: Int, range: IntRange): Boolean =
-        !req.surveillance && celsius in range
+        !req.climateOff && celsius in range
 
     /** La demande avec sa nouvelle consigne : celle du camping aussi, que reprend une relance de la clim. */
     fun withTemp(req: PreClimateRequest, celsius: Int): PreClimateRequest =

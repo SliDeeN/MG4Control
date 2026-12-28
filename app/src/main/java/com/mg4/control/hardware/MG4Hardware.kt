@@ -27,6 +27,7 @@ import com.mg4.control.model.DriveMode
 import com.mg4.control.model.HvacPopup
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.model.SeatHeat
+import com.mg4.control.model.VolumeTarget
 import com.mg4.control.shortcut.AudioSource
 import com.mg4.control.util.ClimateAutoScope
 import com.mg4.control.util.FirmwareInfo
@@ -152,11 +153,9 @@ object MG4Hardware {
     private const val VCONTROL_CLASS = "com.saicmotor.sdk.vehiclesettings.manager.VehicleControlManager"
     private const val LAUNCHER68_PKG = "com.saicmotor.hmi.launcher"
 
-    // Luminosité écran — ancien SDK (SWI133/68/165) : GeneralManager.setBrightness(Int)/getBrightness().
-    // Plage native 0..255 (constantes DARKEST_VALUE=0x0 / BRIGHTEST_VALUE=0xff confirmées dans le smali).
-    // A9 (SWI132/131/69) = phase 2 (setScreenBrightness(III), params non décodables sans SystemUI).
+    // GeneralManager (ancien SDK) : la luminosité n'y passe plus depuis l'issue #300 (2026-12-03), elle
+    // s'écrit directement dans Settings.System comme le fait ce service (voir ScreenBrightness).
     private const val GENERAL_MANAGER_CLASS = "com.saicmotor.sdk.systemsettings.GeneralManager"
-    private const val BRIGHTNESS_NATIVE_MAX = 255
 
     // Volume média — ancien SDK (SWI133/68/165) : SmartSoundManager.getVolume/setVolume/getMaxVolume(type).
     // Même SDK systemsettings/BaseManager que GeneralManager (singleton sInstance + init(Context, listener)).
@@ -1085,80 +1084,31 @@ object MG4Hardware {
      * seconde (réglage à la main ?) et l'écrit par petits pas (fondu) : journalisé, chaque trajet
      * chasserait du rapport tout le reste.
      */
-    fun getScreenBrightnessPercent(journal: Boolean = true): Int =
-        if (isA9Brightness()) getBrightnessA9() else getBrightnessOldSdk(journal)
+    fun getScreenBrightnessPercent(journal: Boolean = true): Int {
+        val resolver = sAppContext?.contentResolver ?: return -1
+        return try {
+            ScreenBrightness.read(resolver).also { if (journal) AppLogger.d(TAG, "  luminosité lue : $it %") }
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "  luminosité illisible : ${e.message}"); -1
+        }
+    }
 
     /**
-     * Règle la luminosité écran en % (0–100), jamais sous [brightnessMinPercent].
+     * Règle la luminosité écran en % (0–100), jamais sous [brightnessMinPercent]. Les 6 firmwares passent
+     * par `Settings.System.screen_brightness` ([ScreenBrightness], issue #300) : c'est tout ce que fait le
+     * service SAIC de l'ancien SDK, et ce que fait l'application Réglages A9.
      */
     fun setScreenBrightnessPercent(pct: Int, journal: Boolean = true): Boolean {
         val clamped = pct.coerceIn(brightnessMinPercent(), 100)
-        return if (isA9Brightness()) setBrightnessA9(clamped, journal) else setBrightnessOldSdk(clamped, journal)
-    }
-
-    // ── Ancien SDK (SWI133/68/165) — GeneralManager.setBrightness(Int), plage native 0..255 ──
-
-    private fun getBrightnessOldSdk(journal: Boolean = true): Int {
-        val g = sGeneral ?: return -1
-        return try {
-            val native = (g.javaClass.getMethod("getBrightness").invoke(g) as? Int) ?: return -1
-            if (native < 0) return -1
-            val pct = (native * 100 / BRIGHTNESS_NATIVE_MAX).coerceIn(0, 100)
-            if (journal) AppLogger.d(TAG, "  getBrightness native=$native → $pct%")
-            pct
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "  getBrightness exc: ${e.message}")
-            -1
-        }
-    }
-
-    private fun setBrightnessOldSdk(clampedPct: Int, journal: Boolean = true): Boolean {
-        val g = sGeneral ?: return false
-        val native = (clampedPct * BRIGHTNESS_NATIVE_MAX / 100).coerceIn(0, BRIGHTNESS_NATIVE_MAX)
-        if (logEnabled && journal) AppLogger.i(TAG, "setBrightness → $clampedPct% (native=$native/255)")
-        return try {
-            g.javaClass.getMethod("setBrightness", Int::class.javaPrimitiveType).invoke(g, native)
-            true
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "  setBrightness exc: ${e.message}")
-            false
-        }
-    }
-
-    // ── A9 (SWI132/131/69) — luminosité via Settings.System.SCREEN_BRIGHTNESS ──
-    // L'app Settings A9 (GeneralModel.setBrightness) pilote réellement la dalle par
-    // Settings.System.putInt("screen_brightness", 0..255) + passage en mode manuel.
-    // CarGeneralClient.setScreenBrightness(mode,day,night) ne stocke que le jour/nuit
-    // et n'a AUCUN effet sur la dalle (confirmé par les logs SWI132 : valeur lue=0,
-    // aucun changement visuel). L'app étant uid.system, elle peut écrire Settings.System.
-    private const val A9_BRIGHTNESS_NATIVE_MAX = 255
-
-    private fun getBrightnessA9(): Int {
-        val resolver = sAppContext?.contentResolver ?: return -1
-        val native = try {
-            android.provider.Settings.System.getInt(resolver, android.provider.Settings.System.SCREEN_BRIGHTNESS)
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "  A9 getBrightness Settings.System exc: ${e.message}"); return -1
-        }
-        if (native < 0) return -1
-        return (native * 100 / A9_BRIGHTNESS_NATIVE_MAX).coerceIn(0, 100)
-    }
-
-    private fun setBrightnessA9(clampedPct: Int, journal: Boolean = true): Boolean {
         val resolver = sAppContext?.contentResolver ?: return false
-        val native = (clampedPct.coerceIn(0, 100) * A9_BRIGHTNESS_NATIVE_MAX / 100).coerceIn(1, A9_BRIGHTNESS_NATIVE_MAX)
+        // A9 : jamais 0 (dalle éteinte) ; ancien SDK : 0 permis, comme le curseur SAIC.
+        val plancher = if (isA9Brightness()) 1 else 0
         return try {
-            // Mode manuel, sinon l'auto-luminosité écrase aussitôt la valeur
-            android.provider.Settings.System.putInt(resolver,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-            android.provider.Settings.System.putInt(resolver,
-                android.provider.Settings.System.SCREEN_BRIGHTNESS, native)
-            if (logEnabled && journal) AppLogger.i(TAG, "A9 brightness → Settings.System.SCREEN_BRIGHTNESS=$native ($clampedPct%)")
-            true
+            ScreenBrightness.write(resolver, clamped, plancher).also {
+                if (logEnabled && journal) AppLogger.i(TAG, "luminosité → $clamped % (natif ${ScreenBrightness.toNative(clamped, plancher)}/255) → $it")
+            }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "  A9 setBrightness Settings.System exc: ${e.message}")
-            false
+            AppLogger.w(TAG, "  luminosité non écrite : ${e.message}"); false
         }
     }
 
@@ -2581,8 +2531,10 @@ object MG4Hardware {
             }
             FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI68 ||
             FirmwareInfo.isSWI165() -> {
-                // SWI68 / SWI165 : setFcwAutoBrakeMode uniquement (1=Alerte, 2=Alerte+Freinage)
-                callVsm("setFcwAutoBrakeMode", if (mode == AebMode.ALARM_BRAKE) 2 else 1) != null
+                // SWI68 / SWI165 : setFcwAutoBrakeMode uniquement (1=Alerte, 2=Alerte+Freinage).
+                // Méthode void (vérifié dans system-SWI68 et le service SWI165) : juger sur la valeur
+                // rendue la notait toujours en échec (journal de l'issue #289, 2026-12-16).
+                callVsmVoid("setFcwAutoBrakeMode", if (mode == AebMode.ALARM_BRAKE) 2 else 1)
             }
             else -> {
                 // SWI133 smali exact
@@ -2635,7 +2587,7 @@ object MG4Hardware {
     // Décodé du smali de com.saicmotor.hmi.vehiclesettings, classe VehiclePropertyID :
     //   ID_AAD_UDW_MAIN_SWITCH             0x3010005   1=OFF, 2=ON, 0=OFF
     //   ID_AAD_UDW_ALARM_TONE_SENSITIVITY  0x3010007   1=Faible, 2=Moyen, 3=Élevé
-    //   ID_ZONED_VEHICLE_ESP               0x4020003   lecture 0=OFF, 1=ON, 2=OFF
+    //   ID_ZONED_VEHICLE_ESP               0x4020003   lecture 0=OFF, 1=ON, 2=indisponible (#289)
     //
     // UDW = « Unfit Driver Warning » : la sensibilité appartient bien à la somnolence et non au
     // FCW — le handler d'origine s'appelle unsteadyDrivingWarningSenOnClick.
@@ -2766,13 +2718,44 @@ object MG4Hardware {
         else                      -> setIntPropertyVpmRecovery(PROP_ESC, value)
     }
 
-    /** ESC : true=ON, false=OFF, null=illisible. Lecture 0=OFF, 1=ON, 2=OFF. */
+    /** ESC : true=ON, false=OFF, null=illisible ou indisponible — voir [escFromRaw]. */
     fun isEscOn(): Boolean? {
         if (!hasDrowsinessAndEsc()) return null
-        return when (readEscRaw()) {
-            1    -> true
-            0, 2 -> false
-            else -> null
+        return escFromRaw(readEscRaw())
+    }
+
+    /**
+     * Valeur brute de l'ESC → état. Les 6 firmwares lisent la même propriété voiture
+     * (VEHICLE_ESP 0x11403805, sans transformation) ; les écrans d'origine SWI133/68/165 font
+     * 0 = décoché, 1 = coché, et **2 = interrupteur grisé, case inchangée** : l'ESC est
+     * indisponible, PAS coupé (code SAIC relu le 2026-12-03, issue #289). Lire 2 comme OFF faisait
+     * basculer — donc couper — un ESC actif.
+     */
+    internal fun escFromRaw(raw: Int): Boolean? = when (raw) {
+        1    -> true
+        0    -> false
+        else -> null
+    }
+
+    /**
+     * Attend que l'ESC soit disponible (lecture 0 ou 1), [maxMs] au plus, une lecture toutes les
+     * [pasMs] : la valeur lue, ou `null` si l'ESC est resté indisponible ou si le contexte a changé.
+     */
+    internal suspend fun attendreEscDisponible(
+        lire: () -> Int,
+        contexteValide: () -> Boolean,
+        maxMs: Long = ESC_DISPO_MAX_MS,
+        pasMs: Long = ESC_DISPO_PAS_MS,
+        pause: suspend (Long) -> Unit = { delay(it) },
+    ): Int? {
+        var ecoule = 0L
+        while (true) {
+            if (!contexteValide()) return null
+            val v = lire()
+            if (v == 0 || v == 1) return v
+            if (ecoule >= maxMs) return null
+            pause(pasMs)
+            ecoule += pasMs
         }
     }
 
@@ -2784,6 +2767,9 @@ object MG4Hardware {
     // Première relecture à 600 ms, puis sept autres jusqu'à 4,1 s.
     private const val ESC_SWI133_RELECTURES = 8
     private val escMutex = Mutex()
+    // Issue #289 : ESC indisponible (lecture 2) au moment du profil — on attend qu'il revienne.
+    private const val ESC_DISPO_MAX_MS = 60_000L
+    private const val ESC_DISPO_PAS_MS = 1_000L
 
     /**
      * ESC d'un profil, sur tous les firmwares depuis le 2026-11-25 (issue #277, SWI68 : ESC coupé au
@@ -2814,10 +2800,24 @@ object MG4Hardware {
             AppLogger.i(SAFE_TAG, "ESC profil : ${attente} ms restantes avant la première lecture")
             delay(attente)
         }
-        return setEscConfirmed(on, profil = true, contexteValide = {
+        val contexte = {
             lastVcmIgnition === reveil && !GarageMode.isOn(appContext()) &&
                 getCurrentIgnitionState() == CarIgnitionItem.RUN
-        }, avantBascule = {
+        }
+        // Issue #289 : lecture 2 = ESC indisponible (pas coupé). On attend qu'il redevienne lisible
+        // avant de décider ; sinon on n'écrit rien.
+        val premiere = readEscRaw()
+        if (premiere != 0 && premiere != 1) {
+            AppLogger.i(SAFE_TAG, "ESC profil : indisponible (valeur brute $premiere), attente ${ESC_DISPO_MAX_MS / 1000} s au plus")
+            val debutAttente = SystemClock.elapsedRealtime()
+            val dispo = attendreEscDisponible({ readEscRaw() }, contexte)
+            if (dispo == null) {
+                AppLogger.w(SAFE_TAG, "ESC profil : toujours indisponible (valeur brute ${readEscRaw()}) ou contexte changé — aucune bascule")
+                return false
+            }
+            AppLogger.i(SAFE_TAG, "ESC profil : disponible après ${SystemClock.elapsedRealtime() - debutAttente} ms (valeur brute $dispo)")
+        }
+        return setEscConfirmed(on, profil = true, contexteValide = contexte, avantBascule = {
             // Le conducteur peut déjà avoir quitté sa place de stationnement durant l'attente.
             // Vitesse illisible : le levier en P suffit.
             val vitesse = getVehicleSpeedKmh()
@@ -2846,33 +2846,34 @@ object MG4Hardware {
     ): Boolean = escMutex.withLock {
         val swi133 = profil || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133
         val intervalle = if (swi133) ESC_SWI133_INTERVALLE_MS else ESC_INTERVALLE_MS
-        val lectures = ArrayList<Boolean?>(ESC_LECTURES)
+        // Valeurs brutes gardées pour le journal (#289) : 0 = OFF, 1 = ON, 2 = indisponible.
+        val brutes = ArrayList<Int>(ESC_LECTURES)
         repeat(ESC_LECTURES) { i ->
             if (i > 0) delay(intervalle)
             if (!contexteValide()) {
                 AppLogger.w(SAFE_TAG, "ESC : contexte véhicule changé pendant les lectures")
                 return@withLock false
             }
-            lectures.add(isEscOn())
+            brutes.add(readEscRaw())
         }
-        val stable = escConfirme(lectures)
+        val stable = escConfirme(brutes.map(::escFromRaw))
         if (stable == null) {
-            AppLogger.w(SAFE_TAG, "ESC : lectures illisibles ou divergentes ($lectures)")
+            AppLogger.w(SAFE_TAG, "ESC : lectures illisibles, indisponibles ou divergentes (brutes=$brutes) — aucune bascule")
             return@withLock false
         }
         if (stable == on) {
-            AppLogger.i(SAFE_TAG, "ESC déjà ${if (on) "ON" else "OFF"} (confirmé $ESC_LECTURES fois)")
+            AppLogger.i(SAFE_TAG, "ESC déjà ${if (on) "ON" else "OFF"} (confirmé $ESC_LECTURES fois, brutes=$brutes)")
             return@withLock true
         }
         if (!avantBascule() || !contexteValide()) return@withLock false
         currentCoroutineContext().ensureActive()
-        AppLogger.i(SAFE_TAG, "ESC → ${if (on) "ON" else "OFF"} : état confirmé=$stable, bascule demandée")
+        AppLogger.i(SAFE_TAG, "ESC → ${if (on) "ON" else "OFF"} : état confirmé=$stable (brutes=$brutes), bascule demandée")
         if (!writeEscRaw(1)) return@withLock false
 
         // Une commande déjà envoyée continue côté voiture. Garder le verrou ESC jusqu'à la
         // relecture évite qu'une nouvelle demande interprète son état transitoire.
         withContext(NonCancellable) {
-            val confirmations = ArrayList<Boolean?>()
+            val relues = ArrayList<Int>()
             val nombre = if (swi133) ESC_SWI133_RELECTURES else 1
             repeat(nombre) { i ->
                 delay(if (i == 0) ESC_STABILISATION_MS else intervalle)
@@ -2880,13 +2881,13 @@ object MG4Hardware {
                     AppLogger.w(SAFE_TAG, "ESC : contexte véhicule changé avant la confirmation")
                     return@withContext false
                 }
-                confirmations.add(isEscOn())
+                relues.add(readEscRaw())
             }
-            val obtenu = escConfirme(confirmations.takeLast(2))
+            val obtenu = escConfirme(relues.takeLast(2).map(::escFromRaw))
             if (obtenu != on) {
-                AppLogger.w(SAFE_TAG, "ESC : cible=$on, relectures=$confirmations — aucune nouvelle bascule")
+                AppLogger.w(SAFE_TAG, "ESC : cible=$on, relectures brutes=$relues — aucune nouvelle bascule")
             } else {
-                AppLogger.i(SAFE_TAG, "ESC conforme après écriture : $on (relectures=$confirmations)")
+                AppLogger.i(SAFE_TAG, "ESC conforme après écriture : $on (relectures brutes=$relues)")
             }
             obtenu == on
         }
@@ -2948,7 +2949,7 @@ object MG4Hardware {
         val esc = readEscRaw()
         AppLogger.i(SAFE_TAG, "UDW_MAIN_SWITCH(0x3010005) = $dms (2=ON, 1 et 0=OFF) → ${isDrowsinessOn()}")
         AppLogger.i(SAFE_TAG, "UDW_SENSITIVITY(0x3010007) = $sen (1=Faible, 2=Moyen, 3=Élevé)")
-        AppLogger.i(SAFE_TAG, "ESP(0x4020003)             = $esc (0=OFF, 1=ON, 2=OFF) → ${isEscOn()}")
+        AppLogger.i(SAFE_TAG, "ESP(0x4020003)             = $esc (0=OFF, 1=ON, 2=indisponible) → ${isEscOn()}")
 
         AppLogger.i(SAFE_TAG, "── fin DIAG ──")
     }
@@ -3170,14 +3171,16 @@ object MG4Hardware {
         FirmwareInfo.isNewGenVsm() || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132 -> {
             // SWI69/SWI131/SWI132 — CarVehicleSettingClient
             AppLogger.i(TAG, "  ELK SET mode=$mode via VSM (Las)")
-            callVsm("setLasMode", mode)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLasMode", mode)
         }
         else -> {
             // SWI68/SWI165 — VehicleSettingManager
             AppLogger.i(TAG, "  ELK SET mode=$mode via VSM")
-            callVsm("setLaneKeepingAsstMode", mode)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLaneKeepingAsstMode", mode)
         }
     }
 
@@ -3221,14 +3224,16 @@ object MG4Hardware {
         FirmwareInfo.isNewGenVsm() || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132 -> {
             // SWI69/SWI131/SWI132 — CarVehicleSettingClient
             AppLogger.i(TAG, "  ELK SET sensitivity=$level via VSM (Las)")
-            callVsm("setLasSensitivity", level)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLasSensitivity", level)
         }
         else -> {
             // SWI68/SWI165 — VehicleSettingManager
             AppLogger.i(TAG, "  ELK SET sensitivity=$level via VSM")
-            callVsm("setLaneKeepingAsstSen", level)
-            true
+            // Méthode void : réussite = exécutée sans erreur (avant le 2026-12-16 : toujours true,
+            // un refus de la voiture passait pour une réussite).
+            callVsmVoid("setLaneKeepingAsstSen", level)
         }
     }
 
@@ -3246,8 +3251,8 @@ object MG4Hardware {
     fun setLasWarningSound(enabled: Boolean): Boolean {
         if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return false
         AppLogger.i(TAG, "  LAS SET sound=${if (enabled) "ON" else "OFF"} via VSM")
-        callVsm("setLasWarningSound", if (enabled) 1 else 0)
-        return true
+        // Méthode void : réussite = exécutée sans erreur.
+        return callVsmVoid("setLasWarningSound", if (enabled) 1 else 0)
     }
 
     /**
@@ -3264,8 +3269,8 @@ object MG4Hardware {
     fun setLasWarningVibration(enabled: Boolean): Boolean {
         if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return false
         AppLogger.i(TAG, "  LAS SET vibration=${if (enabled) "ON" else "OFF"} via VSM")
-        callVsm("setLasWarningVibration", if (enabled) 1 else 0)
-        return true
+        // Méthode void : réussite = exécutée sans erreur.
+        return callVsmVoid("setLasWarningVibration", if (enabled) 1 else 0)
     }
 
     /**
@@ -4354,6 +4359,33 @@ object MG4Hardware {
     }
 
     /**
+     * Le volume du son en cours (2026-12-13) : média, guidage GPS, voix, appel ou sonnerie, tel que la voiture
+     * le désigne à sa propre touche de volume. Le média si elle ne répond pas. Une annonce CarPlay qui ne
+     * baisse pas la musique n'y compte pas : la voiture la laisse de côté, donc nous aussi.
+     */
+    private fun volumeEnCours(): VolumeTarget {
+        val (lu, cible) = when {
+            isOldSdkSound() -> smartSoundGetInt("getCurrentAudioUsage").let { "usage $it" to VolumeTarget.ofUsage(it) }
+            isA9Sound()     -> typeAudioCourant().let { "type ${it ?: "-"}" to VolumeTarget.ofA9Type(it ?: -1) }
+            else            -> "inconnu" to VolumeTarget.MEDIA
+        }
+        AppLogger.i(VOL_TAG, "son en cours : $lu → volume ${cible.name}")
+        return cible
+    }
+
+    private fun lireVolume(cible: VolumeTarget, max: Boolean): Int = when {
+        isOldSdkSound() -> smartSoundGetInt(if (max) "getMaxVolume" else "getVolume", cible.oldSdkType)
+        isA9Sound()     -> audioGetArg(if (max) AUDIO_GET_MAX_VOL else AUDIO_GET_VOLUME, cible.a9Type)
+        else            -> -1
+    }
+
+    private fun ecrireVolume(cible: VolumeTarget, level: Int): Boolean = when {
+        isOldSdkSound() -> smartSoundSetVolume(level, cible.oldSdkType)
+        isA9Sound()     -> audioSet3(AUDIO_SET_VOLUME, cible.a9Type, level, 0)
+        else            -> false
+    }
+
+    /**
      * Voies du volume média, dans l'ordre : SAIC (ancien SDK ou A9), puis le CarAudioManager
      * d'Android Automotive, puis AudioManager — ces deux replis viennent du fork sensoyg (firmware
      * turc DBI68, 2026-10-30), dont le SmartSoundManager ne répondait pas.
@@ -4479,6 +4511,10 @@ object MG4Hardware {
         val m = sSmartSound ?: return -1
         return try { m.javaClass.getMethod(method, Int::class.javaPrimitiveType).invoke(m, arg) as? Int ?: -1 }
         catch (_: Exception) { -1 }
+    }
+    private fun smartSoundGetInt(method: String): Int {
+        val m = sSmartSound ?: return -1
+        return try { m.javaClass.getMethod(method).invoke(m) as? Int ?: -1 } catch (_: Exception) { -1 }
     }
     private fun smartSoundSetVolume(level: Int, type: Int = VOL_TYPE_MEDIA): Boolean {
         val m = sSmartSound ?: return false
@@ -5110,23 +5146,19 @@ object MG4Hardware {
     private const val AUDIO_GET_CURRENT_TYPE = 0x2c
 
     /**
-     * SONDE — source audio déclarée par le véhicule sur A9, ou `null` si indisponible.
+     * Type de son en cours déclaré par le véhicule sur A9, ou `null` si indisponible.
      *
-     * Elle ne sert encore À RIEN dans les décisions : elle est là pour être relevée dans les
-     * rapports, parce qu'il nous manque une information et une seule.
+     * Valeurs lues dans le service (2026-12-13) : 0 média, 1 appel, 2 navigation et voix, 3 sonnerie,
+     * 5 notification (SWI69, SWI132). Elles disent quel VOLUME régler ([volumeEnCours]), pas quelle source
+     * joue : la radio et le Bluetooth rendent tous deux 0. Pour choisir la source, la sonde reste un relevé.
      *
      * Le problème mesuré sur SWI132 : quand un téléphone est connecté, la session Bluetooth et
      * celle de la radio se déclarent **toutes deux en lecture**. Relevé sur un essai radio :
      * 18 fois la radio retenue, 16 fois le Bluetooth — un tirage au sort. Départager par
      * l'ordre de la liste ne peut pas marcher.
      *
-     * `getCurrentAudioType` est la seule source qui sache dire quelle source est réellement
-     * audible. Il reste à apprendre son espace de valeurs : d'où cette lecture, journalisée
-     * dans les cas ambigus et dans le rapport de diagnostic. Deux rapports — un sur radio, un
-     * sur Bluetooth — suffiront à établir la table, et l'aiguillage deviendra déterministe.
-     *
-     * ⚠️ Absent du launcher SWI131 (interface plus ancienne, 0x2c hors plage) : la transaction
-     * y est rejetée sans effet de bord. Vérifié dans le smali avant d'oser l'appel.
+     * Même code (0x2c) dans le service des quatre extraits A9 : SWI69, SWI131, SWI132 et SWI173 ; seul le
+     * launcher SWI131 a une interface plus ancienne. Refusé ailleurs sans effet de bord.
      */
     private fun typeAudioCourant(): Int? {
         if (!isA9Sound()) return null
@@ -5879,6 +5911,32 @@ object MG4Hardware {
         }
     }
 
+    /** Un volume réglé : sa cible, son niveau et son maximum (-1 quand ils ne se lisent pas). */
+    class VolumeRegle(val cible: VolumeTarget, val niveau: Int, val max: Int)
+
+    /**
+     * Monte ou descend d'un cran le volume du son en cours ([volumeEnCours]). Guidage GPS, voix, appel ou
+     * sonnerie : par la voie SAIC ; le média, ou l'un d'eux s'il ne se lit pas : [mediaVolumeStep].
+     * Une écriture refusée ne se rabat pas sur le média : la musique bougerait à la place de la voix.
+     */
+    fun volumeStep(delta: Int): VolumeRegle {
+        assurerHelperAudio()
+        val cible = volumeEnCours()
+        if (cible != VolumeTarget.MEDIA) {
+            val actuel = lireVolume(cible, max = false)
+            val max = lireVolume(cible, max = true)
+            if (actuel >= 0 && max > 0) {
+                val vise = VolumeTarget.step(actuel, delta, max)
+                val ok = vise == actuel || ecrireVolume(cible, vise)
+                AppLogger.i(VOL_TAG, "volume ${cible.name} $actuel → $vise (max $max) = $ok")
+                return VolumeRegle(cible, if (ok) vise else actuel, max)
+            }
+            AppLogger.w(VOL_TAG, "volume ${cible.name} illisible ($actuel/$max) → média")
+        }
+        mediaVolumeStep(delta)
+        return VolumeRegle(VolumeTarget.MEDIA, getMediaVolume(), getMediaVolumeMax())
+    }
+
     /**
      * Monte ou descend le volume média d'un cran.
      *
@@ -5893,8 +5951,7 @@ object MG4Hardware {
      * Contrairement aux touches média, aucune des deux ne dépend d'une application : le volume
      * est un réglage du véhicule.
      */
-    fun mediaVolumeStep(delta: Int): Boolean {
-        assurerHelperAudio()
+    private fun mediaVolumeStep(delta: Int): Boolean {
         val actuel = getMediaVolume()
         val max = getMediaVolumeMax()
         if (actuel >= 0 && max > 0) {
@@ -6330,6 +6387,35 @@ object MG4Hardware {
         }
     }
 
+    /**
+     * Plage de consigne A9 (issue #325), demandée une fois au `CarModel` du lanceur, comme le fait
+     * l'application clim d'origine : `isTempRange16to30CarModel()` (SWI69, SWI132). Lanceur sans
+     * cette méthode (SWI131, dont l'application clim ne connaît que 18–32) : 18–32.
+     */
+    @Volatile private var sPlageA9: com.mg4.control.model.A9Temp.Plage? = null
+
+    /** Tests : oublie la plage retenue. */
+    @androidx.annotation.VisibleForTesting
+    internal fun oublierPlageA9() { sPlageA9 = null }
+
+    private fun plageA9(): com.mg4.control.model.A9Temp.Plage {
+        sPlageA9?.let { return it }
+        // Le lanceur n'est pas encore chargé : 18–32 pour cette fois, la question sera reposée.
+        val cl = sVsm?.javaClass?.classLoader ?: return com.mg4.control.model.A9Temp.plage(false)
+        val seize = try {
+            val cls = cl.loadClass("com.saicmotor.carapi.constant.CarModel")
+            val modele = cls.getMethod("getInstance", Context::class.java).invoke(null, sAppContext)
+            cls.getMethod("isTempRange16to30CarModel").invoke(modele) as? Boolean ?: false
+        } catch (e: Throwable) {
+            AppLogger.i(CLIM_TAG, "A9 : plage du modèle indisponible (${(e.cause ?: e).javaClass.simpleName}) → 18–32")
+            false
+        }
+        return com.mg4.control.model.A9Temp.plage(seize).also {
+            sPlageA9 = it
+            AppLogger.i(CLIM_TAG, "A9 : plage de consigne ${if (seize) "LO, 16–30, HI" else "LO, 18–32, HI"} (${it.bornes})")
+        }
+    }
+
     /** Lecture sans argument sur le client HVAC A9 (Boolean, Int ou Float selon la méthode). */
     private fun a9Get(name: String): Any? {
         val c = hvacA9() ?: return null
@@ -6538,8 +6624,24 @@ object MG4Hardware {
      */
     fun getClimateState(): ClimateState? =
         (if (isClimateA9()) getClimateStateA9() else getClimateStateOldSdk())
+            ?.let { decalerConsigne(it) }
             ?.let { it.copy(lastManualFan = rememberManualFan(it)) }
             ?.also { traceAirFlowChange(it) }
+            ?.also { com.mg4.control.model.ClimateTemp.bornesConnues = it.tempMin..it.tempMax }
+
+    /** Décalage de la consigne réglé dans Réglages › Avancé (0 = aucun). */
+    private fun decalage(): Int = com.mg4.control.util.SetpointOffsetSetting.degres(sAppContext)
+
+    /**
+     * Décalage de la consigne (2026-12-18) : l'état lu sur la voiture, ramené à la température voulue.
+     * Consigne ET bornes glissent : LOW et HIGH restent les bornes réelles de la voiture.
+     */
+    private fun decalerConsigne(s: ClimateState): ClimateState {
+        val d = decalage()
+        if (d == 0) return s
+        return s.copy(tempC = s.tempC?.let { com.mg4.control.model.SetpointOffset.depuisVoiture(it, d) },
+            tempMin = s.tempMin - d, tempMax = s.tempMax - d)
+    }
 
     /**
      * Vrai quand la climatisation répond. Au démarrage à froid elle arrive APRÈS
@@ -6623,23 +6725,26 @@ object MG4Hardware {
      *
      * L'écart entre 18–32 (le launcher) et 17–33 (la mesure) n'est pas une contradiction : 18–32
      * est la plage NUMÉRIQUE, tandis que 17 et 33 sont les positions LO et HI qui l'encadrent.
-     * On garde donc 17–33, ce que le véhicule accepte réellement.
      *
-     * ⚠️ Le launcher connaît une seconde variante (ventilation 1–8, température 16–28). Si un
-     * jour un A9 refuse ces bornes, c'est la première piste — et il faudra alors trouver comment
-     * le véhicule déclare sa variante, le SDK ne le disant pas.
+     * Issue #325 (2026-12-17) : la température dépend du MODÈLE. L'application clim d'origine
+     * (SWI69, SWI132) demande `CarModel.isTempRange16to30CarModel()` : LO, 16–30, HI pour l'Europe /
+     * Royaume-Uni, l'Australie et d'autres ; LO, 18–32, HI sinon. Même question ici ([plageA9]),
+     * avec LO / HI écrits et lus en x,5 °C ([com.mg4.control.model.A9Temp]).
      *
      * Reste supposé : l'encodage de `getAirCirculationStatus()` — même convention que l'old-SDK
      * (0=intérieur, 1=extérieur, 2=auto), à confirmer par la sonde Diagnostic.
      */
     private fun getClimateStateA9(): ClimateState? {
         if (hvacA9() == null) return null
-        val temp = (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }?.toInt()
+        val plage = plageA9()
+        val temp = (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }
+            ?.let { com.mg4.control.model.A9Temp.lire(it, plage) }
         return ClimateState(
             powerOn      = a9Get("getHvacPowerStatus") as? Boolean,
             tempC        = temp,
-            tempMin      = 17,        // LO, mesuré
-            tempMax      = 33,        // HI, mesuré
+            // LO et HI selon le modèle (issue #325) : 15–31 ou 17–33.
+            tempMin      = plage.bornes.first,
+            tempMax      = plage.bornes.last,
             fanLevel     = (a9Get("getFanSpeed") as? Int)?.takeIf { it >= 0 },
             fanMin       = 1,         // 0 = éteint, ce qui relève de l'interrupteur, pas du cran
             fanMax       = 11,        // mesuré, et identique à AUTO_FANS_MAX_LEVEL du launcher
@@ -6681,10 +6786,17 @@ object MG4Hardware {
         // est lu AVANT l'écriture, pour savoir si l'A/C était coupé ([AcKeepOff]).
         if (com.mg4.control.automation.AcKeepOff.isOn(sAppContext))
             com.mg4.control.automation.AcKeepOff.avantConsigne(etatAc())
+        // Décalage de la consigne (2026-12-18) : [celsius] est la température voulue, la voiture reçoit la sienne.
+        val d = decalage()
+        val voiture = com.mg4.control.model.SetpointOffset.versVoiture(celsius, d)
+        val note = if (d == 0) "" else " (voulue $celsius, décalage $d)"
         return if (isClimateA9())
-            a9Set("setDriverTemperature", celsius.toFloat()).also { climLog("A9 temp=$celsius", it) }
+            // LO et HI s'écrivent en x,5 °C, comme dans l'application clim d'origine (issue #325).
+            com.mg4.control.model.A9Temp.ecrire(voiture, plageA9()).let { v ->
+                a9Set("setDriverTemperature", v).also { climLog("A9 temp=$voiture ($v)$note", it) }
+            }
         else
-            acSet("setDrvTemp", celsius).also { climLog("temp=$celsius", it) }
+            acSet("setDrvTemp", voiture).also { climLog("temp=$voiture$note", it) }
     }
 
     /** Marche, A/C, AUTO et dégivrage avant, lus en quatre appels ([AcKeepOff]) ; null si la clim est injoignable. */
@@ -6704,9 +6816,15 @@ object MG4Hardware {
         }
     } catch (_: Exception) { null }
 
-    /** Consigne de température lue sur la voiture, en °C entiers ; null si illisible. */
+    /** Consigne de température voulue (lue sur la voiture, décalage retiré), en °C entiers ; null si illisible. */
     fun consigneLue(): Int? = try {
-        if (isClimateA9()) (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }?.let { Math.round(it) }
+        // La température voulue : la consigne lue, moins le décalage.
+        consigneVoiture()?.let { com.mg4.control.model.SetpointOffset.depuisVoiture(it, decalage()) }
+    } catch (_: Exception) { null }
+
+    private fun consigneVoiture(): Int? = try {
+        if (isClimateA9()) (a9Get("getDriverTemperature") as? Float)?.takeIf { !it.isNaN() && it > 0f }
+            ?.let { com.mg4.control.model.A9Temp.lire(it, plageA9()) }
         else acInt("getDrvTemp")?.takeIf { it > 0 }
     } catch (_: Exception) { null }
 
@@ -7115,8 +7233,8 @@ object MG4Hardware {
             // Débit en AUTO (issue #178) avant le passage en AUTO : la voiture démarre l'AUTO
             // directement au bon débit. Ignoré hors AUTO, comme l'éditeur qui grise la ligne.
             if (autoVolume != null) ok = setClimateAutoVolume(autoVolume) && ok
-            ok = setClimateAuto(true, ecraseAir = airFlow?.let { AirFlow.directionForMask(it) } != null,
-                ecraseRecirc = loopMode != null) && ok
+            // Le sens de l'air reste à la voiture en AUTO (issue #314) : en choisir un fait quitter AUTO.
+            ok = setClimateAuto(true, ecraseAir = false, ecraseRecirc = loopMode != null) && ok
         } else {
             ok = setClimateFan(fanLevel.coerceIn(state.fanMin, state.fanMax)) && ok
         }
@@ -7163,8 +7281,8 @@ object MG4Hardware {
         // mode auto, et activer le mode auto reprend la main sur la vitesse. Appliquer les deux
         // donnerait un état final décidé par le seul ordre des appels, pas par l'utilisateur.
         if (autoMode) {
-            ok = setClimateAuto(true, ecraseAir = airFlow?.let { AirFlow.directionForMask(it) } != null,
-                ecraseRecirc = loopMode != null) && ok
+            // Le sens de l'air reste à la voiture en AUTO (issue #314).
+            ok = setClimateAuto(true, ecraseAir = false, ecraseRecirc = loopMode != null) && ok
         } else {
             ok = setClimateFan(fanLevel.coerceIn(state.fanMin, state.fanMax)) && ok
         }
@@ -7192,10 +7310,17 @@ object MG4Hardware {
      * (la voiture affichait encore l'ancien état) puis remplacée par Auto, et le sens de l'air
      * aussi. D'où, en AUTO, une pause avant d'écrire, et une relecture après qui corrige une fois.
      * `null` = n'y pas toucher. ⚠️ Bloquant (jusqu'à ~4 s en AUTO) → hors du fil principal.
+     *
+     * En AUTO, le sens de l'air n'est JAMAIS écrit (issue #314, constaté sur SWI131 et SWI133) : en choisir
+     * un fait quitter AUTO, comme sur l'écran d'origine. Le dégivrage arrière et la recirculation, eux,
+     * le gardent. La relecture vérifie AUTO aussi : la voiture l'a-t-elle quitté, le journal le dit.
      */
     private fun airEtRecirculation(state: ClimateState, autoMode: Boolean, airFlow: Int?, loopMode: Int?, origine: String): Boolean {
         if (airFlow == null && loopMode == null) return true
-        val direction = airFlow?.let { AirFlow.directionForMask(it) }
+        val direction = airFlow?.takeIf { !autoMode }?.let { AirFlow.directionForMask(it) }
+        if (autoMode && airFlow != null && AirFlow.directionForMask(airFlow) != null) {
+            AppLogger.i(CLIM_TAG, "$origine : en AUTO, sens de l'air laissé à la voiture (choisi : ${AirFlow.directionForMask(airFlow)})")
+        }
         val mode = loopMode?.let {
             when (it) {
                 0    -> LoopMode.INNER
@@ -7216,9 +7341,15 @@ object MG4Hardware {
         val lu = getClimateState()
         val airChange = direction != null && lu?.airFlow != null && lu.airFlow != direction
         val recircChange = mode != null && lu?.loopMode != null && lu.loopMode != mode
+        // AUTO quitté malgré tout (issue #314) : dit, et le résultat n'est pas un succès.
+        if (lu?.autoOn == false) {
+            AppLogger.w(CLIM_TAG, "$origine : la voiture a QUITTÉ AUTO après le réglage de la recirculation " +
+                "ou du dégivrage arrière (air=${lu.airFlow} recyclage=${lu.loopMode})")
+            ok = false
+        }
         if (!airChange && !recircChange) {
             AppLogger.i(CLIM_TAG, "$origine : après AUTO, sens de l'air et recirculation tenus " +
-                "(air=${lu?.airFlow} recyclage=${lu?.loopMode})")
+                "(auto=${lu?.autoOn} air=${lu?.airFlow} recyclage=${lu?.loopMode})")
             return ok
         }
         AppLogger.i(CLIM_TAG, "$origine : après AUTO la voiture a changé " +

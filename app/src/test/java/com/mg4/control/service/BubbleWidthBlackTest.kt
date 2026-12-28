@@ -45,11 +45,8 @@ class BubbleWidthBlackTest {
     }
 
     @Test
-    fun `black is real black and is copied with the width`() {
+    fun `black is real black`() {
         val noir = base.copy(fill = BubbleLook.FILL_BLACK, opacity = 100, widthDp = 120)
         assertEquals(0xFF000000.toInt(), BubbleLook.paint(noir, 0xFF38BDF8.toInt(), toggle = null).background)
-        val copie = BubbleLook.copy(noir, base.copy(id = "u"))
-        assertEquals(BubbleLook.FILL_BLACK, copie.fill)
-        assertEquals(120, copie.widthDp)
     }
 }

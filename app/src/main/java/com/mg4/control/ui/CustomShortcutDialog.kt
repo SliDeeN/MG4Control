@@ -13,6 +13,7 @@ import com.mg4.control.R
 import com.mg4.control.model.CustomKind
 import com.mg4.control.model.CustomShortcut
 import com.mg4.control.model.CustomShortcuts
+import com.mg4.control.model.WebhookAsk
 import com.mg4.control.service.CustomShortcutRunner
 import com.mg4.control.util.CustomShortcutSettings
 
@@ -99,6 +100,13 @@ object CustomShortcutDialog {
         val lien = vue.findViewById<EditText>(R.id.cs_link).apply { setText(etat.uri.orEmpty()) }
         val url = vue.findViewById<EditText>(R.id.cs_url).apply { setText(etat.url.orEmpty()) }
         val corps = vue.findViewById<EditText>(R.id.cs_body).apply { setText(etat.body.orEmpty()) }
+        // Issue #303 : jeton, valeur demandée à l'envoi et sa question.
+        val jeton = vue.findViewById<EditText>(R.id.cs_token).apply { setText(etat.token.orEmpty()) }
+        val question = vue.findViewById<EditText>(R.id.cs_ask_question).apply { setText(etat.askQuestion.orEmpty()) }
+        val details = vue.findViewById<View>(R.id.cs_ask_details)
+        val demandes = listOf<WebhookAsk?>(null, WebhookAsk.TIME, WebhookAsk.NUMBER, WebhookAsk.TEXT)
+        var demande = WebhookAsk.fromKey(etat.ask)
+        fun montrerDemande() { details.visibility = if (demande == null) View.GONE else View.VISIBLE }
         val message = vue.findViewById<TextView>(R.id.cs_message)
         val sections = mapOf(
             CustomKind.APP to vue.findViewById<View>(R.id.cs_section_app),
@@ -135,6 +143,9 @@ object CustomShortcutDialog {
             url = url.text.toString().trim().takeIf { it.isNotEmpty() },
             body = corps.text.toString().takeIf { it.isNotBlank() },
             method = methode,
+            token = jeton.text.toString().trim().takeIf { it.isNotEmpty() },
+            ask = demande?.key,
+            askQuestion = question.text.toString().trim().takeIf { it.isNotEmpty() },
         )
 
         AppDialog.segments(vue.findViewById(R.id.cs_kinds), types.map { libelleType(ctx, it) },
@@ -150,6 +161,11 @@ object CustomShortcutDialog {
         }
         AppDialog.segments(vue.findViewById<LinearLayout>(R.id.cs_method), listOf("GET", "POST"),
             if (methode == "POST") 1 else 0) { rang -> methode = if (rang == 1) "POST" else "GET" }
+        AppDialog.segments(vue.findViewById<LinearLayout>(R.id.cs_ask), listOf(
+            ctx.getString(R.string.custom_ask_none), ctx.getString(R.string.custom_ask_time),
+            ctx.getString(R.string.custom_ask_number), ctx.getString(R.string.custom_ask_text)),
+            demandes.indexOf(demande).coerceAtLeast(0)) { rang -> demande = demandes[rang]; montrerDemande() }
+        montrerDemande()
 
         vue.findViewById<View>(R.id.cs_app).setOnClickListener {
             choisirAppli(ctx, lanceur = true, dejaChoisie = etat.packageName) { paquet, appli ->
@@ -194,7 +210,15 @@ object CustomShortcutDialog {
         }
         vue.findViewById<View>(R.id.cs_test).setOnClickListener {
             dire(null)
-            CustomShortcutRunner.executer(ctx, lire()) { r -> dire(r.texte, ok = r.ok) }
+            val c = lire()
+            // Une valeur à demander : la fenêtre d'abord, comme à l'usage (issue #303).
+            if (CustomShortcuts.askOf(c) != null && !BuildConfig.OFFLINE &&
+                CustomShortcuts.problem(c) { CustomShortcutRunner.estAppliUtilisateur(ctx, it) } == null) {
+                WebhookAskDialog.demander(ctx, c) { v ->
+                    etat = etat.copy(lastValue = v)
+                    CustomShortcutRunner.executer(ctx, c, v) { r -> dire(r.texte, ok = r.ok) }
+                }
+            } else CustomShortcutRunner.executer(ctx, c) { r -> dire(r.texte, ok = r.ok) }
         }
         vue.findViewById<View>(R.id.cs_cancel).setOnClickListener { dialog.dismiss() }
         vue.findViewById<View>(R.id.cs_save).setOnClickListener {

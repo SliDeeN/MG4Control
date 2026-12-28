@@ -44,6 +44,20 @@
             android:maxLines="1"
             android:visibility="gone" />
 
+        <!-- Profil par défaut (issue #313) : étoile pleine sur celui-ci, vide ailleurs ; la toucher
+             désigne ce profil sans l'appliquer. -->
+        <ImageView
+            android:id="@+id/profile_card_star"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginTop="-6dp"
+            android:layout_marginBottom="-6dp"
+            android:padding="5dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/profile_set_default"
+            android:src="@drawable/ic_sym_star_outline" />
+
     </LinearLayout>
 
     <TextView
@@ -56,6 +70,21 @@
         android:textStyle="bold"
         android:maxLines="2"
         android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/profile_card_default"
+        android:layout_width="wrap_content"
+        android:layout_height="20dp"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="@string/profile_default_badge"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.06"
+        android:maxLines="1"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/profile_card_summary"

@@ -171,6 +171,7 @@ class MG4ControlService : Service() {
 
     private var hardkeyReceiver: BroadcastReceiver? = null
     private val joystickCombine = com.mg4.control.model.ClusterJoystick()
+    private val clicCombine = com.mg4.control.model.ClusterCenterPress()
 
     // ── [BT-PROFILES] Receiver ACL Bluetooth ─────────────────────────────────
     private var btAclReceiver: BroadcastReceiver? = null
@@ -221,11 +222,14 @@ class MG4ControlService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // Issue #319 : processus lancé avant le déverrouillage, son avis peut arriver après nous.
+        com.mg4.control.MG4App.ensureSettings(this)
         // Issue #208 : relevé de l'A/C, seulement si l'option est active.
         com.mg4.control.automation.AcKeepOff.demarrer(this)
         AppLogger.i(TAG, "onCreate")
         // Issue #251 : relance de la détection du téléphone branché (démarrage et réveil), si l'option est active.
         ProjectionKick.start(this)
+        ProjectionWatch.start(this)          // issue #320
         // Issue #248 : applis en plein écran, remises dans policy_control (fusion avec MG4Dash).
         ImmersiveApps.refresh(this, "démarrage")
         ImmersiveApps.watch(this)
@@ -383,6 +387,7 @@ class MG4ControlService : Service() {
         externalApiReceiver?.let { unregisterReceiver(it) } // issue #79
         externalApiReceiver = null
         ProjectionKick.stop(this)            // issue #251
+        ProjectionWatch.stop()               // issue #320
         panneauClimSaic.stop()
         ImmersiveApps.unwatch(this)          // issue #248
         ClusterModuleOverlay.stop()
@@ -599,6 +604,13 @@ class MG4ControlService : Service() {
             ClusterModuleOverlay.joystick(this, pas)
             return
         }
+        // Clic central sur un module (issue #295) : sans effet de la voiture quand le joystick commande
+        // l'écran conducteur ; c'est l'écran conducteur qui vérifie qu'il le commande.
+        if (com.mg4.control.model.ClusterCenterPress.handles(keycode)) {
+            clicCombine.press(keycode, isDown, isLong, android.os.SystemClock.elapsedRealtime())
+                ?.let { long -> ClusterModuleOverlay.centre(this, long) }
+            return
+        }
         if (keycode == SaicHvacPanel.KEYCODE) {
             panneauClimSaic.touche(isDown, isLong)
             return
@@ -734,7 +746,12 @@ class MG4ControlService : Service() {
             ShortcutAction.VOLUME_UP, ShortcutAction.VOLUME_DOWN -> {
                 val delta = if (action == ShortcutAction.VOLUME_UP) 1 else -1
                 AppLogger.i(TAG, "SHORTCUT volume ${if (delta > 0) "+" else "-"}")
-                MG4Hardware.mediaVolumeStep(delta)
+                val regle = MG4Hardware.volumeStep(delta)
+                // Affichage du volume (issue #315) : la pastille suit aussi les raccourcis Volume + / −, et
+                // montre le volume réglé, qui n'est pas toujours celui du média.
+                val mode = com.mg4.control.util.VolumeDisplaySetting.mode(this)
+                if (com.mg4.control.model.VolumeDisplay.pillAfterShortcut(mode, regle.niveau, regle.max))
+                    com.mg4.control.service.VolumeOverlay.show(this, regle.niveau, regle.max)
             }
 
             ShortcutAction.MEDIA_NEXT, ShortcutAction.MEDIA_PREVIOUS,
@@ -1168,6 +1185,21 @@ class MG4ControlService : Service() {
             return
         }
 
+        // Thème clair / sombre de MG4Control : l'inverse de ce qui est affiché (voir ThemeToggle).
+        // setDefaultNightMode recrée l'application si elle est à l'écran ; les fenêtres du service
+        // prennent le nouveau thème à leur prochaine ouverture (ThemeHelper.withAppTheme).
+        if (action == ShortcutAction.THEME_TOGGLE) {
+            val mode = com.mg4.control.util.ThemeToggle.toggle(this@MG4ControlService)
+            AppLogger.i(TAG, "SHORTCUT thème de l'application → $mode")
+            val loc = LocaleHelper.applyLocale(this@MG4ControlService)
+            Handler(Looper.getMainLooper()).post {
+                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(ThemeHelper.resolveNightMode(this@MG4ControlService))
+                Toast.makeText(loc, loc.getString(if (mode == "light") R.string.settings_theme_light else R.string.settings_theme_dark),
+                    Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         // VEHICLE_POWER_OFF : check P → confirmation (overlay) → extinction. Sinon message "en P".
         if (action == ShortcutAction.VEHICLE_POWER_OFF) {
             VehiclePowerOffOverlay.demander(this@MG4ControlService, "raccourci")
@@ -1487,6 +1519,13 @@ class MG4ControlService : Service() {
             this, btAclReceiver, filter, ContextCompat.RECEIVER_EXPORTED
         )
         AppLogger.i(TAG, "[BT] BtAclReceiver enregistré")
+        // Ce qui est déjà connecté : les événements ne diront que ce qui change ensuite. Après
+        // l'écoute (rien ne se perd entre les deux), avant les automatisations (pas de faux
+        // « un téléphone se connecte »). Même règle que l'écoute : rien en Mode Garage.
+        if (!GarageMode.isOn(this)) {
+            val deja = BluetoothProfileManager.semerConnectes(applicationContext)
+            AppLogger.i(TAG, "[BT] déjà connectés au démarrage : ${if (deja.isEmpty()) "aucun" else deja.joinToString()}")
+        }
     }
 
     /**

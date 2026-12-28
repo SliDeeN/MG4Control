@@ -16,6 +16,10 @@ class AppLanguageTest {
         assertEquals("nb", AppLanguage.fromCar("nb"))
         assertEquals("nb", AppLanguage.fromCar("no"))
         assertEquals("nb", AppLanguage.fromCar("nn"))
+        // Russe et ukrainien (issue #307) ; l'ukrainien parfois annoncé par le code du pays.
+        assertEquals("ru", AppLanguage.fromCar("ru"))
+        assertEquals("uk", AppLanguage.fromCar("uk"))
+        assertEquals("uk", AppLanguage.fromCar("UA"))
         assertEquals("it", AppLanguage.effective(null, "it"))
     }
 

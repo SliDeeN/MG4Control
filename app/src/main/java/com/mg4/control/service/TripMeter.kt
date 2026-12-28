@@ -9,6 +9,7 @@ import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.EnergyReader
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.hardware.ReadyWatcher
+import com.mg4.control.model.ClusterBlockResets
 import com.mg4.control.model.ClusterInfo
 import com.mg4.control.model.PowerIntegrator
 import com.mg4.control.model.SpeedIntegrator
@@ -51,6 +52,13 @@ object TripMeter {
 
     private var baseDemarrage = TripTotals()
     private var baseCharge = TripTotals()
+
+    /**
+     * Remises à zéro faites au joystick, bloc par bloc (issue #295, refonte du 2026-12-04) : périodes
+     * « démarrage » et « charge » seulement — la période READY des blocs de l'écran conducteur est comptée
+     * par le module lui-même. Chacune tombe quand sa période repart d'elle-même.
+     */
+    private val remisesBlocs = ClusterBlockResets()
 
     /** Au démarrage du service. */
     fun start(context: Context) {
@@ -135,19 +143,42 @@ object TripMeter {
     }
 
     private fun remettreCharge(ctx: Context, pourquoi: String) {
-        synchronized(verrou) { baseCharge = TripTotals() }
-        prefs(ctx).edit().apply { ecrire(this, "charge", baseCharge) }.apply()
+        val blocs = synchronized(verrou) { baseCharge = TripTotals(); remisesBlocs.dropPeriod(TripPeriod.CHARGE); remisesBlocs.encode() }
+        prefs(ctx).edit().apply { ecrire(this, "charge", baseCharge); putString(BLOCS, blocs) }.apply()
         AppLogger.i(TAG, "période « depuis la dernière charge » remise à zéro : $pourquoi")
     }
 
     /** Totaux de la période [p], trajet en cours compris. */
-    fun totals(p: TripPeriod): TripTotals = synchronized(verrou) {
+    fun totals(p: TripPeriod): TripTotals = synchronized(verrou) { brutLocked(p) }
+
+    /** Totaux de la période [p] pour le bloc [cle] ([ClusterBlockResets.key]) : sa remise à zéro déduite. */
+    fun totalsFor(cle: String, p: TripPeriod): TripTotals = synchronized(verrou) { remisesBlocs.apply(cle, p, brutLocked(p)) }
+
+    /** La remise à zéro du bloc [cle] sur [p] : le compte retenu à cet instant, `null` s'il n'y en a pas. */
+    fun resetOf(cle: String, p: TripPeriod): TripTotals? = synchronized(verrou) { remisesBlocs.of(cle, p) }
+
+    private fun brutLocked(p: TripPeriod): TripTotals {
         val courant = if (compte && p != TripPeriod.READY) TripTotals() else courantLocked()
-        when (p) {
+        return when (p) {
             TripPeriod.READY -> courant
             TripPeriod.BOOT -> baseDemarrage + courant
             TripPeriod.CHARGE -> baseCharge + courant
         }
+    }
+
+    /**
+     * Remet à zéro les [blocs] (clé → période, clic central du joystick, issue #295) : ce que leur période
+     * compte maintenant leur sera retranché, à eux seuls, jusqu'à ce qu'elle reparte d'elle-même. Gardé.
+     */
+    fun resetBlocks(blocs: Map<String, TripPeriod>) {
+        val retenus = blocs.filterValues { it != TripPeriod.READY }
+        if (retenus.isEmpty()) return
+        val texte = synchronized(verrou) {
+            retenus.forEach { (cle, p) -> remisesBlocs.set(cle, p, brutLocked(p)) }
+            remisesBlocs.encode()
+        }
+        app?.let { prefs(it).edit().putString(BLOCS, texte).apply() }
+        AppLogger.i(TAG, "remise à zéro au joystick : ${retenus.entries.joinToString { "${it.key} (${it.value.key})" }}")
     }
 
     /** Les infos du combiné pour la période [p]. */
@@ -167,13 +198,25 @@ object TripMeter {
         synchronized(verrou) {
             baseDemarrage = if (memeDemarrage) lire(p, "boot") else TripTotals()
             baseCharge = lire(p, "charge")
+            remisesBlocs.clear()
+            ClusterBlockResets.decode(p.getString(BLOCS, null)).let { lues ->
+                for (per in listOf(TripPeriod.BOOT, TripPeriod.CHARGE)) if (per != TripPeriod.BOOT || memeDemarrage)
+                    lues.copyTo(remisesBlocs, per)
+            }
         }
-        if (!memeDemarrage) p.edit().putInt("boot_count", demarrages).apply { ecrire(this, "boot", TripTotals()) }.apply()
+        // Remises par période d'avant la refonte (beta du 2026-12-03) : abandonnées.
+        p.edit().apply { effacer(this, "reset_boot"); effacer(this, "reset_charge") }.apply()
+        if (!memeDemarrage) p.edit().putInt("boot_count", demarrages).apply {
+            ecrire(this, "boot", TripTotals())
+            putString(BLOCS, synchronized(verrou) { remisesBlocs.encode() })
+        }.apply()
         AppLogger.i(TAG, "compteurs par période : démarrage n° $demarrages (${if (memeDemarrage) "repris" else "nouveau"}), " +
             "depuis la charge ${fmt(baseCharge)}")
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private const val BLOCS = "block_resets"
 
     private fun lire(p: android.content.SharedPreferences, k: String) = TripTotals(
         p.getFloat("${k}_kwh", 0f).toDouble(), p.getFloat("${k}_regen", 0f).toDouble(),
@@ -182,6 +225,10 @@ object TripMeter {
     private fun ecrire(e: android.content.SharedPreferences.Editor, k: String, t: TripTotals) {
         e.putFloat("${k}_kwh", t.consumedKwh.toFloat()).putFloat("${k}_regen", t.regenKwh.toFloat())
             .putFloat("${k}_km", t.km.toFloat()).putLong("${k}_ms", t.readyMs)
+    }
+
+    private fun effacer(e: android.content.SharedPreferences.Editor, k: String) {
+        listOf("kwh", "regen", "km", "ms").forEach { e.remove("${k}_$it") }
     }
 
     private fun fmt(t: TripTotals) = String.format(java.util.Locale.US, "%.1f km, %.2f kWh − %.2f kWh, %d min",

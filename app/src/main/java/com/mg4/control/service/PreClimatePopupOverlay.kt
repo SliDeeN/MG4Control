@@ -1,6 +1,7 @@
 package com.mg4.control.service
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -17,12 +18,17 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.mg4.control.MainActivity
 import com.mg4.control.R
 import com.mg4.control.debug.AppLogger
 import com.mg4.control.hardware.MG4Hardware
 import com.mg4.control.model.CampingConfig
 import com.mg4.control.model.CampingPlan
 import com.mg4.control.model.CampingScreen
+import com.mg4.control.model.KeeperClimate
+import com.mg4.control.model.KeeperMode
+import com.mg4.control.model.KeeperModeConfig
+import com.mg4.control.model.PreClimateScreenMode
 import com.mg4.control.model.PreClimateMode
 import com.mg4.control.model.PreClimatePlan
 import com.mg4.control.model.PreClimateRequest
@@ -76,6 +82,19 @@ object PreClimatePopupOverlay {
     private var camping: CampingConfig = CampingConfig()
     /** Le choix d'avant la tuile « Camping » : « Annuler » dans l'avertissement y revient. */
     private var avantCamping: PreClimateRequest? = null
+    /**
+     * Réglages de chaque mode (2026-12-09, refonte du Garde-voiture) : délai, seuil, écran, vidéo, alerte,
+     * clim avancée et leur interrupteur « Avancés », relus à l'ouverture, enregistrés à chaque changement.
+     */
+    private val cfgs = mutableMapOf<KeeperMode, KeeperModeConfig>()
+    /** « Avancés » du camping : ses réglages moins utilisés montrés. */
+    private var campAvance = false
+    /** Mode dont les lignes « Avancés » sont construites : refaites à chaque changement de mode. */
+    private var lignesDe: KeeperMode? = null
+
+    /** Le mode montré : pré-climatisation à une heure, sinon celui de la demande. */
+    private fun modeDe(r: PreClimateRequest): KeeperMode =
+        if (r.mode != PreClimateMode.NOW) KeeperMode.WARM else KeeperMode.of(r)
 
     /**
      * Tuile « Camping » proposée : « Maintenant », READY ou non (issue #194, 2026-11-26) — le passage
@@ -141,6 +160,9 @@ object PreClimatePopupOverlay {
             it.copy(tempC = it.tempC.coerceIn(clim.tempMin, clim.tempMax), fan = it.fan.coerceIn(clim.fanMin, clim.fanMax))
         }
         avantCamping = null
+        listOf(KeeperMode.WARM, KeeperMode.DOG, KeeperMode.WATCH).forEach { cfgs[it] = PreClimateSettings.keeper(app, it) }
+        campAvance = PreClimateSettings.campingAdvanced(app)
+        lignesDe = null
         val c = OverlayKit.contextes(app, LARGEUR_DP, HAUTEUR_DP)
         val v = try {
             val racine = LayoutInflater.from(c.themed).inflate(R.layout.overlay_preclim_setup, null)
@@ -177,7 +199,7 @@ object PreClimatePopupOverlay {
                 else -> if (sansCamera) "aucune (surveillance sans vidéo permise)" else "aucune"
             }}")
         // La ligne caméra du mode Surveillance dit s'il reste de la place sur la clé (≤ 8 s).
-        if (camera.pilotable && PreClimateSettings.dashcamAuto(app)) {
+        if (camera.pilotable && cfgs[KeeperMode.WATCH]?.record == true) {
             val ouverte = v.racine
             DashcamRemote.testerUsb(app) { u -> if (vue === ouverte) { cleUsb = u; peindre() } }
         }
@@ -229,7 +251,11 @@ object PreClimatePopupOverlay {
         val arretsSurveillance: TextView = racine.findViewById(R.id.preclim_surv_stops)
         val ligneTemp: View = racine.findViewById(R.id.preclim_row_temp)
         val ligneVentil: View = racine.findViewById(R.id.preclim_row_fan)
-        val panneauSurveillance: View = racine.findViewById(R.id.preclim_surv_panel)
+        val panneauSurveillance: LinearLayout = racine.findViewById(R.id.preclim_surv_panel)
+        /** Surveillance en « Avancés » (2026-12-14) : clim coupée ou allumée, et la place de la caméra à gauche. */
+        val survMarche: LinearLayout = racine.findViewById(R.id.preclim_surv_power)
+        val placeCamera: LinearLayout = racine.findViewById(R.id.preclim_surv_cam_slot)
+        val titreClimCoupee: View = racine.findViewById(R.id.preclim_surv_off_title)
         val iconeClimCoupee: ImageView = racine.findViewById(R.id.preclim_surv_off_icon)
         val avertSurveillance: TextView = racine.findViewById(R.id.preclim_surv_warning)
         val cameraSurveillance: TextView = racine.findViewById(R.id.preclim_surv_camera)
@@ -269,6 +295,23 @@ object PreClimatePopupOverlay {
         var puceAc: TextView? = null
         var puceEco: TextView? = null
         var puceDegivrage: TextView? = null
+        // Refonte du Garde-voiture (2026-12-09) : « Avancés », roue dentée, lignes des réglages par mode.
+        val avance: TextView = racine.findViewById(R.id.preclim_advanced)
+        val reglages: ImageView = racine.findViewById(R.id.preclim_settings)
+        val defilement: android.widget.ScrollView = racine.findViewById(R.id.preclim_scroll)
+        val advProg: LinearLayout = racine.findViewById(R.id.preclim_adv_prog)
+        val advClim: LinearLayout = racine.findViewById(R.id.preclim_adv_clim)
+        val advSurv: LinearLayout = racine.findViewById(R.id.preclim_adv_surv)
+        var advDelai: Ligne? = null
+        var advBatterie: Ligne? = null
+        var advDebit: View? = null
+        var advAir: View? = null
+        val advBoutonsAir = mutableListOf<Pair<Int, TextView>>()
+        var advAc: TextView? = null
+        var advEco: TextView? = null
+        var advDegivrage: TextView? = null
+        /** Camping : lignes montrées seulement avec « Avancés ». */
+        val campAvancees = mutableListOf<View>()
         val cases = mutableListOf<TextView>()
         val puces = mutableListOf<TextView>()
         val crans = mutableListOf<View>()
@@ -299,6 +342,9 @@ object PreClimatePopupOverlay {
         // L'icône de fermeture et les − / + sont blancs : teintés, ils restent visibles en thème clair.
         v.fermer.imageTintList = ColorStateList.valueOf(v.texte2)
         v.icone.imageTintList = ColorStateList.valueOf(v.accent)
+        v.reglages.imageTintList = ColorStateList.valueOf(v.texte2)
+        v.reglages.setOnClickListener { ouvrirReglages(app) }
+        v.avance.setOnClickListener { basculerAvance() }
         OverlayKit.fond(v.avertChien, v.alerteDoux, v.alerte, v.dp(1f), v.dp(12f).toFloat())
         v.avertChien.compoundDrawableTintList = ColorStateList.valueOf(v.alerte)
         OverlayKit.fond(v.avertSurveillance, v.alerteDoux, v.alerte, v.dp(1f), v.dp(12f).toFloat())
@@ -468,7 +514,7 @@ object PreClimatePopupOverlay {
         }
         v.puceCamera = puce(R.string.preclim_camp_msg_cam) { it.copy(msgCamera = !it.msgCamera) }
         v.puceEcall = puce(R.string.preclim_camp_msg_ecall) { it.copy(msgEcall = !it.msgEcall) }
-        v.campBloc.addView(rangee(v, R.string.preclim_camp_message, messages))
+        v.campBloc.addView(rangee(v, R.string.preclim_camp_message, messages).also { v.campAvancees += it })
         // « Réglages retenus… » en bas de cette colonne : celle de la clim est pleine.
         v.campBloc.addView(TextView(v.themed).apply {
             text = v.s(R.string.preclim_camp_kept)
@@ -526,6 +572,7 @@ object PreClimatePopupOverlay {
         val air = rangee(v, R.string.clim_section_airflow, boutons)
         v.campClim.addView(air)
         v.campAir = air
+        v.campAvancees += air
         // Options : A/C, ECO et dégivrage arrière, puces cumulables (les deux dernières si la voiture les expose).
         val options = LinearLayout(v.themed).apply { orientation = LinearLayout.HORIZONTAL }
         fun option(texte: Int, bascule: (CampingConfig) -> CampingConfig): TextView = TextView(v.themed).apply {
@@ -544,10 +591,182 @@ object PreClimatePopupOverlay {
         if (v.clim.degivrageArOk) v.puceDegivrage = option(R.string.clim_air_windshield_rear) {
             it.copy(airMask = it.airMask xor com.mg4.control.model.AirFlow.REAR_DEFROST)
         }
-        v.campClim.addView(rangee(v, R.string.rule_sec_options, options))
+        v.campClim.addView(rangee(v, R.string.rule_sec_options, options).also { v.campAvancees += it })
         v.campClim.addView(rangeeChoix(v, R.string.clim_section_loop,
             listOf(v.s(R.string.clim_loop_inner), v.s(R.string.clim_loop_outside), v.s(R.string.clim_loop_auto)),
-            camping.recirc.coerceIn(0, 2), 300f) { modifier { c -> c.copy(recirc = it) } })
+            camping.recirc.coerceIn(0, 2), 300f) { modifier { c -> c.copy(recirc = it) } }.also { v.campAvancees += it })
+    }
+
+    // ── « Avancés » et réglages par mode (2026-12-09) ───────────────────────
+
+    /** L'interrupteur du mode montré ; retenu pour ce mode. */
+    private fun basculerAvance() {
+        val r = req ?: return
+        val m = modeDe(r)
+        if (m == KeeperMode.CAMP) {
+            campAvance = !campAvance
+            vues?.let { PreClimateSettings.setCampingAdvanced(it.loc, campAvance) }
+            AppLogger.i(TAG, "Pop-up — camping : avancés ${if (campAvance) "montrés" else "cachés"}")
+            peindre()
+        } else {
+            changerCfg(m) { it.copy(advanced = !it.advanced) }
+            AppLogger.i(TAG, "Pop-up — ${m.cle} : avancés ${if (cfgs[m]?.advanced == true) "activés" else "coupés"}")
+        }
+    }
+
+    private fun changerCfg(m: KeeperMode, f: (KeeperModeConfig) -> KeeperModeConfig) {
+        val c = f(cfgs[m] ?: return)
+        cfgs[m] = c
+        vues?.let { PreClimateSettings.saveKeeper(it.loc, m, c) }
+        peindre()
+    }
+
+    /** Roue dentée : la page Raccourcis › Garde-voiture, dans MG4Control. */
+    private fun ouvrirReglages(app: Context) {
+        AppLogger.i(TAG, "Pop-up — ouverture des réglages du Garde-voiture")
+        fermer("réglages du Garde-voiture")
+        runCatching {
+            app.startActivity(Intent(app, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_PAGE, MainActivity.PAGE_CAR_KEEPER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }.onFailure { AppLogger.w(TAG, "Lancement de MG4Control échoué : ${it.message}") }
+    }
+
+    /**
+     * Les lignes « Avancés » du mode [m], refaites à chaque changement de mode : délai, batterie
+     * minimum, puis l'écran (pré-climatisation, surveillance) ou la vidéo (chien) à gauche, avec l'alerte
+     * dissuasive et la vidéo en surveillance ; la clim du camping à droite — en surveillance, sous le
+     * choix « Coupée / Allumée » (2026-12-14).
+     */
+    private fun construireAvance(v: Vues, m: KeeperMode) {
+        listOf(v.advProg, v.advClim, v.advSurv, v.survMarche).forEach { it.removeAllViews() }
+        v.advBoutonsAir.clear()
+        v.advDelai = null; v.advBatterie = null; v.advDebit = null; v.advAir = null
+        v.advAc = null; v.advEco = null; v.advDegivrage = null
+        val cfg = cfgs[m] ?: return
+        val delai = ligneReglage(v, v.advProg)
+        delai.libelle.text = v.s(R.string.preclim_cfg_lock)
+        AppDialog.repeter(delai.moins) { changerCfg(m) { it.copy(delayS = PreClimatePlan.clampLock(it.delayS - PreClimatePlan.LOCK_STEP_S)) } }
+        AppDialog.repeter(delai.plus) { changerCfg(m) { it.copy(delayS = PreClimatePlan.clampLock(it.delayS + PreClimatePlan.LOCK_STEP_S)) } }
+        v.advDelai = delai
+        val batterie = ligneReglage(v, v.advProg)
+        batterie.libelle.text = v.s(R.string.preclim_camp_soc)
+        AppDialog.repeter(batterie.moins) { changerCfg(m) { it.copy(minSoc = PreClimatePlan.clampSoc(it.minSoc - PreClimatePlan.SOC_STEP)) } }
+        AppDialog.repeter(batterie.plus) { changerCfg(m) { it.copy(minSoc = PreClimatePlan.clampSoc(it.minSoc + PreClimatePlan.SOC_STEP)) } }
+        v.advBatterie = batterie
+        val ouiNon = listOf(v.s(R.string.segment_no), v.s(R.string.segment_yes))
+        if (m == KeeperMode.WARM || m == KeeperMode.WATCH) {
+            val ecrans = listOf(PreClimateScreenMode.NORMAL, PreClimateScreenMode.DIM, PreClimateScreenMode.OFF)
+            v.advProg.addView(rangeeChoix(v, R.string.preclim_cfg_screen,
+                listOf(R.string.preclim_screen_normal, R.string.preclim_screen_dim, R.string.preclim_screen_off).map { v.s(it) },
+                ecrans.indexOf(cfg.screen).coerceAtLeast(0), 330f) { i -> changerCfg(m) { it.copy(screen = ecrans[i]) } })
+        }
+        if (m == KeeperMode.WATCH) {
+            v.advSurv.addView(rangeeChoix(v, R.string.preclim_cfg_alert, ouiNon, if (cfg.deterrent) 1 else 0, 200f) { i ->
+                changerCfg(m) { it.copy(deterrent = i == 1) }
+            })
+            v.survMarche.addView(rangeeChoix(v, R.string.clim_card_title,
+                listOf(v.s(R.string.preclim_surv_clim_off), v.s(R.string.preclim_surv_clim_on)), if (cfg.climateOn) 1 else 0, 240f) { i ->
+                changerCfg(m) { it.copy(climateOn = i == 1) }
+                AppLogger.i(TAG, "Pop-up — surveillance : clim ${if (i == 1) "allumée" else "coupée"}")
+            })
+        }
+        // Vidéo : seulement si l'appli caméra se pilote (sinon MG4Control ne peut rien lancer).
+        if (camera.pilotable && (m == KeeperMode.DOG || m == KeeperMode.WATCH || m == KeeperMode.WARM)) {
+            val video = rangeeChoix(v, R.string.preclim_camp_record, ouiNon, if (cfg.record) 1 else 0, 200f) { i ->
+                changerCfg(m) { it.copy(record = i == 1) }
+            }
+            (if (m == KeeperMode.WATCH) v.advSurv else v.advProg).addView(video)
+        }
+        construireClimAvance(v, m, cfg.climate)
+    }
+
+    /** La clim du camping pour [m] : mode, débit en AUTO, sens de l'air, options, recirculation. */
+    private fun construireClimAvance(v: Vues, m: KeeperMode, c0: KeeperClimate) {
+        fun clim(f: (KeeperClimate) -> KeeperClimate) = changerCfg(m) { it.copy(climate = f(it.climate).normalized()) }
+        v.advClim.addView(rangeeChoix(v, R.string.preclim_camp_hvac_mode, listOf(v.s(R.string.clim_auto), v.s(R.string.preclim_camp_manual)),
+            if (c0.auto) 0 else 1, 220f) { i -> clim { it.copy(auto = i == 0) } })
+        val debits = listOf(2, 1, 0)
+        val debit = rangeeChoix(v, R.string.clim_section_autovol,
+            listOf(R.string.rule_level_low, R.string.rule_level_medium, R.string.rule_level_high).map { v.s(it) },
+            debits.indexOf(c0.autoVolume).coerceAtLeast(0), 280f) { i -> clim { it.copy(autoVolume = debits[i]) } }
+        v.advClim.addView(debit)
+        v.advDebit = debit
+        val boutons = LinearLayout(v.themed).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            Triple(com.mg4.control.model.AirFlow.FACE, R.drawable.ic_air_face, R.string.clim_air_face),
+            Triple(com.mg4.control.model.AirFlow.FEET, R.drawable.ic_air_feet, R.string.clim_air_feet),
+            Triple(com.mg4.control.model.AirFlow.WINDSHIELD, R.drawable.ic_air_windshield_front, R.string.clim_air_windshield_front),
+        ).forEach { (bit, icone, nom) ->
+            val b = TextView(v.themed).apply {
+                gravity = Gravity.CENTER
+                contentDescription = v.s(nom)
+                setOnClickListener { clim { it.toggleAir(bit) } }
+            }
+            val ic = v.themed.getDrawable(icone)?.mutate()
+            val cote = v.dp(26f)
+            ic?.setBounds(0, 0, cote, cote)
+            b.setCompoundDrawables(ic, null, null, null)
+            b.setPadding(v.dp(16f), 0, v.dp(16f), 0)
+            boutons.addView(b, LinearLayout.LayoutParams(v.dp(62f), v.dp(38f)).apply {
+                if (boutons.childCount > 0) marginStart = v.dp(6f)
+            })
+            v.advBoutonsAir += bit to b
+        }
+        val air = rangee(v, R.string.clim_section_airflow, boutons)
+        v.advClim.addView(air)
+        v.advAir = air
+        val options = LinearLayout(v.themed).apply { orientation = LinearLayout.HORIZONTAL }
+        fun option(texte: Int, bascule: (KeeperClimate) -> KeeperClimate): TextView = TextView(v.themed).apply {
+            text = v.s(texte)
+            gravity = Gravity.CENTER
+            textSize = 15f
+            maxLines = 1
+            setPadding(v.dp(13f), 0, v.dp(13f), 0)
+            setOnClickListener { clim(bascule) }
+            options.addView(this, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, v.dp(38f)).apply {
+                if (options.childCount > 0) marginStart = v.dp(6f)
+            })
+        }
+        v.advAc = option(R.string.clim_ac) { it.copy(ac = !it.ac) }
+        if (v.clim.ecoOk) v.advEco = option(R.string.clim_eco) { it.copy(eco = !it.eco) }
+        if (v.clim.degivrageArOk) v.advDegivrage = option(R.string.clim_air_windshield_rear) { it.toggleAir(com.mg4.control.model.AirFlow.REAR_DEFROST) }
+        v.advClim.addView(rangee(v, R.string.rule_sec_options, options))
+        v.advClim.addView(rangeeChoix(v, R.string.clim_section_loop,
+            listOf(v.s(R.string.clim_loop_inner), v.s(R.string.clim_loop_outside), v.s(R.string.clim_loop_auto)),
+            c0.recirc.coerceIn(0, 2), 300f) { i -> clim { it.copy(recirc = i) } })
+    }
+
+    /** Valeurs des lignes « Avancés » du mode [m]. */
+    private fun peindreAvance(v: Vues, m: KeeperMode, cfg: KeeperModeConfig) {
+        v.advDelai?.let { l ->
+            l.valeur.text = v.s(R.string.preclim_value_seconds, cfg.delayS)
+            l.moins.alpha = if (cfg.delayS <= PreClimatePlan.clampLock(0)) ALPHA_GRISE else 1f
+            l.plus.alpha = if (cfg.delayS >= PreClimatePlan.clampLock(Int.MAX_VALUE)) ALPHA_GRISE else 1f
+        }
+        v.advBatterie?.let { l ->
+            l.valeur.text = v.s(R.string.preclim_value_percent, cfg.minSoc)
+            l.moins.alpha = if (cfg.minSoc <= PreClimatePlan.clampSoc(0)) ALPHA_GRISE else 1f
+            l.plus.alpha = if (cfg.minSoc >= PreClimatePlan.clampSoc(100)) ALPHA_GRISE else 1f
+        }
+        val c = cfg.climate
+        v.advDebit?.visibility = if (c.auto && v.clim.autoVolOk) View.VISIBLE else View.GONE
+        val airVoiture = c.auto && com.mg4.control.util.ClimateAutoScope.carSetsAir(v.loc)
+        v.advAir?.alpha = if (airVoiture) ALPHA_GRISE else 1f
+        v.advBoutonsAir.forEach { (bit, b) ->
+            val on = c.airMask and bit != 0
+            b.isEnabled = !airVoiture
+            OverlayKit.fond(b, if (on) v.accentDoux else v.bouton, if (on) v.accent else v.bordure,
+                v.dp(if (on) 2f else 1f), v.dp(12f).toFloat())
+            b.compoundDrawables[0]?.setTint(if (on) v.texte else v.texte2)
+        }
+        listOf(v.advAc to c.ac, v.advEco to c.eco,
+            v.advDegivrage to (c.airMask and com.mg4.control.model.AirFlow.REAR_DEFROST != 0)).forEach { (puce, on) ->
+            puce ?: return@forEach
+            OverlayKit.fond(puce, if (on) v.accentDoux else v.bouton, if (on) v.accent else v.bordure,
+                v.dp(if (on) 2f else 1f), v.dp(19f).toFloat())
+            puce.setTextColor(if (on) v.texte else v.texte2)
+        }
     }
 
     /** Une ligne « intitulé − valeur + » ajoutée à [dans], resserrée à 42 dp. */
@@ -618,6 +837,7 @@ object PreClimatePopupOverlay {
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             })
         }
+        v.racine.findViewById<View>(R.id.preclim_camp_warn_scroll).scrollTo(0, 0)
         v.avertCamping.visibility = View.VISIBLE
         AppLogger.i(TAG, "Pop-up — mode camping choisi, avertissement affiché")
     }
@@ -649,8 +869,9 @@ object PreClimatePopupOverlay {
         val r = req ?: return
         val maintenant = r.mode == PreClimateMode.NOW
         val camp = PreClimatePlan.camping(r)
-        // Camping (2026-11-24) : ses réglages à la place des onglets et des durées.
-        v.modes.visibility = if (camp) View.GONE else View.VISIBLE
+        // « Maintenant » ou « À une heure » : en pré-climatisation seulement (2026-12-14). Le chien, la
+        // surveillance et le camping partent toujours tout de suite ; le camping a aussi ses propres durées.
+        v.modes.visibility = if (camp || maintenant && (r.dog || r.surveillance)) View.GONE else View.VISIBLE
         v.blocMaintenant.visibility = if (maintenant && !camp) View.VISIBLE else View.GONE
         v.blocHeure.visibility = if (maintenant) View.GONE else View.VISIBLE
         v.campBloc.visibility = if (camp) View.VISIBLE else View.GONE
@@ -673,7 +894,7 @@ object PreClimatePopupOverlay {
         v.pause.valeur.text = duree(v, r.pauseMin)
         val temp = r.camping?.takeIf { camp }?.tempC ?: r.tempC
         val ventil = r.camping?.takeIf { camp }?.fan ?: r.fan
-        v.temp.valeur.text = v.s(R.string.preclim_value_celsius, temp)
+        v.temp.valeur.text = celsius(v, temp)
         v.ventil.valeur.text = ventil.toString()
         v.crans.forEachIndexed { i, cran ->
             OverlayKit.fond(cran, if (v.clim.fanMin + i <= ventil) v.accent else v.bordure, rayon = v.dp(3f).toFloat())
@@ -687,32 +908,36 @@ object PreClimatePopupOverlay {
         val surv = maintenant && r.surveillance
         v.surveillance.visibility = if (maintenant) View.VISIBLE else View.GONE
         peindreBascule(v, v.surveillance, surv, v.danger, v.dangerDoux)
-        v.titre.text = v.s(when { surv -> R.string.preclim_surv; camp -> R.string.preclim_camp; else -> R.string.preclim_title })
-        v.icone.setImageResource(when { surv -> R.drawable.ic_preclim_cctv; camp -> R.drawable.ic_preclim_tent; else -> R.drawable.ic_hvac_ac })
+        v.titre.text = v.s(when { surv -> R.string.preclim_surv; camp -> R.string.preclim_camp; maintenant && r.dog -> R.string.preclim_dog; else -> R.string.preclim_title })
+        v.icone.setImageResource(when { surv -> R.drawable.ic_preclim_cctv; camp -> R.drawable.ic_preclim_tent; maintenant && r.dog -> R.drawable.ic_preclim_paw; else -> R.drawable.ic_hvac_ac })
         v.icone.imageTintList = ColorStateList.valueOf(if (surv) v.danger else v.accent)
         v.legendeMaintenant.text = v.s(if (surv) R.string.preclim_surv_caption else R.string.preclim_now_caption)
         v.arretsSurveillance.visibility = if (surv) View.VISIBLE else View.GONE
-        v.arretsSurveillance.text = v.s(R.string.preclim_surv_stops, PreClimateSettings.minSoc(v.loc))
-        listOf(v.ligneTemp, v.ligneVentil, v.barre, v.actuels).forEach { it.visibility = if (surv) View.GONE else View.VISIBLE }
+        v.arretsSurveillance.text = v.s(R.string.preclim_surv_stops, cfgs[KeeperMode.WATCH]?.minSoc ?: PreClimateSettings.minSoc(v.loc))
+        val survClim = surv && cfgs[KeeperMode.WATCH]?.appliesClimate(KeeperMode.WATCH) == true
+        listOf(v.ligneTemp, v.ligneVentil, v.barre).forEach { it.visibility = if (surv && !survClim) View.GONE else View.VISIBLE }
+        v.actuels.visibility = if (surv) View.GONE else View.VISIBLE
         // Camping : six lignes de clim — sans titre, ni ligne « actuels », ni ventilation de la pré-climatisation.
         if (camp) listOf(v.ligneVentil, v.barre, v.legendeClim, v.actuels).forEach { it.visibility = View.GONE }
         else v.legendeClim.visibility = View.VISIBLE
         v.panneauSurveillance.visibility = if (surv) View.VISIBLE else View.GONE
         peindreCamera(v, surv)
+        peindreModes(v, r, camp, surv)
         if (surv && !survPossible) {
             // Aucune appli dashcam : la surveillance ne peut pas démarrer (2026-11-08).
             OverlayKit.fond(v.demarrer, v.bouton, v.bordure, v.dp(1f), v.dp(12f).toFloat())
             v.demarrer.setTextColor(v.texte2)
             v.demarrer.alpha = ALPHA_GRISE
-        } else if (surv) {
-            OverlayKit.fond(v.demarrer, v.danger, rayon = v.dp(12f).toFloat())
-            v.demarrer.setTextColor(v.blanc)
         } else {
-            v.demarrer.setBackgroundResource(R.drawable.bg_dialog_primary)
+            // Bleu dans tous les modes (2026-12-18), surveillance comprise. Peint sur place, pas par
+            // setBackgroundResource : la vue porte déjà cette ressource, Android ignorait l'appel et le
+            // bouton restait rouge (ou gris) en revenant d'une surveillance.
+            OverlayKit.fond(v.demarrer, v.accent, rayon = v.dp(12f).toFloat())
             v.demarrer.setTextColor(v.surAccent)
         }
         if (!(surv && !survPossible)) v.demarrer.alpha = 1f
         v.plan.text = when {
+            survClim -> v.s(R.string.preclim_plan_surv_on, celsius(v, temp), heure(v, (mur + max).roundToInt()))
             surv -> v.s(R.string.preclim_plan_surv, heure(v, (mur + max).roundToInt()))
             maintenant && r.dog -> v.s(R.string.preclim_plan_dog, heure(v, (mur + max).roundToInt()))
             camp -> r.camping!!.let { v.s(R.string.preclim_plan_camp, delai(v, it.delayS), it.minSoc) }
@@ -735,7 +960,7 @@ object PreClimatePopupOverlay {
      */
     private fun peindreCamera(v: Vues, surv: Boolean) {
         val pilotable = camera as? DashcamApp.Detection.Pilotable
-        val auto = PreClimateSettings.dashcamAuto(v.loc)
+        val auto = cfgs[KeeperMode.WATCH]?.record == true
         val filmera = surv && pilotable != null && auto
         v.cameraSurveillance.visibility = if (filmera) View.VISIBLE else View.GONE
         if (filmera && pilotable != null) {
@@ -776,8 +1001,53 @@ object PreClimatePopupOverlay {
             v.bandeauIcone.imageTintList = ColorStateList.valueOf(vif)
         }
         v.bandeauCamera.visibility = if (visible) View.VISIBLE else View.GONE
-        // La ligne du bas dit déjà « clim coupée · écran allumé » : le texte « 0,2 kW » cède sa place.
-        v.texteClimCoupee.visibility = if (visible) View.GONE else View.VISIBLE
+        // En « Avancés », la caméra rejoint les réglages de la surveillance à gauche, et la droite parle de
+        // la clim seule ; sinon la ligne du bas dit déjà « clim coupée · écran allumé » : le texte
+        // « 0,2 kW » cède sa place au bandeau.
+        val cfg = cfgs[KeeperMode.WATCH]
+        val avance = surv && cfg?.advanced == true
+        val climAllumee = surv && cfg?.appliesClimate(KeeperMode.WATCH) == true
+        placerCamera(v, aGauche = avance)
+        v.survMarche.visibility = if (avance) View.VISIBLE else View.GONE
+        v.iconeClimCoupee.visibility = if (climAllumee) View.GONE else View.VISIBLE
+        v.titreClimCoupee.visibility = if (avance) View.GONE else View.VISIBLE
+        v.texteClimCoupee.visibility = if (climAllumee || visible && !avance) View.GONE else View.VISIBLE
+    }
+
+    /** La ligne et l'avertissement caméra, dans la colonne de gauche ou à leur place d'origine, à droite. */
+    private fun placerCamera(v: Vues, aGauche: Boolean) {
+        val cible = if (aGauche) v.placeCamera else v.panneauSurveillance
+        if (v.bandeauCamera.parent === cible) return
+        listOf(v.bandeauCamera, v.cameraSurveillance).forEach { (it.parent as android.view.ViewGroup).removeView(it) }
+        if (aGauche) {
+            cible.addView(v.bandeauCamera)
+            cible.addView(v.cameraSurveillance)
+        } else {
+            cible.addView(v.bandeauCamera, cible.indexOfChild(v.texteClimCoupee))
+            cible.addView(v.cameraSurveillance, cible.indexOfChild(v.texteClimCoupee) + 1)
+        }
+    }
+
+    /**
+     * « Avancés » (2026-12-09) : l'interrupteur du mode montré, ses lignes, et ce qu'elles cachent — la
+     * ventilation manuelle quand la clim avancée est en AUTO, les lignes moins utilisées du camping.
+     */
+    private fun peindreModes(v: Vues, r: PreClimateRequest, camp: Boolean, surv: Boolean) {
+        val m = modeDe(r)
+        if (lignesDe != m) {
+            construireAvance(v, m)
+            lignesDe = m
+        }
+        val cfg = cfgs[m]
+        val avance = if (camp) campAvance else cfg?.advanced == true
+        peindreBascule(v, v.avance, avance, v.accent, v.accentDoux)
+        v.advProg.visibility = if (!camp && avance) View.VISIBLE else View.GONE
+        val climAvancee = !camp && cfg?.appliesClimate(m) == true
+        v.advClim.visibility = if (climAvancee) View.VISIBLE else View.GONE
+        v.advSurv.visibility = if (surv && avance) View.VISIBLE else View.GONE
+        if (climAvancee && cfg?.climate?.auto == true) listOf(v.ligneVentil, v.barre).forEach { it.visibility = View.GONE }
+        v.campAvancees.forEach { it.visibility = if (campAvance) View.VISIBLE else View.GONE }
+        if (cfg != null && !camp) peindreAvance(v, m, cfg)
     }
 
     /** Valeurs du camping : délai, seuil, puces du message ; la ligne vidéo seulement si l'appli caméra filme d'office. */
@@ -830,10 +1100,14 @@ object PreClimatePopupOverlay {
         t.compoundDrawableTintList = ColorStateList.valueOf(if (choisi) vif else v.texte2)
     }
 
+    /** Consigne en « 21 °C », ou LO / HI aux bornes de la clim (issue #325). */
+    private fun celsius(v: Vues, t: Int): String =
+        com.mg4.control.model.ClimateTemp.texte(t, v.clim.tempMin..v.clim.tempMax) { v.s(R.string.preclim_value_celsius, it) }
+
     /** « 21 °C · ventilation 4 · A/C » de la clim telle qu'elle est maintenant. */
     private fun resumeActuel(v: Vues): String {
         val c = v.clim
-        val temp = c.temp?.let { v.s(R.string.preclim_value_celsius, it) } ?: "–"
+        val temp = c.temp?.let { celsius(v, it) } ?: "–"
         val ventil = if (c.auto) v.s(R.string.clim_auto).uppercase(v.loc.resources.configuration.locales[0]) else c.fan?.toString() ?: "–"
         return v.s(if (c.ac == true) R.string.preclim_summary_ac else R.string.preclim_summary, temp, ventil)
     }
@@ -887,6 +1161,7 @@ object PreClimatePopupOverlay {
 
     /** Rappel avant le départ, par-dessus la carte. */
     private fun montrerRappel(v: Vues) {
+        v.racine.findViewById<View>(R.id.preclim_unlock_scroll).scrollTo(0, 0)
         v.rappel.visibility = View.VISIBLE
         AppLogger.i(TAG, "Rappel avant le départ affiché")
     }

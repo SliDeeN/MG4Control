@@ -131,7 +131,7 @@ object ClusterModuleSettings {
      * Type du module montré sur [tab] (2026-11-20 : celui de la liste du profil, au rang du raccourci),
      * ou `null` sans module et pour un onglet dessiné par le combiné.
      */
-    fun moduleFor(ctx: Context?, tab: ClusterTab): ClusterModule? = shownDef(ctx, tab)?.let(ClusterModuleDefs::module)
+    fun moduleFor(ctx: Context?, tab: ClusterTab): ClusterModule? = ClusterModuleDefs.drawn(shownDef(ctx, tab))
 
     /** Module montré sur [tab] pour le profil que suit le combiné. */
     fun shownDef(ctx: Context?, tab: ClusterTab): ClusterModuleDef? {
@@ -142,9 +142,9 @@ object ClusterModuleSettings {
         return liste[i]
     }
 
-    /** Modules de [tab] pour le profil que suit le combiné, dans l'ordre. */
+    /** Modules de [tab] pour le profil que suit le combiné, dans l'ordre ; la page de l'onglet en dernier pendant une session MG4Link (2026-12-20). */
     fun modulesFor(ctx: Context, tab: ClusterTab): List<ClusterModuleDef> =
-        ClusterModuleDefs.listFor(ClusterProfiles.effective(ctx), tab, library(ctx))
+        ClusterModuleDefs.withTabPage(ClusterModuleDefs.listFor(ClusterProfiles.effective(ctx), tab, library(ctx)), tab, MG4LinkPage.visible(ctx))
 
     /** Rang du module montré, par profil et par onglet ; perdu au redémarrage de l'écran. */
     val rotation = ClusterRotation()
@@ -195,6 +195,13 @@ object ClusterModuleSettings {
 
     const val KEY_COMMON_REFRESH = "cluster_common_refresh_ms"
     const val KEY_COMMON_ANIMATION = "cluster_common_animation_ms"
+    /** Aide du clic central du joystick en bas des modules (issue #295) ; désactivée par défaut. */
+    const val KEY_COMMON_PRESS_HINT = "cluster_common_press_hint"
+
+    fun pressHint(ctx: Context?): Boolean =
+        ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.getBoolean(KEY_COMMON_PRESS_HINT, false) == true
+    fun setPressHint(ctx: Context, on: Boolean) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_COMMON_PRESS_HINT, on).apply()
     /** Puissance maxi choisie (kW) ; absente = Auto. */
     const val KEY_COMMON_POWER_MAX = "cluster_common_power_max"
 

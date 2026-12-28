@@ -214,7 +214,8 @@ object RuleLogic {
                         it.type == RuleAction.Type.VARIABLE_ADD) &&
                     it.key != null && variableName(it.key) == o) n else it.key
                 val v = if (it.type == RuleAction.Type.SET && variableRef(it.value) == o) "$" + n else it.value
-                it.copy(key = k, value = v, condition = c(it.condition, d + 1), then = a(it.then, d + 1), otherwise = a(it.otherwise, d + 1))
+                it.copy(key = k, value = v, condition = c(it.condition, d + 1), then = a(it.then, d + 1), otherwise = a(it.otherwise, d + 1),
+                    noAnswer = a(it.noAnswer, d + 1))
             }
         }
         return rule.copy(
@@ -230,10 +231,22 @@ object RuleLogic {
             if (l == null || d > MAX_DEPTH) return l
             return l.map {
                 val son = it.type == RuleAction.Type.PLAY_SOUND && it.key?.startsWith(RULE_SOUND) == true && it.count != null
-                it.copy(count = if (son) f(it.count!!) else it.count, then = a(it.then, d + 1), otherwise = a(it.otherwise, d + 1))
+                it.copy(count = if (son) f(it.count!!) else it.count, then = a(it.then, d + 1), otherwise = a(it.otherwise, d + 1),
+                    noAnswer = a(it.noAnswer, d + 1))
             }
         }
         return rule.copy(actions = a(rule.actions, 0).orEmpty())
+    }
+
+    /**
+     * Une question (CONFIRM) avec ses trois branches (#301). L'ancienne forme, sans branche, est
+     * rendue à l'identique : Oui continue, Non arrête, sans réponse continue si `value` = "yes",
+     * sinon arrête. Tout autre action, ou une question déjà en bloc, est rendue telle quelle.
+     */
+    fun withConfirmBranches(a: RuleAction): RuleAction {
+        if (a.type != RuleAction.Type.CONFIRM || a.then != null || a.otherwise != null || a.noAnswer != null) return a
+        val stop = listOf(RuleAction(RuleAction.Type.STOP))
+        return a.copy(then = emptyList(), otherwise = stop, noAnswer = if (a.value == "yes") emptyList() else stop, value = null)
     }
 
     /** Les lieux dont une règle a besoin : seule leur appartenance est calculée. */
@@ -246,7 +259,7 @@ object RuleLogic {
         }
         fun a(l: List<RuleAction>?, d: Int) {
             if (l == null || d > MAX_DEPTH) return
-            l.forEach { c(it.condition, d + 1); a(it.then, d + 1); a(it.otherwise, d + 1) }
+            l.forEach { c(it.condition, d + 1); a(it.then, d + 1); a(it.otherwise, d + 1); a(it.noAnswer, d + 1) }
         }
         rule.triggers.forEach { c(it.condition, 0) }
         c(rule.condition, 0)
@@ -269,6 +282,7 @@ object RuleLogic {
             collect(it.condition, out, depth + 1)
             collectActions(it.then, out, depth + 1)
             collectActions(it.otherwise, out, depth + 1)
+            collectActions(it.noAnswer, out, depth + 1)
         }
     }
 
@@ -278,7 +292,7 @@ object RuleLogic {
             (x.type == RuleCondition.Type.TIME_RANGE || x.type == RuleCondition.Type.WEEKDAYS ||
                 x.type == RuleCondition.Type.SEASON || x.children.orEmpty().any { c(it, d + 1) })
         fun a(l: List<RuleAction>?, d: Int): Boolean = l != null && d <= MAX_DEPTH &&
-            l.any { c(it.condition, d + 1) || a(it.then, d + 1) || a(it.otherwise, d + 1) }
+            l.any { c(it.condition, d + 1) || a(it.then, d + 1) || a(it.otherwise, d + 1) || a(it.noAnswer, d + 1) }
         return rule.triggers.any { it.type == RuleTrigger.Type.TIME || it.type == RuleTrigger.Type.SUN || c(it.condition, 0) } ||
             c(rule.condition, 0) || a(rule.actions, 0)
     }
@@ -577,19 +591,20 @@ class RuleRun(
                 }
             }
             RuleAction.Type.CONFIRM -> {
+                // Un bloc depuis #301 : une branche par réponse, puis la suite. Ancienne forme lue à l'identique.
+                val q = RuleLogic.withConfirmBranches(a)
                 val r = fx.confirm(a.text.orEmpty(), (a.seconds ?: 15).coerceIn(5, 120))
-                val oui = when (r) {
-                    ConfirmAnswer.YES -> true
-                    ConfirmAnswer.NO, ConfirmAnswer.INTERRUPTED -> false
-                    ConfirmAnswer.TIMEOUT -> a.value == "yes"
-                }
                 ligne("${describe(a)} → ${when (r) {
                     ConfirmAnswer.YES -> "✓"; ConfirmAnswer.NO -> "✗"
-                    ConfirmAnswer.TIMEOUT -> if (oui) "✓ …" else "✗ …"
-                    ConfirmAnswer.INTERRUPTED -> "■"
+                    ConfirmAnswer.TIMEOUT -> "…"; ConfirmAnswer.INTERRUPTED -> "■"
                 }}")
-                // Non, interrompue, ou pas de réponse (par défaut) : la suite n'a pas été voulue.
-                if (!oui) arret = true
+                when (r) {
+                    ConfirmAnswer.YES -> bloc(q.then, depth + 1)
+                    ConfirmAnswer.NO -> bloc(q.otherwise, depth + 1)
+                    ConfirmAnswer.TIMEOUT -> bloc(q.noAnswer, depth + 1)
+                    // Bandeau remplacé, règle arrêtée : personne n'a répondu, la suite ne part pas.
+                    ConfirmAnswer.INTERRUPTED -> arret = true
+                }
             }
             RuleAction.Type.PLAY_SOUND, RuleAction.Type.OPEN_APP, RuleAction.Type.CUSTOM_SHORTCUT,
             RuleAction.Type.RULE_ENABLE, RuleAction.Type.RUN_RULE, RuleAction.Type.SET_VARIABLE,

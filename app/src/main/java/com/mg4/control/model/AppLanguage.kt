@@ -8,14 +8,15 @@ package com.mg4.control.model
 object AppLanguage {
 
     /** Les langues traduites, dans l'ordre de la fenêtre de choix. */
-    val SUPPORTED = listOf("fr", "en", "de", "es", "pt", "it", "tr", "pl", "nb", "cs")
+    val SUPPORTED = listOf("fr", "en", "de", "es", "pt", "it", "tr", "pl", "nb", "cs", "ru", "uk")
 
     /**
      * Codes de la voiture qui désignent une langue traduite sous un autre nom : le norvégien
      * (issue #239, en bokmål) arrive en « no » sur les anciens Android, et le nynorsk est plus
-     * proche du bokmål que de l'anglais.
+     * proche du bokmål que de l'anglais. L'ukrainien (issue #307) est parfois annoncé « ua », le code
+     * du pays.
      */
-    private val ALIASES = mapOf("no" to "nb", "nn" to "nb")
+    private val ALIASES = mapOf("no" to "nb", "nn" to "nb", "ua" to "uk")
 
     /** Ni choix ni langue de voiture connue : l'anglais, compris du plus grand nombre. */
     const val FALLBACK = "en"

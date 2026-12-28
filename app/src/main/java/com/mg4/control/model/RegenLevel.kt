@@ -43,6 +43,10 @@ enum class RegenLevel(val value: Int, val label: String) {
          *
          * Un niveau absent du cycle (parce qu'il n'y figure pas, ou plus) fait entrer par le
          * premier cran : sur une touche de volant, ne rien faire passerait pour une panne.
+         *
+         * Sauf depuis [ONE_PEDAL] hors du cycle (issue #310, 2026-12-10) : on entre par le cran le
+         * plus fort du cycle (High, sinon Medium, sinon Low). Passer de 1 Pédale au niveau 1 d'un
+         * appui, même accidentel, serait un grand écart de freinage.
          */
         fun nextInCycle(
             current: RegenLevel,
@@ -50,6 +54,9 @@ enum class RegenLevel(val value: Int, val label: String) {
         ): RegenLevel {
             val cycle = if (order.isEmpty()) CYCLE_ORDER else order
             val idx = cycle.indexOf(current)
+            if (idx < 0 && current == ONE_PEDAL) {
+                listOf(HIGH, MEDIUM, LOW).firstOrNull { it in cycle }?.let { return it }
+            }
             return if (idx < 0) cycle.first() else cycle[(idx + 1) % cycle.size]
         }
     }

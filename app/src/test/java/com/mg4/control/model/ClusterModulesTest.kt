@@ -1,6 +1,7 @@
 package com.mg4.control.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,5 +97,28 @@ class ClusterModulesTest {
         r.reset()
         assertEquals(0, r.index("paul", ClusterTab.NAVIGATION, 3))
         assertNull(null)
+    }
+
+    // ── Page d'origine dans la liste d'un onglet (2026-12-05, maquette validée) ──
+
+    @Test
+    fun `the native page is a list entry that draws nothing`() {
+        val conso = ClusterModuleDef("c", "Consommation", ClusterModule.CONSUMPTION.key)
+        val c = ClusterConfig(navModules = listOf("c", ClusterModuleDefs.NATIVE_ID, "perdu"))
+        val liste = ClusterModuleDefs.listFor(c, ClusterTab.NAVIGATION, listOf(conso))
+        assertEquals("la page d'origine compte, un identifiant perdu non", listOf("c", ClusterModuleDefs.NATIVE_ID), liste.map { it.id })
+        assertTrue(ClusterModuleDefs.isNative(liste[1]))
+        assertFalse(ClusterModuleDefs.isNative(liste[0]))
+        assertNull("rien à dessiner : la fenêtre devient transparente", ClusterModuleDefs.drawn(liste[1]))
+        assertEquals(ClusterModule.CONSUMPTION, ClusterModuleDefs.drawn(liste[0]))
+        assertNull(ClusterModuleDefs.drawn(null))
+        // Retirer un module de la bibliothèque laisse la page d'origine en place.
+        assertEquals(listOf(ClusterModuleDefs.NATIVE_ID, "perdu"), ClusterModuleDefs.without(c, "c").navModules)
+    }
+
+    @Test
+    fun `the centre press has nothing to do on the native page`() {
+        assertFalse(ClusterCenterRoute.takes(ClusterJoystick.MODE_CLUSTER, ClusterTab.MEDIA, ClusterModuleDefs.NATIVE, busy = false))
+        assertFalse(ClusterCenterRoute.claimsKey(ClusterJoystick.MODE_CLUSTER, ClusterTab.MEDIA, ClusterModuleDefs.NATIVE, busy = false))
     }
 }

@@ -75,6 +75,9 @@
     <color name="quick_toggle_text">#FF085041</color>
     <!-- Voiture de la fenêtre Pression des pneus (issue #279, 2026-11-26, variante B) : carrosserie,
          toit et vitres en tons moyens, contour net — lisible au soleil. -->
+    <!-- Événements caméra (2026-12-03) : une personne, ce qui bouge ; le choc prend dash_danger. -->
+    <color name="keeper_event_person">#FFF97316</color>
+    <color name="keeper_event_motion">#FFEAB308</color>
     <color name="tyre_car_body">#FFC9D3E1</color>
     <color name="tyre_car_roof">#FF9EADC2</color>
     <color name="tyre_car_window">#FF4E5B6E</color>

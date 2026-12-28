@@ -45,15 +45,4 @@ class BubbleLookTest {
         assertEquals(0xFF, alpha(enDeplacement.background))
         assertEquals(BubbleLook.MOVING_BORDER, enDeplacement.border)
     }
-
-    @Test
-    fun `copying the look takes the four settings, never the title, action or colour`() {
-        val source = bulle().copy(id = "s", opacity = 40, fill = BubbleLook.FILL_LIGHT, border = false, dimIdle = true, color = 0xFF22C55E.toInt())
-        val cible = FloatingButton(id = "c", action = "MEDIA_NEXT", customTitle = "Suivant", color = 0xFFF43F5E.toInt())
-        val r = BubbleLook.copy(source, cible)
-        assertEquals(listOf(40, BubbleLook.FILL_LIGHT, false, true), listOf(r.opacity, r.fill, r.border, r.dimIdle))
-        assertEquals(listOf("c", "MEDIA_NEXT", "Suivant", 0xFFF43F5E.toInt()), listOf(r.id, r.action, r.customTitle, r.color))
-        assertEquals("40 % · clair · sans bordure · atténuée",
-            BubbleLook.summary(r, { if (it == BubbleLook.FILL_LIGHT) "clair" else it }, "sans bordure", "atténuée"))
-    }
 }

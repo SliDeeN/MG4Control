@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setDefaultNightMode(target)
         }
         FullScreen.apply(window, FullScreen.isEnabled(this))
+        com.mg4.control.ui.NewYearDialog.offer(this)
     }
 
     /** Réglage « Plein écran » : une fenêtre de dialogue peut avoir fait revenir les barres. */
@@ -72,6 +73,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Issue #319 : processus lancé avant le déverrouillage — le thème doit être connu ici.
+        MG4App.ensureSettings(this)
         super.onCreate(savedInstanceState)
 
         // Init firmware EN PREMIER — avant toute inflation de fragment
@@ -113,6 +116,20 @@ class MainActivity : AppCompatActivity() {
         else checkForUpdates()
         checkProfileRestore()
         annoncerJoystick()
+        com.mg4.control.ui.GarageRescueDialog.proposer(this, intent) { sortieDuModeGarage() }
+    }
+
+    /**
+     * Mode Garage coupé par le raccourci de secours : le service rend raccourcis, bulles et écran
+     * conducteur, et l'interrupteur des réglages, s'il est à l'écran, se remet à jour.
+     */
+    private fun sortieDuModeGarage() {
+        runCatching {
+            startForegroundService(Intent(this, MG4ControlService::class.java).setAction(MG4ControlService.ACTION_GARAGE_CHANGED))
+        }
+        (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+            ?.childFragmentManager?.fragments?.filterIsInstance<com.mg4.control.ui.SettingsFragment>()
+            ?.forEach { it.rafraichirModeGarage() }
     }
 
     /**
@@ -141,6 +158,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         ouvrirPageDemandee(intent)
+        com.mg4.control.ui.GarageRescueDialog.proposer(this, intent) { sortieDuModeGarage() }
         val info = UpdateNotifier.readFrom(intent) ?: return
         if (!isFinishing && !isDestroyed) UpdateDialogManager.show(this, info)
     }
@@ -208,9 +226,10 @@ class MainActivity : AppCompatActivity() {
 
     /** « Choisir les tuiles » du pop-up Réglages rapides : Raccourcis › Réglages rapides. */
     private fun ouvrirPageDemandee(intent: Intent?): Boolean {
-        if (intent?.getStringExtra(EXTRA_OPEN_PAGE) != PAGE_QUICK_SETTINGS) return false
+        val page = intent?.getStringExtra(EXTRA_OPEN_PAGE)
+        if (page != PAGE_QUICK_SETTINGS && page != PAGE_CAR_KEEPER) return false
         intent.removeExtra(EXTRA_OPEN_PAGE)
-        com.mg4.control.ui.ShortcutsFragment.pageDemandee = PAGE_QUICK_SETTINGS
+        com.mg4.control.ui.ShortcutsFragment.pageDemandee = page
         runCatching {
             if (navController.currentDestination?.id == R.id.shortcutsFragment) return true
             navController.navigate(R.id.shortcutsFragment)
@@ -398,7 +417,8 @@ class MainActivity : AppCompatActivity() {
         dialogView.findViewById<TextView>(R.id.tv_language_subtitle).apply {
             if (text.toString() == getString(R.string.settings_language_pick_title)) visibility = View.GONE
         }
-        val dialog = AppDialog.afficher(this, dialogView, 820f, annulable = false)
+        // Six tuiles par rangée (issue #307) : « Українська » doit tenir sur une ligne.
+        val dialog = AppDialog.afficher(this, dialogView, 1080f, annulable = false)
 
         val buttons = mapOf(
             R.id.btn_pick_fr to "fr",
@@ -410,7 +430,9 @@ class MainActivity : AppCompatActivity() {
             R.id.btn_pick_tr to "tr",
             R.id.btn_pick_pl to "pl",
             R.id.btn_pick_nb to "nb",
-            R.id.btn_pick_cs to "cs"
+            R.id.btn_pick_cs to "cs",
+            R.id.btn_pick_ru to "ru",
+            R.id.btn_pick_uk to "uk"
         )
         buttons.forEach { (viewId, code) ->
             dialogView.findViewById<View>(viewId).setOnClickListener {
@@ -432,6 +454,8 @@ class MainActivity : AppCompatActivity() {
         /** Page à ouvrir, demandée par un pop-up : [PAGE_QUICK_SETTINGS]. */
         const val EXTRA_OPEN_PAGE = "com.mg4.control.extra.OPEN_PAGE"
         const val PAGE_QUICK_SETTINGS = "quick_settings"
+        /** Roue dentée de la fenêtre du Garde-voiture (2026-12-09) : Raccourcis › Garde-voiture. */
+        const val PAGE_CAR_KEEPER = "car_keeper"
 
         private const val LECTURES_COTE = 5
         private const val LECTURE_COTE_PAUSE_MS = 2_000L

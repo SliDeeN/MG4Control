@@ -117,6 +117,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val chien: Boolean,
         /** Surveillance (issue #180) : sa propre fiche, temps restant en grand (maquette C du 2026-10-30). */
         val surveillance: Boolean = false,
+        /** Surveillance avec la clim allumée (2026-12-14) : la fiche donne sa consigne. */
+        val survClim: Boolean = false,
         /** Mode camping (2026-11-24) : sa tente et son titre. */
         val camping: Boolean = false,
         val tendance: PreClimateTrend,
@@ -169,12 +171,16 @@ class ClusterGaugeView(context: Context) : View(context) {
          * pastille et pied dessinés par la jauge elle-même.
          */
         val disposition: ClusterLayout? = null,
-        /** Ce qu'affichent les quatre cases, prêt à dessiner (Info 1 à 4, `null` = case libre). */
+        /** Ce qu'affichent les cases, prêt à dessiner (Info 1 à 4, jusqu'à 10 sans jauge ; `null` = case libre). */
         val blocs: List<Bloc?> = emptyList(),
         /** Module « Pneus » (2026-11-20) : les quatre pressions et leur état ; `null` = rien lu. */
         val pneus: com.mg4.control.model.TyrePressure.Display? = null,
         /** Module « Graphique » (issue #217) : l'historique mis en mots ; `null` = rien à montrer. */
         val graphe: Graphe? = null,
+        /** Aide des touches du clic central, en bas (issue #295, réglage commun) ; `null` = aucune. */
+        val aide: String? = null,
+        /** Couleurs de la consommation en direct (2026-12-20) : la jauge de consommation aussi ; `null` = désactivées. */
+        val couleursConso: com.mg4.control.model.ConsumptionColors.Palette? = null,
     )
 
     /** Ce que dessine le module « Graphique » ([ClusterGraphs.build]). */
@@ -223,7 +229,7 @@ class ClusterGaugeView(context: Context) : View(context) {
      * Personnalisation en cours (popup de l'issue #229) : cases libres visibles, élément choisi
      * entouré, et ce qu'on fait glisser sous le doigt. Coordonnées dans le carré de 260.
      *
-     * @param selection case choisie (0 à 3), [JAUGE] pour la jauge, `null` = rien
+     * @param selection case choisie (0 à 9), [JAUGE] pour la jauge, `null` = rien
      * @param glisse    case ou [JAUGE] qu'on déplace, `null` = aucun glisser
      */
     data class Edition(
@@ -233,11 +239,58 @@ class ClusterGaugeView(context: Context) : View(context) {
         val doigtY: Float = 0f,
         val cible: Int? = null,
         val cibleJauge: String? = null,
+        /** Blocs visés par un appui du joystick (issue #295, 2026-12-04) : cases et [JAUGE], entourés en orange. */
+        val cibles: Set<Int> = emptySet(),
     )
 
     /** Ce qu'on personnalise ([Edition]) ; `null` sur le combiné. */
     var edition: Edition? = null
         set(v) { field = v; invalidate() }
+
+    /** Bandeau d'environ une seconde en haut du module : l'action du clic central (issue #295). */
+    var bandeau: String? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private val peintureAide = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xE6FFFFFF.toInt(); textSize = 12f; textAlign = Paint.Align.CENTER
+    }
+    private val peintureBandeau = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF0D1015.toInt(); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+    }
+    private val fondBandeau = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt() }
+    private val fondAide = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0181B22.toInt() }
+    private val cadreBandeau = RectF()
+
+    /** L'aide telle qu'elle s'affiche : coupée par « … » si elle dépasse. */
+    internal fun aideAffichee(t: String): String =
+        TextUtils.ellipsize(t, peintureAide, COTE - 40f, TextUtils.TruncateAt.END).toString()
+
+    /** Le bandeau mis en page : deux lignes au plus. */
+    internal fun mesureBandeau(t: String): android.text.StaticLayout =
+        android.text.StaticLayout.Builder.obtain(t, 0, t.length, peintureBandeau, LARGEUR_BANDEAU.toInt())
+            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setMaxLines(2)
+            .setEllipsize(TextUtils.TruncateAt.END).build()
+
+    /** Aide des touches et bandeau, par-dessus le module. */
+    private fun surcouches(canvas: Canvas, c: Contenu) {
+        c.aide?.let { brut ->
+            val t = aideAffichee(brut)
+            val w = peintureAide.measureText(t)
+            cadreBandeau.set((COTE - w) / 2f - 10f, COTE - 24f, (COTE + w) / 2f + 10f, COTE - 4f)
+            canvas.drawRoundRect(cadreBandeau, 10f, 10f, fondAide)
+            canvas.drawText(t, COTE / 2f, COTE - 10f, peintureAide)
+        }
+        val t = bandeau ?: return
+        val largeur = LARGEUR_BANDEAU.toInt()
+        val l = mesureBandeau(t)
+        val w = (0 until l.lineCount).maxOf { l.getLineWidth(it) }
+        cadreBandeau.set((COTE - w) / 2f - 12f, 12f, (COTE + w) / 2f + 12f, 12f + l.height + 10f)
+        canvas.drawRoundRect(cadreBandeau, 16f, 16f, fondBandeau)
+        canvas.save()
+        canvas.translate((COTE - largeur) / 2f, 17f)
+        l.draw(canvas)
+        canvas.restore()
+    }
 
     private var contenu: Contenu? = null
     private var etat: GaugeState? = null
@@ -381,6 +434,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         if (d == null) {
             c.pastille?.let { pastille(canvas, it) }
             jauge(canvas, c)
+            surcouches(canvas, c)
             canvas.restore()
             return
         }
@@ -391,7 +445,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         val (haut, bas) = coeur(c)
         val e = minOf(zone.h / (bas - haut), zone.w / COTE, 1f)
         // Pneus (2026-11-20) : le schéma remplit toute sa zone, sans s'y réduire comme une jauge.
-        if (c.module == ClusterModule.TYRES) pneus(canvas, c, zone.x, zone.y, zone.w, zone.h)
+        if (ClusterLayouts.noGauge(d)) Unit // Des cases à la place (2026-12-12).
+        else if (c.module == ClusterModule.TYRES) pneus(canvas, c, zone.x, zone.y, zone.w, zone.h)
         else if (c.module == ClusterModule.GRAPH) graphe(canvas, c, zone.x, zone.y, zone.w, zone.h)
         else if (e > 0.2f) {
             canvas.save()
@@ -404,14 +459,16 @@ class ClusterGaugeView(context: Context) : View(context) {
         geo.cells.forEach { cell ->
             val b = c.blocs.getOrNull(cell.slot)
             if (ed?.glisse == cell.slot) caseVide(canvas, cell.box, null)
-            else if (b != null) bloc(canvas, b, cell.box, gauche = cell.slot % 2 == 0)
+            else if (b != null) dessinerCase(canvas, b, cell)
             else if (ed != null) caseVide(canvas, cell.box, cell.slot)
         }
         if (ed != null) edition(canvas, ed, d, geo, c)
+        else surcouches(canvas, c)
         canvas.restore()
     }
 
     private fun jauge(canvas: Canvas, c: Contenu) = when {
+        c.module == ClusterModule.INFOS -> Unit
         c.module == ClusterModule.TYRES -> pneus(canvas, c, 0f, 0f, COTE, COTE)
         c.module == ClusterModule.GRAPH -> graphe(canvas, c, 0f, 0f, COTE, COTE)
         c.style == ClusterGaugeStyle.DISCREET && c.module == ClusterModule.POWER -> discretPuissance(canvas, c)
@@ -585,7 +642,8 @@ class ClusterGaugeView(context: Context) : View(context) {
 
     // ── Module « Pneus » (variante A, 2026-11-20) ────────────────────────────
 
-    // Contraste relevé comme la fenêtre Pression des pneus (issue #279, 2026-11-26) : tons moyens et contour.
+    // Contraste relevé comme la fenêtre Pression des pneus (issue #279, 2026-11-26) : tons moyens et contour,
+    // sur la carrosserie et, depuis le 2026-12-02, sur les roues.
     private val pneuCorps = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x3A, 0x3E, 0x48) }
     private val pneuContour = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -627,6 +685,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             pneuRoue.color = couleurRoue(i)
             pneuRect.set(x, y, x + 30f, y + 72f)
             canvas.drawRoundRect(pneuRect, 10f, 10f, pneuRoue)
+            canvas.drawRoundRect(pneuRect, 10f, 10f, pneuContour)
         }
         pneuRect.set(32f, 14f, 168f, 386f)
         canvas.drawRoundRect(pneuRect, 58f, 58f, pneuCorps)
@@ -711,7 +770,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         }
         arc(canvas, cx, cy, RAYON_A, 135f, 270f, cPiste)
         val e = etat
-        if (e != null) arc(canvas, cx, cy, RAYON_A, 135f, 270f * partAffichee, couleur(e.level))
+        val tranche = couleurTranche()
+        if (e != null) arc(canvas, cx, cy, RAYON_A, 135f, 270f * partAffichee, tranche ?: couleur(e.level))
         // Moyenne du trajet (issue #229) : un point clair à l'intérieur de l'anneau, à sa place.
         if (curseurMoyenne) c.moyenneWhKm?.takeIf { it > 0f }?.let { moy ->
             val a = Math.toRadians((135f + 270f * ClusterGauge.consumptionFraction(moy * c.distance.factor)).toDouble())
@@ -733,7 +793,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             GaugeUnit.KW -> puissanceTexte(c, v) to motPuissance(c)
         }
         val recup = e?.unit == GaugeUnit.KW_REGEN
-        grandChiffre(canvas, chiffre, cx, cy + 16f, if (recup) cRecup else cTexte)
+        grandChiffre(canvas, chiffre, cx, cy + 16f, tranche ?: if (recup) cRecup else cTexte)
         petit(canvas, unite, cx, cy + 40f, 13f, if (recup) cRecup else cTexte2)
         // Les kW sous l'unité (issue #229), en roulant : à l'arrêt, le chiffre est déjà en kW.
         if (kwSousConso && (e?.unit == GaugeUnit.WH_PER_KM || e?.unit == GaugeUnit.KW_REGEN)) c.kw?.let { kw ->
@@ -799,7 +859,8 @@ class ClusterGaugeView(context: Context) : View(context) {
             texte.textSize = 13f
             texte.letterSpacing = 0.04f
             texte.color = if (recup) cRecup else cTexte2
-            canvas.drawText(motPuissance(c), cx, cy + 28f, texte)
+            // Avec une décimale (à l'arrêt), l'unité descend : la virgule du grand chiffre la touchait (2026-12-14).
+            canvas.drawText(motPuissance(c), cx, cy + if (chiffre.any { it == ',' || it == '.' }) 34f else 28f, texte)
         }
         // Consommation instantanée en grand (28, en blanc) et son unité en petit et en gris
         // (issue #152) ; en récupération, négative et en bleu (issue #158) ; sous 5 km/h, le mot
@@ -903,7 +964,7 @@ class ClusterGaugeView(context: Context) : View(context) {
             GaugeUnit.KW_REGEN -> barreDiscrete(canvas,
                 RECUP_D - (RECUP_D - BARRE_G) * ClusterGauge.discreetRegenFraction(v), RECUP_D, cRecup)
             GaugeUnit.WH_PER_KM -> barreDiscrete(canvas, CONSO_G, xConso(v),
-                if (moy != null && v > moy) couleur(GaugeLevel.CONSUMPTION) else cVert)
+                couleurTranche() ?: if (moy != null && v > moy) couleur(GaugeLevel.CONSUMPTION) else cVert)
             else -> Unit
         }
         ClusterGauge.DISCREET_CONSUMPTION_TICKS_WH.forEach { wh ->
@@ -939,7 +1000,8 @@ class ClusterGaugeView(context: Context) : View(context) {
         if (p.surveillance) { surveillance(canvas, p); return }
         val couleur = if (p.tendance == PreClimateTrend.HEATING) cChaud else cAccent
         val d = COTE - MARGE_FICHE
-        val consigne = context.getString(R.string.preclim_value_celsius, p.consigneC)
+        // LO / HI aux bornes connues de la clim (issue #325).
+        val consigne = com.mg4.control.model.ClimateTemp.texte(p.consigneC) { context.getString(R.string.preclim_value_celsius, it) }
         val dehors = p.dehorsC?.let { context.getString(R.string.preclim_value_celsius, it.roundToInt()) } ?: "–"
         val batterie = p.batterie?.let { context.getString(R.string.preclim_value_percent, it.roundToInt()) } ?: "–"
 
@@ -1007,7 +1069,7 @@ class ClusterGaugeView(context: Context) : View(context) {
     /**
      * Surveillance (issue #180, maquette C) : le temps restant en grand, en rouge, et l'heure d'arrêt
      * à droite ; pendant le décompte, les secondes avant le verrouillage. Ni animation ni
-     * clignotement. Clim coupée : pas de consigne ni de température extérieure.
+     * clignotement. Clim coupée, ou sa consigne si elle est allumée ; jamais de température extérieure.
      */
     private fun surveillance(canvas: Canvas, p: PreClim) {
         val d = COTE - MARGE_FICHE
@@ -1045,7 +1107,11 @@ class ClusterGaugeView(context: Context) : View(context) {
             cadre.set(MARGE_FICHE, 160f, MARGE_FICHE + (d - MARGE_FICHE) * part, 167f)
             canvas.drawRoundRect(cadre, 3.5f, 3.5f, plein)
         }
-        aGauche(canvas, context.getString(R.string.cluster_surv_state), MARGE_FICHE, 192f, 13f, cTexte2, Typeface.DEFAULT)
+        val etatClim = if (p.survClim)
+            context.getString(R.string.cluster_surv_state_on,
+                com.mg4.control.model.ClimateTemp.texte(p.consigneC) { context.getString(R.string.preclim_value_celsius, it) })
+        else context.getString(R.string.cluster_surv_state)
+        aGauche(canvas, etatClim, MARGE_FICHE, 192f, 13f, cTexte2, Typeface.DEFAULT)
 
         val verrou = when (p.verrou) {
             PreClimate.LockState.LOCKED -> context.getString(R.string.preclim_lock_ok)
@@ -1358,6 +1424,67 @@ class ClusterGaugeView(context: Context) : View(context) {
         else -> Triple(16f, 11f, 11f)
     }
 
+    private fun dessinerCase(canvas: Canvas, b: Bloc, cell: ClusterLayouts.Cell) =
+        if (cell.slot >= ClusterLayouts.SLOTS) blocCentre(canvas, b, cell.box) else bloc(canvas, b, cell.box, gauche = cell.slot % 2 == 0)
+
+    /**
+     * Une case du centre, sans jauge (2026-12-12) : les mêmes affichages que les autres, en plus grand
+     * ([ClusterLayouts.centerText]) et toujours au milieu de la case, pastille comprise.
+     */
+    private fun blocCentre(canvas: Canvas, b: Bloc, box: ClusterLayouts.Box) {
+        val cx = box.x + box.w / 2f
+        val milieu = box.y + box.h / 2f
+        val dispo = box.w - 10f
+        if (b.style == ClusterInfo.STYLE_PILL && b.pastille != null) {
+            val e = 1.3f
+            val place = dispo / e - 30f
+            val largeur = minOf(textePastille.measureText(b.pastille.text), place) + 30f
+            canvas.save()
+            canvas.translate(cx, milieu)
+            canvas.scale(e, e)
+            pastille(canvas, b.pastille, -largeur / 2f, 0f, place, false)
+            canvas.restore()
+            return
+        }
+        val (tv, tu, tl) = ClusterLayouts.centerText(b.taille, box.h, box.w > COTE / 2f)
+        val couleur = b.couleur ?: cTexte
+        when (b.style) {
+            ClusterInfo.STYLE_LABEL -> {
+                texte.typeface = Typeface.DEFAULT
+                texte.letterSpacing = 0.04f
+                texte.color = cTexte2
+                texte.textSize = tl
+                // Le libellé se resserre jusqu'à sa taille des petites cases avant d'être coupé.
+                texte.textSize = (tl * dispo / texte.measureText(b.libelle)).coerceIn(11f, tl)
+                val lib = TextUtils.ellipsize(b.libelle, TextPaint(texte), dispo, TextUtils.TruncateAt.END).toString()
+                // Hauteur d'un chiffre : 0,72 de sa taille.
+                val haut = milieu - (tl * 0.72f + ECART_LIBELLE + tv * 0.72f) / 2f
+                canvas.drawText(lib, cx, haut + tl * 0.72f, texte)
+                ajuste(canvas, b.valeur, b.unite, cx, haut + tl * 0.72f + ECART_LIBELLE + tv * 0.72f, couleur, tv, tu, dispo, AJUSTE_CENTRE)
+            }
+            ClusterInfo.STYLE_ICON -> {
+                val l = largeurValeur(b.valeur, b.unite, tv, tu)
+                // Pictogramme, écart et valeur rapetissent ensemble.
+                val f = (dispo / (tv + 3f + 8f + l)).coerceIn(AJUSTE_CENTRE, 1f)
+                val cote = (tv + 3f) * f
+                val x0 = cx - (cote + 8f * f + l * f) / 2f
+                b.icone?.let { pictogramme(canvas, it, x0, milieu, cote) }
+                valeurEtUnite(canvas, b.valeur, b.unite, x0 + cote + 8f * f + l * f / 2f, milieu + tv * f * 0.36f, couleur,
+                    tailleValeur = tv * f, tailleUnite = tu * f)
+            }
+            else -> ajuste(canvas, b.valeur, b.unite, cx, milieu + tv * 0.36f, couleur, tv, tu, dispo, AJUSTE_CENTRE)
+        }
+    }
+
+    /** Le pictogramme [id], gris, de [cote] px, son bord gauche en [x]. */
+    private fun pictogramme(canvas: Canvas, id: Int, x: Float, milieu: Float, cote: Float) {
+        iconesBlocs.getOrPut(id) { ContextCompat.getDrawable(context, id)?.mutate() }?.let { dr ->
+            dr.setTint(cTexte2)
+            dr.setBounds(x.toInt(), (milieu - cote / 2f).toInt(), (x + cote).toInt(), (milieu + cote / 2f).toInt())
+            dr.draw(canvas)
+        }
+    }
+
     private fun bloc(canvas: Canvas, b: Bloc, box: ClusterLayouts.Box, gauche: Boolean) {
         val milieu = box.y + box.h / 2f
         if (b.style == ClusterInfo.STYLE_PILL && b.pastille != null) {
@@ -1386,13 +1513,7 @@ class ClusterGaugeView(context: Context) : View(context) {
                 val l = largeurValeur(b.valeur, b.unite, tv, tu)
                 val total = minOf(cote + 6f + l, dispo)
                 val x0 = box.x + (box.w - total) / 2f
-                b.icone?.let { id ->
-                    iconesBlocs.getOrPut(id) { ContextCompat.getDrawable(context, id)?.mutate() }?.let { dr ->
-                        dr.setTint(cTexte2)
-                        dr.setBounds(x0.toInt(), (milieu - cote / 2f).toInt(), (x0 + cote).toInt(), (milieu + cote / 2f).toInt())
-                        dr.draw(canvas)
-                    }
-                }
+                b.icone?.let { pictogramme(canvas, it, x0, milieu, cote) }
                 val xv = x0 + cote + 6f
                 ajuste(canvas, b.valeur, b.unite, xv + (total - cote - 6f) / 2f, milieu + tv * 0.36f, couleur, tv, tu, total - cote - 6f)
             }
@@ -1413,10 +1534,11 @@ class ClusterGaugeView(context: Context) : View(context) {
         return l
     }
 
-    /** Valeur et unité centrées en [x], rapetissées (jusqu'aux 2/3) pour tenir dans [dispo]. */
-    private fun ajuste(canvas: Canvas, valeur: String, unite: String?, x: Float, y: Float, couleur: Int, tv: Float, tu: Float, dispo: Float) {
+    /** Valeur et unité centrées en [x], rapetissées (jusqu'à [mini], les 2/3 d'ordinaire) pour tenir dans [dispo]. */
+    private fun ajuste(canvas: Canvas, valeur: String, unite: String?, x: Float, y: Float, couleur: Int, tv: Float, tu: Float, dispo: Float,
+        mini: Float = 0.66f) {
         val l = largeurValeur(valeur, unite, tv, tu)
-        val f = if (l > dispo) (dispo / l).coerceAtLeast(0.66f) else 1f
+        val f = if (l > dispo) (dispo / l).coerceAtLeast(mini) else 1f
         valeurEtUnite(canvas, valeur, unite, x, y, couleur, tailleValeur = tv * f, tailleUnite = tu * f)
     }
 
@@ -1439,9 +1561,16 @@ class ClusterGaugeView(context: Context) : View(context) {
             cadre.set(box.x + 1f, box.y + 1f, box.x + box.w - 1f, box.y + box.h - 1f)
             canvas.drawRoundRect(cadre, 8f, 8f, trait)
         }
+        if (ed.glisse == null && ed.cibles.isNotEmpty()) {
+            trait.color = cConso
+            for (s in ed.cibles) {
+                if (s == JAUGE) entourer(geo.gauge) else geo.cells.firstOrNull { it.slot == s }?.let { entourer(it.box) }
+            }
+            trait.color = cAccent
+        }
         when (val s = ed.selection) {
             null -> Unit
-            JAUGE -> if (ed.glisse == null) entourer(geo.gauge)
+            JAUGE -> if (ed.glisse == null && !ClusterLayouts.noGauge(d)) entourer(geo.gauge)
             else -> geo.cells.firstOrNull { it.slot == s }?.let { if (ed.glisse == null) entourer(it.box) }
         }
         plein.color = Color.argb(70, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))
@@ -1462,7 +1591,7 @@ class ClusterGaugeView(context: Context) : View(context) {
                 val box = ClusterLayouts.Box(ed.doigtX - source.w / 2f, ed.doigtY - source.h / 2f, source.w, source.h)
                 plein.color = Color.argb(230, 0x1C, 0x1C, 0x20)
                 canvas.drawRoundRect(box.x, box.y, box.x + box.w, box.y + box.h, 8f, 8f, plein)
-                bloc(canvas, b, box, gauche = ed.glisse % 2 == 0)
+                dessinerCase(canvas, b, ClusterLayouts.Cell(ed.glisse, box))
                 trait.color = cConso
                 entourer(box)
             }
@@ -1474,6 +1603,19 @@ class ClusterGaugeView(context: Context) : View(context) {
     /** Moyenne du trajet dans son unité (réglée à part), ou un tiret tant qu'elle n'a pas de sens. */
     private fun moyenne(wh: Float?, unite: AverageUnit, distance: DistanceUnit): Pair<String, String?> =
         wh?.let { ClusterGauge.formatAverage(it, unite, locale, distance) }?.let { it to unite.labelFor(distance) } ?: ("–" to null)
+
+    /**
+     * Couleur de la tranche (faible, moyenne, élevée) de la consommation montrée par la jauge de
+     * consommation, anneau ou barre discrète (2026-12-20) ; `null` hors réglage, en récupération,
+     * en kW, ou sur la jauge de puissance. La valeur affichée est par unité de distance de l'écran.
+     */
+    internal fun couleurTranche(): Int? {
+        val c = contenu ?: return null
+        val e = etat ?: return null
+        if (c.module != ClusterModule.CONSUMPTION || e.unit != GaugeUnit.WH_PER_KM) return null
+        val v = valeurAffichee?.takeIf { uniteAffichee == GaugeUnit.WH_PER_KM } ?: e.value
+        return com.mg4.control.model.ConsumptionColors.color(v / c.distance.factor, c.couleursConso)
+    }
 
     private fun couleur(niveau: GaugeLevel): Int = when (niveau) {
         GaugeLevel.CONSUMPTION -> cConso
@@ -1489,7 +1631,11 @@ class ClusterGaugeView(context: Context) : View(context) {
          * clair, ressortait en rectangle sur le combiné (photo du 2026-10-14).
          */
         private val FOND = Color.rgb(0x0C, 0x0C, 0x0C)
+        /** Cases du centre, sans jauge : entre le libellé et la valeur, et jusqu'où la valeur rapetisse. */
+        private const val ECART_LIBELLE = 8f
+        private const val AJUSTE_CENTRE = 0.4f
         private val COTE = ClusterGauge.SIDE_PX.toFloat()
+        private val LARGEUR_BANDEAU = COTE - 56f
         /** Anneau du module A (consommation) et arc du module B (puissance). */
         private const val RAYON_A = 80f
         private const val RAYON_B = 88f

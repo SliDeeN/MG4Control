@@ -20,9 +20,12 @@ object InfoIcons {
             BubbleInfo.TIME -> return R.drawable.ic_sym_schedule
             ClusterInfo.TRIP_AVERAGE -> return R.drawable.ic_sym_equalizer
             ClusterInfo.TRIP_DISTANCE -> return R.drawable.ic_sym_route
+            ClusterInfo.TRIP_SPEED -> return R.drawable.ic_sym_av_timer
             ClusterInfo.TRIP_ENERGY -> return R.drawable.ic_sym_offline_bolt
             ClusterInfo.TRIP_REGEN -> return R.drawable.ic_sym_savings
+            ClusterInfo.TRIP_COST -> return R.drawable.ic_sym_euro
             ClusterInfo.POWER -> return R.drawable.ic_sym_bolt
+            ClusterInfo.LIVE_CONSUMPTION -> return R.drawable.ic_sym_graphic_eq
         }
         val s = BubbleInfo.signal(key) ?: return R.drawable.ic_sym_info
         return when (s) {
@@ -68,6 +71,7 @@ object InfoIcons {
             RuleSignal.ONE_PEDAL -> R.drawable.ic_info_one_pedal
             RuleSignal.ENERGY_SAVING -> R.drawable.ic_sym_battery_saver
             RuleSignal.DRIVE_MINUTES -> R.drawable.ic_sym_timer
+            RuleSignal.BATTERY_POWER -> R.drawable.ic_sym_bolt
             RuleSignal.ODOMETER -> R.drawable.ic_sym_map
             RuleSignal.ALTITUDE -> R.drawable.ic_sym_terrain
             RuleSignal.TURN_SIGNAL -> R.drawable.ic_sym_swap_horiz
@@ -78,7 +82,7 @@ object InfoIcons {
             RuleSignal.VOLUME -> R.drawable.ic_sym_volume_up
             RuleSignal.MEDIA_PLAYING -> R.drawable.ic_sym_play_circle
             RuleSignal.IN_CALL -> R.drawable.ic_sym_call
-            RuleSignal.PROJECTION -> R.drawable.ic_source_projection
+            RuleSignal.PROJECTION, RuleSignal.PROJECTION_PHONE -> R.drawable.ic_source_projection
             // Connexions et divers
             RuleSignal.BT_ON -> R.drawable.ic_sym_bluetooth
             RuleSignal.BT_DEVICE -> R.drawable.ic_sym_smartphone

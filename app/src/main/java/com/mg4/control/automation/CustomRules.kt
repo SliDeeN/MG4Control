@@ -705,6 +705,7 @@ object CustomRules {
         RuleSignal.SOC -> EnergyReader.soc()?.toDouble()
         RuleSignal.RANGE -> EnergyReader.rangeKm()?.toDouble()
         RuleSignal.ODOMETER -> EnergyReader.odometerKm()?.toDouble()
+        RuleSignal.BATTERY_POWER -> RuleSignal.batteryPowerKw(EnergyReader.dischargeKw())
         RuleSignal.CHARGING -> EnergyReader.charging()
         RuleSignal.OUTSIDE_TEMP -> MG4Hardware.getOutsideTempCelsius()?.toDouble()
         RuleSignal.ALTITUDE -> AndroidControls.altitude(ctx)
@@ -760,6 +761,7 @@ object CustomRules {
         RuleSignal.CHARGE_DC -> EnergyReader.plugged()?.let { it && EnergyReader.plugType() == ChargeType.DC }
         RuleSignal.FIRMWARE -> FirmwareInfo.getGeneration().name
         RuleSignal.PROJECTION -> (ProjectionReader.appareilActif(ctx) as? ProjectionReader.Lecture.Lue)?.let { it.appareil != null }
+        RuleSignal.PROJECTION_PHONE -> ProjectionReader.telephones(ProjectionReader.appareilActif(ctx))
         RuleSignal.WIFI_ON -> AndroidControls.wifiOn(ctx)
         RuleSignal.WIFI_SSID -> AndroidControls.wifiSsid(ctx)
         RuleSignal.BT_ON -> AndroidControls.bluetoothOn()

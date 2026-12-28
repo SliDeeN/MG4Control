@@ -103,7 +103,7 @@
                     android:layout_height="1dp"
                     android:background="@color/dash_border" />
 
-                <!-- Dix langues en 2 rangées de 5 (tchèque, 2026-11-16). -->
+                <!-- Douze langues en 2 rangées de 6 (russe et ukrainien, issue #307, 2026-12-09). -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -179,7 +179,23 @@
                         android:layout_height="64dp"
                         android:layout_weight="1"
                         android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
                         android:text="@string/settings_language_pt"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="19sp"
+                        android:maxLines="1"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_lang_it"
+                        android:layout_width="0dp"
+                        android:layout_height="64dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/settings_language_it"
                         android:textColor="@color/text_secondary"
                         android:textSize="19sp"
                         android:maxLines="1"
@@ -199,26 +215,10 @@
                     android:paddingBottom="12dp">
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_lang_it"
-                        android:layout_width="0dp"
-                        android:layout_height="64dp"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/settings_language_it"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="19sp"
-                        android:maxLines="1"
-                        app:backgroundTint="@color/dash_btn"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="@color/dash_border"
-                        app:cornerRadius="14dp" />
-
-                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_lang_tr"
                         android:layout_width="0dp"
                         android:layout_height="64dp"
                         android:layout_weight="1"
-                        android:layout_marginStart="4dp"
                         android:layout_marginEnd="4dp"
                         android:text="@string/settings_language_tr"
                         android:textColor="@color/text_secondary"
@@ -267,7 +267,39 @@
                         android:layout_height="64dp"
                         android:layout_weight="1"
                         android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
                         android:text="@string/settings_language_cs"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="19sp"
+                        android:maxLines="1"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_lang_ru"
+                        android:layout_width="0dp"
+                        android:layout_height="64dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/settings_language_ru"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="19sp"
+                        android:maxLines="1"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_lang_uk"
+                        android:layout_width="0dp"
+                        android:layout_height="64dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/settings_language_uk"
                         android:textColor="@color/text_secondary"
                         android:textSize="19sp"
                         android:maxLines="1"
@@ -781,134 +813,6 @@
 
             </LinearLayout>
 
-            <!-- ── Section BOUTONS FLOTTANTS MASQUÉS PAR APPLICATION (issue #261, 2026-11-19) ──
-                 Commun à tous les profils : interrupteur, puis les applications choisies. -->
-            <LinearLayout
-                android:id="@+id/card_bubble_hide_apps"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card_rounded">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/bubble_hide_apps_title"
-                    android:textColor="@color/dash_text_lo"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.12"
-                    android:textAllCaps="true"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="7dp" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/dash_border" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/bubble_hide_apps_switch"
-                            android:textColor="@color/text_primary"
-                            android:textSize="19sp" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/bubble_hide_apps_desc"
-                            android:textColor="@color/dash_text_lo"
-                            android:textSize="18sp" />
-
-                    </LinearLayout>
-
-                    <com.mg4.control.ui.widget.SegmentSwitch
-                        android:id="@+id/switch_bubble_hide_apps"
-                        android:layout_marginHorizontal="8dp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                </LinearLayout>
-
-                <View
-                    android:id="@+id/sep_bubble_hide_apps"
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/dash_border" />
-
-                <LinearLayout
-                    android:id="@+id/row_bubble_hide_apps"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/immersive_apps"
-                            android:textColor="@color/text_primary"
-                            android:textSize="19sp" />
-
-                        <TextView
-                            android:id="@+id/tv_bubble_hide_apps_summary"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="@color/dash_text_lo"
-                            android:textSize="18sp" />
-
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_bubble_hide_apps_choose"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minHeight="56dp"
-                        android:layout_marginStart="12dp"
-                        android:textAllCaps="false"
-                        android:textColor="@color/dash_accent"
-                        android:textSize="19sp"
-                        app:backgroundTint="@color/dash_accent_dim"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="@color/dash_accent"
-                        app:cornerRadius="14dp" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-
             <!-- Refonte 2.7.0 : deux réglages par rangée, à hauteur égale. -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -1306,6 +1210,241 @@
                             android:textSize="18sp" />
 
                     </LinearLayout>
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- ── Section DÉCALAGE DE L'HEURE AFFICHÉE (issue #311, 2026-12-10) ─────
+                 L'information « Heure » des boutons flottants et de l'écran conducteur seulement ;
+                 l'horloge de la voiture n'est jamais touchée. 0 = désactivée. -->
+            <LinearLayout
+                android:id="@+id/card_clock_offset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card_rounded"
+                android:layout_marginBottom="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_clock_offset"
+                    android:textColor="@color/dash_text_lo"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12"
+                    android:textAllCaps="true"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="7dp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/dash_border" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="16dp"
+                        android:text="@string/settings_clock_offset_desc"
+                        android:textColor="@color/dash_text_lo"
+                        android:textSize="18sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_clock_offset_minus"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:contentDescription="@string/settings_clock_offset_minus"
+                        app:icon="@drawable/ic_hvac_minus"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="28dp"
+                        app:iconTint="@color/text_primary"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    <TextView
+                        android:id="@+id/tv_clock_offset"
+                        android:layout_width="210dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:textColor="@color/text_primary"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_clock_offset_plus"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:contentDescription="@string/settings_clock_offset_plus"
+                        app:icon="@drawable/ic_hvac_plus"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="28dp"
+                        app:iconTint="@color/text_primary"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- ── Section AFFICHAGE DU VOLUME (issue #315, 2026-12-11) ──────────
+                 Volume réglé par un raccourci de MG4Control : la pastille, ou rien. -->
+            <LinearLayout
+                android:id="@+id/card_volume_display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card_rounded"
+                android:layout_marginBottom="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_volume_display"
+                    android:textColor="@color/dash_text_lo"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12"
+                    android:textAllCaps="true"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="7dp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/dash_border" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:baselineAligned="false">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_volume_display_mg4"
+                        android:layout_width="0dp"
+                        android:layout_height="64dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/settings_volume_display_mg4"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="19sp"
+                        android:maxLines="1"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_volume_display_none"
+                        android:layout_width="0dp"
+                        android:layout_height="64dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/settings_volume_display_none"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="19sp"
+                        android:maxLines="1"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    </LinearLayout>
+
+                    <!-- Durée d'affichage de la pastille : visible seulement avec MG4Control. -->
+                    <LinearLayout
+                        android:id="@+id/row_volume_display_duration"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="52dp"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:baselineAligned="false"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_volume_display_duration"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="19sp"
+                            android:maxLines="2" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/slider_volume_display_duration"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="8dp"
+                            android:valueFrom="1"
+                            android:valueTo="10"
+                            android:value="3"
+                            android:stepSize="0.5"
+                            app:labelBehavior="gone"
+                            app:thumbRadius="14dp"
+                            app:trackHeight="10dp"
+                            app:thumbColor="@color/dash_accent"
+                            app:trackColorActive="@color/dash_accent"
+                            app:trackColorInactive="@color/dash_border" />
+
+                        <TextView
+                            android:id="@+id/tv_volume_display_duration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="72dp"
+                            android:gravity="end"
+                            android:textColor="@color/dash_accent"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:text="@string/settings_volume_display_desc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/dash_text_lo"
+                        android:textSize="18sp" />
 
                 </LinearLayout>
 
@@ -1793,6 +1932,284 @@
                                 android:textColor="@color/dash_text_lo"
                                 android:textSize="18sp" />
 
+                            <!-- Aide du clic central du joystick en bas des modules (issue #295). -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="52dp"
+                                android:layout_marginTop="14dp"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/settings_cluster_press_hint"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="19sp" />
+
+                                <com.mg4.control.ui.widget.SegmentSwitch
+                                    android:id="@+id/switch_cluster_press_hint"
+                                    android:layout_marginHorizontal="8dp"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content" />
+
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_cluster_press_hint_desc"
+                                android:textColor="@color/dash_text_lo"
+                                android:textSize="18sp" />
+
+                            <!-- Couleurs de la consommation en direct (2026-12-20, maquette B) : faible, moyenne,
+                                 élevée ; tranches automatiques (derniers km) ou réglées sur la barre. -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="52dp"
+                                android:layout_marginTop="14dp"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/cluster_conso_colors"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="19sp" />
+
+                                <com.mg4.control.ui.widget.SegmentSwitch
+                                    android:id="@+id/switch_cluster_conso_colors"
+                                    android:layout_marginHorizontal="8dp"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content" />
+
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/cluster_conso_colors_desc"
+                                android:textColor="@color/dash_text_lo"
+                                android:textSize="18sp" />
+
+                            <LinearLayout
+                                android:id="@+id/group_cluster_conso_colors"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="10dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:baselineAligned="false">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginEnd="16dp"
+                                        android:text="@string/cluster_conso_tiers"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="19sp" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:orientation="horizontal">
+
+                                        <com.google.android.material.button.MaterialButton
+                                            android:id="@+id/btn_cluster_conso_auto"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:minHeight="52dp"
+                                            android:layout_weight="1"
+                                            android:layout_marginEnd="4dp"
+                                            android:text="@string/cluster_conso_auto"
+                                            android:textAllCaps="false"
+                                            android:textColor="@color/text_secondary"
+                                            android:textSize="19sp"
+                                            android:maxLines="1"
+                                            app:backgroundTint="@color/dash_btn"
+                                            app:strokeWidth="1dp"
+                                            app:strokeColor="@color/dash_border"
+                                            app:cornerRadius="14dp" />
+
+                                        <com.google.android.material.button.MaterialButton
+                                            android:id="@+id/btn_cluster_conso_manual"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:minHeight="52dp"
+                                            android:layout_weight="1"
+                                            android:layout_marginEnd="4dp"
+                                            android:text="@string/cluster_conso_manual"
+                                            android:textAllCaps="false"
+                                            android:textColor="@color/text_secondary"
+                                            android:textSize="19sp"
+                                            android:maxLines="1"
+                                            app:backgroundTint="@color/dash_btn"
+                                            app:strokeWidth="1dp"
+                                            app:strokeColor="@color/dash_border"
+                                            app:cornerRadius="14dp" />
+
+                                    </LinearLayout>
+
+                                </LinearLayout>
+
+                                <com.mg4.control.ui.widget.ConsumptionBarView
+                                    android:id="@+id/bar_cluster_conso"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="10dp" />
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal"
+                                    android:baselineAligned="false">
+
+                                <LinearLayout
+                                    android:id="@+id/btn_cluster_conso_color_0"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:minHeight="52dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:focusable="true"
+                                    android:clickable="true">
+
+                                    <View
+                                        android:id="@+id/sw_cluster_conso_color_0"
+                                        android:layout_width="36dp"
+                                        android:layout_height="36dp"
+                                        android:layout_marginEnd="10dp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/cluster_conso_low"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="19sp" />
+
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:id="@+id/btn_cluster_conso_color_1"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:minHeight="52dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:focusable="true"
+                                    android:clickable="true">
+
+                                    <View
+                                        android:id="@+id/sw_cluster_conso_color_1"
+                                        android:layout_width="36dp"
+                                        android:layout_height="36dp"
+                                        android:layout_marginEnd="10dp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/cluster_conso_mid"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="19sp" />
+
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:id="@+id/btn_cluster_conso_color_2"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:minHeight="52dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:focusable="true"
+                                    android:clickable="true">
+
+                                    <View
+                                        android:id="@+id/sw_cluster_conso_color_2"
+                                        android:layout_width="36dp"
+                                        android:layout_height="36dp"
+                                        android:layout_marginEnd="10dp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/cluster_conso_high"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="19sp" />
+
+                                </LinearLayout>
+
+                                </LinearLayout>
+
+                                <TextView
+                                    android:id="@+id/tv_cluster_conso_note"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:textColor="@color/dash_text_lo"
+                                    android:textSize="18sp" />
+
+                            </LinearLayout>
+
+                            <!-- Page MG4Link dans les modules (2026-12-20, maquette validée) : seulement avec MG4Link installé. -->
+                            <LinearLayout
+                                android:id="@+id/group_cluster_mg4link"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="52dp"
+                                    android:layout_marginTop="14dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/cluster_mg4link_page"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="19sp" />
+
+                                    <com.mg4.control.ui.widget.SegmentSwitch
+                                        android:id="@+id/switch_cluster_mg4link"
+                                        android:layout_marginHorizontal="8dp"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content" />
+
+                                </LinearLayout>
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/cluster_mg4link_page_desc"
+                                    android:textColor="@color/dash_text_lo"
+                                    android:textSize="18sp" />
+
+                            </LinearLayout>
+
                         </LinearLayout>
 
 
@@ -1853,52 +2270,8 @@
                 <!-- « Ventilation » retirée (2026-11-14) : toujours cochée et grisée, la description dit déjà que
                      c'est le rôle d'AUTO. -->
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/settings_auto_scope_air"
-                            android:textColor="@color/text_primary"
-                            android:textSize="19sp" />
-
-                        <TextView
-                            android:id="@+id/tv_auto_scope_air"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            
-                            android:textColor="@color/dash_text_lo"
-                            android:textSize="18sp" />
-
-                    </LinearLayout>
-
-                    <com.mg4.control.ui.widget.SegmentSwitch
-                        android:id="@+id/switch_auto_scope_air"
-                        android:layout_marginHorizontal="8dp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/dash_border" />
+                <!-- « Sens de l'air » retiré (issue #314, 2026-12-11) : en choisir un fait quitter AUTO
+                     (SWI131, SWI133), il ne peut donc pas rester « à votre main ». -->
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -2126,6 +2499,103 @@
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="8dp" />
                     </LinearLayout>
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- ── Section DÉCALAGE DE LA CONSIGNE (2026-12-18) ────────────────────
+                 Firmwares RXX qui chauffent moins que la consigne, d'un écart constant : MG4Control
+                 montre la température voulue et envoie la consigne décalée. 0 = désactivé. -->
+            <LinearLayout
+                android:id="@+id/card_setpoint_offset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card_rounded"
+                android:layout_marginBottom="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_setpoint_offset"
+                    android:textColor="@color/dash_text_lo"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12"
+                    android:textAllCaps="true"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="7dp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/dash_border" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="16dp"
+                        android:text="@string/settings_setpoint_offset_desc"
+                        android:textColor="@color/dash_text_lo"
+                        android:textSize="18sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_setpoint_offset_minus"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:contentDescription="@string/settings_setpoint_offset_minus"
+                        app:icon="@drawable/ic_hvac_minus"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="28dp"
+                        app:iconTint="@color/text_primary"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
+                    <TextView
+                        android:id="@+id/tv_setpoint_offset"
+                        android:layout_width="210dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:textColor="@color/text_primary"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_setpoint_offset_plus"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:contentDescription="@string/settings_setpoint_offset_plus"
+                        app:icon="@drawable/ic_hvac_plus"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="28dp"
+                        app:iconTint="@color/text_primary"
+                        app:backgroundTint="@color/dash_btn"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="@color/dash_border"
+                        app:cornerRadius="14dp" />
+
                 </LinearLayout>
 
             </LinearLayout>

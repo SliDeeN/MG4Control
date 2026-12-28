@@ -18,6 +18,27 @@ enum class QuickTile {
     BRIGHTNESS,
 }
 
+/**
+ * Une case des Réglages rapides : un réglage de la voiture, ou un raccourci perso (issue #326,
+ * 2026-12-18) qu'un toucher lance. Enregistrée sous [cle] : le nom du réglage, ou `CUSTOM:<id>`.
+ */
+sealed class QuickEntry {
+    abstract val cle: String
+    data class Reglage(val tile: QuickTile) : QuickEntry() { override val cle get() = tile.name }
+    data class Perso(val id: String) : QuickEntry() { override val cle get() = PREFIXE_PERSO + id }
+
+    companion object {
+        const val PREFIXE_PERSO = "CUSTOM:"
+
+        /** `null` : nom inconnu (réglage d'une version plus récente) ou raccourci sans identifiant. */
+        fun lire(cle: String): QuickEntry? {
+            val c = cle.trim()
+            if (c.startsWith(PREFIXE_PERSO)) return c.removePrefix(PREFIXE_PERSO).takeIf { it.isNotBlank() }?.let { Perso(it) }
+            return QuickTile.entries.firstOrNull { it.name == c }?.let { Reglage(it) }
+        }
+    }
+}
+
 object QuickSettings {
 
     const val MAX_TILES = 8
@@ -42,8 +63,20 @@ object QuickSettings {
     }
 
     /** [tile] ajoutée à la fin, si elle n'y est pas et qu'il reste de la place. */
-    fun ajouter(tiles: List<QuickTile>, tile: QuickTile): List<QuickTile> =
+    fun <T> ajouter(tiles: List<T>, tile: T): List<T> =
         if (tile in tiles || tiles.size >= MAX_TILES) tiles else tiles + tile
+
+    // ── Réglages et raccourcis perso (issue #326) ────────────────────────────
+    // Même clé de préférences que la liste d'avant : une version plus ancienne y lit ses réglages
+    // et ignore les `CUSTOM:` ([decode] écarte les noms inconnus).
+
+    fun encodeEntries(entries: List<QuickEntry>): String = entries.joinToString(",") { it.cle }
+
+    /** Comme [decode] : jamais réglé = les tuiles par défaut, vide = rien, sans doublon, huit au plus. */
+    fun decodeEntries(texte: String?): List<QuickEntry> {
+        texte ?: return DEFAULT.map { QuickEntry.Reglage(it) }
+        return texte.split(',').mapNotNull { QuickEntry.lire(it) }.distinct().take(MAX_TILES)
+    }
 
     // ── Valeurs proposées (variante B du 2026-11-06) ─────────────────────────
     // Pour une tuile à plus de deux valeurs, l'utilisateur garde celles qu'il veut voir dans le
@@ -82,7 +115,7 @@ object QuickSettings {
     fun nextOfTwo(pair: List<Int>, current: Int?): Int = if (current == pair[0]) pair[1] else pair[0]
 
     /** La tuile du rang [de] passe au rang [vers]. */
-    fun deplacer(tiles: List<QuickTile>, de: Int, vers: Int): List<QuickTile> {
+    fun <T> deplacer(tiles: List<T>, de: Int, vers: Int): List<T> {
         if (de !in tiles.indices || vers !in tiles.indices || de == vers) return tiles
         return tiles.toMutableList().apply { add(vers, removeAt(de)) }
     }

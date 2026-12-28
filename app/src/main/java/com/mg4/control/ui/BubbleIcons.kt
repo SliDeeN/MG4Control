@@ -60,9 +60,24 @@ object BubbleIcons {
      */
     fun forBubble(ctx: Context, b: FloatingButton): Icone? {
         if (!BubbleIcon.showsIcon(b)) return null
+        if (BubbleIcon.isIcon(b) && b.icon == BubbleIcon.ACTION) return forBar(ctx, b)
         val ref = BubbleIcon.resolve(b, apps(ctx, b))
             ?: return runCatching { ctx.getDrawable(InfoIcons.of(b.info)) }.getOrNull()?.let { Icone(it.mutate(), tint = true) }
         return of(ctx, ref)
+    }
+
+    /**
+     * L'icône d'une barre flottante (issue #328) : jamais de titre, donc toujours une icône — celle
+     * choisie, l'appli lancée, sinon le pictogramme du raccourci dans la liste des actions. Une
+     * information a la sienne, ou un symbole choisi.
+     */
+    fun forBar(ctx: Context, b: FloatingButton): Icone {
+        if (com.mg4.control.model.BubbleInfo.isInfo(b)) return of(ctx, BubbleIcon.resolve(b, emptyList()))
+            ?: Icone(ctx.getDrawable(InfoIcons.of(b.info))!!.mutate(), tint = true)
+        of(ctx, b.icon)?.let { return it }
+        apps(ctx, b).firstNotNullOfOrNull { of(ctx, BubbleIcon.app(it)) }?.let { return it }
+        val action = com.mg4.control.shortcut.ShortcutAction.entries.firstOrNull { it.name == b.action }
+        return Icone(ctx.getDrawable(action?.let(ShortcutIcons::of) ?: R.drawable.ic_sym_touch_app)!!.mutate(), tint = true)
     }
 
     // ── Fenêtre de choix ────────────────────────────────────────────────────────────────────

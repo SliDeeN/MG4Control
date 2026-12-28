@@ -17,12 +17,15 @@ object ClimateAutoScope {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Vrai (défaut) : la voiture choisit le sens de l'air en AUTO. */
-    fun carSetsAir(ctx: Context?): Boolean = ctx?.let { prefs(it).getBoolean(KEY_AIR, true) } ?: true
+    /**
+     * Toujours vrai depuis l'issue #314 (2026-12-11) : choisir un sens de l'air fait quitter AUTO (SWI131,
+     * SWI133), le garder « à sa main » n'est donc pas possible. L'ancien réglage ([KEY_AIR]) est ignoré.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun carSetsAir(ctx: Context?): Boolean = true
 
     /** Vrai (défaut) : la voiture choisit la recirculation en AUTO. */
     fun carSetsLoop(ctx: Context?): Boolean = ctx?.let { prefs(it).getBoolean(KEY_LOOP, true) } ?: true
 
-    fun setCarSetsAir(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_AIR, on).apply()
     fun setCarSetsLoop(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_LOOP, on).apply()
 }

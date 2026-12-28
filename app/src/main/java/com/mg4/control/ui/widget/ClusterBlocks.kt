@@ -14,6 +14,7 @@ import com.mg4.control.model.DriveMode
 import com.mg4.control.model.RuleSignal
 import com.mg4.control.model.StatsTracker
 import com.mg4.control.model.TripPeriod
+import com.mg4.control.model.TripTotals
 import com.mg4.control.ui.AndroidRuleWords
 import com.mg4.control.ui.InfoIcons
 import java.util.Date
@@ -41,11 +42,29 @@ object ClusterBlocks {
         val periode: (TripPeriod) -> ClusterInfo.Trip = { trajet },
         /** Minutes en READY d'une autre période que READY ; `null` = inconnu. */
         val minutesPeriode: (TripPeriod) -> Double? = { null },
+        /** Totaux bruts d'une période (READY : ceux du module) ; `null` = inconnus. Pour les remises par case. */
+        val totaux: (TripPeriod) -> TripTotals? = { null },
+        /** Remise à zéro de la case [slot] sur la période [p] (issue #295, 2026-12-04) ; `null` = aucune. */
+        val remise: (slot: Int, p: TripPeriod) -> TripTotals? = { _, _ -> null },
+        /** Couleurs de la consommation en direct (2026-12-20) ; `null` = désactivées. */
+        val couleursConso: com.mg4.control.model.ConsumptionColors.Palette? = null,
     ) {
-        /** Le trajet de la période choisie par la case [b] : celui du module pour READY. */
-        fun trajetDe(b: ClusterBlock): ClusterInfo.Trip =
-            TripPeriod.of(b.period).let { if (it == TripPeriod.READY) trajet else periode(it) }
+        /** Le trajet de la période choisie par la case [b] : celui du module pour READY, sa remise à zéro déduite. */
+        fun trajetDe(slot: Int, b: ClusterBlock): ClusterInfo.Trip {
+            val p = TripPeriod.of(b.period)
+            remise(slot, p)?.let { r -> totaux(p)?.let { return (it - r).toTrip(trajet.powerKw) } }
+            return if (p == TripPeriod.READY) trajet else periode(p)
+        }
     }
+
+    /** Nom de l'information principale d'un module : son type (Consommation, Puissance, Pneus, Graphique). */
+    fun nomPrincipal(ctx: Context, m: com.mg4.control.model.ClusterModule): String = ctx.getString(when (m) {
+        com.mg4.control.model.ClusterModule.CONSUMPTION -> R.string.settings_cluster_consumption
+        com.mg4.control.model.ClusterModule.POWER -> R.string.settings_cluster_power
+        com.mg4.control.model.ClusterModule.TYRES -> R.string.settings_cluster_tyres
+        com.mg4.control.model.ClusterModule.GRAPH -> R.string.settings_cluster_graph
+        com.mg4.control.model.ClusterModule.INFOS -> R.string.cluster_type_infos
+    })
 
     /** Signaux à lire pour [l] : ceux des cases, sauf ce que le module relève déjà (profil, mode, vitesse). */
     fun signauxLus(l: ClusterLayout): List<RuleSignal> = ClusterLayouts.slots(l).mapNotNull { b ->
@@ -58,9 +77,12 @@ object ClusterBlocks {
     fun nom(ctx: Context, key: String?, mots: AndroidRuleWords): String = when (key) {
         ClusterInfo.TRIP_AVERAGE -> ctx.getString(R.string.cluster_info_trip_average)
         ClusterInfo.TRIP_DISTANCE -> ctx.getString(R.string.cluster_info_trip_distance)
+        ClusterInfo.TRIP_SPEED -> ctx.getString(R.string.cluster_graph_info_speed)
         ClusterInfo.TRIP_ENERGY -> ctx.getString(R.string.cluster_info_trip_energy)
         ClusterInfo.TRIP_REGEN -> ctx.getString(R.string.cluster_info_trip_regen)
+        ClusterInfo.TRIP_COST -> ctx.getString(R.string.cluster_info_trip_cost)
         ClusterInfo.POWER -> ctx.getString(R.string.cluster_info_power)
+        ClusterInfo.LIVE_CONSUMPTION -> ctx.getString(R.string.cluster_info_live_consumption)
         BubbleInfo.TIME -> ctx.getString(R.string.floating_info_time)
         else -> BubbleInfo.signal(key)?.let { mots.signal(it) } ?: key.orEmpty()
     }
@@ -75,10 +97,14 @@ object ClusterBlocks {
 
     /** Libellé court d'une information, ou `null` : son nom suffit. */
     fun court(key: String?): Int? = when (key) {
+        ClusterInfo.POWER -> R.string.settings_cluster_power
+        ClusterInfo.LIVE_CONSUMPTION -> R.string.settings_cluster_consumption
         ClusterInfo.TRIP_AVERAGE -> R.string.cluster_trip_avg
         ClusterInfo.TRIP_REGEN -> R.string.cluster_regen
         ClusterInfo.TRIP_DISTANCE -> R.string.cluster_lbl_trip_distance
+        ClusterInfo.TRIP_SPEED -> R.string.cluster_lbl_trip_speed
         ClusterInfo.TRIP_ENERGY -> R.string.cluster_lbl_trip_energy
+        ClusterInfo.TRIP_COST -> R.string.cluster_lbl_trip_cost
         else -> when (BubbleInfo.signal(key)) {
             RuleSignal.OUTSIDE_TEMP -> R.string.cluster_lbl_outside_temp
             RuleSignal.HVAC_TEMP -> R.string.cluster_lbl_hvac_temp
@@ -108,7 +134,7 @@ object ClusterBlocks {
         ctx: Context, l: ClusterLayout, lu: Lecture, general: DistanceUnit, mots: AndroidRuleWords, locale: Locale,
     ): List<ClusterGaugeView.Bloc?> {
         val recup = l.regenColor ?: ctx.getColor(R.color.cluster_accent)
-        return ClusterLayouts.slots(l).map { b -> b?.let { bloc(ctx, it, lu, general, mots, locale, recup) } }
+        return ClusterLayouts.slots(l).mapIndexed { i, b -> b?.let { bloc(ctx, i, it, lu, general, mots, locale, recup) } }
     }
 
     /** Pictogramme de la case : celui choisi (2026-11-26), sinon celui de l'information. */
@@ -116,21 +142,32 @@ object ClusterBlocks {
         com.mg4.control.ui.BubbleSymbols.byName(com.mg4.control.model.BubbleIcon.symbolName(b.icon))?.res ?: InfoIcons.of(b.info)
 
     private fun bloc(
-        ctx: Context, b: ClusterBlock, lu: Lecture, general: DistanceUnit, mots: AndroidRuleWords, locale: Locale, recup: Int,
+        ctx: Context, slot: Int, b: ClusterBlock, lu: Lecture, general: DistanceUnit, mots: AndroidRuleWords, locale: Locale, recup: Int,
     ): ClusterGaugeView.Bloc {
         val style = ClusterInfo.style(b)
         val taille = ClusterInfo.size(b)
         val icone = icone(b)
         val lib = libelle(ctx, b.info, mots, locale)
         // Couleur choisie pour la valeur (2026-11-22) : par-dessus celle de la récupération ; jamais sur « — ».
+        // Case Consommation en direct, couleurs par tranches actives (2026-12-20) : la couleur fixe est ignorée.
+        val fixe = b.color.takeUnless { b.info == ClusterInfo.LIVE_CONSUMPTION && lu.couleursConso != null }
         fun fait(v: Pair<String, String?>, pastille: com.mg4.control.model.PillContent? = null, couleur: Int? = null) =
             ClusterGaugeView.Bloc(v.first, unite(ctx, v.second), lib, icone, pastille, style, taille,
-                if (v.first != BubbleInfo.UNKNOWN) b.color ?: couleur else couleur)
+                if (v.first != BubbleInfo.UNKNOWN) fixe ?: couleur else couleur)
 
-        ClusterInfo.tripValue(b, lu.trajetDe(b), general, locale)?.let { v ->
+        ClusterInfo.tripValue(b, lu.trajetDe(slot, b), general, locale,
+            if (b.info == ClusterInfo.TRIP_COST) com.mg4.control.stats.TripCostPrice.get(ctx) else null)?.let { v ->
             return fait(v, couleur = if (b.info == ClusterInfo.TRIP_REGEN && v.first != BubbleInfo.UNKNOWN) recup else null)
         }
         return when (b.info) {
+            ClusterInfo.LIVE_CONSUMPTION -> {
+                val v = ClusterInfo.liveConsumption(b, lu.trajet.powerKw, lu.vitesseKmh, general, locale)
+                // Faible / moyenne / élevée (2026-12-20) : en roulant seulement ; les kW de l'arrêt restent blancs.
+                val enKw = v.second == "kW"
+                val tranche = if (enKw) null else com.mg4.control.model.ConsumptionColors.color(
+                    lu.trajet.powerKw?.let { ClusterGauge.whPerKm(it, lu.vitesseKmh) }, lu.couleursConso)
+                fait(v, couleur = recup.takeIf { !enKw && v.first.startsWith("-") } ?: tranche)
+            }
             RuleSignal.PROFILE.name -> {
                 val nom = lu.profilNom?.trim()?.takeIf { it.isNotEmpty() }
                 val p = ClusterGauge.pill(ClusterPill.PROFILE, lu.mode, nom, lu.profilMode, locale)
@@ -144,15 +181,21 @@ object ClusterBlocks {
                 val maintenant = System.currentTimeMillis()
                 // Horloge d'usine au réveil (~2019) : pas d'heure plutôt qu'une heure fausse.
                 fait((if (StatsTracker.clockPlausible(maintenant))
-                    android.text.format.DateFormat.getTimeFormat(ctx).format(Date(maintenant)) else BubbleInfo.UNKNOWN) to null)
+                    // Décalage de l'heure affichée (issue #311) : l'information seulement, jamais l'horloge.
+                    android.text.format.DateFormat.getTimeFormat(ctx).format(Date(
+                        com.mg4.control.util.ClockOffsetSetting.shown(ctx, maintenant))) else BubbleInfo.UNKNOWN) to null)
             }
             else -> {
                 val s = BubbleInfo.signal(b.info) ?: return fait(BubbleInfo.UNKNOWN to null)
                 val brut = if (s == RuleSignal.SPEED) lu.vitesseKmh?.toDouble() else lu.signaux[s.name]
-                // Temps depuis READY : en chronomètre, sans unité ; une autre période se cumule (2026-11-22).
+                // Temps depuis READY : en chronomètre, ou sans ses secondes (issue #329) ; une autre période se cumule (2026-11-22).
                 val p = TripPeriod.of(b.period)
-                val minutes = if (s == RuleSignal.DRIVE_MINUTES && p != TripPeriod.READY) lu.minutesPeriode(p) else brut
-                BubbleInfo.chrono(s, minutes)?.let { return fait(it to null) }
+                val minutes = if (s == RuleSignal.DRIVE_MINUTES) {
+                    val base = if (p != TripPeriod.READY) lu.minutesPeriode(p) else (brut as? Number)?.toDouble()
+                    // Remise à zéro de cette case (issue #295) : les minutes comptées avant elle sont retirées.
+                    lu.remise(slot, p)?.let { r -> base?.let { (it - r.minutes).coerceAtLeast(0.0) } } ?: base ?: brut
+                } else brut
+                BubbleInfo.duration(s, minutes, b.seconds)?.let { return fait(it) }
                 // Pression des pneus : dans l'unité choisie (bar, PSI, kPa).
                 BubbleInfo.pressure(s, brut, com.mg4.control.util.TyreUnitSetting.unit(ctx), locale)?.let { return fait(it) }
                 // Sièges chauffants : Arrêt / Faible / Moyen / Fort plutôt que 0–3 (2026-11-24).

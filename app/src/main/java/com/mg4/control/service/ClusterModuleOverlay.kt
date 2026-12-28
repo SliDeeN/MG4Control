@@ -17,6 +17,7 @@
 package com.mg4.control.service
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.hardware.display.DisplayManager
@@ -43,6 +44,7 @@ import com.mg4.control.model.ClusterGaugeStyle
 import com.mg4.control.model.ClusterJoystick
 import com.mg4.control.model.ClusterModule
 import com.mg4.control.model.ClusterTab
+import com.mg4.control.model.MG4LinkYield
 import com.mg4.control.model.ClusterTrip
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.DrivingProfile
@@ -131,7 +133,7 @@ internal object ClusterModuleOverlay {
     private var abonne = false
 
     // ── Fil du lecteur ──
-    private var enMarche = false
+    @Volatile private var enMarche = false
     private val trajet = ClusterTrip()
     private var kwLisse: Float? = null
     private var dernierKwMs = 0L
@@ -155,7 +157,7 @@ internal object ClusterModuleOverlay {
     @Volatile private var altLue: Float? = null
     @Volatile private var tempLue: Float? = null
     @Volatile private var socLu: Float? = null
-    private var dernierPreClim = false
+    @Volatile private var dernierPreClim = false
     /** Appuis du joystick vus sur les médias : seuls les premiers vont au journal. */
     private var appuisMedias = 0
     private const val JOURNAL_MEDIAS = 10
@@ -192,6 +194,7 @@ internal object ClusterModuleOverlay {
         if (ready && !firstRead) verifierEtRecoller("passage en READY")
         if (ready && !firstRead) lecteur.post {
             trajet.reset()
+            remisesReady.clear()
             pointeTrajet = 0f
             AppLogger.i(TAG, "passage en READY : moyenne et récupération repartent de zéro")
             // On repart : la charge, finie ou non, rend la place à la jauge.
@@ -307,6 +310,12 @@ internal object ClusterModuleOverlay {
      * un relevé tout de suite. Ils sont relus à chaque relevé, mais à une seconde d'actualisation,
      * le changement pouvait tarder jusqu'au suivant.
      */
+    /** Le réglage des couleurs de la consommation vient de changer : relues tout de suite. */
+    fun relireCouleurs() {
+        lecteur.post { paletteLue = false }
+        relire()
+    }
+
     fun relire() {
         lecteur.post {
             if (!enMarche) return@post
@@ -333,10 +342,160 @@ internal object ClusterModuleOverlay {
             // Joystick sur les médias : les premiers appuis seulement, pour ne pas noyer le journal sous le volume.
             if (focus.mode != 0 || appuisMedias++ < JOURNAL_MEDIAS) AppLogger.i(TAG,
                 "joystick ${if (pas > 0) "bas" else "haut"} : ${focus.detail}, onglet ${tab?.name ?: "inconnu"}, $modules module(s) → " +
-                    (m?.let { "« ${it.name} »" } ?: "rien"))
-            if (m != null) { lecteur.removeCallbacks(tic); lecteur.post(tic) }
+                    (m?.let { "« ${nomJournal(it)} »" } ?: "rien"))
+            if (m != null) { aideJusqua = SystemClock.elapsedRealtime() + AIDE_MS; lecteur.removeCallbacks(tic); lecteur.post(tic) }
         }
     }
+
+    private val remise = com.mg4.control.model.ClusterResetConfirm()
+    /**
+     * Remises à zéro au joystick des blocs comptés depuis READY (issue #295, refonte du 2026-12-04) : ils
+     * suivent [trajet], et tombent avec lui. Démarrage et charge : [TripMeter]. Fil du lecteur.
+     */
+    private val remisesReady = com.mg4.control.model.ClusterBlockResets()
+
+    /**
+     * Totaux du trajet du module (période READY), minutes depuis READY comprises : relues ici (horloge
+     * interne), car la vitesse moyenne en a besoin même sans case « Durée » (issue #329).
+     */
+    private fun totauxReady(): com.mg4.control.model.TripTotals = com.mg4.control.model.TripTotals(
+        trajet.consumedKwh().toDouble(), trajet.regenWh() / 1000.0, trajet.distanceKm.toDouble(),
+        ((appContext?.let { com.mg4.control.automation.CustomRules.readSignal(it, com.mg4.control.model.RuleSignal.DRIVE_MINUTES) } as? Number)
+            ?.toDouble()?.times(60_000.0))?.toLong() ?: 0L)
+
+    /** La remise à zéro du bloc [cible] de [defId] sur la période [p], `null` s'il n'y en a pas. */
+    private fun remiseDe(defId: String?, cible: String, p: com.mg4.control.model.TripPeriod): com.mg4.control.model.TripTotals? {
+        val cle = com.mg4.control.model.ClusterBlockResets.key(defId ?: return null, cible)
+        return if (p == com.mg4.control.model.TripPeriod.READY) remisesReady.of(cle, p) else TripMeter.resetOf(cle, p)
+    }
+    /** L'aide du clic central se montre jusque-là : à l'apparition du module et à chaque changement au joystick. */
+    @Volatile private var aideJusqua = 0L
+    private const val AIDE_MS = 3_000L
+    private var finBandeau: Runnable? = null
+    private const val BANDEAU_MS = 1_300L
+
+    /**
+     * Clic central du joystick (issue #295) : l'action du module affiché pour l'appui court ou long, si la
+     * voiture dit que le joystick commande l'écran conducteur, sur Navigation ou Musique, module à l'écran.
+     */
+    fun centre(ctx: Context, long: Boolean) {
+        val app = ctx.applicationContext
+        lecteur.post {
+            if (!enMarche || !ClusterModuleSettings.isEnabled(app)) return@post
+            val focus = SwcFocus.lire()
+            val tab = ongletActuel()
+            val def = tab?.let { ClusterModuleSettings.shownDef(app, it) }
+            val ici = com.mg4.control.model.ClusterCenterRoute.takes(focus.mode, tab, def, busy = dernierPreClim || session.active)
+            if (!ici || def == null) {
+                if (focus.mode == ClusterJoystick.MODE_CLUSTER) AppLogger.i(TAG, "clic central : ${focus.detail}, " +
+                    "onglet ${tab?.name ?: "inconnu"}, ${def?.name ?: "aucun module"} → rien")
+                return@post
+            }
+            val p = com.mg4.control.model.ClusterPress.of(def, long)
+            AppLogger.i(TAG, "clic central ${if (long) "long" else "court"} sur « ${def.name} » → ${p.encode()}")
+            val loc = LocaleHelper.applyLocale(app)
+            when (p.kind) {
+                com.mg4.control.model.ClusterPressKind.NONE -> Unit
+                com.mg4.control.model.ClusterPressKind.VIEW -> vueSuivante(app, loc, def)
+                com.mg4.control.model.ClusterPressKind.RESET -> remiseAZero(loc, def, p)
+            }
+        }
+    }
+
+    /** Vue suivante : la distance du graphique (2026-12-04) ; le bandeau la donne. */
+    private fun vueSuivante(app: Context, loc: Context, def: com.mg4.control.model.ClusterModuleDef) {
+        val v = com.mg4.control.model.ClusterModuleViews.next(def)
+        if (v == def) { bandeau(loc.getString(com.mg4.control.R.string.cluster_press_nothing)); return }
+        remplacer(app, v)
+        bandeau("${v.graphKm} km")
+        lecteur.removeCallbacks(tic)
+        lecteur.post(tic)
+    }
+
+    /**
+     * Le clic central qui commence revient-il au module ([com.mg4.control.model.ClusterCenterRoute.claimsKey]) ?
+     * Lu par la capture avancée des touches au premier appui, sur son fil : quelques lectures binder.
+     */
+    fun prendLeClicCentral(ctx: Context): Boolean {
+        val app = ctx.applicationContext
+        if (!enMarche || !ClusterModuleSettings.isEnabled(app)) return false
+        val focus = SwcFocus.lire()
+        if (focus.mode != ClusterJoystick.MODE_CLUSTER) return false
+        val tab = ongletActuel()
+        val def = tab?.let { ClusterModuleSettings.shownDef(app, it) }
+        return com.mg4.control.model.ClusterCenterRoute.claimsKey(focus.mode, tab, def, busy = dernierPreClim || session.active)
+    }
+
+    /** Nom d'un bloc visé, pour le bandeau : celui du module pour son information principale, sinon le libellé court de la case. */
+    private fun nomCible(loc: Context, def: com.mg4.control.model.ClusterModuleDef, d: com.mg4.control.model.ClusterLayout, cible: String): String {
+        val i = com.mg4.control.model.ClusterPressTargets.index(cible)
+            ?: return com.mg4.control.ui.widget.ClusterBlocks.nomPrincipal(loc, com.mg4.control.model.ClusterModuleDefs.module(def))
+        val info = com.mg4.control.model.ClusterLayouts.slots(d)[i]?.info
+        val m = mots ?: com.mg4.control.ui.AndroidRuleWords(loc)
+        val langue = loc.resources.configuration.locales[0]
+        return com.mg4.control.ui.widget.ClusterBlocks.libelle(loc, info, m, langue)
+    }
+
+    /** Le module modifié remplace l'ancien dans la bibliothèque : le choix reste. */
+    private fun remplacer(app: Context, d: com.mg4.control.model.ClusterModuleDef) {
+        ClusterModuleSettings.saveLibrary(app, ClusterModuleSettings.library(app).map { if (it.id == d.id) d else it })
+    }
+
+    /**
+     * Premier appui : demander le second ; second appui dans les 3 s : les blocs visés à zéro, eux seuls
+     * (refonte du 2026-12-04). Le bandeau de fin les nomme, sur sa seconde ligne.
+     */
+    private fun remiseAZero(loc: Context, def: com.mg4.control.model.ClusterModuleDef, p: com.mg4.control.model.ClusterPress) {
+        val cibles = com.mg4.control.model.ClusterPressTargets.resolve(p, def)
+        if (cibles.isEmpty()) { bandeau(loc.getString(com.mg4.control.R.string.cluster_press_nothing)); return }
+        val disposition = com.mg4.control.model.ClusterModuleDefs.layout(def)
+        val noms = cibles.joinToString(", ") { nomCible(loc, def, disposition, it) }
+        if (!remise.press(def.id, SystemClock.elapsedRealtime())) {
+            // Sans les noms (sa demande, 2026-12-04) : la confirmation doit rester courte.
+            bandeau(loc.getString(com.mg4.control.R.string.cluster_press_reset_confirm), com.mg4.control.model.ClusterResetConfirm.DELAI_MS)
+            return
+        }
+        val cases = com.mg4.control.model.ClusterLayouts.slots(disposition)
+        val ailleurs = HashMap<String, com.mg4.control.model.TripPeriod>()
+        val totaux = totauxReady()
+        for (c in cibles) {
+            val cle = com.mg4.control.model.ClusterBlockResets.key(def.id, c)
+            val periode = com.mg4.control.model.ClusterPressTargets.index(c)
+                ?.let { com.mg4.control.model.TripPeriod.of(cases[it]?.period) } ?: com.mg4.control.model.TripPeriod.READY
+            if (periode == com.mg4.control.model.TripPeriod.READY) remisesReady.set(cle, periode, totaux) else ailleurs[cle] = periode
+        }
+        TripMeter.resetBlocks(ailleurs)
+        AppLogger.i(TAG, "remise à zéro sur « ${def.name} » : ${cibles.joinToString()}")
+        bandeau(loc.getString(com.mg4.control.R.string.cluster_press_reset_done) + "\n" + noms)
+        lecteur.removeCallbacks(tic)
+        lecteur.post(tic)
+    }
+
+    /** Le bandeau du module, [duree] ms. */
+    private fun bandeau(texte: String, duree: Long = BANDEAU_MS) {
+        main.post {
+            val v = vue ?: return@post
+            finBandeau?.let { main.removeCallbacks(it) }
+            v.bandeau = texte
+            finBandeau = Runnable { vue?.bandeau = null }.also { main.postDelayed(it, duree) }
+        }
+    }
+
+    /** L'aide des touches du module : « Appui : Vue · Maintien : Zéro ». */
+    private fun aide(loc: Context, def: com.mg4.control.model.ClusterModuleDef): String? {
+        fun nom(p: com.mg4.control.model.ClusterPress): String? = when (p.kind) {
+            com.mg4.control.model.ClusterPressKind.NONE -> null
+            com.mg4.control.model.ClusterPressKind.VIEW -> loc.getString(com.mg4.control.R.string.cluster_hint_view)
+            com.mg4.control.model.ClusterPressKind.RESET -> loc.getString(com.mg4.control.R.string.cluster_hint_reset)
+        }
+        val court = nom(com.mg4.control.model.ClusterPress.of(def, false))?.let { loc.getString(com.mg4.control.R.string.cluster_hint_press, it) }
+        val long = nom(com.mg4.control.model.ClusterPress.of(def, true))?.let { loc.getString(com.mg4.control.R.string.cluster_hint_hold, it) }
+        return listOfNotNull(court, long).joinToString(" · ").ifEmpty { null }
+    }
+
+    /** Nom d'un module pour le journal ; la page d'origine n'en a pas. */
+    private fun nomJournal(d: com.mg4.control.model.ClusterModuleDef) =
+        if (com.mg4.control.model.ClusterModuleDefs.isNative(d)) "page de l'onglet (MG4Link ou voiture)" else d.name
 
     /** L'onglet choisi à cet instant ; illisible, celui du dernier relevé. Fil du lecteur. */
     private fun ongletActuel(): ClusterTab? {
@@ -359,7 +518,7 @@ internal object ClusterModuleOverlay {
                 return@post
             }
             val m = ClusterModuleSettings.stepModule(app, tab, pas) ?: return@post
-            AppLogger.i(TAG, "module $sens (onglet ${tab.name}) → « ${m.name} »")
+            AppLogger.i(TAG, "module $sens (onglet ${tab.name}) → « ${nomJournal(m)} »")
             lecteur.removeCallbacks(tic)
             lecteur.post(tic)
         }
@@ -437,6 +596,7 @@ internal object ClusterModuleOverlay {
             })
             vue = v
             fenetres = wm
+            aideJusqua = SystemClock.elapsedRealtime() + AIDE_MS
             ecranId = ecran.displayId
             poseeMs = SystemClock.elapsedRealtime()
             AppLogger.i(TAG, "$origine : fenêtre posée (navigation=" +
@@ -481,9 +641,10 @@ internal object ClusterModuleOverlay {
      * moyenne, la récupération et la charge en cours sont gardées.
      */
     private fun demarrerReleves(reprise: Boolean = false) {
+        appContext?.let { com.mg4.control.util.MG4LinkPage.demarrer(it) }
         lecteur.post {
             enMarche = true
-            if (!reprise) trajet.reset()
+            if (!reprise) { trajet.reset(); remisesReady.clear() }
             kwLisse = null
             dernierKwMs = 0L
             dernierLentMs = 0L
@@ -501,7 +662,10 @@ internal object ClusterModuleOverlay {
     }
 
     private fun arreterReleves() {
+        com.mg4.control.util.MG4LinkPage.arreter()
         lecteur.post {
+            // Plus de fenêtre : MG4Link reprend sa place tout de suite, sans attendre la fin des 60 s.
+            appContext?.let { cederAMG4Link(it, null, SystemClock.elapsedRealtime()) }
             enMarche = false
             lecteur.removeCallbacks(relancePret)
             lecteur.removeCallbacks(tic)
@@ -648,7 +812,7 @@ internal object ClusterModuleOverlay {
             val def = montre?.let { ClusterModuleSettings.shownDef(ctx, it) }
             if (def?.id != dernierDefId) {
                 dernierDefId = def?.id
-                if (def != null) AppLogger.i(TAG, "module montré : « ${def.name} » (${def.type})")
+                if (def != null) AppLogger.i(TAG, "module montré : « ${nomJournal(def)} » (${def.type})")
             }
             val disposition = def?.let(com.mg4.control.model.ClusterModuleDefs::layout)
                 ?: ClusterModuleSettings.layout(ctx, montre)
@@ -681,7 +845,11 @@ internal object ClusterModuleOverlay {
                 AppLogger.i(TAG, if (preClim != null) "pré-climatisation : sa fiche remplace le module"
                     else "pré-climatisation : la fiche se retire")
             }
-            val blocs = if (preClim == null && module != null) blocs(ctx, disposition, kmh, maintenant, lent) else emptyList()
+            // Couleurs de la consommation (2026-12-20) : relues une fois par relevé, pour les cases et la jauge.
+            val couleurs = if (module != null) paletteConso(ctx, lent) else null
+            val blocs = if (preClim == null && module != null) blocs(ctx, def?.id, disposition, kmh, maintenant, lent) else emptyList()
+            val jaugeRemise = remiseDe(def?.id, com.mg4.control.model.ClusterPressTargets.GAUGE, com.mg4.control.model.TripPeriod.READY)
+                ?.let { (totauxReady() - it).toTrip(kwLisse) }
             val contenu = if (preClim != null) ClusterGaugeView.Contenu(
                 // Ni jauge ni pastille tant que la fiche est là.
                 module = module ?: ClusterModule.CONSUMPTION, kw = null, kmh = null, pastille = null,
@@ -693,8 +861,9 @@ internal object ClusterModuleOverlay {
                     kmh = kmh,
                     // La pastille est une case comme les autres (issue #229).
                     pastille = null,
-                    moyenneWhKm = trajet.averageWhPerKm(),
-                    recupWh = trajet.regenWh(),
+                    // Jauge remise à zéro au joystick (issue #295) : son trajet repart de là.
+                    moyenneWhKm = jaugeRemise?.averageWhPerKm ?: if (jaugeRemise != null) null else trajet.averageWhPerKm(),
+                    recupWh = jaugeRemise?.regenWh ?: trajet.regenWh(),
                     unite = com.mg4.control.model.ConsumptionUnit.fromKey(def?.unit),
                     uniteMoyenne = com.mg4.control.model.AverageUnit.of(com.mg4.control.model.ConsumptionUnit.fromKey(def?.unit)),
                     // Réglage général ; Auto : l'unité de la voiture, relue au plus une fois par minute (binder, ce fil).
@@ -709,8 +878,15 @@ internal object ClusterModuleOverlay {
                     pneus = if (it == ClusterModule.TYRES) pneus(ctx) else null,
                     graphe = if (it == ClusterModule.GRAPH) com.mg4.control.ui.widget.ClusterGraphs.build(ctx, def,
                         com.mg4.control.util.ClusterHistoryStore.bins(ctx), ctx.resources.configuration.locales[0]) else null,
+                    aide = if (def != null && SystemClock.elapsedRealtime() < aideJusqua && ClusterModuleSettings.pressHint(ctx))
+                        aide(LocaleHelper.applyLocale(ctx), def) else null,
+                    couleursConso = couleurs,
                 )
             }
+            // Issue #327 : MG4Link s'efface de l'onglet où notre contenu s'affiche (illisible : la navigation).
+            // Seul ce que MG4Control dessine fait cacher MG4Link ; la page de l'onglet lui laisse la place (2026-12-20).
+            cederAMG4Link(ctx, MG4LinkYield.demande(ClusterTab.fromValue(onglet) ?: ClusterTab.NAVIGATION, def, contenu != null), maintenant)
+            surveillerMG4Link(ctx)
             main.post {
                 val v = vue ?: return@post
                 if (contenu == null) {
@@ -723,6 +899,94 @@ internal object ClusterModuleOverlay {
             }
             lecteur.postDelayed(this, intervalle)
         }
+    }
+
+    // ── MG4Link (issue #327) et MG4Radio ─────────────────────────────────────────────────
+
+    /** La page que MG4Link nous a cédée ; fil du lecteur. */
+    private var cedeParMG4Link = MG4LinkYield.Etat()
+    /** MG4Link ou MG4Radio au premier plan au dernier relevé (2026-12-20), `null` sinon ; fil du lecteur. */
+    private var cedantDevant: String? = null
+
+    /**
+     * MG4Link vient d'arriver (session Android Auto, [com.mg4.control.hardware.ProjectionReader]) :
+     * la demande déjà faite repart tout de suite — celle d'avant son démarrage s'est perdue.
+     */
+    fun relancerMG4Link(origine: String) {
+        lecteur.post {
+            if (!enMarche) return@post
+            appContext?.let { relancer(it, origine) }
+        }
+    }
+
+    private fun relancer(ctx: Context, origine: String) {
+        val (suite, envois) = MG4LinkYield.relance(cedeParMG4Link, SystemClock.elapsedRealtime())
+        if (envois.isEmpty()) return
+        cedeParMG4Link = suite
+        envois.forEach { envoyerCession(ctx, it) }
+        AppLogger.i(TAG, "${noms(suite.page)} : demande renvoyée sur « ${suite.page} » ($origine)")
+    }
+
+    /** Au premier plan, MG4Link ou MG4Radio vient de démarrer : vu à chaque relevé, tant qu'une page lui est demandée. */
+    private fun surveillerMG4Link(ctx: Context) {
+        val cibles = MG4LinkYield.cibles(cedeParMG4Link.page)
+        if (cibles.isEmpty()) { cedantDevant = null; return }
+        val devant = CentralTasks.front(ctx)?.takeIf { it in cibles }
+        if (devant != null && devant != cedantDevant)
+            relancer(ctx, (if (devant == MG4LinkYield.RADIO) "la radio" else "MG4Link") + " au premier plan")
+        cedantDevant = devant
+    }
+
+    /** Une diffusion par application visée ([MG4LinkYield.cibles]) : les autres n'en reçoivent aucune. */
+    internal fun envoyerCession(ctx: Context, e: MG4LinkYield.Envoi) = MG4LinkYield.cibles(e.page).forEach { paquet ->
+        runCatching {
+            ctx.sendBroadcast(android.content.Intent(MG4LinkYield.ACTION).setPackage(paquet)
+                .putExtra("hidden", e.hidden).putExtra("page", e.page))
+        }.onFailure { AppLogger.w(TAG, "$paquet : envoi impossible (${it.javaClass.simpleName})") }
+    }
+
+    /** Pour le journal : à qui la demande s'adresse, installés ou non. */
+    private fun noms(page: String?) = if (MG4LinkYield.RADIO in MG4LinkYield.cibles(page)) "MG4Link / MG4Radio" else "MG4Link"
+
+    /**
+     * Demande à MG4Link et MG4Radio de s'effacer de la page [page] (`null` : rendre celle qu'ils nous ont
+     * cédée), répétée toutes les 25 s tant qu'elle reste la même ([MG4LinkYield]). Sans eux, la diffusion
+     * ne trouve personne. Fil du lecteur.
+     */
+    private fun cederAMG4Link(ctx: Context, page: String?, maintenant: Long) {
+        val (suite, envois) = MG4LinkYield.suivant(cedeParMG4Link, page, maintenant)
+        val nouvelle = suite.page != cedeParMG4Link.page
+        cedeParMG4Link = suite
+        envois.forEach { e ->
+            envoyerCession(ctx, e)
+            // Un mot par changement, pas à chaque répétition.
+            if (nouvelle) AppLogger.i(TAG, "${noms(e.page)} : " + (if (e.hidden) "s'efface" else "reprend sa place") + " sur « ${e.page} »")
+        }
+    }
+
+    // ── Couleurs de la consommation en direct (2026-12-20) ───────────────────
+
+    private var palette: com.mg4.control.model.ConsumptionColors.Palette? = null
+    private var paletteLue = false
+
+    /**
+     * Couleurs des cases « Consommation en direct » : relues avec les valeurs lentes (réglage,
+     * seuils automatiques sur l'historique du graphique). Un mot au journal quand elles changent.
+     * Fil du lecteur.
+     */
+    private fun paletteConso(ctx: Context, lent: Boolean): com.mg4.control.model.ConsumptionColors.Palette? {
+        if (paletteLue && !lent) return palette
+        paletteLue = true
+        val bins = com.mg4.control.util.ClusterHistoryStore.bins(ctx)
+        val p = com.mg4.control.util.ConsumptionColorSetting.palette(ctx, bins)
+        if (p?.seuils != palette?.seuils) {
+            AppLogger.i(TAG, "couleurs de la consommation : " + (p?.let {
+                (if (com.mg4.control.util.ConsumptionColorSetting.isAuto(ctx) && com.mg4.control.model.ConsumptionColors.auto(bins) != null)
+                    "automatiques (${bins.size} tranches)" else "réglées") + " — moyenne dès ${it.seuils.low} Wh/km, élevée dès ${it.seuils.high} Wh/km"
+            } ?: "désactivées"))
+        }
+        palette = p
+        return p
     }
 
     /** Les quatre pressions dans l'unité choisie, et leur état, pour le module « Pneus ». */
@@ -757,7 +1021,7 @@ internal object ClusterModuleOverlay {
      * automatisations se relisent toutes les [SIGNAUX_MS] (binder) ; le trajet, la puissance et la
      * vitesse, à chaque relevé.
      */
-    private fun blocs(ctx: Context, d: com.mg4.control.model.ClusterLayout, kmh: Float?, maintenant: Long, lent: Boolean):
+    private fun blocs(ctx: Context, defId: String?, d: com.mg4.control.model.ClusterLayout, kmh: Float?, maintenant: Long, lent: Boolean):
         List<ClusterGaugeView.Bloc?> {
         val lus = ClusterBlocks.signauxLus(d)
         if (lus.any { it.name !in signaux } || maintenant - dernierSignauxMs >= SIGNAUX_MS) {
@@ -782,6 +1046,8 @@ internal object ClusterModuleOverlay {
                 consumedKwh = trajet.consumedKwh(),
                 regenWh = trajet.regenWh(),
                 powerKw = kwLisse,
+                // Distance et temps du même compteur : juste aussi quand le module arrive en cours de route.
+                averageKmh = TripMeter.totals(com.mg4.control.model.TripPeriod.READY).averageKmh,
             ),
             vitesseKmh = kmh,
             profilNom = profil?.name,
@@ -791,6 +1057,9 @@ internal object ClusterModuleOverlay {
             signaux = signaux.toMap(),
             periode = { p -> TripMeter.trip(p, kwLisse) },
             minutesPeriode = { p -> TripMeter.totals(p).minutes },
+            totaux = { p -> if (p == com.mg4.control.model.TripPeriod.READY) totauxReady() else TripMeter.totals(p) },
+            remise = { slot, p -> remiseDe(defId, slot.toString(), p) },
+            couleursConso = palette,
         )
         return runCatching {
             ClusterBlocks.build(lieu, d, lecture, ClusterModuleSettings.distanceUnit(ctx), m, langue(ctx))
@@ -830,6 +1099,7 @@ internal object ClusterModuleOverlay {
         return ClusterGaugeView.PreClim(
             chien = e.req.dog,
             surveillance = e.req.surveillance,
+            survClim = e.req.surveillance && !e.req.climateOff,
             camping = PreClimatePlan.camping(e.req),
             tendance = if (enMarche) PreClimatePlan.trend(e.req.tempC, e.outsideC) else PreClimateTrend.HOLDING,
             enMarche = enMarche,

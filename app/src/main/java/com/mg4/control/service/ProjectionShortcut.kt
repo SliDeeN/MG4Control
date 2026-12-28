@@ -31,8 +31,6 @@ import com.mg4.control.util.LocaleHelper
 object ProjectionShortcut {
 
     private const val TAG = "MG4_PROJ"
-    /** Assez pour passer quelques tâches sans activité ou sur l'écran du combiné. */
-    private const val TACHES_MAX = 10
 
     private val main = Handler(Looper.getMainLooper())
     private val fil: Handler by lazy { Handler(HandlerThread("mg4-proj").also { it.start() }.looper) }
@@ -45,7 +43,7 @@ object ProjectionShortcut {
     }
 
     private fun appui(app: Context) {
-        val taches = taches(app)
+        val taches = CentralTasks.recent(app)
         val devant = taches.firstOrNull()?.second
         val lecture = ProjectionReader.appareilActif(app)
         val appareil = (lecture as? ProjectionReader.Lecture.Lue)?.appareil
@@ -84,14 +82,6 @@ object ProjectionShortcut {
             }
         }
     }
-
-    /** Tâches en cours, la plus récente d'abord : (identifiant, paquet de l'activité du haut). */
-    @Suppress("DEPRECATION")
-    private fun taches(app: Context): List<Pair<Int, String?>> = runCatching {
-        val am = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        am.getRunningTasks(TACHES_MAX).map { it.id to it.topActivity?.packageName }
-    }.onFailure { AppLogger.w(TAG, "tâches illisibles : ${it.javaClass.simpleName} ${it.message}") }
-        .getOrDefault(emptyList())
 
     /** Comme le lanceur A9 : MAIN / LAUNCHER sur le composant, dans une tâche à lui. */
     private fun ouvrir(app: Context, kind: ProjectionKind) {

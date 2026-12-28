@@ -67,7 +67,7 @@ class StatsFragment : Fragment() {
         const val PAGE_CHARGES = 2
         var pageRetenue = PAGE_GENERAL
         /** Période courte du résumé, en jours. L'autre choix est « tout l'historique ». */
-        const val SHORT_PERIOD_DAYS = 30
+        const val SHORT_PERIOD_DAYS = com.mg4.control.model.StatsSummary.SHORT_PERIOD_DAYS
         const val TAG = "MG4_STATS"
         /** Durée d'affichage au-delà de laquelle le journal la note. */
         const val RENDU_LENT_MS = 50L

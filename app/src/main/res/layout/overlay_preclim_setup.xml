@@ -50,6 +50,31 @@
                 android:maxLines="1"
                 android:ellipsize="end" />
 
+            <!-- Refonte du Garde-voiture (2026-12-09) : « Avancés » par mode, et la roue dentée vers la page
+                 Raccourcis › Garde-voiture. Peints par le code. -->
+            <TextView
+                android:id="@+id/preclim_advanced"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="16dp"
+                android:drawableStart="@drawable/ic_sym_tune"
+                android:drawablePadding="8dp"
+                android:text="@string/preclim_advanced"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+
+            <ImageView
+                android:id="@+id/preclim_settings"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="10dp"
+                android:contentDescription="@string/preclim_settings_open"
+                android:scaleType="center"
+                android:src="@drawable/ic_sym_settings" />
+
             <ImageView
                 android:id="@+id/preclim_close"
                 android:layout_width="44dp"
@@ -61,10 +86,19 @@
 
         </LinearLayout>
 
-        <LinearLayout
+        <!-- Le milieu défile quand « Avancés » ajoute plus de lignes que la carte n'en tient (2026-12-09). -->
+        <ScrollView
+            android:id="@+id/preclim_scroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:fillViewport="true"
+            android:scrollbarStyle="outsideOverlay"
+            android:fadeScrollbars="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:baselineAligned="false">
 
@@ -134,6 +168,30 @@
 
                 </LinearLayout>
 
+                <!-- « Avancés » (2026-12-09) : délai, batterie minimum, écran ou vidéo du mode ; lignes faites par le code. -->
+                <LinearLayout
+                    android:id="@+id/preclim_adv_prog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <!-- « Avancés » de la surveillance : alerte dissuasive et vidéo, à gauche depuis le 2026-12-14 ;
+                     dessous, la ligne ou l'avertissement caméra, déplacés ici par le code. -->
+                <LinearLayout
+                    android:id="@+id/preclim_adv_surv"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/preclim_surv_cam_slot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
                 <!-- Mode camping (2026-11-24) : ses réglages à la place des onglets et des durées —
                      délai avant activation, portes, batterie minimum, vidéo, écran la nuit, message.
                      Lignes de 42 dp construites par le code (PreClimatePopupOverlay). -->
@@ -167,6 +225,14 @@
                     android:letterSpacing="0.08"
                     android:textAllCaps="true" />
 
+                <!-- Surveillance en « Avancés » (2026-12-14) : clim coupée ou allumée ; ligne faite par le code. -->
+                <LinearLayout
+                    android:id="@+id/preclim_surv_power"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
                 <include android:id="@+id/preclim_row_temp" layout="@layout/item_preclim_stepper" />
                 <include android:id="@+id/preclim_row_fan" layout="@layout/item_preclim_stepper" />
 
@@ -180,6 +246,15 @@
                 <!-- Mode camping (2026-11-24) : A/C et recirculation, en plus ; lignes faites par le code. -->
                 <LinearLayout
                     android:id="@+id/preclim_camp_climate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <!-- « Avancés » de la pré-climatisation et du mode chien (2026-12-09) : la clim du camping. -->
+                <LinearLayout
+                    android:id="@+id/preclim_adv_clim"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -205,6 +280,7 @@
                         android:src="@drawable/ic_hvac_ac" />
 
                     <TextView
+                        android:id="@+id/preclim_surv_off_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
@@ -341,6 +417,8 @@
 
         </LinearLayout>
 
+        </ScrollView>
+
         <!-- ── Bas : le programme, Annuler, Démarrer ── -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -447,6 +525,8 @@
         android:id="@+id/preclim_unlock_layer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
         android:background="#99000000"
         android:clickable="true"
         android:focusable="true"
@@ -456,6 +536,7 @@
             android:layout_width="780dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:background="@drawable/bg_hvac_modern_card"
             android:padding="20dp"
@@ -495,152 +576,172 @@
 
             </LinearLayout>
 
-            <TextView
+            <!-- Seul le texte défile s'il dépasse l'écran : les boutons restent toujours visibles (issue #339). -->
+            <ScrollView
+                android:id="@+id/preclim_unlock_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:layout_marginBottom="4dp"
-                android:text="@string/preclim_unlock_intro"
-                android:textColor="@color/text_secondary"
-                android:textSize="16sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:id="@+id/preclim_unlock_row1"
-                android:layout_marginTop="8dp"
-                android:minHeight="60dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp">
-
-                <ImageView
-                    android:id="@+id/preclim_unlock_ic1"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_preclim_handle" />
+                android:layout_marginEnd="-12dp"
+                android:paddingEnd="12dp"
+                android:layout_weight="1"
+                android:scrollbarStyle="outsideOverlay"
+                android:fadeScrollbars="false">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="14dp"
                     android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/preclim_unlock_t1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/preclim_unlock_d1"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/preclim_unlock_intro"
                         android:textColor="@color/text_secondary"
-                        android:textSize="15sp" />
+                        android:textSize="16sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/preclim_unlock_row1"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="60dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp">
+
+                        <ImageView
+                            android:id="@+id/preclim_unlock_ic1"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_preclim_handle" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="14dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/preclim_unlock_t1"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/preclim_unlock_d1"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="15sp" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/preclim_unlock_row2"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="60dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp">
+
+                        <ImageView
+                            android:id="@+id/preclim_unlock_ic2"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_preclim_key" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="14dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/preclim_unlock_t2"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/preclim_unlock_d2"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="15sp" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/preclim_unlock_row3"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="60dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp">
+
+                        <ImageView
+                            android:id="@+id/preclim_unlock_ic3"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_preclim_phone" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="14dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/preclim_unlock_t3"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/preclim_unlock_d3"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="15sp" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:id="@+id/preclim_unlock_row2"
-                android:layout_marginTop="8dp"
-                android:minHeight="60dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp">
-
-                <ImageView
-                    android:id="@+id/preclim_unlock_ic2"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_preclim_key" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="14dp"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/preclim_unlock_t2"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/preclim_unlock_d2"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="15sp" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:id="@+id/preclim_unlock_row3"
-                android:layout_marginTop="8dp"
-                android:minHeight="60dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp">
-
-                <ImageView
-                    android:id="@+id/preclim_unlock_ic3"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_preclim_phone" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="14dp"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/preclim_unlock_t3"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/preclim_unlock_d3"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="15sp" />
-
-                </LinearLayout>
-
-            </LinearLayout>
+            </ScrollView>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -688,6 +789,8 @@
         android:id="@+id/preclim_camp_warn_layer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
         android:background="#99000000"
         android:clickable="true"
         android:focusable="true"
@@ -697,6 +800,7 @@
             android:layout_width="780dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:background="@drawable/bg_hvac_modern_card"
             android:paddingStart="22dp"
@@ -739,12 +843,25 @@
 
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/preclim_camp_warn_rows"
+            <!-- Seul le texte défile s'il dépasse l'écran : les boutons restent toujours visibles (issue #339). -->
+            <ScrollView
+                android:id="@+id/preclim_camp_warn_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:orientation="vertical" />
+                android:layout_marginEnd="-12dp"
+                android:paddingEnd="12dp"
+                android:layout_weight="1"
+                android:scrollbarStyle="outsideOverlay"
+                android:fadeScrollbars="false">
+
+                <LinearLayout
+                    android:id="@+id/preclim_camp_warn_rows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+            </ScrollView>
 
             <LinearLayout
                 android:layout_width="match_parent"

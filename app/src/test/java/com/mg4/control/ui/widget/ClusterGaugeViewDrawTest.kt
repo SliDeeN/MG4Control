@@ -44,7 +44,7 @@ class ClusterGaugeViewDrawTest {
     }
 
     /** Les jauges ; pneus et graphique (2026-11-20) ont leurs propres tests : ClusterLayoutDrawTest. */
-    private val jauges = ClusterModule.entries - ClusterModule.TYRES - ClusterModule.GRAPH
+    private val jauges = ClusterModule.entries - ClusterModule.TYRES - ClusterModule.GRAPH - ClusterModule.INFOS
 
     @Test
     fun `chaque style, chaque module, chaque situation se dessine`() {

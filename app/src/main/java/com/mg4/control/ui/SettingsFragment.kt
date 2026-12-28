@@ -162,7 +162,9 @@ class SettingsFragment : Fragment() {
             "tr" to view.findViewById(R.id.btn_lang_tr),
             "pl" to view.findViewById(R.id.btn_lang_pl),
             "nb" to view.findViewById(R.id.btn_lang_nb),
-            "cs" to view.findViewById(R.id.btn_lang_cs)
+            "cs" to view.findViewById(R.id.btn_lang_cs),
+            "ru" to view.findViewById(R.id.btn_lang_ru),
+            "uk" to view.findViewById(R.id.btn_lang_uk)
         )
 
         fun updateLangButtons(lang: String) {
@@ -321,6 +323,94 @@ class SettingsFragment : Fragment() {
             }
         }
         peindrePression()
+        // Décalage de l'heure affichée (issue #311) : − / + par minute, appui maintenu qui répète ; 0 = désactivée.
+        val heureValeur = view.findViewById<TextView>(R.id.tv_clock_offset)
+        fun peindreHeure() {
+            val ctx = context ?: return
+            val m = com.mg4.control.util.ClockOffsetSetting.minutes(ctx)
+            heureValeur.text = com.mg4.control.model.ClockOffset.signed(m)
+                ?.let { getString(R.string.settings_clock_offset_value, it) } ?: getString(R.string.settings_clock_offset_off)
+            heureValeur.setTextColor(ctx.getColor(if (m == 0) R.color.dash_text_lo else R.color.text_primary))
+        }
+        fun pasHeure(d: Int) {
+            val ctx = context ?: return
+            val m = com.mg4.control.model.ClockOffset.clamp(com.mg4.control.util.ClockOffsetSetting.minutes(ctx) + d)
+            com.mg4.control.util.ClockOffsetSetting.set(ctx, m)
+            AppLogger.i("MG4_SETTINGS", "décalage de l'heure affichée → $m min")
+            peindreHeure()
+        }
+        AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_minus)) { pasHeure(-1) }
+        AppDialog.repeter(view.findViewById(R.id.btn_clock_offset_plus)) { pasHeure(1) }
+        peindreHeure()
+        // Décalage de la consigne de température (2026-12-18) : − / + par degré, appui maintenu qui répète ; 0 = désactivé.
+        val consigneValeur = view.findViewById<TextView>(R.id.tv_setpoint_offset)
+        fun peindreConsigne() {
+            val ctx = context ?: return
+            val d = com.mg4.control.util.SetpointOffsetSetting.degres(ctx)
+            consigneValeur.text = com.mg4.control.model.SetpointOffset.signed(d)
+                ?.let { getString(R.string.settings_setpoint_offset_value, it) } ?: getString(R.string.settings_setpoint_offset_off)
+            consigneValeur.setTextColor(ctx.getColor(if (d == 0) R.color.dash_text_lo else R.color.text_primary))
+        }
+        fun pasConsigne(pas: Int) {
+            val ctx = context ?: return
+            val d = com.mg4.control.model.SetpointOffset.clamp(com.mg4.control.util.SetpointOffsetSetting.degres(ctx) + pas)
+            com.mg4.control.util.SetpointOffsetSetting.set(ctx, d)
+            AppLogger.i("MG4_SETTINGS", "décalage de la consigne de température → $d °C")
+            peindreConsigne()
+        }
+        AppDialog.repeter(view.findViewById(R.id.btn_setpoint_offset_minus)) { pasConsigne(-1) }
+        AppDialog.repeter(view.findViewById(R.id.btn_setpoint_offset_plus)) { pasConsigne(1) }
+        peindreConsigne()
+        // Affichage du volume (issue #315) : quand un raccourci de MG4Control le règle, la pastille ou rien.
+        val volBtns = listOf(
+            com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL to view.findViewById<MaterialButton>(R.id.btn_volume_display_mg4),
+            com.mg4.control.model.VolumeDisplay.Mode.NONE to view.findViewById(R.id.btn_volume_display_none),
+        )
+        // Durée d'affichage de la pastille (1 à 10 s, 3 s par défaut), visible seulement avec MG4Control.
+        val ligneDureeVol = view.findViewById<View>(R.id.row_volume_display_duration)
+        val tvDureeVol = view.findViewById<TextView>(R.id.tv_volume_display_duration)
+        fun libelleDureeVol(ms: Long) =
+            com.mg4.control.model.VolumeDisplay.label(ms, resources.configuration.locales[0])
+        view.findViewById<Slider>(R.id.slider_volume_display_duration).apply {
+            valueFrom = com.mg4.control.model.VolumeDisplay.MIN_SHOW_MS / 1000f
+            valueTo = com.mg4.control.model.VolumeDisplay.MAX_SHOW_MS / 1000f
+            stepSize = com.mg4.control.model.VolumeDisplay.STEP_SHOW_MS / 1000f
+            // Dans la plage et sur un cran par construction : sinon le curseur lève une exception.
+            val ms = com.mg4.control.util.VolumeDisplaySetting.showMs(requireContext())
+            value = ms / 1000f
+            tvDureeVol.text = libelleDureeVol(ms)
+            addOnChangeListener { _, v, _ ->
+                val nouveau = com.mg4.control.model.VolumeDisplay.fromSlider(v)
+                tvDureeVol.text = libelleDureeVol(nouveau)
+                com.mg4.control.util.VolumeDisplaySetting.setShowMs(requireContext(), nouveau)
+            }
+            addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(slider: Slider) {}
+                override fun onStopTrackingTouch(slider: Slider) {
+                    AppLogger.i("MG4_SETTINGS", "durée de la pastille de volume → ${com.mg4.control.model.VolumeDisplay.fromSlider(slider.value)} ms")
+                }
+            })
+        }
+        fun peindreVolume() {
+            val ctx = context ?: return
+            val choix = com.mg4.control.util.VolumeDisplaySetting.mode(ctx)
+            ligneDureeVol.visibility =
+                if (choix == com.mg4.control.model.VolumeDisplay.Mode.MG4CONTROL) View.VISIBLE else View.GONE
+            volBtns.forEach { (m, btn) ->
+                val active = m == choix
+                btn.backgroundTintList = ColorStateList.valueOf(if (active) accentDim else inactiveColor)
+                btn.setTextColor(if (active) textActive else textInactive)
+                btn.strokeColor = ColorStateList.valueOf(if (active) accentColor else ctx.getColor(R.color.dash_border))
+            }
+        }
+        peindreVolume()
+        volBtns.forEach { (m, btn) ->
+            btn.setOnClickListener {
+                com.mg4.control.util.VolumeDisplaySetting.set(requireContext(), m)
+                AppLogger.i("MG4_SETTINGS", "affichage du volume → ${m.key}")
+                peindreVolume()
+            }
+        }
         tyreBtns.forEach { (u, btn) ->
             btn.setOnClickListener {
                 com.mg4.control.util.TyreUnitSetting.set(requireContext(), u)
@@ -414,7 +504,6 @@ class SettingsFragment : Fragment() {
             }
         }
 
-        setupBubbleHideApps(view)
 
         // ── Pop-up de charge (2026-10-16) : activé par défaut. Le suivi démarre ou s'arrête aussitôt.
         view.findViewById<Switch>(R.id.switch_charge_popup).apply {
@@ -505,6 +594,7 @@ class SettingsFragment : Fragment() {
             ClusterModule.POWER -> R.string.settings_cluster_power
             ClusterModule.TYRES -> R.string.settings_cluster_tyres
             ClusterModule.GRAPH -> R.string.settings_cluster_graph
+            ClusterModule.INFOS -> R.string.cluster_type_infos
         })
         fun nomOnglet(t: ClusterTab) = getString(if (t == ClusterTab.MEDIA) R.string.settings_cluster_row_media else R.string.settings_cluster_row_nav)
         /** Où un module est utilisé : « Paul · Navigation 1 »… pour tous les profils (ou les réglages communs). */
@@ -556,7 +646,7 @@ class SettingsFragment : Fragment() {
             val biblio = ClusterModuleSettings.library(ctx)
             listOf(ClusterTab.NAVIGATION, ClusterTab.MEDIA).forEachIndexed { rang, t ->
                 val listes = choisis.map { ClusterModuleDefs.ids(it, t) }
-                val ids = listes.first().filter { id -> biblio.any { it.id == id } }
+                val ids = listes.first().filter { id -> id == ClusterModuleDefs.NATIVE_ID || biblio.any { it.id == id } }
                 val colonne = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundResource(R.drawable.bg_dialog_tile)
@@ -577,11 +667,18 @@ class SettingsFragment : Fragment() {
                     updateClusterCard()
                 }
                 ids.forEachIndexed { i, id ->
-                    val m = biblio.first { it.id == id }
+                    // Page d'origine (2026-12-05) : sa puce en pointillés, avec l'icône de l'onglet.
+                    val origine = id == ClusterModuleDefs.NATIVE_ID
+                    // Appelée comme l'onglet (2026-12-20) : MG4Link s'il tourne, sinon la page de la voiture.
+                    val m = if (origine) ClusterModuleDefs.NATIVE.copy(name = nomOnglet(t))
+                        else biblio.first { it.id == id }
                     val puce = LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setBackgroundResource(R.drawable.bg_dialog_tile)
+                        if (origine) background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = dp(14).toFloat()
+                            setStroke(dp(2), requireContext().getColor(R.color.dash_border), dp(8).toFloat(), dp(5).toFloat())
+                        } else setBackgroundResource(R.drawable.bg_dialog_tile)
                         setPadding(dp(6), dp(4), dp(2), dp(4))
                     }
                     puce.addView(TextView(ctx).apply {
@@ -595,11 +692,16 @@ class SettingsFragment : Fragment() {
                             setColor(accentColor)
                         }
                     }, LinearLayout.LayoutParams(dp(30), dp(30)))
+                    if (origine) puce.addView(android.widget.ImageView(ctx).apply {
+                        setImageResource(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map)
+                        imageTintList = ColorStateList.valueOf(requireContext().getColor(R.color.text_secondary))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(dp(22), dp(22)).also { it.marginStart = dp(10) })
                     puce.addView(TextView(ctx).apply {
                         text = m.name
                         setTextColor(requireContext().getColor(R.color.text_primary))
                         textSize = 18f
-                        setPadding(dp(10), 0, dp(4), 0)
+                        setPadding(dp(if (origine) 6 else 10), 0, dp(4), 0)
                     })
                     fun petit(texte: String, desc: Int, action: () -> Unit) = TextView(ctx).apply {
                         text = texte
@@ -616,6 +718,42 @@ class SettingsFragment : Fragment() {
                     puce.addView(petit("✕", R.string.cluster_tab_remove) { ecrire(ids.filterIndexed { j, _ -> j != i }, "« ${m.name} » retiré") })
                     rangee.addView(puce)
                 }
+                // Page de l'onglet ajoutée d'office pendant MG4Link (2026-12-20) : en dernier, en pointillés, ni
+                // déplacée ni retirée — seulement si l'utilisateur ne l'a pas déjà placée lui-même.
+                val avecMG4Link = com.mg4.control.util.MG4LinkPage.version(ctx) != null && com.mg4.control.util.MG4LinkPage.isOn(ctx) &&
+                    ClusterModuleDefs.NATIVE_ID !in ids
+                if (avecMG4Link) rangee.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(2), requireContext().getColor(R.color.dash_border), dp(8).toFloat(), dp(5).toFloat())
+                    }
+                    setPadding(dp(6), dp(4), dp(12), dp(4))
+                    minimumHeight = dp(52)
+                    addView(TextView(ctx).apply {
+                        text = "${ids.size + 1}"
+                        gravity = Gravity.CENTER
+                        setTextColor(requireContext().getColor(R.color.text_secondary))
+                        textSize = 15f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(requireContext().getColor(R.color.dash_border))
+                        }
+                    }, LinearLayout.LayoutParams(dp(30), dp(30)))
+                    addView(android.widget.ImageView(ctx).apply {
+                        setImageResource(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map)
+                        imageTintList = ColorStateList.valueOf(requireContext().getColor(R.color.text_secondary))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(dp(22), dp(22)).also { it.marginStart = dp(10) })
+                    addView(TextView(ctx).apply {
+                        text = nomOnglet(t)
+                        setTextColor(requireContext().getColor(R.color.text_secondary))
+                        textSize = 18f
+                        setPadding(dp(6), 0, 0, 0)
+                    })
+                })
                 rangee.addView(MaterialButton(ctx).apply {
                     text = getString(R.string.cluster_tab_add)
                     isAllCaps = false
@@ -627,15 +765,25 @@ class SettingsFragment : Fragment() {
                     cornerRadius = dp(14)
                     insetTop = 0; insetBottom = 0
                     setOnClickListener {
-                        val dispo = biblio.filter { it.id !in ids }
+                        // La page d'origine d'abord, une seule fois par onglet, puis les modules pas encore là.
+                        val dispo = (if (ClusterModuleDefs.NATIVE_ID !in ids) listOf(ClusterModuleDefs.NATIVE) else emptyList()) +
+                            biblio.filter { it.id !in ids }
                         if (dispo.isEmpty()) {
                             android.widget.Toast.makeText(ctx, R.string.cluster_tab_pick_empty, android.widget.Toast.LENGTH_LONG).show()
                             return@setOnClickListener
                         }
                         AppDialog.choisir(ctx, titre = getString(R.string.cluster_tab_pick_title),
-                            choix = dispo.map { AppDialog.Choix("${it.name} · ${nomType(ClusterModuleDefs.module(it))}") },
+                            choix = dispo.map {
+                                if (ClusterModuleDefs.isNative(it)) AppDialog.Choix(nomOnglet(t),
+                                    icone = ctx.getDrawable(if (t == ClusterTab.MEDIA) R.drawable.ic_sym_music_note else R.drawable.ic_sym_map),
+                                    sousLibelle = getString(R.string.cluster_native_page_desc))
+                                else AppDialog.Choix("${it.name} · ${nomType(ClusterModuleDefs.module(it))}")
+                            },
                             annuler = getString(R.string.profile_cancel), choisi = -1) { r ->
-                            dispo.getOrNull(r)?.let { ecrire(ids + it.id, "« ${it.name} » ajouté") }
+                            dispo.getOrNull(r)?.let {
+                                val nom = if (ClusterModuleDefs.isNative(it)) "page d'origine" else it.name
+                                ecrire(ids + it.id, "« $nom » ajouté")
+                            }
                         }
                     }
                 })
@@ -650,6 +798,12 @@ class SettingsFragment : Fragment() {
                     setTextColor(requireContext().getColor(R.color.dash_text_lo))
                     textSize = 16f
                     setPadding(0, dp(6), 0, 0)
+                })
+                if (avecMG4Link) colonne.addView(TextView(ctx).apply {
+                    text = getString(if (t == ClusterTab.MEDIA) R.string.cluster_tab_mg4link_media else R.string.cluster_tab_mg4link_nav)
+                    setTextColor(requireContext().getColor(R.color.dash_text_lo))
+                    textSize = 16f
+                    setPadding(0, dp(4), 0, 0)
                 })
                 conteneurOnglets.addView(colonne, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .also { if (rang > 0) it.marginStart = dp(12) })
@@ -677,11 +831,11 @@ class SettingsFragment : Fragment() {
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                     maxWidth = dp(320); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
-                val cases = ClusterModuleDefs.layout(m).slots.orEmpty().count { it != null }
+                val cases = com.mg4.control.model.ClusterLayouts.slots(ClusterModuleDefs.layout(m)).count { it != null }
                 carte.addView(TextView(ctx).apply {
                     text = listOfNotNull(nomType(type),
                         getString(if (ClusterGaugeStyle.fromKey(m.style) == ClusterGaugeStyle.DISCREET) R.string.settings_cluster_style_discreet
-                            else R.string.settings_cluster_style_dynamic).takeIf { type != ClusterModule.TYRES },
+                            else R.string.settings_cluster_style_dynamic).takeIf { type != ClusterModule.TYRES && type != ClusterModule.INFOS },
                         getString(R.string.cluster_library_slots, cases)).joinToString(" · ")
                     setTextColor(requireContext().getColor(R.color.text_secondary))
                     textSize = 16f
@@ -819,6 +973,28 @@ class SettingsFragment : Fragment() {
                 updateClusterCard()
             }
         })
+        view.findViewById<Switch>(R.id.switch_cluster_press_hint).apply {
+            isChecked = ClusterModuleSettings.pressHint(requireContext())
+            setOnCheckedChangeListener { _, coche ->
+                ClusterModuleSettings.setPressHint(requireContext(), coche)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Aide du clic central → ${if (coche) "affichée" else "masquée"} (commune)")
+                ClusterModuleOverlay.relire()
+            }
+        }
+        brancherCouleursConso(view, langue) { peindre(it.first, it.second) }
+        // Page MG4Link dans les modules (2026-12-20) : seulement avec MG4Link installé.
+        view.findViewById<View>(R.id.group_cluster_mg4link).visibility =
+            if (com.mg4.control.util.MG4LinkPage.version(requireContext()) != null) View.VISIBLE else View.GONE
+        view.findViewById<Switch>(R.id.switch_cluster_mg4link).apply {
+            isChecked = com.mg4.control.util.MG4LinkPage.isOn(requireContext())
+            setOnCheckedChangeListener { _, coche ->
+                com.mg4.control.util.MG4LinkPage.setOn(requireContext(), coche)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Page MG4Link dans les modules → ${if (coche) "oui" else "non"}")
+                com.mg4.control.util.MG4LinkPage.relire()
+                ClusterModuleOverlay.relire()
+                construireOnglets(reglagesChoisis())
+            }
+        }
         sliderAnimation.addOnChangeListener { _, v, fromUser ->
             if (fromUser) tvClusterAnimation.text = texteActualisation(ClusterModuleSettings.animationFromSlider(v))
         }
@@ -930,8 +1106,6 @@ class SettingsFragment : Fragment() {
                 }
             }
         }
-        portee(R.id.switch_auto_scope_air, R.id.tv_auto_scope_air, ClimateAutoScope::carSetsAir, ClimateAutoScope::setCarSetsAir,
-            R.string.settings_auto_scope_air_car, R.string.settings_auto_scope_air_kept, "sens de l'air")
         portee(R.id.switch_auto_scope_loop, R.id.tv_auto_scope_loop, ClimateAutoScope::carSetsLoop, ClimateAutoScope::setCarSetsLoop,
             R.string.settings_auto_scope_loop_car, R.string.settings_auto_scope_loop_kept, "recirculation")
 
@@ -942,9 +1116,12 @@ class SettingsFragment : Fragment() {
         }
 
         // ── Mode Garage — MG4Control en veille complète ──────────────────────
+        // (coupé aussi par le raccourci de secours : [rafraichirModeGarage])
         val switchGarage = view.findViewById<Switch>(R.id.switch_garage_mode)
         switchGarage.isChecked = GarageMode.isOn(requireContext())
         switchGarage.setOnCheckedChangeListener { _, checked ->
+            // Remis à jour par le raccourci de secours : le mode a déjà changé.
+            if (checked == GarageMode.isOn(requireContext())) return@setOnCheckedChangeListener
             GarageMode.setOn(requireContext(), checked)
             // La notification persistante est le seul repere permanent : elle doit basculer
             // tout de suite, sans attendre un redemarrage du service.
@@ -1095,6 +1272,11 @@ class SettingsFragment : Fragment() {
 
         // Bouton Diagnostic débloqué via 5 clics sur le logo (cf. MainActivity)
         btnDiagnostic.visibility = if (MainActivity.diagnosticUnlocked) View.VISIBLE else View.GONE
+        // Appui long : l'animation de bonne année, pour l'essayer à tout moment (2026-12-26).
+        btnDiagnostic.setOnLongClickListener {
+            NewYearDialog.show(requireActivity() as androidx.appcompat.app.AppCompatActivity, trial = true)
+            true
+        }
 
         btnUpdate.setOnClickListener {
             btnUpdate.isEnabled = false
@@ -1183,6 +1365,80 @@ class SettingsFragment : Fragment() {
     }
 
     // ── Sauvegarde des réglages (issue #269, 2026-11-23) ──────────────────────────
+
+    /**
+     * Couleurs de la consommation en direct (2026-12-20, maquette B) : interrupteur, Automatique /
+     * Manuel, barre à deux curseurs (glissables en manuel), trois couleurs à toucher, et une ligne
+     * qui dit d'où viennent les seuils. [peindre] : le style des boutons de choix de la carte.
+     */
+    private fun brancherCouleursConso(view: View, langue: java.util.Locale, peindre: (Pair<MaterialButton, Boolean>) -> Unit) {
+        val ctx = requireContext()
+        val reglage = com.mg4.control.util.ConsumptionColorSetting
+        val groupe = view.findViewById<View>(R.id.group_cluster_conso_colors)
+        val barre = view.findViewById<com.mg4.control.ui.widget.ConsumptionBarView>(R.id.bar_cluster_conso)
+        val note = view.findViewById<TextView>(R.id.tv_cluster_conso_note)
+        val auto = view.findViewById<MaterialButton>(R.id.btn_cluster_conso_auto)
+        val manuel = view.findViewById<MaterialButton>(R.id.btn_cluster_conso_manual)
+        val pastilles = listOf(R.id.sw_cluster_conso_color_0, R.id.sw_cluster_conso_color_1, R.id.sw_cluster_conso_color_2).map { view.findViewById<View>(it) }
+        val boutons = listOf(R.id.btn_cluster_conso_color_0, R.id.btn_cluster_conso_color_1, R.id.btn_cluster_conso_color_2).map { view.findViewById<View>(it) }
+        val noms = listOf(R.string.cluster_conso_low, R.string.cluster_conso_mid, R.string.cluster_conso_high)
+        barre.locale = langue
+
+        fun maj() {
+            groupe.visibility = if (reglage.isOn(ctx)) View.VISIBLE else View.GONE
+            val estAuto = reglage.isAuto(ctx)
+            peindre(auto to estAuto); peindre(manuel to !estAuto)
+            val calcul = if (estAuto) com.mg4.control.model.ConsumptionColors.auto(com.mg4.control.util.ClusterHistoryStore.bins(ctx)) else null
+            barre.unite = ClusterModuleSettings.distanceUnit(ctx)
+            barre.couleurs = reglage.colors(ctx)
+            barre.seuils = calcul ?: reglage.manual(ctx)
+            barre.modifiable = !estAuto
+            barre.couleurs.forEachIndexed { i, c ->
+                pastilles[i].background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(c); cornerRadius = 8f * resources.displayMetrics.density
+                }
+                boutons[i].contentDescription = getString(noms[i])
+            }
+            note.text = when {
+                !estAuto -> getString(R.string.cluster_conso_note_manual)
+                calcul == null -> getString(R.string.cluster_conso_note_wait)
+                else -> getString(R.string.cluster_conso_note_auto, barre.texte(calcul.low), barre.texte(calcul.high), "kWh/100 ${barre.unite.short}")
+            }
+        }
+
+        view.findViewById<Switch>(R.id.switch_cluster_conso_colors).apply {
+            isChecked = reglage.isOn(ctx)
+            setOnCheckedChangeListener { _, coche ->
+                reglage.setOn(ctx, coche)
+                AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation → ${if (coche) "activées" else "désactivées"}")
+                maj(); ClusterModuleOverlay.relireCouleurs()
+            }
+        }
+        auto.setOnClickListener {
+            reglage.setAuto(ctx, true)
+            AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation : tranches automatiques")
+            maj(); ClusterModuleOverlay.relireCouleurs()
+        }
+        manuel.setOnClickListener {
+            reglage.setAuto(ctx, false)
+            AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation : tranches manuelles")
+            maj(); ClusterModuleOverlay.relireCouleurs()
+        }
+        barre.fin = { s ->
+            reglage.setManual(ctx, s.low, s.high)
+            AppLogger.i(ClusterModuleOverlay.TAG, "Couleurs de la consommation : moyenne dès ${s.low} Wh/km, élevée dès ${s.high} Wh/km")
+            ClusterModuleOverlay.relireCouleurs()
+        }
+        boutons.forEachIndexed { i, b ->
+            b.setOnClickListener {
+                CouleurDialog.ouvrir(ctx, reglage.colors(ctx)[i]) { c ->
+                    reglage.setColor(ctx, i, c)
+                    maj(); ClusterModuleOverlay.relireCouleurs()
+                }
+            }
+        }
+        maj()
+    }
 
     private fun brancherSauvegarde(view: View) {
         majDernierExport(view)
@@ -1435,44 +1691,6 @@ class SettingsFragment : Fragment() {
      * Applis en plein écran (issue #248) : interrupteur, résumé des applis choisies et leur mode,
      * bouton vers la fenêtre de choix. En pause tant qu'un MG4Dash qui ne fusionne pas est installé.
      */
-    /**
-     * Boutons flottants masqués dans des applications choisies (issue #261) : interrupteur, puis
-     * « Applications choisies » et Choisir (n), grisés quand l'option est coupée. Les bulles
-     * suivent aussitôt (FloatingButtonsOverlay.refresh).
-     */
-    private fun setupBubbleHideApps(view: View) {
-        val ctx = requireContext()
-        val resume = view.findViewById<TextView>(R.id.tv_bubble_hide_apps_summary)
-        val bouton = view.findViewById<MaterialButton>(R.id.btn_bubble_hide_apps_choose)
-        val rangee = view.findViewById<View>(R.id.row_bubble_hide_apps)
-        fun maj() {
-            val choisies = FloatingButtonSettings.hideApps(ctx)
-            val noms = BubbleHideAppsDialog.candidates(ctx).filter { it.first in choisies }.map { it.second }
-            resume.text = noms.joinToString(", ").ifEmpty { getString(R.string.immersive_apps_none) }
-            bouton.text = getString(R.string.immersive_choose, noms.size)
-            val on = FloatingButtonSettings.isHideInAppsOn(ctx)
-            rangee.alpha = if (on) 1f else 0.4f
-            bouton.isEnabled = on
-        }
-        maj()
-        view.findViewById<Switch>(R.id.switch_bubble_hide_apps).apply {
-            isChecked = FloatingButtonSettings.isHideInAppsOn(ctx)
-            setOnCheckedChangeListener { _, checked ->
-                FloatingButtonSettings.setHideInAppsOn(ctx, checked)
-                AppLogger.i("MG4_SETTINGS", "Boutons flottants masqués dans des applications ${if (checked) "activé" else "désactivé"}")
-                com.mg4.control.service.FloatingButtonsOverlay.refresh(ctx)
-                maj()
-            }
-        }
-        bouton.setOnClickListener {
-            BubbleHideAppsDialog.show(ctx) {
-                AppLogger.i("MG4_SETTINGS", "Boutons flottants masqués dans : ${FloatingButtonSettings.hideApps(ctx).sorted().joinToString()}")
-                com.mg4.control.service.FloatingButtonsOverlay.refresh(ctx)
-                if (isAdded) maj()
-            }
-        }
-    }
-
     private fun setupImmersive(view: View) {
         val ctx = requireContext()
         val resume = view.findViewById<TextView>(R.id.tv_immersive_summary)
@@ -1595,6 +1813,12 @@ class SettingsFragment : Fragment() {
         // Sonde accessibilité : service connecté ou non, et la liste brute des Réglages — sa
         // forme courte faisait dire « inactif » à tort après une MAJ ou un redémarrage.
         com.mg4.control.accessibility.KeyCaptureService.journaliserEtat(ctx)
+        // Sonde projection (issue #320) : ce qu'AllGo sait du téléphone en session. Appel binder hors
+        // du fil principal ; la liaison est déjà faite par ProjectionWatch au démarrage du service.
+        Thread {
+            com.mg4.control.hardware.ProjectionReader.journaliser(ctx,
+                com.mg4.control.hardware.ProjectionReader.appareilActif(ctx), force = true)
+        }.apply { start(); join(2_500) }
         // Sonde type de batterie : décide du curseur de limite du pop-up de charge sur A9
         // (Standard LFP sans, Confort NMC avec — même firmware SWI69).
         com.mg4.control.hardware.BatteryTypeConfig.journaliser()
@@ -1921,4 +2145,10 @@ class SettingsFragment : Fragment() {
         )
     }
 
+
+    /** Mode Garage changé ailleurs (raccourci de secours) : l'interrupteur, s'il est là, suit. */
+    fun rafraichirModeGarage() {
+        val ctx = context ?: return
+        view?.findViewById<Switch>(R.id.switch_garage_mode)?.isChecked = GarageMode.isOn(ctx)
+    }
 }

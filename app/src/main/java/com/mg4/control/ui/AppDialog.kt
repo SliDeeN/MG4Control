@@ -342,6 +342,8 @@ internal object AppDialog {
         /** Bouton « Aucune action » à côté d'Annuler (hors fenêtre à étapes) ; `null` = aucun. */
         aucun: CharSequence? = null,
         onAucun: () -> Unit = {},
+        /** Tuiles par rangée d'une petite liste : 2 pour deux grands choix sur toute la largeur. */
+        colonnes: Int = COLONNES,
         onChoix: (Int) -> Unit,
     ) {
         fun retenirChoix(rang: Int) {
@@ -362,7 +364,7 @@ internal object AppDialog {
                     surAnnule = { a.fermer(); onAnnule() },
                     surRetour = if (a.peutRetour) ({ a.retour() }) else null,
                     surChoix = surChoix,
-                    fenetre = { a.dialog }, compact = compact), LARGEUR_CHOIX_DP)
+                    fenetre = { a.dialog }, compact = compact, colonnes = colonnes), LARGEUR_CHOIX_DP)
             }
             return
         }
@@ -372,7 +374,7 @@ internal object AppDialog {
             surRetour = null,
             surChoix = { rang -> retenirChoix(rang); dialog?.dismiss(); onChoix(rang) },
             fenetre = { dialog }, compact = compact,
-            aucun = aucun, surAucun = { dialog?.dismiss(); onAucun() })
+            aucun = aucun, surAucun = { dialog?.dismiss(); onAucun() }, colonnes = colonnes)
         dialog = afficher(context, vue, LARGEUR_CHOIX_DP).also {
             // « dismiss » ne passe pas par ici : seuls le retour et le toucher à côté annulent.
             it.setOnCancelListener { onAnnule() }
@@ -388,6 +390,7 @@ internal object AppDialog {
         compact: Boolean = false,
         aucun: CharSequence? = null,
         surAucun: () -> Unit = {},
+        colonnes: Int = COLONNES,
     ): View {
         val gonfleur = LayoutInflater.from(context)
         val vue = gonfleur.inflate(R.layout.dialog_choice, null)
@@ -408,7 +411,7 @@ internal object AppDialog {
         val ecart = dp(context, ECART_DP)
         val tuileDp = if (compact) TUILE_COMPACTE_DP else TUILE_DP
         val lignesVisibles = if (compact) LIGNES_VISIBLES_COMPACTES else LIGNES_VISIBLES
-        if (choix.size > COLONNES * lignesVisibles) {
+        if (choix.size > colonnes * lignesVisibles) {
             val ligne = dp(context, tuileDp) + ecart
             defilement.layoutParams = defilement.layoutParams.apply {
                 height = ligne * lignesVisibles + dp(context, tuileDp) / 2
@@ -421,7 +424,7 @@ internal object AppDialog {
         fun remplir(filtre: String) {
             val cle = sansAccents(filtre.trim())
             val visibles = choix.indices.filter { cle.isEmpty() || trouve(choix[it], cle) }
-            tuileChoisie = grille(context, lignes, visibles, choix, choisi, COLONNES, surChoix,
+            tuileChoisie = grille(context, lignes, visibles, choix, choisi, colonnes, surChoix,
                 if (compact) R.layout.item_dialog_choice_compact else R.layout.item_dialog_choice)
         }
         remplir("")

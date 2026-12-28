@@ -521,7 +521,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         }
         val capteurs = signaux().map { sig ->
             tuile(mots.signal(sig), catSignal(sig), "cond:${sig.name}",
-                operations(sig).map { (libelle, op) -> libelle to { valeurPour(sig, op, null, ok) } })
+                comparaisons(sig).map { (libelle, c) -> libelle to { valeurPour(c.first, c.second, null, ok) } })
         }
         entrees(R.string.rule_choose_condition, autres.map { (res, action) ->
             Entree(s(res), catCondition(res), resources.getResourceEntryName(res), action)
@@ -540,6 +540,19 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.Kind.NUMBER -> listOf(s(R.string.rule_op_above) to RuleOp.ABOVE, s(R.string.rule_op_below) to RuleOp.BELOW)
         RuleSignal.Kind.TEXT, RuleSignal.Kind.TEXT_SET -> listOf(s(R.string.rule_op_is) to RuleOp.EQUALS, s(R.string.rule_op_is_not) to RuleOp.NOT_EQUALS)
     }
+
+    /**
+     * Les comparaisons proposées dans l'entrée de [sig], avec le signal que chacune enregistre : celle
+     * d'Android Auto / CarPlay ajoute un téléphone précis (issue #320), un autre signal sous le même nom.
+     */
+    private fun comparaisons(sig: RuleSignal): List<Pair<String, Pair<RuleSignal, RuleOp>>> =
+        operations(sig).map { (libelle, op) -> libelle to (sig to op) } +
+            if (sig != RuleSignal.PROJECTION) emptyList() else listOf(
+                s(R.string.rule_projection_with) to (RuleSignal.PROJECTION_PHONE to RuleOp.EQUALS),
+                s(R.string.rule_projection_without) to (RuleSignal.PROJECTION_PHONE to RuleOp.NOT_EQUALS))
+
+    /** L'entrée de la liste qui porte [sig] : un téléphone en projection se modifie dans « Android Auto / CarPlay ». */
+    private fun entreeDe(sig: RuleSignal?): RuleSignal? = if (sig == RuleSignal.PROJECTION_PHONE) RuleSignal.PROJECTION else sig
 
     // ── Capteurs d'abord (2026-11-12) ─────────────────────────────────────────
 
@@ -618,7 +631,10 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             val remplaces = siens.mapNotNull { RACCOURCIS_CAPTEUR.getValue(it.first).second }.toSet()
             tuile(mots.signal(sig), catSignal(sig), "trg:${sig.name}",
                 siens.map { (res, action) -> s(res) to action } +
-                    modes(sig).filter { it !in remplaces }.map { m -> s(m.libelle) to { declencherSur(sig, m, ok) } })
+                    modes(sig).filter { it !in remplaces }.map { m -> s(m.libelle) to { declencherSur(sig, m, ok) } } +
+                    if (sig != RuleSignal.PROJECTION) emptyList() else listOf(
+                        s(R.string.rule_trg_phone) to { declencherSur(RuleSignal.PROJECTION_PHONE, Mode.DEVIENT, ok) },
+                        s(R.string.rule_trg_phone_off) to { declencherSur(RuleSignal.PROJECTION_PHONE, Mode.N_EST_PLUS, ok) }))
         }
         val autres = raccourcis.filter { it.first !in RACCOURCIS_CAPTEUR }.map { (res, action) ->
             Entree(s(res), catDeclencheur(res), resources.getResourceEntryName(res), action)
@@ -627,7 +643,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
     }
 
     private fun declencherSur(sig: RuleSignal, m: Mode, ok: (RuleTrigger) -> Unit) {
-        val avecDuree: (RuleCondition) -> Unit = { c -> dureeDeclencheur(RuleTrigger(), c, ok) }
+        // La puissance saute à chaque coup d'accélérateur (issue #309) : 3 s proposées d'emblée.
+        val depart = RuleTrigger(forSeconds = if (sig == RuleSignal.BATTERY_POWER) 3 else 0)
+        val avecDuree: (RuleCondition) -> Unit = { c -> dureeDeclencheur(depart, c, ok) }
         fun base(op: RuleOp) = RuleCondition(RuleCondition.Type.COMPARE, signal = sig, op = op)
         when (m) {
             Mode.VERS_VRAI -> avecDuree(base(RuleOp.IS_TRUE))
@@ -832,7 +850,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL, RuleSignal.TYRE_PRESSURE_RR, RuleSignal.TYRE_TEMP_MAX, RuleSignal.TYRE_ALERT,
         RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR -> Cat.CAR
         RuleSignal.BT_DEVICE, RuleSignal.ALTITUDE -> Cat.PLACES
-        RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
+        RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.BATTERY_POWER, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
         RuleSignal.ENERGY_SAVING, RuleSignal.DRIVE_MINUTES, RuleSignal.PROFILE -> Cat.DRIVING
         RuleSignal.SOC, RuleSignal.RANGE, RuleSignal.CHARGING, RuleSignal.PLUGGED, RuleSignal.CHARGE_DC, RuleSignal.CHARGE_LIMIT,
         RuleSignal.CHARGE_CURRENT, RuleSignal.BATTERY_HEAT -> Cat.BATTERY
@@ -841,7 +859,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.SEAT_HEAT_LEFT, RuleSignal.SEAT_HEAT_RIGHT, RuleSignal.STEERING_HEAT, RuleSignal.KEY_AWAY -> Cat.COMFORT
         RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.OVERSPEED_ALARM -> Cat.ADAS
         RuleSignal.BRIGHTNESS, RuleSignal.VOLUME, RuleSignal.MEDIA_PLAYING, RuleSignal.SUN_UP -> Cat.SCREEN_SOUND
-        RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON, RuleSignal.PROJECTION,
+        RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON, RuleSignal.PROJECTION, RuleSignal.PROJECTION_PHONE,
         RuleSignal.IN_CALL, RuleSignal.DATA_TODAY_MB, RuleSignal.DATA_MONTH_MB -> Cat.CONNECTIONS
         else -> Cat.SYSTEM
     }
@@ -864,7 +882,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         val climat = setOf(RuleSignal.HVAC_ON, RuleSignal.AC_ON, RuleSignal.HVAC_AUTO, RuleSignal.HVAC_ECO, RuleSignal.HVAC_TEMP,
             RuleSignal.FAN, RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR)
         return listOf(
-            RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
+            RuleSignal.READY, RuleSignal.GEAR, RuleSignal.SPEED, RuleSignal.BATTERY_POWER, RuleSignal.DRIVE_MODE, RuleSignal.REGEN, RuleSignal.ONE_PEDAL,
             RuleSignal.ENERGY_SAVING, RuleSignal.DRIVE_MINUTES,
             RuleSignal.SOC, RuleSignal.RANGE, RuleSignal.CHARGING, RuleSignal.PLUGGED, RuleSignal.CHARGE_DC, RuleSignal.CHARGE_LIMIT,
             RuleSignal.CHARGE_CURRENT, RuleSignal.BATTERY_HEAT,
@@ -895,6 +913,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
 
     private fun borne(s: RuleSignal) = when (s) {
         RuleSignal.SPEED -> Borne(0, 200, 50, 5)
+        // Puissance de la batterie (issue #309) : de la récupération (négative) au maximum d'une XPower.
+        RuleSignal.BATTERY_POWER -> Borne(-150, 320, 40, 5)
         RuleSignal.SOC -> Borne(0, 100, 50, 1)
         RuleSignal.RANGE -> Borne(0, 700, 100, 5)
         RuleSignal.OUTSIDE_TEMP -> Borne(-30, 50, 20, 1)
@@ -925,7 +945,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.TURN_SIGNAL -> TurnSignal.TEXTES.map { mots.value(sig, it) to it }
         RuleSignal.CHARGE_CURRENT -> ChargeCurrent.TEXTES.map { mots.value(sig, it) to it }
         RuleSignal.FIRMWARE -> com.mg4.control.util.FirmwareInfo.Gen.entries.map { it.name to it.name }
-        RuleSignal.BT_DEVICE -> runCatching { BluetoothProfileManager.getBondedDevices(ctx) }.getOrNull().orEmpty()
+        RuleSignal.BT_DEVICE, RuleSignal.PROJECTION_PHONE -> runCatching { BluetoothProfileManager.getBondedDevices(ctx) }.getOrNull().orEmpty()
             .map { it.name to it.mac.uppercase() }
         RuleSignal.WIFI_SSID -> null
         else -> emptyList()
@@ -933,9 +953,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
 
     /** Une comparaison : le signal, puis comment le comparer, puis la valeur. */
     private fun comparer(actuelle: RuleCondition?, ok: (RuleCondition) -> Unit) {
-        valeurs(s(R.string.rule_choose_signal), signaux().map { mots.signal(it) to it }, actuelle?.signal,
+        valeurs(s(R.string.rule_choose_signal), signaux().map { mots.signal(it) to it }, entreeDe(actuelle?.signal),
             rangement = ::catSignal, recents = "sig") { sig ->
-            comparerSignal(sig, actuelle?.takeIf { it.signal == sig }, ok)
+            comparerSignal(sig, actuelle?.takeIf { entreeDe(it.signal) == sig }, ok)
         }
     }
 
@@ -948,7 +968,10 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 return
             }
         }
-        valeurs(mots.signal(sig), operations(sig), meme?.op) { op -> valeurPour(sig, op, meme, ok) }
+        val deja = meme?.signal?.let { s0 -> meme.op?.let { s0 to it } }
+        valeurs(mots.signal(sig), comparaisons(sig), deja) { (choisi, op) ->
+            valeurPour(choisi, op, meme?.takeIf { it.signal == choisi }, ok)
+        }
     }
 
     /** La valeur à comparer, la comparaison [op] choisie : rien pour oui / non, un nombre, ou un texte. */
@@ -967,7 +990,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             RuleSignal.Kind.TEXT, RuleSignal.Kind.TEXT_SET -> {
                 val choix = choixTexte(sig)
                 if (choix != null && choix.isEmpty()) {
-                    Toast.makeText(ctx, s(if (sig == RuleSignal.BT_DEVICE) R.string.rule_no_phones else R.string.rule_no_profiles), Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, s(if (sig == RuleSignal.BT_DEVICE || sig == RuleSignal.PROJECTION_PHONE) R.string.rule_no_phones else R.string.rule_no_profiles), Toast.LENGTH_LONG).show()
                     return
                 }
                 if (choix == null) RuleValueDialogs.texte(ctx, mots.signal(sig), meme?.text ?: AndroidControls.wifiSsid(ctx).orEmpty()) { v ->
@@ -1096,6 +1119,19 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                     etiquette(b, R.string.rule_if_else)
                     actions(b, a.otherwise.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(a.copy(otherwise = l)) }
                 }
+                RuleAction.Type.CONFIRM -> {
+                    // Un bloc depuis #301 : une branche par réponse, puis la suite. Ancienne forme montrée convertie.
+                    val q = RuleLogic.withConfirmBranches(a)
+                    val b = bloc(box)
+                    val editer = { action(a, profondeur, remplacer) }
+                    ligne(b, titre, editer) { menu(titre, liste, i, put, editer) }
+                    etiquette(b, R.string.rule_confirm_if_yes)
+                    actions(b, q.then.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(q.copy(then = l)) }
+                    etiquette(b, R.string.rule_confirm_if_no)
+                    actions(b, q.otherwise.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(q.copy(otherwise = l)) }
+                    etiquette(b, R.string.rule_confirm_no_answer)
+                    actions(b, q.noAnswer.orEmpty(), profondeur + 1, R.string.rule_none_in_block) { l -> remplacer(q.copy(noAnswer = l)) }
+                }
                 RuleAction.Type.REPEAT -> {
                     val b = bloc(box)
                     val editer = { action(a, profondeur, remplacer) }
@@ -1159,9 +1195,12 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         }
         fun question(a: RuleAction) = RuleValueDialogs.texte(ctx, s(R.string.rule_confirm_title), a.text.orEmpty()) { t ->
             RuleValueDialogs.nombre(ctx, s(R.string.rule_confirm_delay), null, a.seconds ?: 15, 5, 120, texte = { s(R.string.rule_seconds_fmt, it) }) { sec ->
-                valeurs(s(R.string.rule_confirm_no_answer), listOf(s(R.string.rule_confirm_no_answer_stop) to "no", s(R.string.rule_confirm_no_answer_go) to "yes"), a.value) { v ->
-                    ok(a.copy(type = RuleAction.Type.CONFIRM, text = t, seconds = sec, value = v))
-                }
+                // Bloc à trois branches (#301). Une nouvelle question arrête sur Non et sans réponse, comme
+                // avant ; une ancienne garde son comportement, converti en branches.
+                val arret = listOf(RuleAction(RuleAction.Type.STOP))
+                val base = if (a.type == RuleAction.Type.CONFIRM) RuleLogic.withConfirmBranches(a)
+                    else RuleAction(RuleAction.Type.CONFIRM, then = emptyList(), otherwise = arret, noAnswer = arret)
+                ok(base.copy(text = t, seconds = sec))
             }
         }
         fun son(a: RuleAction) = choisirSon(a, ok)
@@ -1307,8 +1346,9 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                     add(R.string.rule_act_save_value to { memoriser(RuleAction()) })
                     add(R.string.rule_act_wait to { attente(RuleAction()) })
                     add(R.string.rule_act_wait_until to { attenteQue(RuleAction()) })
-                    add(R.string.rule_act_confirm to { question(RuleAction()) })
                     if (profondeur < PROFONDEUR_MAX - 1) {
+                        // Un bloc depuis #301 : proposé là où un Si l'est.
+                        add(R.string.rule_act_confirm to { question(RuleAction()) })
                         add(R.string.rule_act_if to {
                             ok(RuleAction(RuleAction.Type.IF, condition = RuleCondition(RuleCondition.Type.ALL, children = emptyList()),
                                 then = emptyList(), otherwise = emptyList()))
@@ -1432,6 +1472,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             lancer(ShortcutAction.VOLUME_UP, plus), lancer(ShortcutAction.VOLUME_DOWN, moins))
         // Écran et applis
         seul(ShortcutAction.QUICK_SETTINGS, Cat.SCREEN_APPS)
+        seul(ShortcutAction.THEME_TOGGLE, Cat.SCREEN_APPS)
         // Connexions
         reglage(RuleKeys.WIFI, Cat.CONNECTIONS)
         reglage(RuleKeys.BLUETOOTH, Cat.CONNECTIONS)

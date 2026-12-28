@@ -154,6 +154,7 @@ object UpdateNotifier {
     private const val EXTRA_TAG     = "mg4.update.tag"
     private const val EXTRA_APK     = "mg4.update.apk"
     private const val EXTRA_NOTES   = "mg4.update.notes"
+    private const val EXTRA_SIZE    = "mg4.update.size"
 
     fun putInto(intent: Intent, info: UpdateInfo): Intent = intent.apply {
         putExtra(EXTRA_UPDATE, true)
@@ -161,6 +162,7 @@ object UpdateNotifier {
         putExtra(EXTRA_TAG, info.tagName)
         putExtra(EXTRA_APK, info.apkUrl)
         putExtra(EXTRA_NOTES, info.releaseNotes)
+        putExtra(EXTRA_SIZE, info.sizeBytes)
     }
 
     /** L'[UpdateInfo] portée par l'intent, ou `null` si l'application a été ouverte autrement. */
@@ -172,7 +174,8 @@ object UpdateNotifier {
             versionName  = version,
             tagName      = intent.getStringExtra(EXTRA_TAG) ?: "v$version",
             apkUrl       = apk,
-            releaseNotes = intent.getStringExtra(EXTRA_NOTES).orEmpty()
+            releaseNotes = intent.getStringExtra(EXTRA_NOTES).orEmpty(),
+            sizeBytes    = intent.getLongExtra(EXTRA_SIZE, 0L)
         )
     }
 
