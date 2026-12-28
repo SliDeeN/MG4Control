@@ -3,10 +3,7 @@ package com.mg4.control.ui.widget
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LightingColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
@@ -27,8 +24,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Feu d'artifice de bonne année (2026-12-26, maquette « réaliste » choisie) : le ciel au-dessus du lac,
- * dessiné dans une image de [width] × [height] px. Le reflet et les textes sont dans [FireworksView].
+ * Feu d'artifice de bonne année (2026-12-26, maquette « réaliste » choisie) : les étoiles seules, sur du
+ * noir, dans une image de [width] × [height] px que [FireworksView] ajoute au ciel. Le décor (collines et
+ * village au bord du lac, choisi le 2026-12-28), le reflet et les textes sont là-bas.
  *
  * Aucun état d'une image à l'autre : chaque étoile est placée par la formule d'un corps freiné par l'air
  * et tiré par la pesanteur (e = 1 − exp(−k·u)), à tout instant. Une image lente ou sautée ne change donc
@@ -65,6 +63,11 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
     class Frame(width: Int, height: Int) {
         val sky: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val glow: Bitmap = Bitmap.createBitmap((width / PETIT).coerceAtLeast(1), (height / PETIT).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        /** Ce que les éclats en cours donnent de lumière au paysage (0 : la nuit), et leur couleur. */
+        var light = 0f
+            internal set
+        var tint = Color.BLACK
+            internal set
         internal val surSky = Canvas(sky)
         internal val surGlow = Canvas(glow)
     }
@@ -74,10 +77,10 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
     private val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
     private val trait = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; xfermode = add }
     private val semis = Paint().apply { style = Paint.Style.STROKE; xfermode = add }
+    /** Les étoiles de l'année, vues de plus longtemps que les autres : rondes. */
+    private val rond = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; xfermode = add }
     private val plein = Paint().apply { xfermode = add }
     private val halo = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = add }
-    private val simple = Paint()
-    private val ombre = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = LightingColorFilter(0, 0); alpha = 215 }
     /** Un pixel de l'image, dans l'unité de la scène : la plus large ligne tracée vite. */
     private val pixel = .98f / echelle
     /** Les mêmes étoiles, en plus gros et plus pâle, dans [Frame.glow] : un pixel de la petite image. */
@@ -91,9 +94,6 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         }
         Canvas(b).drawRect(0f, 0f, 128f, 128f, p)
     }
-    private val fond: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { dessinerFond(Canvas(it)) }
-    private val rive: Bitmap = Bitmap.createBitmap(width, ((HORIZON - RIVE) * echelle).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        .also { dessinerRive(Canvas(it)) }
 
     private val lignes = FloatArray(4 * 160)
     private val points = FloatArray(2 * 600)
@@ -111,7 +111,7 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
     /** Le ciel à [t] secondes ; [quality] (0 à 1) : part des étoiles dessinées ([com.mg4.control.model.FrameBudget]). */
     fun draw(f: Frame, t: Float, quality: Float = 1f) {
         val c = f.surSky
-        c.drawBitmap(fond, 0f, 0f, null)
+        f.sky.eraseColor(Color.BLACK)
         c.save()
         c.scale(echelle, echelle)
         f.glow.eraseColor(Color.BLACK)
@@ -119,9 +119,8 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         g.save()
         g.scale(f.glow.width / large, f.glow.height / HORIZON)
         val tirs = tirs(t)
-        var lumiere = 0f
-        for (f in tirs) if (t > f.t) lumiere += exp(-2f * (t - f.t))
-        lumiere = min(1.6f, lumiere)
+        eclairer(f, tirs, t)
+        val lumiere = f.light
         for (q in tirs) {
             val u = t - q.t
             fumee(g, q, u, lumiere, 4)
@@ -133,11 +132,25 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         }
         chiffres(c, g, t)
         c.restore()
-        // Les collines cachent la lueur comme les étoiles.
-        cadre.set(0f, RIVE, large, HORIZON)
-        g.drawBitmap(rive, null, cadre, ombre)
         g.restore()
-        c.drawBitmap(rive, 0f, RIVE * echelle, null)
+    }
+
+    /** Lumière des éclats encore vifs, et la moyenne de leurs couleurs. */
+    private fun eclairer(f: Frame, tirs: List<Tir>, t: Float) {
+        var total = 0f
+        var r = 0f
+        var v = 0f
+        var b = 0f
+        for (q in tirs) {
+            if (t <= q.t) continue
+            val p = exp(-2f * (t - q.t))
+            total += p
+            r += p * Color.red(q.a)
+            v += p * Color.green(q.a)
+            b += p * Color.blue(q.a)
+        }
+        f.light = min(1.6f, total)
+        f.tint = if (total > 0f) Color.rgb((r / total).toInt(), (v / total).toInt(), (b / total).toInt()) else Color.BLACK
     }
 
     private fun fumee(c: Canvas, f: Tir, u: Float, lumiere: Float, n: Int) {
@@ -215,7 +228,8 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
                 trait.color = couleur(if (j == 0) melange(col, BLANC, .3f) else col, o)
                 c.drawLines(lignes, 0, k, trait)
                 if (j == 0) {
-                    lueur.color = couleur(col, o * .34f)
+                    // Encore serrées, les étoiles satureraient quelques points de la petite image : un carré.
+                    lueur.color = couleur(col, o * .34f * (z[0] / f.r * 1.8f).coerceAtMost(1f).pow(2))
                     petit.drawLines(lignes, 0, k, lueur)
                 }
                 if (j < (if (g == Genre.PALMIER) 6 else 2)) {
@@ -336,9 +350,9 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
             c.drawPoints(lots[l], 0, nb[l], semis)
             lueur.color = couleur(0xFFB060, .2f * (l + .6f) / lots.size)
             petit.drawPoints(lots[l], 0, nb[l], lueur)
-            semis.strokeWidth = 2.8f
-            semis.color = couleur(0xFFEDC0, (l + .8f) / lots.size)
-            c.drawPoints(lots[l], 0, nb[l], semis)
+            rond.strokeWidth = 2.7f
+            rond.color = couleur(0xFFEBC0, (l + .9f) / lots.size)
+            c.drawPoints(lots[l], 0, nb[l], rond)
         }
     }
 
@@ -442,10 +456,13 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
                     y = sin(b) * .85f - .25f
                     v = .75f + .3f * q
                 }
-                // Une vraie sphère vue de loin : les étoiles se serrent vers le bord.
+                // Une vraie sphère vue de loin : les étoiles se serrent vers le bord. Réparties en spirale
+                // (angle d'or), à peine dérangées : au hasard, l'éclat a des trous. Prises dans le désordre,
+                // elles couvrent toute la sphère même quand on n'en dessine qu'une partie.
                 else -> {
-                    val h = 2f * r - 1f
-                    val b = q * 2f * PI.toFloat()
+                    val rang = (i * 47) % g.n
+                    val h = (1f - (2f * rang + 1f + (r - .5f) * 1.6f) / g.n).coerceIn(-1f, 1f)
+                    val b = rang * 2.39996f + (q - .5f) * .5f + a
                     x = cos(b) * sqrt(1f - h * h)
                     y = sin(b) * sqrt(1f - h * h)
                 }
@@ -457,54 +474,9 @@ class Fireworks(val width: Int, val height: Int, private val year: String) {
         return Etoiles(xy, vie)
     }
 
-    // ── Le décor ─────────────────────────────────────────────────────────────
-
-    private fun dessinerFond(c: Canvas) {
-        simple.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), intArrayOf(0xFF03050D.toInt(), 0xFF081024.toInt(), 0xFF14203C.toInt()),
-            floatArrayOf(0f, .6f, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), simple)
-        simple.shader = null
-        for (i in 0 until 150) {
-            simple.color = couleur(0xCDDCFF, .12f + .5f * alea(i + 300).pow(3))
-            val s = if (alea(i + 600) > .9f) 2f else 1.2f
-            val x = alea(i) * width
-            val y = alea(i + 90) * 330f * echelle
-            c.drawRect(x, y, x + max(1f, s * echelle), y + max(1f, s * echelle), simple)
-        }
-    }
-
-    /** Deux rangs de collines et quelques lumières au bord de l'eau. */
-    private fun dessinerRive(c: Canvas) {
-        c.scale(echelle, echelle)
-        c.translate(0f, -RIVE)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        for ((col, base, haut, f, k) in listOf(Colline(0xFF0A1226.toInt(), 352f, 26f, .0061f, 1f), Colline(0xFF050914.toInt(), 380f, 15f, .0098f, 2.6f))) {
-            val chemin = Path().apply { moveTo(0f, HORIZON + 1f) }
-            var x = 0f
-            while (x <= large + 8f) {
-                chemin.lineTo(x, base - haut * sin(x * f + k) - haut * .4f * sin(x * f * 2.7f + k * 3f) - 2f * alea(x.toInt()))
-                x += 8f
-            }
-            chemin.lineTo(large + 8f, HORIZON + 1f)
-            chemin.close()
-            p.color = col
-            c.drawPath(chemin, p)
-        }
-        for (i in 0 until 70) {
-            p.color = couleur(if (alea(i + 7) > .8f) 0xC8DCFF else 0xFFC678, .35f + .6f * alea(i + 80))
-            val x = alea(i + 40) * large
-            val y = 389f + alea(i + 20) * 7f
-            c.drawRect(x, y, x + 1.8f, y + 1.8f, p)
-        }
-    }
-
-    private data class Colline(val col: Int, val base: Float, val haut: Float, val f: Float, val k: Float)
-
     companion object {
         /** Hauteur du ciel dans la scène de 480 : le lac commence là. */
         const val HORIZON = 398f
-        /** Haut de la bande des collines. */
-        private const val RIVE = 300f
         private const val MONTEE_S = 1.25f
         private const val FUMEE_S = 5f
         private const val ANNEE_S = 3.45f
