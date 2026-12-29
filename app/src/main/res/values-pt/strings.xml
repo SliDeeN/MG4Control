@@ -1099,6 +1099,7 @@
     <string name="cluster_duration_min">%1$d min</string>
     <!-- Pop-up de charge (2026-10-16) -->
     <string name="charge_popup_title">A carregar</string>
+    <string name="charge_popup_title_connecting">A estabelecer ligação</string>
     <string name="charge_popup_title_done">Carga concluída</string>
     <string name="charge_popup_type_ac">Carga AC</string>
     <string name="charge_popup_type_dc">Carga rápida DC</string>
@@ -1189,7 +1190,7 @@
     <string name="charge_popup_disabled">Ative «Pop-up de carga» em Definições › Interface</string>
     <string name="settings_charge_popup">Pop-up de carga</string>
     <string name="settings_charge_popup_switch">Mostrar o pop-up durante a carga</string>
-    <string name="settings_charge_popup_desc">Abre-se no início de cada carga: curva desde o início, limite de carga ajustável, custo. Fecha-se a pedido ou ao passar a READY; o atalho «Pop-up de carga» volta a abri-lo.</string>
+    <string name="settings_charge_popup_desc">Abre-se assim que se liga um cabo: curva desde o início, limite de carga ajustável, custo. Fecha-se a pedido ou ao passar a READY; o atalho «Pop-up de carga» volta a abri-lo.</string>
     <string name="shortcuts_action_charge_popup">Pop-up de carga</string>
     <string name="shortcuts_action_quick_settings">Pop-up Definições rápidas</string>
     <string name="shortcuts_cat_quick">Definições rápidas</string>

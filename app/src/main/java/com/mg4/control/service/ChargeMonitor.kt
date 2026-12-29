@@ -46,8 +46,9 @@ import com.mg4.control.util.FirmwareInfo
  * V2L (2026-12-28) : un adaptateur branché ([V2l]) prend la place d'une charge ([V2lTracker]). Le pop-up s'ouvre
  * dès le branchement, READY compris — la voiture doit rester allumée —, et se ferme quand on retire l'adaptateur.
  *
- * Charge programmée (2026-12-29, [ChargeSchedule]) : branchée, la voiture attend l'heure ([Etat.attente]) ; le pop-up
- * s'ouvre alors dès le branchement, s'il a été vu ([BRANCHEMENT_MS]) — pas à chaque réveil d'une voiture déjà branchée.
+ * Branchement (2026-12-29) : le pop-up s'ouvre dès qu'une prise est branchée, avant même la charge — connexion en
+ * cours, « ne charge pas », attente d'une charge programmée ([ChargeSchedule], [Etat.attente]) —, une fois par
+ * branchement VU ([BRANCHEMENT_MS]) : pas à chaque réveil d'une voiture déjà branchée.
  *
  * Écritures véhicule : la limite de charge, demandée par le curseur du pop-up ([demanderLimite]),
  * le courant de charge AC (#215, [demanderCourant]) et la marche / l'arrêt de la charge
@@ -60,6 +61,8 @@ object ChargeMonitor {
     const val TAG = "MG4_CHARGE"
 
     private const val VEILLE_MS = 10_000L
+    /** À l'arrêt (pas en READY), débranchée : on peut la brancher d'un instant à l'autre. */
+    private const val VEILLE_ARRET_MS = 4_000L
     private const val CHARGE_MS = 2_000L
     /** Pop-up ouvert pendant la charge : la puissance chaque seconde. */
     private const val VISIBLE_MS = 1_000L
@@ -79,8 +82,10 @@ object ChargeMonitor {
     private const val VISIBLE_HORS_CHARGE_MS = 2_000L
     /** Charge programmée : relue à ce rythme, pop-up ouvert ou prise branchée. */
     private const val PLAGE_MS = 5_000L
-    /** Débranchée il y a moins que ça : l'attente qui commence suit un branchement, pas un réveil. */
+    /** Débranchée il y a moins que ça : on vient de la brancher, ce n'est pas un réveil. */
     private const val BRANCHEMENT_MS = 3 * 60_000L
+    /** Ouvert au branchement il y a moins que ça : fermé depuis, il ne revient pas au début de la charge. */
+    private const val PAS_DEUX_FOIS_MS = 5 * 60_000L
 
     /** Ce que montre le pop-up : un instantané, construit sur le fil du suivi. */
     data class Etat(
@@ -118,8 +123,10 @@ object ChargeMonitor {
         val controleEnAttente: Boolean = false,
         /** Demande que la voiture n'a pas prise, montrée quelques secondes. */
         val controleRefuse: Int? = null,
-        /** Prise branchée ; `null` si non relue (en READY). Vraie en charge. */
+        /** Prise branchée ; `null` si elle ne se lit pas. Vraie en charge. */
         val branchee: Boolean? = null,
+        /** Prise tout juste branchée : la voiture et la borne se connectent. */
+        val connexion: Boolean = false,
         /** Hors charge, la voiture dit la charge arrêtée (statut 8) et non terminée. */
         val arretee: Boolean = false,
         /** Aucune charge suivie depuis le démarrage : le pop-up ouvert au raccourci, sans courbe ni chiffres. */
@@ -193,6 +200,8 @@ object ChargeMonitor {
     private var debrancheMs = 0L
     /** Le même, gardé après l'ouverture du pop-up : une charge finie avant n'est pas de ce branchement. */
     private var debrancheAvantMs = 0L
+    /** Quand le pop-up s'est ouvert au branchement ; 0 : pas pour celui-ci. */
+    private var ouvertAuBranchementMs = 0L
     /** Depuis quand la voiture dit le même statut hors charge, et lequel. */
     private var statutVu: Int? = null
     private var statutVuMs = 0L
@@ -251,6 +260,8 @@ object ChargeMonitor {
                 programmeRefusMs = 0L
                 attente = false
                 debrancheMs = 0L
+                debrancheAvantMs = 0L
+                ouvertAuBranchementMs = 0L
                 statutVu = null
                 AppLogger.i(TAG, "suivi de charge arrêté")
                 main.post { ChargePopupOverlay.fermer("option désactivée") }
@@ -440,6 +451,7 @@ object ChargeMonitor {
                 // Branchée sans charger : le début de la charge se voit à deux secondes près.
                 priseBranchee -> CHARGE_MS
                 visible -> VISIBLE_HORS_CHARGE_MS
+                ReadyWatcher.ready != true -> VEILLE_ARRET_MS
                 else -> VEILLE_MS
             })
         }
@@ -494,11 +506,14 @@ object ChargeMonitor {
         if (statut != null && statut != statutVu) { statutVu = statut; statutVuMs = maintenant }
         // Branchée sans charger, hors READY : on resserre la cadence pour voir le début de la charge.
         if (!charge) {
-            val raw = if (ReadyWatcher.ready != true) runCatching { EnergyReader.chargeRaw() }.getOrNull() else null
-            branchee = raw?.let { ChargeDisplay.priseSignalee(it.ac, it.dc) }
+            val raw = if (ReadyWatcher.ready != true || ChargePopupOverlay.isShowing()) runCatching { EnergyReader.chargeRaw() }.getOrNull() else null
+            val avant = branchee
+            branchee = raw?.let { ChargeDisplay.branchee(it.statut, it.ac, it.dc) }
+            if (raw != null && (branchee != avant || raw.statut != statutHorsCharge))
+                AppLogger.i(TAG, "hors charge : statut ${raw.statut}, prise ${when (branchee) { true -> "branchée"; false -> "débranchée"; null -> "illisible" }} (alternatif ${raw.ac}, continu ${raw.dc})")
             statutHorsCharge = raw?.statut
             priseBranchee = branchee == true
-            if (branchee == false || ReadyWatcher.ready == true) { debrancheMs = maintenant; debrancheAvantMs = maintenant }
+            if (branchee == false || ReadyWatcher.ready == true) { debrancheMs = maintenant; debrancheAvantMs = maintenant; ouvertAuBranchementMs = 0L }
             // Pop-up ouvert hors charge, ou une demande qui attend : ce qu'il montre est relu ici,
             // le relevé de charge ne tournant pas (limite, courant, niveau, autonomie).
             if (ChargePopupOverlay.isShowing() || consigne != null || courantConsigne != null) {
@@ -514,11 +529,12 @@ object ChargeMonitor {
         val attendait = attente
         relireProgrammation(maintenant)
         suivreAttente(maintenant)
-        // L'attente commence, et le branchement vient d'avoir lieu : le pop-up s'ouvre dessus.
-        val aOuvrir = attente && !attendait && debrancheMs != 0L && maintenant - debrancheMs < BRANCHEMENT_MS
+        // On vient de la brancher : le pop-up s'ouvre dessus, que la charge commence ou non.
+        val aOuvrir = !charge && branchee == true && ReadyWatcher.ready != true && debrancheMs != 0L && maintenant - debrancheMs < BRANCHEMENT_MS
         if (attente && !attendait) AppLogger.i(TAG, "branchée, en attente de l'heure programmée (statut $statut, $programmeLu)")
         if (aOuvrir) {
             debrancheMs = 0L   // une fois par branchement
+            ouvertAuBranchementMs = maintenant
             EnergyReader.chargeRaw().let { brut = it }
             courantLu = EnergyReader.acCurrentCode()
             EnergyReader.soc()?.let { soc = it }
@@ -530,7 +546,7 @@ object ChargeMonitor {
             // Aucune charge suivie : seulement pour le pop-up ouvert au raccourci, ou une demande.
             if (ChargePopupOverlay.isShowing() || consigne != null || courantConsigne != null ||
                 controleConsigne != null || verrouConsigne != null || programmeConsigne != null || aOuvrir) publier(maintenant)
-            if (aOuvrir) ouvrirSiPermis("branchée, charge programmée")
+            if (aOuvrir) ouvrirSiPermis("prise branchée")
             return
         }
 
@@ -558,8 +574,10 @@ object ChargeMonitor {
             kw = null
         }
         publier(maintenant)
-        if (nouvelle) ouvrirSiPermis("début de charge")
-        else if (aOuvrir) ouvrirSiPermis("branchée, charge programmée")
+        if (nouvelle) {
+            // Déjà ouvert au branchement, tout à l'heure : s'il a été fermé, c'est voulu.
+            if (ouvertAuBranchementMs == 0L || maintenant - ouvertAuBranchementMs > PAS_DEUX_FOIS_MS) ouvrirSiPermis("début de charge")
+        } else if (aOuvrir) ouvrirSiPermis("prise branchée")
     }
 
     /** Le suivi tourne aussi pour les Statistiques : le pop-up, lui, reste lié à son option. */
@@ -725,7 +743,9 @@ object ChargeMonitor {
         suivreVerrou(maintenant)
         // Hors charge, la session garde son type ; la prise relue ne le dirait plus une fois débranchée.
         val typeLu = r?.let { ChargeDisplay.type(it.ac, it.dc) }
-        val type = if (enCharge) typeLu else l?.type ?: typeLu
+        // Branchée de nouveau : la charge d'un branchement précédent n'a plus à être montrée.
+        val perimee = !enCharge && branchee == true && l?.finMs?.let { it <= debrancheAvantMs } == true
+        val type = if (enCharge || perimee) typeLu else l?.type ?: typeLu
         val reglages = runCatching { StatsStore(ctx).settings() }.getOrNull()
         val prixDefaut = reglages?.priceFor(type) ?: 0f
         val e = Etat(
@@ -759,8 +779,8 @@ object ChargeMonitor {
             controleRefuse = controleRefus,
             branchee = branchee,
             arretee = !enCharge && statutHorsCharge == ChargeControl.STATUT_ARRETEE,
-            // En attente, la charge d'un branchement précédent n'a plus à être montrée.
-            sansCharge = l == null || (attente && l.finMs?.let { it < debrancheAvantMs } == true),
+            connexion = !enCharge && statutHorsCharge == ChargeDisplay.STATUT_CONNEXION,
+            sansCharge = l == null || perimee,
             verrou = verrouConsigne ?: verrouLu,
             verrouEnAttente = verrouConsigne != null,
             verrouRefuse = verrouRefus,

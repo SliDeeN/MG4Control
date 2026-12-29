@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
  * Branchée avant l'heure, la voiture attend : le pop-up le dit, et annonce le début ; pendant une charge que l'heure
  * de fin arrêtera avant la limite, il annonce cet arrêt.
  *
- * S'ouvre à chaque début de charge ([ChargeMonitor]), dès le branchement si une charge est programmée, se ferme à la demande ou au passage en READY,
+ * S'ouvre dès qu'une prise est branchée, sinon au début de la charge ([ChargeMonitor]), se ferme à la demande ou au passage en READY,
  * jamais tout seul. Le raccourci « Pop-up de charge » le rouvre ([toggle]). Fil principal seulement.
  */
 object ChargePopupOverlay {
@@ -403,7 +403,7 @@ object ChargePopupOverlay {
         v.titre.text = v.s(titre(e))
         v.icone.setImageResource(if (e.attente) R.drawable.ic_sym_schedule else R.drawable.ic_cluster_bolt)
         v.icone.setColorFilter(couleur)
-        // Sans charge suivie : la pastille dit si le câble est branché (rien si non relu, en READY).
+        // Sans charge suivie : la pastille dit si le câble est branché (rien s'il ne se lit pas).
         val pastille = when {
             !e.sansCharge -> when (e.type) {
                 ChargeType.AC -> R.string.charge_popup_type_ac
@@ -734,6 +734,7 @@ object ChargePopupOverlay {
     /** Titre : en cours, terminée, ou arrêtée (statut 8 : arrêtée par le bouton, l'appli ou la borne). */
     private fun titre(e: ChargeMonitor.Etat): Int = when {
         e.attente -> R.string.charge_plan_waiting
+        e.connexion -> R.string.charge_popup_title_connecting
         e.sansCharge -> R.string.charge_popup_none
         !e.finie -> R.string.charge_popup_title
         e.arretee -> R.string.charge_popup_title_stopped
@@ -785,7 +786,8 @@ object ChargePopupOverlay {
     /**
      * Bouton du verrou de la prise (variante A, 2026-11-19) : il dit ce qu'il fera (« Déverrouiller
      * la prise » quand elle est verrouillée) ; « Envoi… » inerte pendant la demande, refus montré
-     * quelques secondes ; caché quand la voiture ne donne pas le verrou ([ChargePortLock.propose]).
+     * quelques secondes ; caché quand rien n'est branché, ou que la voiture ne donne pas le verrou
+     * ([ChargePortLock.propose]).
      */
     private fun peindreVerrou(v: Vues, e: ChargeMonitor.Etat?) {
         val vise = v.verrouVise
@@ -794,7 +796,9 @@ object ChargePopupOverlay {
         val propose = e?.let { ChargePortLock.propose(it.verrou, v.a9) }
         val attente = v.verrouVise != null || e?.verrouEnAttente == true
         val refuse = e?.verrouRefuse
-        if (e == null || (!attente && refuse == null && propose == null)) {
+        // Rien de branché : rien à verrouiller (demande du 2026-12-29).
+        val connectee = e != null && (e.branchee == true || e.enCharge || e.v2l != null)
+        if (e == null || !connectee || (!attente && refuse == null && propose == null)) {
             v.verrou.visibility = View.GONE
             return
         }

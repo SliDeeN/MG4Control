@@ -1099,6 +1099,7 @@
     <string name="cluster_duration_min">%1$d min</string>
     <!-- Pop-up de charge (2026-10-16) -->
     <string name="charge_popup_title">Cargando</string>
+    <string name="charge_popup_title_connecting">Conectando</string>
     <string name="charge_popup_title_done">Carga completada</string>
     <string name="charge_popup_type_ac">Carga AC</string>
     <string name="charge_popup_type_dc">Carga rápida DC</string>
@@ -1189,7 +1190,7 @@
     <string name="charge_popup_disabled">Activa «Pop-up de carga» en Ajustes › Interfaz</string>
     <string name="settings_charge_popup">Pop-up de carga</string>
     <string name="settings_charge_popup_switch">Mostrar el pop-up durante la carga</string>
-    <string name="settings_charge_popup_desc">Se abre al empezar cada carga: curva desde el inicio, límite de carga ajustable, coste. Se cierra a petición o al pasar a READY; el atajo «Pop-up de carga» lo vuelve a abrir.</string>
+    <string name="settings_charge_popup_desc">Se abre en cuanto se conecta un cable: curva desde el inicio, límite de carga ajustable, coste. Se cierra a petición o al pasar a READY; el atajo «Pop-up de carga» lo vuelve a abrir.</string>
     <string name="shortcuts_action_charge_popup">Pop-up de carga</string>
     <string name="shortcuts_action_quick_settings">Pop-up Ajustes rápidos</string>
     <string name="shortcuts_cat_quick">Ajustes rápidos</string>

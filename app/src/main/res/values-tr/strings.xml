@@ -1099,6 +1099,7 @@
     <string name="cluster_duration_min">%1$d dk</string>
     <!-- Pop-up de charge (2026-10-16) -->
     <string name="charge_popup_title">Şarj ediliyor</string>
+    <string name="charge_popup_title_connecting">Bağlanıyor</string>
     <string name="charge_popup_title_done">Şarj tamamlandı</string>
     <string name="charge_popup_type_ac">AC şarj</string>
     <string name="charge_popup_type_dc">DC hızlı şarj</string>
@@ -1189,7 +1190,7 @@
     <string name="charge_popup_disabled">«Şarj açılır penceresi» seçeneğini Ayarlar › Arayüz bölümünden açın</string>
     <string name="settings_charge_popup">Şarj açılır penceresi</string>
     <string name="settings_charge_popup_switch">Şarj sırasında pencereyi göster</string>
-    <string name="settings_charge_popup_desc">Her şarj başladığında açılır: başlangıçtan itibaren eğri, ayarlanabilir şarj sınırı, maliyet. İstendiğinde veya READY durumuna geçildiğinde kapanır; «Şarj açılır penceresi» kısayolu yeniden açar.</string>
+    <string name="settings_charge_popup_desc">Fiş takılır takılmaz açılır: başlangıçtan itibaren eğri, ayarlanabilir şarj sınırı, maliyet. İstendiğinde veya READY durumuna geçildiğinde kapanır; «Şarj açılır penceresi» kısayolu yeniden açar.</string>
     <string name="shortcuts_action_charge_popup">Şarj açılır penceresi</string>
     <string name="shortcuts_action_quick_settings">Hızlı ayarlar açılır penceresi</string>
     <string name="shortcuts_cat_quick">Hızlı ayarlar</string>

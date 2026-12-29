@@ -1099,6 +1099,7 @@
     <string name="cluster_duration_min">%1$d min</string>
     <!-- Pop-up de charge (2026-10-16) -->
     <string name="charge_popup_title">Ricarica in corso</string>
+    <string name="charge_popup_title_connecting">Connessione in corso</string>
     <string name="charge_popup_title_done">Ricarica completata</string>
     <string name="charge_popup_type_ac">Ricarica AC</string>
     <string name="charge_popup_type_dc">Ricarica rapida DC</string>
@@ -1189,7 +1190,7 @@
     <string name="charge_popup_disabled">Attiva «Pop-up di ricarica» in Impostazioni › Interfaccia</string>
     <string name="settings_charge_popup">Pop-up di ricarica</string>
     <string name="settings_charge_popup_switch">Mostra il pop-up durante la ricarica</string>
-    <string name="settings_charge_popup_desc">Si apre a ogni inizio di ricarica: curva dall\'inizio, limite di ricarica regolabile, costo. Si chiude a richiesta o al passaggio in READY; la scorciatoia «Pop-up di ricarica» lo riapre.</string>
+    <string name="settings_charge_popup_desc">Si apre appena si collega un cavo: curva dall\'inizio, limite di ricarica regolabile, costo. Si chiude a richiesta o al passaggio in READY; la scorciatoia «Pop-up di ricarica» lo riapre.</string>
     <string name="shortcuts_action_charge_popup">Pop-up di ricarica</string>
     <string name="shortcuts_action_quick_settings">Pop-up Impostazioni rapide</string>
     <string name="shortcuts_cat_quick">Impostazioni rapide</string>

@@ -106,4 +106,16 @@ class ChargeModuleTest {
         c.ajouter(1000L, -5f)
         assertEquals(0f, c.energieKwh, 0f)
     }
+
+    /** 2026-12-29 : le statut dit la prise branchée dès « connexion en cours » (5) ; les signaux de prise à défaut. */
+    @Test
+    fun `prise branchee - le statut d'abord`() {
+        for (statut in listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12)) assertEquals("$statut", true, ChargeDisplay.branchee(statut, 0, 0))
+        assertEquals(false, ChargeDisplay.branchee(0, 0, 0))
+        assertEquals("signal de prise avant le statut", true, ChargeDisplay.branchee(0, 4, 1))
+        assertEquals(true, ChargeDisplay.branchee(null, 2, 0))
+        assertEquals(false, ChargeDisplay.branchee(null, 0, 0))
+        assertEquals(false, ChargeDisplay.branchee(0, null, null))
+        assertEquals("rien ne se lit", null, ChargeDisplay.branchee(null, null, null))
+    }
 }

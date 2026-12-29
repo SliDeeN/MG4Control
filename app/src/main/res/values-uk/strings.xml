@@ -1004,6 +1004,7 @@
     <string name="cluster_duration_hm">%1$d год %2$02d</string>
     <string name="cluster_duration_min">%1$d хв</string>
     <string name="charge_popup_title">Заряджання</string>
+    <string name="charge_popup_title_connecting">Під’єднання</string>
     <string name="charge_popup_title_done">Заряджання завершено</string>
     <string name="charge_popup_type_ac">Заряджання AC</string>
     <string name="charge_popup_type_dc">Швидке заряджання DC</string>
@@ -1094,7 +1095,7 @@
     <string name="charge_popup_disabled">Увімкніть «Вікно заряджання» в «Налаштування › Інтерфейс»</string>
     <string name="settings_charge_popup">Вікно заряджання</string>
     <string name="settings_charge_popup_switch">Показувати вікно під час заряджання</string>
-    <string name="settings_charge_popup_desc">Відкривається щоразу, коли починається заряджання: крива від початку, налаштовувана межа заряджання, вартість. Закривається на запит або коли автомобіль переходить у READY; ярлик «Вікно заряджання» відкриває його знову.</string>
+    <string name="settings_charge_popup_desc">Відкривається одразу після під’єднання кабелю: крива від початку, налаштовувана межа заряджання, вартість. Закривається на запит або коли автомобіль переходить у READY; ярлик «Вікно заряджання» відкриває його знову.</string>
     <string name="shortcuts_action_charge_popup">Вікно заряджання</string>
     <string name="shortcuts_action_quick_settings">Вікно швидких налаштувань</string>
     <string name="shortcuts_cat_quick">Швидкі налаштування</string>

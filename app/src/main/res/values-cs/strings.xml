@@ -1004,6 +1004,7 @@
     <string name="cluster_duration_hm">%1$d h %2$02d</string>
     <string name="cluster_duration_min">%1$d min</string>
     <string name="charge_popup_title">Nabíjení</string>
+    <string name="charge_popup_title_connecting">Připojování</string>
     <string name="charge_popup_title_done">Nabíjení dokončeno</string>
     <string name="charge_popup_type_ac">Nabíjení AC</string>
     <string name="charge_popup_type_dc">Rychlé nabíjení DC</string>
@@ -1094,7 +1095,7 @@
     <string name="charge_popup_disabled">Zapněte „Okno nabíjení“ v Nastavení › Rozhraní</string>
     <string name="settings_charge_popup">Okno nabíjení</string>
     <string name="settings_charge_popup_switch">Zobrazit okno během nabíjení</string>
-    <string name="settings_charge_popup_desc">Otevře se při každém zahájení nabíjení: zobrazí křivku od začátku, nastavitelný limit nabíjení a cenu. Zavře se ručně nebo při přechodu vozu do READY; zkratka „Okno nabíjení“ je znovu otevře.</string>
+    <string name="settings_charge_popup_desc">Otevře se hned po připojení kabelu: zobrazí křivku od začátku, nastavitelný limit nabíjení a cenu. Zavře se ručně nebo při přechodu vozu do READY; zkratka „Okno nabíjení“ je znovu otevře.</string>
     <string name="shortcuts_action_charge_popup">Okno nabíjení</string>
     <string name="shortcuts_action_quick_settings">Okno rychlého nastavení</string>
     <string name="shortcuts_cat_quick">Rychlé nastavení</string>

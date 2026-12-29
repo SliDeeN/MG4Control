@@ -240,10 +240,15 @@ class ChargePopupLayoutTest {
         val (debranchee, _) = ChargePopupOverlay.preparer(themed, loc, sansCharge(branchee = false))
         assertEquals(loc.getString(R.string.charge_popup_unplugged), debranchee.findViewById<TextView>(R.id.charge_pill).text.toString())
         assertEquals(View.GONE, debranchee.findViewById<View>(R.id.charge_control).visibility)
-        assertEquals(View.VISIBLE, debranchee.findViewById<View>(R.id.charge_port_lock).visibility)
+        // Le verrou ne se montre que si quelque chose est branché (demande du 2026-12-29).
+        assertEquals(View.VISIBLE, branchee.findViewById<View>(R.id.charge_port_lock).visibility)
+        assertEquals(View.GONE, debranchee.findViewById<View>(R.id.charge_port_lock).visibility)
+        assertEquals("connexion en cours", loc.getString(R.string.charge_popup_title_connecting),
+            ChargePopupOverlay.preparer(themed, loc, sansCharge().copy(connexion = true)).first.findViewById<TextView>(R.id.charge_title).text.toString())
 
         val (inconnue, _) = ChargePopupOverlay.preparer(themed, loc, sansCharge(branchee = null))
         assertEquals(View.GONE, inconnue.findViewById<View>(R.id.charge_pill).visibility)
+        assertEquals(View.GONE, inconnue.findViewById<View>(R.id.charge_port_lock).visibility)
 
         // Avec une charge suivie : la courbe, pas le message.
         val (charge, vc) = ChargePopupOverlay.preparer(themed, loc, etat())

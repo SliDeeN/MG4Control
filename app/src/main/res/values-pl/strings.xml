@@ -1099,6 +1099,7 @@
     <string name="cluster_duration_min">%1$d min</string>
     <!-- Pop-up de charge (2026-10-16) -->
     <string name="charge_popup_title">Ładowanie</string>
+    <string name="charge_popup_title_connecting">Łączenie</string>
     <string name="charge_popup_title_done">Ładowanie zakończone</string>
     <string name="charge_popup_type_ac">Ładowanie AC</string>
     <string name="charge_popup_type_dc">Szybkie ładowanie DC</string>
@@ -1189,7 +1190,7 @@
     <string name="charge_popup_disabled">Włącz „Okno ładowania” w Ustawienia › Interfejs</string>
     <string name="settings_charge_popup">Okno ładowania</string>
     <string name="settings_charge_popup_switch">Pokazuj okno podczas ładowania</string>
-    <string name="settings_charge_popup_desc">Otwiera się przy każdym rozpoczęciu ładowania: krzywa od początku, regulowany limit ładowania, koszt. Zamyka się na żądanie lub gdy samochód przechodzi w READY; skrót „Okno ładowania” otwiera je ponownie.</string>
+    <string name="settings_charge_popup_desc">Otwiera się zaraz po podłączeniu wtyczki: krzywa od początku, regulowany limit ładowania, koszt. Zamyka się na żądanie lub gdy samochód przechodzi w READY; skrót „Okno ładowania” otwiera je ponownie.</string>
     <string name="shortcuts_action_charge_popup">Okno ładowania</string>
     <string name="shortcuts_action_quick_settings">Okno szybkich ustawień</string>
     <string name="shortcuts_cat_quick">Szybkie ustawienia</string>

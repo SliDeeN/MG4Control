@@ -1100,6 +1100,7 @@
     <string name="cluster_duration_min">%1$d min</string>
     <!-- Pop-up de charge (2026-10-16) -->
     <string name="charge_popup_title">Lading</string>
+    <string name="charge_popup_title_connecting">Kobler til</string>
     <string name="charge_popup_title_done">Lading fullført</string>
     <string name="charge_popup_type_ac">AC-lading</string>
     <string name="charge_popup_type_dc">DC hurtiglading</string>
@@ -1190,7 +1191,7 @@
     <string name="charge_popup_disabled">Slå på &quot;Lading pop-up&quot; i Innstillinger › Grensesnitt</string>
     <string name="settings_charge_popup">Lading pop-up</string>
     <string name="settings_charge_popup_switch">Vis popup-vinduet mens du lader</string>
-    <string name="settings_charge_popup_desc">Åpner hver gang en lading starter: kurve fra starten, justerbar ladegrense, kostnad. Stenges ved behov eller når bilen går READY; &quot;Lading popup&quot;-snarveien åpner den på nytt.</string>
+    <string name="settings_charge_popup_desc">Åpner så snart en plugg kobles til: kurve fra starten, justerbar ladegrense, kostnad. Stenges ved behov eller når bilen går READY; &quot;Lading popup&quot;-snarveien åpner den på nytt.</string>
     <string name="shortcuts_action_charge_popup">Lading pop-up</string>
     <string name="shortcuts_action_quick_settings">Hurtiginnstillinger (pop-up)</string>
     <string name="shortcuts_cat_quick">Hurtiginnstillinger</string>

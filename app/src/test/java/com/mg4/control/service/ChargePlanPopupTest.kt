@@ -307,6 +307,46 @@ class ChargePlanPopupTest {
         attendre { ChargePopupOverlay.isShowing() && ChargeMonitor.etat?.attente == true }
     }
 
+    /** Demande du 2026-12-29 : « connexion en cours », puis « branchée, ne charge pas », sans rien de programmé. */
+    @Test
+    fun `branchee sans charge ni programmation - le pop-up s'ouvre, et ne revient pas une fois ferme`() {
+        val car = voiture(0).apply { int[0x2140f40d] = 2 }
+        champ(car)
+        reglage(true)
+        ChargeMonitor.refresh(app)
+        Thread.sleep(200); shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("débranchée : rien", ChargePopupOverlay.isShowing())
+
+        // Le statut seul : les signaux de prise sont encore à zéro.
+        car.int[0x2140f409] = 5
+        relever()
+        attendre { ChargePopupOverlay.isShowing() && ChargeMonitor.etat?.connexion == true }
+        assertEquals(true, ChargeMonitor.etat!!.branchee)
+        car.int[0x2140f409] = 7
+        relever()
+        attendre { ChargeMonitor.etat?.connexion == false }
+        assertTrue(ChargePopupOverlay.isShowing())
+        assertFalse("rien de programmé", ChargeMonitor.etat!!.attente)
+
+        ChargePopupOverlay.fermer("fermé à la main")
+        attendre { !ChargePopupOverlay.isShowing() }
+        relever(); Thread.sleep(200); shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("toujours branchée : il ne revient pas", ChargePopupOverlay.isShowing())
+        car.int[0x2140f409] = 1
+        relever()
+        attendre { ChargeMonitor.etat?.enCharge == true }
+        Thread.sleep(100); shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("la charge démarre juste après : pas une deuxième fois", ChargePopupOverlay.isShowing())
+
+        // Débranchée, puis branchée de nouveau : il revient, sans la charge d'avant.
+        car.int[0x2140f409] = 0
+        relever(); Thread.sleep(200)
+        car.int[0x2140f409] = 7
+        relever()
+        attendre { ChargePopupOverlay.isShowing() && ChargeMonitor.etat?.branchee == true }
+        assertTrue("la charge du branchement d'avant n'est plus montrée", ChargeMonitor.etat!!.sansCharge)
+    }
+
     // ── Captures ─────────────────────────────────────────────────────────────
 
     @Test

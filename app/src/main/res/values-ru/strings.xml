@@ -1004,6 +1004,7 @@
     <string name="cluster_duration_hm">%1$d ч %2$02d</string>
     <string name="cluster_duration_min">%1$d мин</string>
     <string name="charge_popup_title">Зарядка</string>
+    <string name="charge_popup_title_connecting">Подключение</string>
     <string name="charge_popup_title_done">Зарядка завершена</string>
     <string name="charge_popup_type_ac">Зарядка AC</string>
     <string name="charge_popup_type_dc">Быстрая зарядка DC</string>
@@ -1094,7 +1095,7 @@
     <string name="charge_popup_disabled">Включите «Окно зарядки» в «Настройки › Интерфейс»</string>
     <string name="settings_charge_popup">Окно зарядки</string>
     <string name="settings_charge_popup_switch">Показывать окно во время зарядки</string>
-    <string name="settings_charge_popup_desc">Открывается при каждом начале зарядки: кривая с начала, настраиваемый предел зарядки, стоимость. Закрывается по запросу или когда автомобиль переходит в READY; ярлык «Окно зарядки» открывает его снова.</string>
+    <string name="settings_charge_popup_desc">Открывается сразу после подключения кабеля: кривая с начала, настраиваемый предел зарядки, стоимость. Закрывается по запросу или когда автомобиль переходит в READY; ярлык «Окно зарядки» открывает его снова.</string>
     <string name="shortcuts_action_charge_popup">Окно зарядки</string>
     <string name="shortcuts_action_quick_settings">Окно быстрых настроек</string>
     <string name="shortcuts_cat_quick">Быстрые настройки</string>

@@ -57,6 +57,20 @@ object ChargeDisplay {
     /** Une prise est-elle encore signalée (charge terminée mais câble toujours branché) ? */
     fun priseSignalee(ac: Int?, dc: Int?): Boolean = type(ac, dc) != null
 
+    /**
+     * Quelque chose est-il branché ? Le statut le dit dès « connexion en cours » (5) et « ne charge pas » (7), en charge
+     * ou pas ; à zéro ou illisible, les signaux de prise. `null` si rien ne se lit. L'adaptateur V2L (11 et plus) a
+     * son propre suivi ([V2l]).
+     */
+    fun branchee(statut: Int?, ac: Int?, dc: Int?): Boolean? = when {
+        statut in 1..10 || statut == 12 -> true
+        ac != null || dc != null -> priseSignalee(ac, dc)
+        else -> if (statut == 0) false else null
+    }
+
+    /** Statut « connexion en cours » : la prise vient d'être branchée, la borne et la voiture se parlent. */
+    const val STATUT_CONNEXION = 5
+
     /** Durée en minutes → (heures, minutes). */
     fun heuresMinutes(minutes: Int): Pair<Int, Int> = (minutes.coerceAtLeast(0) / 60) to (minutes.coerceAtLeast(0) % 60)
 }
