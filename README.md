@@ -79,6 +79,7 @@
 - **Lane departure**: alert, assist or emergency lane keeping, with its sensitivity.
 - **Traffic signs, overspeed, speed limit change**: each alert has its own switch.
 - **ESC and drowsiness warning**, with the latter's sensitivity.
+- **Rear collision warning**, on cars that have it.
 
 > [!IMPORTANT]
 > Turning ESC off also turns off forward collision assist: the car enforces it. If you wish, driving
@@ -402,14 +403,18 @@ Tap an area of the preview to set it up, press and hold to move it.
 
 ## 🔋 Charging
 
-**As soon as a charge starts, everything is on screen: power, energy, cost and end time.**
+**As soon as you plug in, everything is on screen: power, energy, cost and end time.**
 
 ![The charging pop-up](docs/assets/readme/en/recharge.png)
 
 - **The limit** is set by dragging the slider, from 40 to 100 %.
 - **The AC charging current**: 6 A, 8 A, 16 A or the maximum.
+- **Scheduled charging**: start and end times, and whether to keep charging after the end. The car keeps
+  the schedule and applies it by itself.
 - **Start, stop, lock the charge port**, from the screen.
 - **The cost** follows your AC or DC rate, and can be corrected for one charge.
+- **V2L**: with an adapter plugged in, start or stop powering your devices, choose the battery level to
+  stop at, and see the energy supplied and the range you will keep.
 
 > 📍 **To get started**: *Settings* › *Interface* › *Charging pop-up*. A shortcut also opens it on
 > demand. On SWI69, SWI131 and SWI132, the limit can only be set if the battery allows it.
@@ -508,16 +513,19 @@ tested on the car. The next table shows which features each firmware exposes.
 | Drive mode, regeneration, Custom mode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Cruise control, collision assist, lane departure, traffic signs | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Separate overspeed and speed limit change alerts | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
+| Rear collision warning | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² |
 | Climate | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Heated seats and steering wheel | ✅ | ➖ | ✅ | ➖ | ➖ | ✅ |
 | Profiles, shortcuts, floating buttons, automations | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Driver display | ✅ | ➖ | ✅ | ➖ | ➖ | ✅ |
 | Car keeper | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Charging pop-up | ✅ | ✅ ¹ | ✅ | ✅ ¹ | ✅ ¹ | ✅ |
+| Scheduled charging, V2L | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² |
 | Tyres, statistics, windows | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Volume when leaving | on door opening | on door opening | on leaving READY | on leaving READY | on leaving READY | on leaving READY |
 
-¹ The charge limit can only be set if the battery allows it.
+¹ The charge limit can only be set if the battery allows it.<br>
+² If the car has it; V2L also needs an adapter.
 
 **SWI173** (Asian market) is handled as SWI131, with the driver display on cars that have the required
 SAIC app. **DBI68** and **DBI133** (distributors) are handled as SWI68 and SWI133. An unknown firmware

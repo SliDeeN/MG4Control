@@ -122,17 +122,13 @@ langue mène à un dossier et non à sa page.
 
 ## Version documentée
 
-Le site et le simulateur décrivent la **2.7.2** (code de la branche `beta` au 13/12/2026 : Garde-voiture avec
-« Avancés » par mode, événements de la caméra, alerte dissuasive, consommation et bilan de fin ; clic central du joystick
-et page d'origine sur l'écran conducteur ; puissance de la batterie et question à trois branches dans Mes automatisations ;
-webhook qui demande une valeur ; sortie du mode Garage par le raccourci de secours ; russe et ukrainien ;
-module sans jauge jusqu'à 10 informations, coût du trajet, heure décalée, pastille et son en cours du volume, étoile du
-profil par défaut). Ils sont prévus
-pour être publiés en même temps que la release 2.7.2 : le bouton « Télécharger la dernière version » pointe vers
+Le site et le simulateur décrivent la **2.7.3** (code de la branche `beta` au 29/12/2026 : pop-up de
+charge dès le branchement, charge programmée, V2L, alerte de collision arrière). Ils sont prévus
+pour être publiés en même temps que la release 2.7.3 : le bouton « Télécharger la dernière version » pointe vers
 `releases/latest`, et publier plus tôt annoncerait des fonctions que la version stable n'a pas.
 
-Les nouveautés portent le badge `<span class="badge-new">` (« Nouveau · 2.7.2 ») et leur carte la
-classe `is-new` (l'aperçu d'une nouveauté aussi, pour rester visible avec le filtre) ; le filtre « ★ 2.7.2 », le lien « Nouveautés » de l'en-tête et l'encadré de
+Les nouveautés portent le badge `<span class="badge-new">` (« Nouveau · 2.7.3 ») et leur carte la
+classe `is-new` (l'aperçu d'une nouveauté aussi, pour rester visible avec le filtre) ; le filtre « ★ 2.7.3 », le lien « Nouveautés » de l'en-tête et l'encadré de
 l'accueil s'appuient dessus. À la version suivante, retirer ces badges et ces classes (cartes et
 tableau de compatibilité), réécrire l'encadré des nouveautés et changer la pastille `vX.Y.Z` de
 l'accueil, la puce « ★ » et les deux liens « Nouveautés X.Y.Z » de l'en-tête.

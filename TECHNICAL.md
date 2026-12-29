@@ -99,6 +99,15 @@ on SWI133, like SystemUI, directly elsewhere.
 ### Safety
 - **ESC**: ON / OFF
 - **Drowsiness warning**: ON / OFF, with Low / Standard / High sensitivity
+- **Rear collision warning** (2.7.3, #334, `RearCollision`, `RearCollisionEquipment`): ON / OFF, on cars
+  that declare it. Also in profiles (*Unchanged* by default, `null` in older ones), as a shortcut, a
+  Quick settings tile, an automation condition and action, and as information in bubbles, bars and the
+  driver display. One vehicle property on every firmware, `AAD_RCW_SEL` (`0x2140a178`), which does not
+  read as it is written: read 0 = on, 1 = off; written 2 = on, 1 = off. Equipment follows each stock
+  screen's rule on the byte `0x21704222`: 6 on SWI68 / SWI165, 14 on A9, anything but 2 on SWI133; the
+  last byte read is kept. When rear driving assistance as a whole is off in the car, the setting is
+  greyed out and nothing is written. Log and Diagnostic: `MG4_RCW` (equipment, values before and 1 s
+  after each change). Checked in a car on SWI133
 - **Forward collision warning (AEB)**: ON / OFF, Alert only or Alert + Braking, sensitivity
 - **Lane keeping assist (ELK)**: Alert / Assist / Emergency keeping, sensitivity, plus the audible
   warning and vibration on SWI132
@@ -189,7 +198,7 @@ Available actions — those depending on the firmware do not show up on the othe
 | Category | Actions |
 |---|---|
 | Driving | One Pedal · Custom Regeneration Cycle · Drive mode cycle · Energy saving · Battery heating ON/OFF |
-| Safety | ESC · Drowsiness · Drowsiness: sensitivity · Forward collision · ADAS · Traffic signs (TSR) · Overspeed alert · Speed limit change alert · Sound |
+| Safety | ESC · Drowsiness · Drowsiness: sensitivity · Rear collision · Forward collision · ADAS · Traffic signs (TSR) · Overspeed alert · Speed limit change alert · Sound |
 | Comfort | Left seat heating · Right seat heating · Heated steering · Climate ON/OFF · Climate: A/C ON/OFF · Climate: temperature ± · Climate: fan ± · Front defrost · Rear defrost · Recirculation · Airflow in AUTO (cycle) · Automatic high beam ON/OFF · Brightness ± · HVAC pop-up |
 | Windows | Open all windows · Close all windows · Open all windows by pulse · Close all windows by pulse |
 | Media | Play / Pause · Next track · Previous track · Volume + · Volume - · Audio source cycle |
@@ -318,7 +327,7 @@ tapping the climate area of the top bar opens this pop-up instead.
 The **Quick settings pop-up** action (#197) opens, on top of the screen, a grid of tiles chosen on
 the *Quick settings* page — 8 at most, ordered with the handle: lane departure and its
 sensitivity, cruise / limiter (ACC, TJA or ICA and the limiter, mutually exclusive on the car, make
-a single tile), forward collision, traffic signs, overspeed alert, automatic high beam,
+a single tile), forward collision, rear collision, traffic signs, overspeed alert, automatic high beam,
 regeneration (One Pedal included), drive mode, energy saving, battery heating, A/C,
 recirculation, defrosters, seats, heated steering wheel, brightness. By default: lane departure,
 cruise / limiter, regeneration, battery heating and drive mode. A two-value tile toggles with
@@ -997,7 +1006,8 @@ there, and the card does not appear in the settings.
   cluster's music page the same way, and obeys the same request (`MG4LinkYield.cibles`): the *media* page
   is asked of MG4Link and MG4Radio, one broadcast addressed to each, *navigation* of MG4Link only. Same
   60 s, same repeat, and at once when the radio comes to the foreground; if it starts in the background,
-  its artwork can cover the module for 25 s at most. The stock radio, same package, ignores the request
+  its artwork can cover the module for 25 s at most. The stock radio, same package, ignores the request.
+  **MG4Dash** (`app.mg4dash`, 2.7.3), for its built-in radio, gets the same *media* request
 - **Graph module** (#217): 10 to 50 points (50 by default, each at least 200 m) over the last 20, 50
   or 100 km, the latest on the right, as bars or a rounded line (monotone smoothing, never beyond the
   minimum or maximum): consumption (the module's unit, blue below zero), regeneration, average speed,
@@ -1104,9 +1114,13 @@ there, and the card does not appear in the settings.
   module is put back in place if it is gone
 
 ### Charging pop-up
-An option in *Settings → Interface*, **off by default** since 2.6.10, on every firmware: as soon as a charge
-starts, AC or fast, a full-frame pop-up opens on the head unit — including when the app starts in
-the middle of a charge. It has no countdown: it closes with its cross, when the car goes to READY,
+An option in *Settings → Interface*, **off by default** since 2.6.10, on every firmware: as soon as a
+plug is connected, AC or fast, a full-frame pop-up opens on the head unit (at the start of the charge
+before 2.7.3) — and also when the app starts in the middle of a charge. It opens once per plug-in
+actually seen, not when the car wakes up already plugged in, and if closed it does not come back when
+the charge starts within 5 minutes. Charge status (`0x2140f409`) 5 reads as "Connecting". The plug is
+checked every 4 s with the car stopped, 10 s in READY; the log gives the status and the plug signals
+outside a charge (`MG4_CHARGE`). It has no countdown: it closes with its cross, when the car goes to READY,
 or with the **Charging pop-up** shortcut, which also reopens it (with the option off, the shortcut
 says where to turn it on). A charger pause of less than 10 minutes remains the same charge.
 
@@ -1144,7 +1158,35 @@ charging", "Unlock the port"), hidden with the cable unplugged. Unlocking the po
 stops it, as with the car's own screen. The three are also automation actions.
 
 **Without a charge**, the shortcut still opens the pop-up: "No charge in progress", plugged or
-unplugged, the range instead of the end time, and the port lock button.
+unplugged, the range instead of the end time; the port lock button only with something plugged in.
+
+**Scheduled charging** (2.7.3, `ChargeSchedule`, `ChargePlanWindow`): the car's own schedule — one time
+slot, every day, kept and applied by the car, MG4Control closed included. A button in the header shows
+it ("22:00 – 06:00", "From 22:00" when charging goes on after the end) and opens a small window: on /
+off, start and end on a 24-hour bar from noon to noon (dragged by quarter hours; a tapped time is set to
+the minute with − and +), and *Keep charging after the end time*, up to the charge limit. It is a
+draft: nothing is written before *Confirm*. Same properties on every firmware:
+
+| Property | Role |
+|---|---|
+| `0x2140f40d` | 1 = on, 2 = off, 3 = on, and keep charging after the end (0 read as off) |
+| `0x2140f40e` / `0x2140f40f` | start: hour, minute |
+| `0x2140f410` / `0x2140f411` | end: hour, minute |
+
+The hours are written first, then the switch, as the stock screens do. Plugged in before the start time,
+the car waits (status 9, or 7 for 15 s outside the slot): the pop-up says "Waiting to charge", the start
+time and the time left, and *Start charging* asks the car to begin now. When the end time comes
+before the estimated end of the charge, the pop-up shows "Scheduled stop" and marks it on the curve.
+
+**V2L** (2.7.3, `V2l`, `V2lTracker`): with a V2L adapter plugged in (status 11), the same pop-up opens in
+purple. Start / stop (`0x2140f430`, 1 / 2), the battery level to stop at (`0x2140f42f`, codes 1 to 7 =
+20 to 80%), on the slider in place of the charge limit, and the port lock; power and energy supplied, battery used,
+range that will be kept (`0x2140f42d`), estimated stop time (`0x2140f42b`) and the reason for a stop
+(`0x2140f441`, or `0x2140f431` on A9: fault, adapter, overload, overheating, lock). Starting is refused
+with a stop level above the battery level, as on the stock screen. V2L needs the car on: the pop-up stays
+in READY and closes when the adapter is removed. The adapter used to be counted as a charge; the energy
+supplied now counts neither in the statistics nor in the trip consumption. Seen in a car on SWI133:
+opening when the adapter is plugged in.
 
 ### Settings
 Screen organised into **four tabs**:
@@ -1232,7 +1274,7 @@ no more keyboard input.
 | HVAC pop-up | Full frame: heating, temperature and fan speed on the joystick, AUTO and its airflow, A/C, ECO and recirculation |
 | Quick settings pop-up | Full frame: the chosen tiles, the values of the tapped tile in a bubble attached to it |
 | Car keeper | Start window (Now / At a set time for pre-conditioning, dog mode, camping, surveillance), then a full-screen photo scene for the mode, with the windows *Temperature*, *Cycles* and *Stop* |
-| Charging pop-up | Full frame: level and charge limit, curve since the start, end time, power, energy, range gained, cost, duration; AC current, start / stop, port lock |
+| Charging pop-up | Full frame: level and charge limit, curve since the start, end time, power, energy, range gained, cost, duration; AC current, start / stop, port lock, scheduled charging. In purple with a V2L adapter: energy supplied, stop level, range kept |
 | Tyre pressure pop-up | 760 dp card: the car from above, pressure, temperature and status of each tyre, unit in the header |
 | Car keeper end summary | Consumption tiles (energy, average, battery, duration) and, after camera events, their chips and list with *Open* the camera app |
 | Automation confirmation | Banner at the bottom of the screen: reading, threshold, proposed profile, NO / YES — or the Yes / No question of one of your automations |
@@ -1517,7 +1559,7 @@ MG4Control/
 │   │   │   ├── TripPeriod.kt          # Trip counters: since READY, start-up or last charge
 │   │   │   ├── ClockOffset.kt         # Displayed clock offset (#311)
 │   │   │   ├── ConsumptionColors.kt   # Driver display: low / medium / high consumption thresholds and colours
-│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link and MG4Radio, repeat, versions (#327)
+│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link, MG4Radio and MG4Dash, repeat, versions (#327)
 │   │   │   ├── SetpointOffset.kt      # Set temperature offset sent to the car
 │   │   │   ├── VolumeDisplay.kt       # Volume display: pill or none, display time (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / -: which sound is being played
@@ -1529,6 +1571,9 @@ MG4Control/
 │   │   │   ├── ClusterTab.kt          # Driver display: the cluster's tabs
 │   │   │   ├── ChargeModule.kt        # Cluster charge module: target, time left, energy
 │   │   │   ├── ChargePopupModel.kt    # Charging pop-up: limit, curve scale, charge log
+│   │   │   ├── ChargeSchedule.kt      # Scheduled charging: codes, write order, wait, stop before the limit
+│   │   │   ├── V2l.kt                 # V2L: codes, stop level, reasons, session of one plug-in
+│   │   │   ├── RearCollision.kt       # Rear collision warning: codes, equipment rule (#334)
 │   │   │   ├── KeeperImages.kt       # Car keeper: modes, rules and framing of imported images
 │   │   │   ├── KeeperModes.kt         # Car keeper: settings per mode, advanced climate (surveillance included)
 │   │   │   ├── KeeperEnergy.kt        # Car keeper: energy, average power, battery text
@@ -1577,6 +1622,7 @@ MG4Control/
 │   │   │   ├── ChargeProbe.kt         # Charging diagnostic probe (MG4_CHARGE log)
 │   │   │   ├── DriverSide.kt          # Steering wheel side read from the car (menu side)
 │   │   │   ├── HeatEquipmentReader.kt # Heated seats and wheel declared by the car
+│   │   │   ├── RearCollisionEquipment.kt # Rear collision warning declared by the car
 │   │   │   ├── UsbPhoneKick.kt        # Phone re-detection: USB announcement and port reset (#251)
 │   │   │   ├── TyreProbe.kt           # Tyre pressure, temperature and status readings
 │   │   │   └── VehicleWriteGate.kt    # Speed lock, enforced inside the write primitives
@@ -1671,6 +1717,7 @@ MG4Control/
 │   │   │   ├── widget/ConsumptionBarView.kt # Consumption colours: the two-handle bar
 │   │   │   ├── widget/ChargeCurveView.kt # Charging pop-up curve
 │   │   │   ├── widget/ChargeLimitSliderView.kt # Battery bar, charge-limit slider
+│   │   │   ├── widget/ChargeScheduleBarView.kt # Scheduled charging: the 24-hour bar and its handles
 │   │   │   ├── widget/SegmentSwitch.kt # "No | Yes" segmented switch
 │   │   │   └── widget/RailButton.kt   # Menu entries and sub-tab pills
 │   │   │
@@ -1684,7 +1731,8 @@ MG4Control/
 │   │   │   ├── VehiclePowerOffOverlay.kt # Power-off confirmation banner
 │   │   │   ├── UpdateOverlay.kt      # "Update available" banner on the vehicle screen
 │   │   │   ├── ChargeMonitor.kt       # Background charge tracking (pop-up and statistics)
-│   │   │   ├── ChargePopupOverlay.kt  # Charging pop-up (full frame)
+│   │   │   ├── ChargePopupOverlay.kt  # Charging pop-up (full frame), V2L included
+│   │   │   ├── ChargePlanWindow.kt    # Charging pop-up: the "Scheduled charging" window
 │   │   │   ├── PreClimate.kt          # Car keeper: program, locking, stops (+ window and follow-up screen)
 │   │   │   ├── DashcamRemote.kt       # Surveillance: camera app START / STOP, REC state, drive test
 │   │   │   ├── KeeperEventsPopup.kt   # Car keeper: end summary, camera events
@@ -1845,6 +1893,7 @@ data class DrivingProfile(
     val escEnabled: Boolean?,
     val drowsinessEnabled: Boolean?,
     val drowsinessSensitivity: Int?,  // 1=Low 2=Standard 3=High
+    val rearCollision: Boolean?,      // Rear collision warning; null = the profile leaves it alone
     val autoHighBeam: Boolean?,       // Automatic high beam; null = the profile leaves it alone
     val btDeviceMac: String?          // Paired Bluetooth device
 )
@@ -2011,7 +2060,7 @@ the type (*Broadcast receiver*) and the action string.
 These are **toggles**: each send flips the state, there is no "set to ON".
 
 > **Deliberately out of the API.** `VEHICLE_POWER_OFF`, `ADAS_CYCLE`, `AEB_CYCLE`, `TSR_TOGGLE`,
-> `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE` and `SOUND_WARNING` are **not** exposed: they affect active
+> `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE`, `SOUND_WARNING` and `REAR_COLLISION_TOGGLE` are **not** exposed: they affect active
 > safety or shut the vehicle down. The refusal also covers `EXECUTE` — removing them from the direct
 > actions alone would have protected nothing. They remain available from the app and the steering
 > wheel shortcuts.
@@ -2305,6 +2354,16 @@ les six firmwares : par le `VehiclePropertyManager` en SWI133, comme SystemUI, d
 ### Sécurité
 - **ESC** : ON / OFF
 - **Avertissement de somnolence** : ON / OFF, avec sensibilité Faible / Standard / Élevé
+- **Alerte de collision arrière** (2.7.3, #334, `RearCollision`, `RearCollisionEquipment`) : ON / OFF, sur
+  les voitures qui la déclarent. Aussi dans les profils (*Inchangé* par défaut, `null` dans les anciens),
+  en raccourci, en tuile des Réglages rapides, en condition et en action d'automatisation, et en
+  information dans les bulles, les barres et l'écran conducteur. Une seule propriété sur tous les
+  firmwares, `AAD_RCW_SEL` (`0x2140a178`), qui ne se relit pas comme elle s'écrit : lue, 0 = ON et
+  1 = OFF ; écrite, 2 = ON et 1 = OFF. L'équipement suit la règle de chaque écran d'origine sur l'octet
+  `0x21704222` : 6 sur SWI68 / SWI165, 14 sur A9, tout sauf 2 sur SWI133 ; le dernier octet lu est gardé.
+  Quand l'aide à la conduite arrière entière est coupée dans la voiture, le réglage est grisé et rien
+  n'est écrit. Journal et Diagnostic : `MG4_RCW` (équipement, valeurs avant et 1 s après chaque
+  changement). Vérifiée en voiture sur SWI133
 - **Anti-collision avant (AEB)** : ON / OFF, mode Alerte seule ou Alerte + Freinage, sensibilité
 - **Assistant de sortie de voie (ELK)** : Alerte / Aider / Maintien d'urgence, sensibilité, et sur
   SWI132 l'alerte sonore et la vibration
@@ -2399,7 +2458,7 @@ Actions disponibles — celles qui dépendent du firmware n'apparaissent pas sur
 | Catégorie | Actions |
 |---|---|
 | Conduite | 1 Pédale · Cycle Régénération Personnalisé · Cycle des modes de conduite · Éco. énergie · Chauffage de la batterie ON/OFF |
-| Sécurité | ESC · Somnolence · Somnolence : sensibilité · Système Anticollision · ADAS · Panneaux (TSR) · Alerte survitesse · Alerte changement de limite · Son |
+| Sécurité | ESC · Somnolence · Somnolence : sensibilité · Collision arrière · Système Anticollision · ADAS · Panneaux (TSR) · Alerte survitesse · Alerte changement de limite · Son |
 | Confort | Siège chauffant gauche · Siège chauffant droit · Volant chauffant · Clim ON/OFF · Clim : A/C ON/OFF · Clim : température ± · Clim : ventilation ± · Dégivrage avant · Dégivrage arrière · Recirculation · Débit en AUTO (cycle) · Feux de route automatiques ON/OFF · Luminosité ± · Pop-up HVAC |
 | Vitres | Ouvrir toutes les vitres · Fermer toutes les vitres · Ouvrir toutes les vitres par impulsion · Fermer toutes les vitres par impulsion |
 | Média | Lecture / Pause · Piste suivante · Piste précédente · Volume + · Volume - · Cycle de sources audio |
@@ -2536,7 +2595,7 @@ Garage), toucher la zone clim de la barre du haut ouvre ce pop-up à la place.
 L'action **Pop-up Réglages rapides** (#197) ouvre par-dessus l'écran une grille de tuiles choisies
 sur la page *Réglages rapides* — 8 au plus, rangées à la poignée : sortie de voie et sa sensibilité,
 régulateur / limiteur (ACC, TJA ou ICA et limiteur, exclusifs côté voiture, ne font qu'une tuile),
-anti-collision, panneaux, alerte survitesse, feux de route automatiques, récupération (1 Pédale
+anti-collision, collision arrière, panneaux, alerte survitesse, feux de route automatiques, récupération (1 Pédale
 comprise), mode de conduite, économie d'énergie, chauffage de la batterie, A/C, recirculation,
 dégivrages, sièges, volant chauffant, luminosité. Par défaut : sortie de voie, régulateur /
 limiteur, récupération, chauffage de la batterie et mode de conduite. Une tuile à deux valeurs
@@ -3262,7 +3321,8 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   (`MG4LinkYield.cibles`) : la page *media* est demandée à MG4Link et à MG4Radio, une diffusion adressée
   à chacun, *navigation* à MG4Link seul. Même durée de 60 s, même répétition, et tout de suite quand la
   radio passe au premier plan ; si elle démarre en arrière-plan, sa pochette peut couvrir le module 25 s
-  au plus. La radio d'origine, même paquet, ignore la demande
+  au plus. La radio d'origine, même paquet, ignore la demande. **MG4Dash** (`app.mg4dash`, 2.7.3), pour
+  sa radio intégrée, reçoit la même demande sur la page *media*
 - **Module Graphique** (#217) : 10 à 50 points (50 par défaut, chacun d'au moins 200 m) sur les
   derniers 20, 50 ou 100 km, le plus récent à droite, en barres ou en courbe arrondie (lissage
   monotone, jamais au-delà du minimum ou du maximum) : consommation (unité du module, en bleu sous
@@ -3377,9 +3437,13 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   est remis en place s'il n'y est plus
 
 ### Pop-up de charge
-Option de *Réglages → Interface*, **désactivée par défaut** depuis la 2.6.10, sur tous les firmwares : dès qu'une charge
-commence, en AC comme en rapide, un pop-up plein cadre s'ouvre sur l'écran central — y compris
-quand l'application démarre en pleine charge. Il n'a pas de décompte : il se ferme par sa croix, au
+Option de *Réglages → Interface*, **désactivée par défaut** depuis la 2.6.10, sur tous les firmwares : dès qu'une
+prise est branchée, en AC comme en rapide, un pop-up plein cadre s'ouvre sur l'écran central (au début
+de la charge avant la 2.7.3) — et aussi quand l'application démarre en pleine charge. Il s'ouvre une fois
+par branchement réellement vu, pas au réveil d'une voiture déjà branchée, et, fermé, il ne revient pas si
+la charge démarre dans les 5 minutes. Le statut de charge (`0x2140f409`) 5 se lit « Connexion en cours ».
+La prise est regardée toutes les 4 s voiture à l'arrêt, 10 s en READY ; le journal donne le statut et les
+signaux de prise hors charge (`MG4_CHARGE`). Il n'a pas de décompte : il se ferme par sa croix, au
 passage en READY, ou d'un appui sur le raccourci **Pop-up de charge**, qui le rouvre aussi (option
 coupée, le raccourci dit où l'activer). Une pause de la borne de moins de 10 minutes reste la même
 charge.
@@ -3419,7 +3483,38 @@ débranché. Déverrouiller la prise pendant une charge l'arrête, comme avec l'
 Les trois sont aussi des actions d'automatisation.
 
 **Sans charge**, le raccourci ouvre quand même le pop-up : « Aucune charge en cours », branchée ou
-débranchée, l'autonomie à la place de l'heure de fin, et le bouton du verrou de la prise.
+débranchée, l'autonomie à la place de l'heure de fin ; le bouton du verrou seulement si quelque chose est
+branché.
+
+**Charge programmée** (2.7.3, `ChargeSchedule`, `ChargePlanWindow`) : la programmation de la voiture — une
+seule plage, tous les jours, que la voiture garde et applique elle-même, MG4Control fermé compris. Un
+bouton de l'en-tête la montre (« 22:00 – 06:00 », « Dès 22:00 » si la charge continue après la fin) et
+ouvre une petite fenêtre : marche / arrêt, début et fin sur une barre de 24 h, de midi à midi (glissée
+par quarts d'heure ; une heure touchée se règle à la minute avec − et +), et *Continuer après l'heure de
+fin*, jusqu'à la limite de charge. C'est un brouillon : rien n'est écrit avant *Valider*. Mêmes
+propriétés sur tous les firmwares :
+
+| Propriété | Rôle |
+|---|---|
+| `0x2140f40d` | 1 = active, 2 = coupée, 3 = active, et la charge continue après la fin (0 lu comme coupée) |
+| `0x2140f40e` / `0x2140f40f` | début : heure, minute |
+| `0x2140f410` / `0x2140f411` | fin : heure, minute |
+
+Les heures sont écrites d'abord, puis l'interrupteur, comme le font les écrans d'origine. Branchée avant
+l'heure, la voiture attend (statut 9, ou 7 depuis 15 s hors de la plage) : le pop-up dit « En attente »,
+l'heure de début et le temps qui reste, et *Commencer la charge* demande à la voiture de démarrer tout
+de suite. Quand l'heure de fin tombe avant la fin estimée de la charge, le pop-up annonce « Arrêt
+programmé » et le marque sur la courbe.
+
+**V2L** (2.7.3, `V2l`, `V2lTracker`) : adaptateur V2L branché (statut 11), le même pop-up s'ouvre, en
+violet. Démarrer / arrêter (`0x2140f430`, 1 / 2), le niveau de batterie où s'arrêter (`0x2140f42f`, codes
+1 à 7 = 20 à 80 %), au curseur à la place de la limite de charge, et le verrou de la prise ; puissance et
+énergie fournies, batterie utilisée, autonomie qui restera (`0x2140f42d`), heure d'arrêt estimée (`0x2140f42b`) et motif
+d'un arrêt (`0x2140f441`, ou `0x2140f431` sur A9 : défaut, adaptateur, surcharge, surchauffe, verrou). Le
+démarrage est refusé avec un niveau d'arrêt au-dessus de la batterie, comme sur l'écran d'origine. Le V2L
+demande la voiture allumée : le pop-up reste en READY et se ferme quand l'adaptateur est retiré.
+L'adaptateur était compté comme une charge ; l'énergie fournie n'entre plus ni dans les statistiques, ni
+dans la consommation du trajet. Vu en voiture sur SWI133 : l'ouverture au branchement de l'adaptateur.
 
 ### Réglages
 Écran organisé en **quatre onglets** :
@@ -3513,7 +3608,7 @@ gros boutons, et plus aucune saisie au clavier.
 | Pop-up HVAC | Plein cadre : chauffages, température et ventilation au joystick, AUTO et son débit, A/C, ECO et recirculation |
 | Pop-up Réglages rapides | Plein cadre : les tuiles choisies, les valeurs de la tuile touchée dans une bulle accrochée à elle |
 | Garde-voiture | Fenêtre de lancement (Maintenant / À une heure pour la pré-climatisation, mode chien, camping, surveillance), puis une scène plein écran, en photo, pour le mode, avec les fenêtres *Température*, *Cycles* et *Arrêter* |
-| Pop-up de charge | Plein cadre : niveau et limite de charge, courbe depuis le début, heure de fin, puissance, énergie, autonomie gagnée, coût, durée ; courant AC, démarrer / arrêter, verrou de la prise |
+| Pop-up de charge | Plein cadre : niveau et limite de charge, courbe depuis le début, heure de fin, puissance, énergie, autonomie gagnée, coût, durée ; courant AC, démarrer / arrêter, verrou de la prise, charge programmée. En violet avec un adaptateur V2L : énergie fournie, niveau d'arrêt, autonomie gardée |
 | Pop-up Pression des pneus | Carte de 760 dp : la voiture vue de dessus, pression, température et état de chaque pneu, unité dans l'en-tête |
 | Bilan de fin du Garde-voiture | Tuiles de consommation (énergie, moyenne, batterie, durée) et, après des événements caméra, leurs pastilles et leur liste, avec *Ouvrir* l'application caméra |
 | Confirmation d'une automatisation | Bandeau en bas de l'écran : mesure, seuil, profil proposé, NON / OUI — ou la question Oui / Non d'une de vos automatisations |
@@ -3806,7 +3901,7 @@ MG4Control/
 │   │   │   ├── TripPeriod.kt          # Compteurs de trajet : depuis READY, le démarrage ou la dernière charge
 │   │   │   ├── ClockOffset.kt         # Décalage de l'heure affichée (#311)
 │   │   │   ├── ConsumptionColors.kt   # Écran conducteur : seuils et couleurs de la consommation faible / moyenne / élevée
-│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link et MG4Radio, relance, versions (#327)
+│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link, MG4Radio et MG4Dash, relance, versions (#327)
 │   │   │   ├── SetpointOffset.kt      # Décalage de la consigne de température envoyée à la voiture
 │   │   │   ├── VolumeDisplay.kt       # Affichage du volume : pastille ou rien, durée (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / - : quel son est en cours
@@ -3818,6 +3913,9 @@ MG4Control/
 │   │   │   ├── ClusterTab.kt          # Écran conducteur : onglets du combiné
 │   │   │   ├── ChargeModule.kt        # Module de charge du combiné : cible, temps restant, énergie
 │   │   │   ├── ChargePopupModel.kt    # Pop-up de charge : limite, échelle de la courbe, relevés de la charge
+│   │   │   ├── ChargeSchedule.kt      # Charge programmée : codes, ordre d'écriture, attente, arrêt avant la limite
+│   │   │   ├── V2l.kt                 # V2L : codes, niveau d'arrêt, motifs, session d'un branchement
+│   │   │   ├── RearCollision.kt       # Alerte de collision arrière : codes, règle d'équipement (#334)
 │   │   │   ├── KeeperImages.kt       # Garde-voiture : modes, règles et cadrage des images importées
 │   │   │   ├── KeeperModes.kt         # Garde-voiture : réglages par mode, clim avancée (surveillance comprise)
 │   │   │   ├── KeeperEnergy.kt        # Garde-voiture : énergie, puissance moyenne, texte de la batterie
@@ -3866,6 +3964,7 @@ MG4Control/
 │   │   │   ├── ChargeProbe.kt         # Sonde de diagnostic de la charge (journal MG4_CHARGE)
 │   │   │   ├── DriverSide.kt          # Côté du volant lu sur la voiture (côté du menu)
 │   │   │   ├── HeatEquipmentReader.kt # Sièges et volant chauffants déclarés par la voiture
+│   │   │   ├── RearCollisionEquipment.kt # Alerte de collision arrière déclarée par la voiture
 │   │   │   ├── UsbPhoneKick.kt        # Nouvelle détection du téléphone : annonce USB et remise à zéro de la prise (#251)
 │   │   │   ├── TyreProbe.kt           # Relevés de pression, température et état des pneus
 │   │   │   └── VehicleWriteGate.kt    # Verrou de vitesse posé dans les primitives d'écriture
@@ -3960,6 +4059,7 @@ MG4Control/
 │   │   │   ├── widget/ConsumptionBarView.kt # Couleurs de la consommation : la barre à deux poignées
 │   │   │   ├── widget/ChargeCurveView.kt # Courbe du pop-up de charge
 │   │   │   ├── widget/ChargeLimitSliderView.kt # Barre de batterie, curseur de la limite de charge
+│   │   │   ├── widget/ChargeScheduleBarView.kt # Charge programmée : la barre de 24 h et ses poignées
 │   │   │   ├── widget/SegmentSwitch.kt # Interrupteur « Non | Oui » en segments
 │   │   │   └── widget/RailButton.kt   # Entrées du menu et pastilles de sous-onglet
 │   │   │
@@ -3973,7 +4073,8 @@ MG4Control/
 │   │   │   ├── VehiclePowerOffOverlay.kt # Bandeau de confirmation d'extinction
 │   │   │   ├── UpdateOverlay.kt      # Bandeau « MAJ disponible » sur l'écran du véhicule
 │   │   │   ├── ChargeMonitor.kt       # Suivi de charge en arrière-plan (pop-up et statistiques)
-│   │   │   ├── ChargePopupOverlay.kt  # Pop-up de charge (plein cadre)
+│   │   │   ├── ChargePopupOverlay.kt  # Pop-up de charge (plein cadre), V2L compris
+│   │   │   ├── ChargePlanWindow.kt    # Pop-up de charge : la fenêtre « Charge programmée »
 │   │   │   ├── PreClimate.kt          # Garde-voiture : programme, verrouillage, arrêts (+ fenêtre et écran de suivi)
 │   │   │   ├── DashcamRemote.kt       # Surveillance : START / STOP de l'application caméra, état REC, test de la clé
 │   │   │   ├── KeeperEventsPopup.kt   # Garde-voiture : bilan de fin, événements caméra
@@ -4140,6 +4241,7 @@ data class DrivingProfile(
     val escEnabled: Boolean?,
     val drowsinessEnabled: Boolean?,
     val drowsinessSensitivity: Int?,  // 1=Faible 2=Standard 3=Élevé
+    val rearCollision: Boolean?,      // Alerte de collision arrière ; null = le profil n'y touche pas
     val autoHighBeam: Boolean?,       // Feux de route auto ; null = le profil n'y touche pas
     val btDeviceMac: String?          // Appareil Bluetooth associé
 )
@@ -4311,7 +4413,7 @@ propose que le type (*Broadcast receiver*) et la chaîne d'action.
 Ce sont des **bascules** : chaque envoi inverse l'état, il n'existe pas de « mettre à ON ».
 
 > **Commandes volontairement hors API.** `VEHICLE_POWER_OFF`, `ADAS_CYCLE`, `AEB_CYCLE`,
-> `TSR_TOGGLE`, `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE` et `SOUND_WARNING` ne sont **pas** exposées :
+> `TSR_TOGGLE`, `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE`, `SOUND_WARNING` et `REAR_COLLISION_TOGGLE` ne sont **pas** exposées :
 > elles touchent à la sécurité active ou coupent le véhicule. Le refus s'applique aussi à
 > `EXECUTE` — les retirer des seules actions directes n'aurait rien protégé. Elles restent
 > pilotables depuis l'application et les raccourcis volant.

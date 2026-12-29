@@ -90,6 +90,7 @@
       aebOn: true, aebMode: 2, aebSen: 2,
       elkOn: true, elkMode: ELK.EMERGENCY, elkSen: 2, elkSound: true, elkVib: true,
       esc: true, dms: true, dmsSen: 2,
+      rcw: null,   // alerte de collision arrière : null = inchangée
       steeringApply: true, steeringOn: false, seatApply: true, seatL: 0, seatR: 0,
       bt: null,
       // Interrupteur général de chaque catégorie : coupée, le profil n'y écrit rien.
@@ -166,6 +167,8 @@
         aebOn: true, aebMode: 2, aebSen: 2,
         elkMode: ELK.EMERGENCY, elkLast: ELK.EMERGENCY, elkSen: 2, elkSound: true, elkVib: true,
         esc: true, dms: true, dmsSen: 2,
+        // Alerte de collision arrière (#334) ; rcwEq : 'yes' équipée, 'blocked' aide arrière coupée dans la voiture, 'no'.
+        rcw: true, rcwEq: 'yes',
         steering: false, seatL: 0, seatR: 0,
         // Chauffages déclarés par la voiture (HeatEquipment), un choix par famille de firmware : none, seats
         // (3 niveaux, sans volant), onoff (A9 : sièges allumés ou éteints, et volant), full.
@@ -180,6 +183,9 @@
         media: { playing: false, track: 3, source: 'RADIO' },
         // Recharge simulée (véhicule virtuel) et limite de charge réglée sur la voiture.
         charge: null, chargeLimit: 80,
+        // Prise branchée sans charge ({ type, phase : 'connect' | 'wait' }) ; charge programmée de la voiture (minutes
+        // depuis minuit) ; adaptateur V2L branché, et niveau de batterie où le V2L s'arrête.
+        plug: null, plan: { on: false, keep: false, start: 1320, end: 360 }, v2l: null, v2lStop: 40,
         // Pneus [pression kPa, température °C, code d'état] (relevé SWI133 : 252 kPa = 2,5 bar) ;
         // clignotant ; verrou de la prise (1 verrouillée, 2 déverrouillée) ; courant AC (1 = 6 A … 4 = Max).
         tyres: { FL: [252, 16, 0], FR: [250, 16, 0], RL: [248, 15, 0], RR: [256, 15, 0] }, turn: 'OFF', portLock: 1, acCurrent: 4, graphHistoryKm: 100,
@@ -340,6 +346,7 @@
       g, known, vsm, s132,
       twoAlerts: !vsm || s132,                         // survitesse + changement de limite
       heat: heatSeat || heatWheel, heatSeat, heatWheel, seatOnOff: eq === 'onoff',
+      rcw: known && car().rcwEq !== 'no',
       clim: known, esc: known, bri: known, power: known,
       replaceHvac: ['SWI133', 'SWI165', 'SWI68'].includes(g),
       // Track mode (#202) : l'écran d'entretien SAIC ne le propose que sur ces deux firmwares.
@@ -765,6 +772,7 @@
     elkSen(s) { if (!gateOk()) return false; car().elkSen = s; return true; },
     esc(on) { if (!gateOk()) return false; const c = car(); c.esc = on; if (!on) c.aebOn = false; return true; },
     dmsSen(s) { if (!gateOk()) return false; car().dmsSen = s; return true; },
+    rcw(on) { if (car().rcwEq !== 'yes' || !gateOk()) return false; car().rcw = on; return true; },
     custom(field, v) { if (!gateOk()) return false; car().custom[field] = v; return true; }
   };
 
@@ -820,6 +828,7 @@
         c.esc = p.esc; if (!p.esc) c.aebOn = false;
         c.dms = p.dms; c.dmsSen = p.dmsSen;
       }
+      if (c.rcwEq === 'yes' && p.rcw != null) c.rcw = p.rcw;
     }
     // Le confort n'est jamais bloqué par le verrou de vitesse.
     if (comfort && k.heat && (!k.a9 || p.heatChosen)) {
@@ -945,17 +954,108 @@
     if (value === 'UNLOCK' && car().charge && !car().charge.done) setChargeControl('STOP');
     return true;
   }
-  function startCharge(type) {
+  const plugged = () => !!(car().charge || car().plug);
+  /** L'heure de la charge ou du V2L simulés : partie de l'heure réelle, elle avance en accéléré avec eux. */
+  const simClock = (x) => x.startAt + x.simMs;
+  // ── Charge programmée (ChargeSchedule) : une plage que la voiture garde et applique elle-même ──
+  const DAY_MIN = 1440;
+  const dayMod = (m) => ((m % DAY_MIN) + DAY_MIN) % DAY_MIN;
+  const minuteOf = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+  const planMinutes = (p) => dayMod(p.end - p.start);
+  const planIn = (p, m) => dayMod(m - p.start) < planMinutes(p);
+  /** Une heure déplacée ; inchangée si elle tombait sur l'autre. */
+  const planMove = (p, k, to) => { const m = dayMod(to); if (m !== p[k === 'start' ? 'end' : 'start']) p[k] = m; };
+  /** Branchée en AC avant l'heure, la voiture attend. */
+  const planWaits = (type) => { const p = car().plan; return type === 'AC' && p.on && !planIn(p, minuteOf(Date.now())); };
+  /** Pendant une charge : le temps avant l'heure de fin, si elle l'arrête avant sa limite ; sinon null. */
+  function planStopMs(ch, rem) {
+    const p = car().plan, m = minuteOf(simClock(ch));
+    if (!p.on || p.keep || ch.done || ch.stopped || rem == null || !planIn(p, m)) return null;
+    const left = dayMod(p.end - m) * 60000;
+    return left < rem ? left : null;
+  }
+  const openPlugPopup = () => { if (state.settings.chargePopup) { const s = activeSim(); if (s) s.openChargePopup(); } };
+  const closePlugPopups = () => instances.forEach((i) => { const o = i.ui.overlay; if (o && o.type === 'charge') { i.ui.overlay = null; i.render(); } });
+  let plugTimer = null, v2lTimer = null;
+  /**
+   * Prise branchée : le pop-up s'ouvre tout de suite, « Connexion en cours » ; puis la charge démarre, ou la voiture
+   * attend l'heure programmée. Fermé entre-temps, il ne revient pas au début de la charge.
+   */
+  function plugIn(type) {
+    unplug();
     const c = car();
+    c.speed = 0; c.ready = false;
+    const plug = c.plug = { type, phase: 'connect' };
+    openPlugPopup();
+    commit();
+    plugTimer = setTimeout(() => {
+      if (car().plug !== plug) return;
+      if (planWaits(type)) { plug.phase = 'wait'; commit(); } else startCharge(type);
+    }, 1800);
+  }
+  /** Prise retirée, câble ou adaptateur : tout s'arrête, le pop-up se ferme. */
+  function unplug() {
+    const c = car();
+    clearTimeout(plugTimer); clearInterval(v2lTimer); v2lTimer = null;
+    const seul = c.plug || c.v2l;
+    c.plug = null; c.v2l = null;
+    if (c.charge) return stopCharge();
+    if (seul) { closePlugPopups(); commit(); }
+  }
+
+  // ── V2L (V2l, V2lTracker) : la voiture alimente des appareils ; un relevé (0,5 s) vaut 3 min ──
+  const V2L_STEPS = [20, 30, 40, 50, 60, 70, 80], V2L_SIM_MS = 180000;
+  /** Des appareils qui s'allument et s'éteignent : un réfrigérateur, une bouilloire de temps en temps. */
+  const v2lLoad = (n) => (n % 37 === 14 || n % 37 === 15 ? 1.9 : Math.floor(n / 8) % 2 ? 1.2 : 0.9) * (1 + (Math.random() - 0.5) * 0.03);
+  function plugV2l() {
+    unplug();
+    const c = car();
+    c.speed = 0;
+    c.v2l = { phase: 'CONNECTED', soc: c.soc, soc0: c.soc, kwh: 0, kw: 0, kwMax: 0, simMs: 0, pts: [], startAt: null, n: 0 };
+    openPlugPopup();
+    commit();
+  }
+  /** Marche ou arrêt ; refusé avec un niveau d'arrêt au-dessus de la batterie, comme la voiture. */
+  function v2lControl(on) {
+    const c = car(), v = c.v2l;
+    if (!v) return false;
+    if (on) {
+      if (c.v2lStop >= v.soc) return false;
+      if (!v.startAt) { v.startAt = Date.now(); v.soc0 = v.soc; v.kw = v.kwMax = v2lLoad(0); v.pts = [{ t: 0, kw: v.kw, soc: v.soc }]; }
+      v.phase = 'RUNNING';
+      clearInterval(v2lTimer); v2lTimer = setInterval(v2lTick, CHARGE_TICK_MS);
+    } else { v.phase = 'STOPPED'; v.kw = 0; clearInterval(v2lTimer); v2lTimer = null; }
+    return true;
+  }
+  function v2lTick() {
+    const c = car(), v = c.v2l;
+    if (!v || v.phase !== 'RUNNING') { clearInterval(v2lTimer); v2lTimer = null; return; }
+    const e = (v.kw = v2lLoad(++v.n)) * V2L_SIM_MS / 3.6e6;
+    v.kwh += e; v.simMs += V2L_SIM_MS; v.kwMax = Math.max(v.kwMax, v.kw);
+    v.soc = Math.max(Math.min(c.v2lStop, v.soc), v.soc - e * 100 / chargeCap());
+    v.pts.push({ t: v.simMs, kw: v.kw, soc: v.soc });
+    c.soc = Math.round(v.soc);
+    if (v.soc <= c.v2lStop) { v.phase = 'DONE'; v.kw = 0; clearInterval(v2lTimer); v2lTimer = null; }
+    instances.forEach((i) => { if (i.ui.overlay?.type === 'charge') i.render(); });
+    if (v.n % 4 === 0 || v.phase === 'DONE') listeners.forEach((f) => f());
+  }
+  /** Temps restant avant le niveau d'arrêt, à la puissance moyenne depuis le début. */
+  const v2lLeftMs = (v) => (v.simMs ? Math.max(0, v.soc - car().v2lStop) / 100 * chargeCap() / (v.kwh / v.simMs) : Math.max(0, v.soc - car().v2lStop) / 100 * chargeCap() * 3.6e6 / 1.1);
+
+  /** [at] : l'heure du début, si ce n'est pas maintenant (charge programmée, avancée depuis le véhicule virtuel). */
+  function startCharge(type, at) {
+    const c = car(), vu = !!c.plug;
+    clearTimeout(plugTimer); clearInterval(v2lTimer); v2lTimer = null;
+    c.plug = null; c.v2l = null;
     if (c.charge) stopCharge();
     // Branchée, la voiture n'est jamais en READY.
     c.speed = 0; c.ready = false;
     const kw = chargeKwAt(type, c.soc);
-    c.charge = { type, soc: c.soc, soc0: c.soc, kwh: 0, kw, kwMax: kw, simMs: 0, pts: [{ t: 0, kw, soc: c.soc }], range0: rangeKm(c.soc), price: null, done: false, doneAt: null, stopped: false };
+    c.charge = { type, soc: c.soc, soc0: c.soc, kwh: 0, kw, kwMax: kw, simMs: 0, pts: [{ t: 0, kw, soc: c.soc }], range0: rangeKm(c.soc), price: null, done: false, doneAt: null, stopped: false, startAt: at || Date.now() };
     clearInterval(chargeTimer);
     chargeTimer = setInterval(chargeTick, CHARGE_TICK_MS);
-    // Le pop-up s'ouvre à chaque début de charge, si l'option est active (ChargeMonitor).
-    if (state.settings.chargePopup) { const s = activeSim(); if (s) s.openChargePopup(); }
+    // Le pop-up s'ouvre au branchement, sinon au début de la charge, si l'option est active (ChargeMonitor).
+    if (!vu) openPlugPopup();
     commit();
     ruleEvent('charge_start');
   }
@@ -964,12 +1064,15 @@
     if (!ch) { clearInterval(chargeTimer); chargeTimer = null; return; }
     if (ch.done || ch.stopped) return;
     const target = chargeTarget();
-    if (ch.soc >= target) { ch.done = true; ch.kw = 0; ch.doneAt = Date.now(); }
+    const stop = planStopMs(ch, chargeRemainingMs(ch));
+    if (ch.soc >= target) { ch.done = true; ch.kw = 0; ch.doneAt = simClock(ch); }
+    // L'heure de fin programmée arrête la charge avant sa limite.
+    else if (stop != null && stop <= CHARGE_SIM_MS[ch.type]) { ch.stopped = true; ch.simMs += stop; ch.kw = 0; }
     else {
       const dt = CHARGE_SIM_MS[ch.type], kw = chargeKwAt(ch.type, ch.soc) * acFactor(ch) * (1 + (Math.random() - 0.5) * 0.03), e = kw * dt / 3.6e6;
       ch.kwh += e; ch.simMs += dt; ch.kw = kw; ch.kwMax = Math.max(ch.kwMax, kw);
       ch.soc = Math.min(target, ch.soc + e * 100 / (chargeCap() * SOC_LAG[ch.type]));
-      if (ch.soc >= target - 1e-6) { ch.done = true; ch.kw = 0; ch.doneAt = Date.now(); }
+      if (ch.soc >= target - 1e-6) { ch.done = true; ch.kw = 0; ch.doneAt = simClock(ch); }
       ch.pts.push({ t: ch.simMs, kw, soc: ch.soc });
       c.soc = Math.floor(ch.soc);
     }
@@ -977,7 +1080,7 @@
     instances.forEach((i) => {
       if (i.ui.overlay?.type === 'charge') i.render();
     });
-    if (++chargeTickN % 4 === 0 || ch.done) listeners.forEach((f) => f());
+    if (++chargeTickN % 4 === 0 || ch.done || ch.stopped) listeners.forEach((f) => f());
   }
   /** Limite relevée au-dessus du niveau : une charge finie reprend. */
   function resumeCharge() {
@@ -992,7 +1095,7 @@
     clearInterval(chargeTimer); chargeTimer = null;
     c.charge = null;
     ruleEvent('charge_end');
-    instances.forEach((i) => { const o = i.ui.overlay; if (o && o.type === 'charge') { i.ui.overlay = null; i.render(); } });
+    closePlugPopups();
     const st = state.stats;
     if (st.enabled && ch.soc - ch.soc0 >= 0.5 && ch.simMs > 0) {
       const end = Date.now(), cap = chargeCap();
@@ -1037,7 +1140,7 @@
   function ignition() {
     const c = car();
     // Branchée, la voiture n'est pas en READY : y revenir débranche, et le pop-up se ferme.
-    if (c.charge) stopCharge();
+    if (plugged()) unplug();
     const wasReady = c.ready, wasOn = c.on;
     if (!wasOn || wasReady) c.hvacStartupClosed = false;
     c.on = true; c.ready = true; c.maxSpeed = c.speed; c.readyAt = Date.now(); c.ruleReadyAt = Date.now();
@@ -1450,7 +1553,7 @@
     AEB_CYCLE: 'shortcuts_action_aeb', SOUND_WARNING: 'shortcuts_action_sound', OVERSPEED_ALARM: 'shortcuts_action_overspeed',
     SPEED_LIMIT_TONE: 'shortcuts_action_speed_limit', ADAS_CYCLE: 'shortcuts_action_adas', ENERGY_SAVING_TOGGLE: 'shortcuts_action_energy_saving',
     TSR_TOGGLE: 'shortcuts_action_tsr', ESC_TOGGLE: 'shortcuts_action_esc', DROWSINESS_TOGGLE: 'shortcuts_action_drowsiness',
-    DROWSINESS_SEN_CYCLE: 'shortcuts_action_drowsiness_sen', SEAT_HEAT_LEFT_CYCLE: 'shortcuts_action_seat_heat_left',
+    DROWSINESS_SEN_CYCLE: 'shortcuts_action_drowsiness_sen', REAR_COLLISION_TOGGLE: 'shortcuts_action_rear_collision', SEAT_HEAT_LEFT_CYCLE: 'shortcuts_action_seat_heat_left',
     SEAT_HEAT_RIGHT_CYCLE: 'shortcuts_action_seat_heat_right', STEERING_HEAT_TOGGLE: 'shortcuts_action_steering_heat',
     HVAC_TOGGLE: 'shortcuts_action_hvac_toggle', HVAC_AC_TOGGLE: 'shortcuts_action_hvac_ac_toggle', HVAC_TEMP_UP: 'shortcuts_action_hvac_temp_up', HVAC_TEMP_DOWN: 'shortcuts_action_hvac_temp_down',
     HVAC_FAN_UP: 'shortcuts_action_hvac_fan_up', HVAC_FAN_DOWN: 'shortcuts_action_hvac_fan_down', DEFROST_FRONT_TOGGLE: 'shortcuts_action_defrost_front',
@@ -1471,8 +1574,8 @@
     PROJECTION: 'shortcuts_action_projection', CUSTOM: 'shortcuts_action_custom'
   };
   /** Pictogramme de chaque action (ShortcutIcons, 2026-11-26) — [côté, tracé, trait, evenodd] ; généré depuis l'application. */
-  const SC_ICONS = {"ic_sym_invert_colors":[24,"M12,4.81L12,19c-3.31,0 -6,-2.63 -6,-5.87c0,-1.56 0.62,-3.03 1.75,-4.14L12,4.81M12,2L6.35,7.56l0,0C4.9,8.99 4,10.96 4,13.13C4,17.48 7.58,21 12,21c4.42,0 8,-3.52 8,-7.87c0,-2.17 -0.9,-4.14 -2.35,-5.57l0,0L12,2z",0,0],"ic_rail_pedal":[24,"M8,4h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2z M9,8h6 M9,12h6 M9,16h6",1,0],"ic_sym_ac_unit":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z",0,0],"ic_sym_air":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z",0,0],"ic_sym_airline_seat_recline_normal":[24,"M7.59,5.41c-0.78,-0.78 -0.78,-2.05 0,-2.83s2.05,-0.78 2.83,0 0.78,2.05 0,2.83c-0.79,0.79 -2.05,0.79 -2.83,0zM6,16L6,7L4,7v9c0,2.76 2.24,5 5,5h6v-2L9,19c-1.66,0 -3,-1.34 -3,-3zM20,20.07L14.93,15L11.5,15v-3.68c1.4,1.15 3.6,2.16 5.5,2.16v-2.16c-1.66,0.02 -3.61,-0.87 -4.67,-2.04l-1.4,-1.55c-0.19,-0.21 -0.43,-0.38 -0.69,-0.5 -0.29,-0.14 -0.62,-0.23 -0.96,-0.23h-0.03C8.01,7 7,8.01 7,9.25L7,15c0,1.66 1.34,3 3,3h5.07l3.5,3.5L20,20.07z",0,0],"ic_sym_apps":[24,"M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z",0,0],"ic_sym_autorenew":[24,"M12,6v3l4,-4 -4,-4v3c-4.42,0 -8,3.58 -8,8 0,1.57 0.46,3.03 1.24,4.26L6.7,14.8c-0.45,-0.83 -0.7,-1.79 -0.7,-2.8 0,-3.31 2.69,-6 6,-6zM18.76,7.74L17.3,9.2c0.44,0.84 0.7,1.79 0.7,2.8 0,3.31 -2.69,6 -6,6v-3l-4,4 4,4v-3c4.42,0 8,-3.58 8,-8 0,-1.57 -0.46,-3.03 -1.24,-4.26z",0,0],"ic_sym_battery_saver":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z",0,0],"ic_sym_bolt":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z",0,0],"ic_sym_brightness_high":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_brightness_low":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z",0,0],"ic_sym_cancel":[24,"M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM15.59,7L12,10.59 8.41,7 7,8.41 10.59,12 7,15.59 8.41,17 12,13.41 15.59,17 17,15.59 13.41,12 17,8.41z",0,0],"ic_sym_car_crash":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z",0,0],"ic_sym_cast":[24,"M21,3L3,3c-1.1,0 -2,0.9 -2,2v3h2L3,5h18v14h-7v2h7c1.1,0 2,-0.9 2,-2L23,5c0,-1.1 -0.9,-2 -2,-2zM1,18v3h3c0,-1.66 -1.34,-3 -3,-3zM1,14v2c2.76,0 5,2.24 5,5h2c0,-3.87 -3.13,-7 -7,-7zM1,10v2c4.97,0 9,4.03 9,9h2c0,-6.08 -4.93,-11 -11,-11z",0,0],"ic_sym_dark_mode":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z",0,0],"ic_sym_device_thermostat":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z",0,0],"ic_sym_directions_car":[24,"M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0",0,0],"ic_sym_equalizer":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z",0,0],"ic_sym_ev_station":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z",0,0],"ic_sym_garage":[24,"M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z",0,0],"ic_sym_highlight":[24,"M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z",0,0],"ic_sym_home":[24,"M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z",0,0],"ic_sym_hvac":[24,"M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z",0,0],"ic_sym_local_fire_department":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z",0,0],"ic_sym_notifications":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z",0,0],"ic_sym_people":[24,"M9,13.75c-2.34,0 -7,1.17 -7,3.5L2,19h14v-1.75c0,-2.33 -4.66,-3.5 -7,-3.5zM4.34,17c0.84,-0.58 2.87,-1.25 4.66,-1.25s3.82,0.67 4.66,1.25L4.34,17zM9,12c1.93,0 3.5,-1.57 3.5,-3.5S10.93,5 9,5 5.5,6.57 5.5,8.5 7.07,12 9,12zM9,7c0.83,0 1.5,0.67 1.5,1.5S9.83,10 9,10s-1.5,-0.67 -1.5,-1.5S8.17,7 9,7zM16.04,13.81c1.16,0.84 1.96,1.96 1.96,3.44L18,19h4v-1.75c0,-2.02 -3.5,-3.17 -5.96,-3.44zM15,12c1.93,0 3.5,-1.57 3.5,-3.5S16.93,5 15,5c-0.54,0 -1.04,0.13 -1.5,0.35 0.63,0.89 1,1.98 1,3.15s-0.37,2.26 -1,3.15c0.46,0.22 0.96,0.35 1.5,0.35z",0,0],"ic_sym_person":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z",0,0],"ic_sym_play_arrow":[24,"M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z",0,0],"ic_sym_play_circle":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z",0,0],"ic_sym_power_settings_new":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z",0,0],"ic_sym_radio":[24,"M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_repeat":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z",0,0],"ic_sym_security":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z",0,0],"ic_sym_settings":[24,"M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",0,0],"ic_sym_skip_next":[24,"M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z",0,0],"ic_sym_skip_previous":[24,"M6,6h2v12L6,18zM9.5,12l8.5,6L18,6l-8.5,6zM16,14.14L12.97,12 16,9.86v4.28z",0,0],"ic_sym_speed":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z",0,0],"ic_sym_sports_motorsports":[24,"M21.96,11.22C21.57,7.01 17.76,4 13.56,4c-0.19,0 -0.38,0.01 -0.57,0.02C2,4.74 2,17.2 2,17.2V18c0,1.1 0.9,2 2,2h10C18.67,20 22.41,15.99 21.96,11.22zM5.26,11.56c0.57,-1.29 1.28,-2.35 2.14,-3.19l3.62,1.53c0.6,0.25 0.98,0.83 0.98,1.48c0,0.89 -0.72,1.61 -1.61,1.61H4.72C4.87,12.53 5.04,12.05 5.26,11.56zM18.44,16.04C17.3,17.29 15.68,18 14,18H4v-0.8c0,-0.02 0.01,-0.92 0.24,-2.2h6.15c1.99,0 3.61,-1.62 3.61,-3.61c0,-1.45 -0.87,-2.76 -2.2,-3.32L9.3,7.01c1.1,-0.57 2.37,-0.9 3.82,-0.99C13.27,6 13.42,6 13.56,6c3.31,0 6.13,2.37 6.41,5.41C20.13,13.13 19.59,14.77 18.44,16.04z",0,0],"ic_sym_arrow_downward":[24,"M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8 8,-8z",0,0],"ic_sym_arrow_upward":[24,"M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z",0,0],"ic_sym_sync":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z",0,0],"ic_sym_tire_repair":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z",0,0],"ic_sym_tune":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z",0,0],"ic_sym_visibility":[24,"M12,6c3.79,0 7.17,2.13 8.82,5.5C19.17,14.87 15.79,17 12,17s-7.17,-2.13 -8.82,-5.5C4.83,8.13 8.21,6 12,6m0,-2C7,4 2.73,7.11 1,11.5 2.73,15.89 7,19 12,19s9.27,-3.11 11,-7.5C21.27,7.11 17,4 12,4zM12,9c1.38,0 2.5,1.12 2.5,2.5S13.38,14 12,14s-2.5,-1.12 -2.5,-2.5S10.62,9 12,9m0,-2c-2.48,0 -4.5,2.02 -4.5,4.5S9.52,16 12,16s4.5,-2.02 4.5,-4.5S14.48,7 12,7z",0,0],"ic_sym_volume_down":[24,"M16,7.97v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02 0,-1.77 -1.02,-3.29 -2.5,-4.03zM5,9v6h4l5,5L14,4L9,9L5,9zM12,8.83v6.34L9.83,13L7,13v-2h2.83L12,8.83z",0,0],"ic_sym_volume_up":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z",0,0],"ic_sym_warning":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z",0,0],"ic_sym_waves":[24,"M17,16.99c-1.35,0 -2.2,0.42 -2.95,0.8 -0.65,0.33 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.42 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.42 2.95,-0.8c0.65,-0.33 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM17,12.54c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.32 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM19.95,4.46c-0.75,-0.38 -1.58,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.37 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.93c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,5.04c-0.9,0 -1.4,-0.25 -2.05,-0.58zM17,8.09c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.35 -1.15,0.6 -2.05,0.6s-1.4,-0.25 -2.05,-0.6c-0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.35 -1.15,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.32 1.18,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,9.49c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8z",0,0],"ic_sym_whatshot":[24,"M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z",0,0],"ic_window_down":[960,"M480,616L240,376L296,320L480,504L664,320L720,376L480,616Z",0,0],"ic_window_up":[960,"M480,432L296,616L240,560L480,320L720,560L664,616L480,432Z",0,0]};
-  const SC_ICON = {"NONE":"ic_sym_cancel","THEME_TOGGLE":"ic_sym_invert_colors","ONE_PEDAL":"ic_rail_pedal","REGEN_CYCLE":"ic_sym_autorenew","DRIVE_MODE_CYCLE":"ic_sym_speed","AEB_CYCLE":"ic_sym_car_crash","SOUND_WARNING":"ic_sym_notifications","OVERSPEED_ALARM":"ic_sym_warning","SPEED_LIMIT_TONE":"ic_sym_notifications","ADAS_CYCLE":"ic_sym_directions_car","ENERGY_SAVING_TOGGLE":"ic_sym_battery_saver","TSR_TOGGLE":"ic_sym_visibility","ESC_TOGGLE":"ic_sym_security","DROWSINESS_TOGGLE":"ic_sym_dark_mode","DROWSINESS_SEN_CYCLE":"ic_sym_equalizer","SEAT_HEAT_LEFT_CYCLE":"ic_sym_airline_seat_recline_normal","SEAT_HEAT_RIGHT_CYCLE":"ic_sym_airline_seat_recline_normal","STEERING_HEAT_TOGGLE":"ic_sym_whatshot","HVAC_TOGGLE":"ic_sym_hvac","HVAC_POPUP":"ic_sym_hvac","HVAC_AC_TOGGLE":"ic_sym_ac_unit","HVAC_TEMP_UP":"ic_sym_device_thermostat","HVAC_TEMP_DOWN":"ic_sym_device_thermostat","HVAC_FAN_UP":"ic_sym_air","HVAC_FAN_DOWN":"ic_sym_air","HVAC_AUTO_VOLUME_CYCLE":"ic_sym_air","DEFROST_FRONT_TOGGLE":"ic_sym_waves","DEFROST_REAR_TOGGLE":"ic_sym_waves","HVAC_RECIRC_CYCLE":"ic_sym_sync","AUTO_HIGH_BEAM_TOGGLE":"ic_sym_highlight","BATTERY_HEAT_TOGGLE":"ic_sym_local_fire_department","BRIGHTNESS_UP":"ic_sym_brightness_high","BRIGHTNESS_DOWN":"ic_sym_brightness_low","MEDIA_NEXT":"ic_sym_skip_next","MEDIA_PREVIOUS":"ic_sym_skip_previous","MEDIA_PLAY_PAUSE":"ic_sym_play_arrow","VOLUME_UP":"ic_sym_volume_up","VOLUME_DOWN":"ic_sym_volume_down","WINDOWS_OPEN_ALL":"ic_window_down","WINDOWS_PULSE_OPEN":"ic_window_down","WINDOWS_CLOSE_ALL":"ic_window_up","WINDOWS_PULSE_CLOSE":"ic_window_up","APPLY_PROFILE":"ic_sym_person","PROFILE_PICKER":"ic_sym_people","PROFILE_CYCLE":"ic_sym_repeat","AUDIO_SOURCE_CYCLE":"ic_sym_radio","CHARGE_POPUP":"ic_sym_ev_station","TYRE_POPUP":"ic_sym_tire_repair","CLUSTER_NEXT_MODULE":"ic_sym_arrow_downward","CLUSTER_PREV_MODULE":"ic_sym_arrow_upward","QUICK_SETTINGS":"ic_sym_tune","PRE_CLIMATE":"ic_sym_garage","PROJECTION":"ic_sym_cast","TRACK_MODE":"ic_sym_sports_motorsports","OPEN_APP":"ic_sym_home","OPEN_CUSTOM_APP":"ic_sym_apps","ANDROID_SETTINGS":"ic_sym_settings","CUSTOM":"ic_sym_bolt","RUN_RULE":"ic_sym_play_circle","VEHICLE_POWER_OFF":"ic_sym_power_settings_new"};
+  const SC_ICONS = {"ic_sym_minor_crash":[24,"M18.92,9.01C18.72,8.42 18.16,8 17.5,8h-11C5.84,8 5.29,8.42 5.08,9.01L3,15v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8L18.92,9.01zM6.85,10h10.29l1.04,3H5.81L6.85,10zM19,20H5v-5h14V20zM6,17.5C6,16.67 6.67,16 7.5,16S9,16.67 9,17.5S8.33,19 7.5,19S6,18.33 6,17.5zM15,17.5c0,-0.83 0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5S17.33,19 16.5,19S15,18.33 15,17.5zM9.41,5L8,6.41l-3,-3L6.41,2L9.41,5zM16,6.41L14.59,5l3,-3L19,3.41L16,6.41zM13,5h-2V0h2V5z",0,0],"ic_sym_invert_colors":[24,"M12,4.81L12,19c-3.31,0 -6,-2.63 -6,-5.87c0,-1.56 0.62,-3.03 1.75,-4.14L12,4.81M12,2L6.35,7.56l0,0C4.9,8.99 4,10.96 4,13.13C4,17.48 7.58,21 12,21c4.42,0 8,-3.52 8,-7.87c0,-2.17 -0.9,-4.14 -2.35,-5.57l0,0L12,2z",0,0],"ic_rail_pedal":[24,"M8,4h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2z M9,8h6 M9,12h6 M9,16h6",1,0],"ic_sym_ac_unit":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z",0,0],"ic_sym_air":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z",0,0],"ic_sym_airline_seat_recline_normal":[24,"M7.59,5.41c-0.78,-0.78 -0.78,-2.05 0,-2.83s2.05,-0.78 2.83,0 0.78,2.05 0,2.83c-0.79,0.79 -2.05,0.79 -2.83,0zM6,16L6,7L4,7v9c0,2.76 2.24,5 5,5h6v-2L9,19c-1.66,0 -3,-1.34 -3,-3zM20,20.07L14.93,15L11.5,15v-3.68c1.4,1.15 3.6,2.16 5.5,2.16v-2.16c-1.66,0.02 -3.61,-0.87 -4.67,-2.04l-1.4,-1.55c-0.19,-0.21 -0.43,-0.38 -0.69,-0.5 -0.29,-0.14 -0.62,-0.23 -0.96,-0.23h-0.03C8.01,7 7,8.01 7,9.25L7,15c0,1.66 1.34,3 3,3h5.07l3.5,3.5L20,20.07z",0,0],"ic_sym_apps":[24,"M4,8h4L8,4L4,4v4zM10,20h4v-4h-4v4zM4,20h4v-4L4,16v4zM4,14h4v-4L4,10v4zM10,14h4v-4h-4v4zM16,4v4h4L20,4h-4zM10,8h4L14,4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z",0,0],"ic_sym_autorenew":[24,"M12,6v3l4,-4 -4,-4v3c-4.42,0 -8,3.58 -8,8 0,1.57 0.46,3.03 1.24,4.26L6.7,14.8c-0.45,-0.83 -0.7,-1.79 -0.7,-2.8 0,-3.31 2.69,-6 6,-6zM18.76,7.74L17.3,9.2c0.44,0.84 0.7,1.79 0.7,2.8 0,3.31 -2.69,6 -6,6v-3l-4,4 4,4v-3c4.42,0 8,-3.58 8,-8 0,-1.57 -0.46,-3.03 -1.24,-4.26z",0,0],"ic_sym_battery_saver":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z",0,0],"ic_sym_bolt":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z",0,0],"ic_sym_brightness_high":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_brightness_low":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z",0,0],"ic_sym_cancel":[24,"M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM15.59,7L12,10.59 8.41,7 7,8.41 10.59,12 7,15.59 8.41,17 12,13.41 15.59,17 17,15.59 13.41,12 17,8.41z",0,0],"ic_sym_car_crash":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z",0,0],"ic_sym_cast":[24,"M21,3L3,3c-1.1,0 -2,0.9 -2,2v3h2L3,5h18v14h-7v2h7c1.1,0 2,-0.9 2,-2L23,5c0,-1.1 -0.9,-2 -2,-2zM1,18v3h3c0,-1.66 -1.34,-3 -3,-3zM1,14v2c2.76,0 5,2.24 5,5h2c0,-3.87 -3.13,-7 -7,-7zM1,10v2c4.97,0 9,4.03 9,9h2c0,-6.08 -4.93,-11 -11,-11z",0,0],"ic_sym_dark_mode":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z",0,0],"ic_sym_device_thermostat":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z",0,0],"ic_sym_directions_car":[24,"M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.85,7h10.29l1.08,3.11H5.77L6.85,7zM19,17H5v-5h14v5z M7.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,14.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0",0,0],"ic_sym_equalizer":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z",0,0],"ic_sym_ev_station":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z",0,0],"ic_sym_garage":[24,"M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,20H4V4h16V20z M9,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M15,13m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0 M5.78,18.5h0.44C6.65,18.5 7,18.14 7,17.69V16.5h10v1.19c0,0.45 0.34,0.81 0.78,0.81h0.44c0.43,0 0.78,-0.36 0.78,-0.81v-6.5c-0.82,-2.46 -1.34,-4.03 -1.56,-4.69c-0.05,-0.16 -0.12,-0.29 -0.19,-0.4c-0.02,-0.02 -0.03,-0.04 -0.05,-0.07c-0.38,-0.52 -0.92,-0.53 -0.92,-0.53H7.72c0,0 -0.54,0.01 -0.92,0.54C6.78,6.06 6.77,6.08 6.75,6.1C6.68,6.21 6.61,6.34 6.56,6.5C6.34,7.16 5.82,8.72 5,11.19v6.5C5,18.14 5.35,18.5 5.78,18.5zM8.33,7.5h7.34l0.23,0.69l0.43,1.31H7.67L8.33,7.5zM7,11.51V11.5h10v0.01v2.99H7V11.51z",0,0],"ic_sym_highlight":[24,"M6,14l3,3v5h6v-5l3,-3L18,9L6,9v5zM8,11h8v2.17l-3,3L13,20h-2v-3.83l-3,-3L8,11zM11,2h2v3h-2zM3.502,5.874L4.916,4.46l2.122,2.12 -1.414,1.415zM16.96,6.582l2.123,-2.12 1.413,1.416 -2.123,2.12z",0,0],"ic_sym_home":[24,"M12,5.69l5,4.5V18h-2v-6H9v6H7v-7.81l5,-4.5M12,3L2,12h3v8h6v-6h2v6h6v-8h3L12,3z",0,0],"ic_sym_hvac":[24,"M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z M12,18c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6s-6,2.69 -6,6S8.69,18 12,18zM15.44,10c0.26,0.45 0.44,0.96 0.51,1.5h-7.9c0.07,-0.54 0.24,-1.05 0.51,-1.5H15.44zM15.95,12.5c-0.07,0.54 -0.24,1.05 -0.51,1.5H8.56c-0.26,-0.45 -0.44,-0.96 -0.51,-1.5H15.95zM9.38,15h5.24c-0.7,0.61 -1.61,1 -2.62,1S10.09,15.61 9.38,15zM14.62,9H9.38c0.7,-0.61 1.61,-1 2.62,-1S13.91,8.39 14.62,9z",0,0],"ic_sym_local_fire_department":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z",0,0],"ic_sym_notifications":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z",0,0],"ic_sym_people":[24,"M9,13.75c-2.34,0 -7,1.17 -7,3.5L2,19h14v-1.75c0,-2.33 -4.66,-3.5 -7,-3.5zM4.34,17c0.84,-0.58 2.87,-1.25 4.66,-1.25s3.82,0.67 4.66,1.25L4.34,17zM9,12c1.93,0 3.5,-1.57 3.5,-3.5S10.93,5 9,5 5.5,6.57 5.5,8.5 7.07,12 9,12zM9,7c0.83,0 1.5,0.67 1.5,1.5S9.83,10 9,10s-1.5,-0.67 -1.5,-1.5S8.17,7 9,7zM16.04,13.81c1.16,0.84 1.96,1.96 1.96,3.44L18,19h4v-1.75c0,-2.02 -3.5,-3.17 -5.96,-3.44zM15,12c1.93,0 3.5,-1.57 3.5,-3.5S16.93,5 15,5c-0.54,0 -1.04,0.13 -1.5,0.35 0.63,0.89 1,1.98 1,3.15s-0.37,2.26 -1,3.15c0.46,0.22 0.96,0.35 1.5,0.35z",0,0],"ic_sym_person":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z",0,0],"ic_sym_play_arrow":[24,"M10,8.64L15.27,12 10,15.36V8.64M8,5v14l11,-7L8,5z",0,0],"ic_sym_play_circle":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z",0,0],"ic_sym_power_settings_new":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z",0,0],"ic_sym_radio":[24,"M20,6L8.3,6l8.26,-3.34L15.88,1 3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM20,8v3h-2L18,9h-2v2L4,11L4,8h16zM4,20v-7h16v7L4,20z M8,16.48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0",0,0],"ic_sym_repeat":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z",0,0],"ic_sym_security":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z",0,0],"ic_sym_settings":[24,"M19.43,12.98c0.04,-0.32 0.07,-0.64 0.07,-0.98 0,-0.34 -0.03,-0.66 -0.07,-0.98l2.11,-1.65c0.19,-0.15 0.24,-0.42 0.12,-0.64l-2,-3.46c-0.09,-0.16 -0.26,-0.25 -0.44,-0.25 -0.06,0 -0.12,0.01 -0.17,0.03l-2.49,1c-0.52,-0.4 -1.08,-0.73 -1.69,-0.98l-0.38,-2.65C14.46,2.18 14.25,2 14,2h-4c-0.25,0 -0.46,0.18 -0.49,0.42l-0.38,2.65c-0.61,0.25 -1.17,0.59 -1.69,0.98l-2.49,-1c-0.06,-0.02 -0.12,-0.03 -0.18,-0.03 -0.17,0 -0.34,0.09 -0.43,0.25l-2,3.46c-0.13,0.22 -0.07,0.49 0.12,0.64l2.11,1.65c-0.04,0.32 -0.07,0.65 -0.07,0.98 0,0.33 0.03,0.66 0.07,0.98l-2.11,1.65c-0.19,0.15 -0.24,0.42 -0.12,0.64l2,3.46c0.09,0.16 0.26,0.25 0.44,0.25 0.06,0 0.12,-0.01 0.17,-0.03l2.49,-1c0.52,0.4 1.08,0.73 1.69,0.98l0.38,2.65c0.03,0.24 0.24,0.42 0.49,0.42h4c0.25,0 0.46,-0.18 0.49,-0.42l0.38,-2.65c0.61,-0.25 1.17,-0.59 1.69,-0.98l2.49,1c0.06,0.02 0.12,0.03 0.18,0.03 0.17,0 0.34,-0.09 0.43,-0.25l2,-3.46c0.12,-0.22 0.07,-0.49 -0.12,-0.64l-2.11,-1.65zM17.45,11.27c0.04,0.31 0.05,0.52 0.05,0.73 0,0.21 -0.02,0.43 -0.05,0.73l-0.14,1.13 0.89,0.7 1.08,0.84 -0.7,1.21 -1.27,-0.51 -1.04,-0.42 -0.9,0.68c-0.43,0.32 -0.84,0.56 -1.25,0.73l-1.06,0.43 -0.16,1.13 -0.2,1.35h-1.4l-0.19,-1.35 -0.16,-1.13 -1.06,-0.43c-0.43,-0.18 -0.83,-0.41 -1.23,-0.71l-0.91,-0.7 -1.06,0.43 -1.27,0.51 -0.7,-1.21 1.08,-0.84 0.89,-0.7 -0.14,-1.13c-0.03,-0.31 -0.05,-0.54 -0.05,-0.74s0.02,-0.43 0.05,-0.73l0.14,-1.13 -0.89,-0.7 -1.08,-0.84 0.7,-1.21 1.27,0.51 1.04,0.42 0.9,-0.68c0.43,-0.32 0.84,-0.56 1.25,-0.73l1.06,-0.43 0.16,-1.13 0.2,-1.35h1.39l0.19,1.35 0.16,1.13 1.06,0.43c0.43,0.18 0.83,0.41 1.23,0.71l0.91,0.7 1.06,-0.43 1.27,-0.51 0.7,1.21 -1.07,0.85 -0.89,0.7 0.14,1.13zM12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",0,0],"ic_sym_skip_next":[24,"M6,18l8.5,-6L6,6v12zM8,9.86L11.03,12 8,14.14L8,9.86zM16,6h2v12h-2z",0,0],"ic_sym_skip_previous":[24,"M6,6h2v12L6,18zM9.5,12l8.5,6L18,6l-8.5,6zM16,14.14L12.97,12 16,9.86v4.28z",0,0],"ic_sym_speed":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z",0,0],"ic_sym_sports_motorsports":[24,"M21.96,11.22C21.57,7.01 17.76,4 13.56,4c-0.19,0 -0.38,0.01 -0.57,0.02C2,4.74 2,17.2 2,17.2V18c0,1.1 0.9,2 2,2h10C18.67,20 22.41,15.99 21.96,11.22zM5.26,11.56c0.57,-1.29 1.28,-2.35 2.14,-3.19l3.62,1.53c0.6,0.25 0.98,0.83 0.98,1.48c0,0.89 -0.72,1.61 -1.61,1.61H4.72C4.87,12.53 5.04,12.05 5.26,11.56zM18.44,16.04C17.3,17.29 15.68,18 14,18H4v-0.8c0,-0.02 0.01,-0.92 0.24,-2.2h6.15c1.99,0 3.61,-1.62 3.61,-3.61c0,-1.45 -0.87,-2.76 -2.2,-3.32L9.3,7.01c1.1,-0.57 2.37,-0.9 3.82,-0.99C13.27,6 13.42,6 13.56,6c3.31,0 6.13,2.37 6.41,5.41C20.13,13.13 19.59,14.77 18.44,16.04z",0,0],"ic_sym_arrow_downward":[24,"M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8 8,-8z",0,0],"ic_sym_arrow_upward":[24,"M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z",0,0],"ic_sym_sync":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z",0,0],"ic_sym_tire_repair":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z",0,0],"ic_sym_tune":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z",0,0],"ic_sym_visibility":[24,"M12,6c3.79,0 7.17,2.13 8.82,5.5C19.17,14.87 15.79,17 12,17s-7.17,-2.13 -8.82,-5.5C4.83,8.13 8.21,6 12,6m0,-2C7,4 2.73,7.11 1,11.5 2.73,15.89 7,19 12,19s9.27,-3.11 11,-7.5C21.27,7.11 17,4 12,4zM12,9c1.38,0 2.5,1.12 2.5,2.5S13.38,14 12,14s-2.5,-1.12 -2.5,-2.5S10.62,9 12,9m0,-2c-2.48,0 -4.5,2.02 -4.5,4.5S9.52,16 12,16s4.5,-2.02 4.5,-4.5S14.48,7 12,7z",0,0],"ic_sym_volume_down":[24,"M16,7.97v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02 0,-1.77 -1.02,-3.29 -2.5,-4.03zM5,9v6h4l5,5L14,4L9,9L5,9zM12,8.83v6.34L9.83,13L7,13v-2h2.83L12,8.83z",0,0],"ic_sym_volume_up":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z",0,0],"ic_sym_warning":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z",0,0],"ic_sym_waves":[24,"M17,16.99c-1.35,0 -2.2,0.42 -2.95,0.8 -0.65,0.33 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.42 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.42 2.95,-0.8c0.65,-0.33 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM17,12.54c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.32 -1.17,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.35 1.15,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.58,0.8 2.95,0.8v-1.95c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8zM19.95,4.46c-0.75,-0.38 -1.58,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.32 -1.18,0.6 -2.05,0.6 -0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.37 -1.57,-0.8 -2.95,-0.8s-2.2,0.42 -2.95,0.8c-0.65,0.33 -1.17,0.6 -2.05,0.6v1.93c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.33 1.17,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,5.04c-0.9,0 -1.4,-0.25 -2.05,-0.58zM17,8.09c-1.35,0 -2.2,0.43 -2.95,0.8 -0.65,0.35 -1.15,0.6 -2.05,0.6s-1.4,-0.25 -2.05,-0.6c-0.75,-0.38 -1.57,-0.8 -2.95,-0.8s-2.2,0.43 -2.95,0.8c-0.65,0.35 -1.15,0.6 -2.05,0.6v1.95c1.35,0 2.2,-0.43 2.95,-0.8 0.65,-0.32 1.18,-0.6 2.05,-0.6s1.4,0.25 2.05,0.6c0.75,0.38 1.57,0.8 2.95,0.8s2.2,-0.43 2.95,-0.8c0.65,-0.32 1.18,-0.6 2.05,-0.6 0.9,0 1.4,0.25 2.05,0.6 0.75,0.38 1.58,0.8 2.95,0.8L22,9.49c-0.9,0 -1.4,-0.25 -2.05,-0.6 -0.75,-0.38 -1.6,-0.8 -2.95,-0.8z",0,0],"ic_sym_whatshot":[24,"M11.57,13.16c-1.36,0.28 -2.17,1.16 -2.17,2.41 0,1.34 1.11,2.42 2.49,2.42 2.05,0 3.71,-1.66 3.71,-3.71 0,-1.07 -0.15,-2.12 -0.46,-3.12 -0.79,1.07 -2.2,1.72 -3.57,2zM13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM12,20c-3.31,0 -6,-2.69 -6,-6 0,-1.53 0.3,-3.04 0.86,-4.43 1.01,1.01 2.41,1.63 3.97,1.63 2.66,0 4.75,-1.83 5.28,-4.43C17.34,8.97 18,11.44 18,14c0,3.31 -2.69,6 -6,6z",0,0],"ic_window_down":[960,"M480,616L240,376L296,320L480,504L664,320L720,376L480,616Z",0,0],"ic_window_up":[960,"M480,432L296,616L240,560L480,320L720,560L664,616L480,432Z",0,0]};
+  const SC_ICON = {"NONE":"ic_sym_cancel","REAR_COLLISION_TOGGLE":"ic_sym_minor_crash","THEME_TOGGLE":"ic_sym_invert_colors","ONE_PEDAL":"ic_rail_pedal","REGEN_CYCLE":"ic_sym_autorenew","DRIVE_MODE_CYCLE":"ic_sym_speed","AEB_CYCLE":"ic_sym_car_crash","SOUND_WARNING":"ic_sym_notifications","OVERSPEED_ALARM":"ic_sym_warning","SPEED_LIMIT_TONE":"ic_sym_notifications","ADAS_CYCLE":"ic_sym_directions_car","ENERGY_SAVING_TOGGLE":"ic_sym_battery_saver","TSR_TOGGLE":"ic_sym_visibility","ESC_TOGGLE":"ic_sym_security","DROWSINESS_TOGGLE":"ic_sym_dark_mode","DROWSINESS_SEN_CYCLE":"ic_sym_equalizer","SEAT_HEAT_LEFT_CYCLE":"ic_sym_airline_seat_recline_normal","SEAT_HEAT_RIGHT_CYCLE":"ic_sym_airline_seat_recline_normal","STEERING_HEAT_TOGGLE":"ic_sym_whatshot","HVAC_TOGGLE":"ic_sym_hvac","HVAC_POPUP":"ic_sym_hvac","HVAC_AC_TOGGLE":"ic_sym_ac_unit","HVAC_TEMP_UP":"ic_sym_device_thermostat","HVAC_TEMP_DOWN":"ic_sym_device_thermostat","HVAC_FAN_UP":"ic_sym_air","HVAC_FAN_DOWN":"ic_sym_air","HVAC_AUTO_VOLUME_CYCLE":"ic_sym_air","DEFROST_FRONT_TOGGLE":"ic_sym_waves","DEFROST_REAR_TOGGLE":"ic_sym_waves","HVAC_RECIRC_CYCLE":"ic_sym_sync","AUTO_HIGH_BEAM_TOGGLE":"ic_sym_highlight","BATTERY_HEAT_TOGGLE":"ic_sym_local_fire_department","BRIGHTNESS_UP":"ic_sym_brightness_high","BRIGHTNESS_DOWN":"ic_sym_brightness_low","MEDIA_NEXT":"ic_sym_skip_next","MEDIA_PREVIOUS":"ic_sym_skip_previous","MEDIA_PLAY_PAUSE":"ic_sym_play_arrow","VOLUME_UP":"ic_sym_volume_up","VOLUME_DOWN":"ic_sym_volume_down","WINDOWS_OPEN_ALL":"ic_window_down","WINDOWS_PULSE_OPEN":"ic_window_down","WINDOWS_CLOSE_ALL":"ic_window_up","WINDOWS_PULSE_CLOSE":"ic_window_up","APPLY_PROFILE":"ic_sym_person","PROFILE_PICKER":"ic_sym_people","PROFILE_CYCLE":"ic_sym_repeat","AUDIO_SOURCE_CYCLE":"ic_sym_radio","CHARGE_POPUP":"ic_sym_ev_station","TYRE_POPUP":"ic_sym_tire_repair","CLUSTER_NEXT_MODULE":"ic_sym_arrow_downward","CLUSTER_PREV_MODULE":"ic_sym_arrow_upward","QUICK_SETTINGS":"ic_sym_tune","PRE_CLIMATE":"ic_sym_garage","PROJECTION":"ic_sym_cast","TRACK_MODE":"ic_sym_sports_motorsports","OPEN_APP":"ic_sym_home","OPEN_CUSTOM_APP":"ic_sym_apps","ANDROID_SETTINGS":"ic_sym_settings","CUSTOM":"ic_sym_bolt","RUN_RULE":"ic_sym_play_circle","VEHICLE_POWER_OFF":"ic_sym_power_settings_new"};
   const SC_ICON_ELSE = null;
   const scIcoSvg = (a) => { const i = SC_ICONS[SC_ICON[a] || SC_ICON_ELSE]; if (!i) return '';
     return '<svg class="ico" viewBox="0 0 ' + i[0] + ' ' + i[0] + '" aria-hidden="true"><path d="' + i[1] + '"' + (i[2] ? ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : ' fill="currentColor"') +
@@ -1516,6 +1619,7 @@
     if (k.twoAlerts && k.known) a.push('OVERSPEED_ALARM', 'SPEED_LIMIT_TONE');
     if (k.known) a.push('ADAS_CYCLE', 'ENERGY_SAVING_TOGGLE', 'TSR_TOGGLE');
     if (k.esc) a.push('ESC_TOGGLE', 'DROWSINESS_TOGGLE', 'DROWSINESS_SEN_CYCLE');
+    if (k.rcw) a.push('REAR_COLLISION_TOGGLE');
     a.push('SEAT_HEAT_LEFT_CYCLE', 'SEAT_HEAT_RIGHT_CYCLE', 'STEERING_HEAT_TOGGLE');
     if (k.clim) a.push('HVAC_TOGGLE', 'HVAC_AC_TOGGLE', 'HVAC_TEMP_UP', 'HVAC_TEMP_DOWN', 'HVAC_FAN_UP', 'HVAC_FAN_DOWN', 'DEFROST_FRONT_TOGGLE', 'DEFROST_REAR_TOGGLE', 'HVAC_RECIRC_CYCLE', 'HVAC_POPUP', 'HVAC_AUTO_VOLUME_CYCLE');
     if (k.bri) a.push('BRIGHTNESS_UP', 'BRIGHTNESS_DOWN');
@@ -1592,6 +1696,11 @@
       case 'ESC_TOGGLE': { const v = !c.esc; if (W.esc(v)) msg = 'ESC → ' + onOff(v) + (v ? '' : L(' (anticollision avant coupée aussi)', ' (forward collision also off)')); break; }
       case 'DROWSINESS_TOGGLE': { const v = !c.dms; if (W.bool('dms', v)) msg = S('safety_drowsiness') + ' → ' + onOff(v); break; }
       case 'DROWSINESS_SEN_CYCLE': { const v = c.dmsSen % 3 + 1; if (W.dmsSen(v)) msg = S('safety_drowsiness_sensitivity') + ' → ' + sensName(v); break; }
+      case 'REAR_COLLISION_TOGGLE': {
+        if (!k.rcw) { msg = L('Sans effet : cette voiture n’a pas l’alerte de collision arrière', 'No effect: this car has no rear collision warning'); break; }
+        if (c.rcwEq === 'blocked') { msg = S('safety_rear_collision_blocked'); break; }
+        const v = !c.rcw; if (W.rcw(v)) msg = S('safety_rear_collision') + ' → ' + onOff(v); break;
+      }
       case 'SEAT_HEAT_LEFT_CYCLE': if (!k.heatSeat) { msg = L('Sans effet : pas de sièges chauffants sur cette voiture', 'No effect: no heated seats on this car'); break; }
         c.seatL = seatNext(c.seatL); msg = S('climate_seat_left') + ' → ' + seatWord(c.seatL); break;   // un cran descend : Off → 3 → 2 → 1 → Off
       case 'SEAT_HEAT_RIGHT_CYCLE': if (!k.heatSeat) { msg = L('Sans effet : pas de sièges chauffants sur cette voiture', 'No effect: no heated seats on this car'); break; }
@@ -1850,7 +1959,7 @@
 
   // ── API externe (ExternalApiReceiver) ────────────────────────────────────
   const API_DIRECT = { ONE_PEDAL: 'ONE_PEDAL', ENERGY_SAVING_TOGGLE: 'ENERGY_SAVING_TOGGLE', PROFILE_PICKER: 'PROFILE_PICKER', OPEN_APP: 'OPEN_APP' };
-  const API_FORBIDDEN = ['VEHICLE_POWER_OFF', 'ADAS_CYCLE', 'AEB_CYCLE', 'TSR_TOGGLE', 'OVERSPEED_ALARM', 'SPEED_LIMIT_TONE', 'SOUND_WARNING'];
+  const API_FORBIDDEN = ['VEHICLE_POWER_OFF', 'ADAS_CYCLE', 'AEB_CYCLE', 'TSR_TOGGLE', 'OVERSPEED_ALARM', 'SPEED_LIMIT_TONE', 'SOUND_WARNING', 'REAR_COLLISION_TOGGLE'];
   const CYCLABLE = ['seat_heat_left', 'seat_heat_right', 'steering_heat', 'hvac_power', 'ac', 'hvac_auto', 'hvac_temp', 'hvac_fan', 'hvac_recirc', 'defrost_front', 'defrost_rear'];
 
   function apiExec(cmd) {
@@ -1993,6 +2102,8 @@
   // ── Réglages rapides (#197, QuickTiles) ──────────────────────────────────
   const QT_DEFAULT = ['ELK_MODE', 'CRUISE', 'REGEN', 'BATTERY_HEAT', 'DRIVE_MODE'];
   const QT_MAX = 8;
+  /** L'alerte de collision arrière prévient-elle ? Non aussi quand l'aide arrière entière est coupée. */
+  const rcwOn = () => car().rcwEq === 'yes' && car().rcw;
   const ynOpts = () => [[false, S('rule_off')], [true, S('rule_on')]];
   /**
    * Une tuile : son nom, ses valeurs, sa lecture et son écriture — les mêmes que le tableau de bord.
@@ -2004,6 +2115,7 @@
     ELK_SENSITIVITY: { key: 'quick_tile_elk_sens', ok: (k) => k.known, opts: () => [[1, S('sens_low')], [2, S('sens_medium')], [3, S('sens_high')]], get: () => car().elkSen, set: (v) => W.elkSen(v) },
     CRUISE: { key: 'quick_tile_cruise', ok: (k) => k.known, opts: () => [0, 1, 2, 3, 4].map((i) => [i, adasLabel(i)]), get: () => car().adas, set: (v) => W.adas(v) },
     AEB: { key: 'quick_tile_aeb', ok: (k) => k.known, stop: true, opts: ynOpts, get: () => car().aebOn, set: (v) => W.bool('aebOn', v) },
+    REAR_COLLISION: { key: 'quick_tile_rear_collision', ok: (k) => k.rcw, opts: ynOpts, get: rcwOn, set: (v) => W.rcw(v) },
     TSR: { key: 'quick_tile_tsr', ok: (k) => k.known, opts: ynOpts, get: () => car().tsr, set: (v) => W.tsr(v) },
     OVERSPEED_ALARM: { key: 'quick_tile_overspeed', ok: (k) => k.known && k.twoAlerts, opts: ynOpts, get: () => car().overspeed, set: (v) => W.bool('overspeed', v) },
     AUTO_HIGH_BEAM: { key: 'quick_tile_high_beam', ok: (k) => k.beam, opts: ynOpts, get: () => car().highBeam, set: (v) => { car().highBeam = v; return true; } },
@@ -2021,7 +2133,7 @@
     BRIGHTNESS: { key: 'quick_tile_brightness', ok: (k) => k.bri, opts: () => [20, 40, 60, 80, 100].map((n) => [n, n + ' %']), get: () => car().brightness, set: (v) => { car().brightness = v; return true; } }
   };
   const QT_GROUPS = [
-    ['rule_cat_adas', 'shield', ['ELK_MODE', 'ELK_SENSITIVITY', 'CRUISE', 'AEB', 'TSR', 'OVERSPEED_ALARM', 'AUTO_HIGH_BEAM']],
+    ['rule_cat_adas', 'shield', ['ELK_MODE', 'ELK_SENSITIVITY', 'CRUISE', 'AEB', 'REAR_COLLISION', 'TSR', 'OVERSPEED_ALARM', 'AUTO_HIGH_BEAM']],
     ['rule_cat_driving', 'steering', ['REGEN', 'DRIVE_MODE', 'ENERGY_SAVING']],
     ['rule_cat_battery', 'battery', ['BATTERY_HEAT']],
     ['rule_cat_climate', 'temperature', ['AC', 'RECIRC', 'DEFROST_FRONT', 'DEFROST_REAR']],
@@ -2105,6 +2217,7 @@
     tsr: { bool: true, label: 'rule_sig_tsr', ok: anyFirmware, run: W.tsr },
     esc: { bool: true, label: 'rule_sig_esc', ok: (k) => k.esc, run: W.esc },
     drowsiness: { bool: true, label: 'rule_sig_drowsiness', ok: (k) => k.esc, run: (v) => W.bool('dms', v) },
+    rear_collision: { bool: true, label: 'rule_sig_rear_collision', ok: (k) => k.rcw, run: W.rcw },
     overspeed_alarm: { bool: true, label: 'rule_sig_overspeed', ok: anyFirmware, run: (v) => W.bool('overspeed', v) },
     speed_limit_tone: { bool: true, ok: anyFirmware, run: (v) => W.bool('speedTone', v) },
     wifi: { bool: true, label: 'rule_sig_wifi_on', ok: anyFirmware, run: (v) => { state.rules.android.wifi = v; return true; } },
@@ -2124,6 +2237,7 @@
   /** Puissance batterie (#309) : ce que la batterie fournit, en kW ; négative quand elle reçoit (récupération, charge). */
   function batPowerKw() {
     const c = car(); if (c.charge) return c.charge.done ? 0 : -Math.round(c.charge.kw * 10) / 10;
+    if (c.v2l) return Math.round(c.v2l.kw * 10) / 10;
     if (!c.on) return 0;
     const v = c.speed; return Math.round((v < 2 ? 1.8 : (125 + 0.0075 * v * v) * v / 1000) * 10) / 10;
   }
@@ -2142,7 +2256,7 @@
     BATTERY_POWER: ruleNum('rule_sig_battery_power', 'battery', () => batPowerKw(), [-150, 320, 50, 5, ' kW']),
     RANGE: ruleNum('rule_sig_range', 'battery', () => rangeKm(car().soc), [0, 700, 100, 5, ' km']),
     CHARGING: ruleBool('rule_sig_charging', 'battery', () => !!car().charge && !car().charge.done),
-    PLUGGED: ruleBool('rule_sig_plugged', 'battery', () => !!car().charge),
+    PLUGGED: ruleBool('rule_sig_plugged', 'battery', () => plugged()),
     CHARGE_DC: ruleBool('rule_sig_charge_dc', 'battery', () => car().charge?.type === 'DC'),
     CHARGE_LIMIT: ruleNum('rule_sig_charge_limit', 'battery', () => car().chargeLimit, [40, 100, 80, 10], null, true),
     CHARGE_CURRENT: ruleText('charge_popup_current', 'battery', () => CHARGE_CURRENTS[car().acCurrent - 1] || null, () => CHARGE_CURRENTS.map((v) => [v, chargeCurrentText(v)])),
@@ -2167,6 +2281,7 @@
     TSR: ruleBool('rule_sig_tsr', 'adas', () => car().tsr),
     ESC: ruleBool('rule_sig_esc', 'adas', () => car().esc, 'esc'),
     DROWSINESS: ruleBool('rule_sig_drowsiness', 'adas', () => car().dms, 'esc'),
+    REAR_COLLISION: ruleBool('rule_sig_rear_collision', 'adas', () => rcwOn(), 'rcw'),
     OVERSPEED_ALARM: ruleBool('rule_sig_overspeed', 'adas', () => car().overspeed),
     LOCKED: ruleBool('rule_sig_locked', 'car', () => car().locked),
     FRONT_DOOR: ruleBool('rule_sig_front_door', 'car', () => car().doors.L || car().doors.R, 'doorSensor'),
@@ -2456,6 +2571,7 @@
       reg('auto_high_beam', 'adas', sc('AUTO_HIGH_BEAM_TOGGLE', tog));
       reg('aeb', 'adas', sc('AEB_CYCLE', cyc)); reg('tsr', 'adas', sc('TSR_TOGGLE', tog));
       reg('esc', 'adas', sc('ESC_TOGGLE', tog)); reg('drowsiness', 'adas', sc('DROWSINESS_TOGGLE', tog));
+      reg('rear_collision', 'adas', sc('REAR_COLLISION_TOGGLE', tog));
       reg('overspeed_alarm', 'adas', sc('OVERSPEED_ALARM', tog)); reg('speed_limit_tone', 'adas', sc('SPEED_LIMIT_TONE', tog));
       ['DROWSINESS_SEN_CYCLE', 'SOUND_WARNING', 'ADAS_CYCLE'].forEach((a) => one(a, 'adas'));
       subj('playback', 'media', S('rule_subject_playback'), [md(S('rule_act_media_play'), 'media', { play: true }), md(S('rule_act_media_pause'), 'media', { play: false }), sc('MEDIA_PLAY_PAUSE', tog)]);
@@ -3378,6 +3494,13 @@
         this.dashPanel('elk_section_mode', '<div class="a-grid dash-stacked">' + em(ELK.ALERT, 'elk_mode_alert') + em(ELK.ASSIST, 'elk_mode_assist') + (k.s132 ? '' : em(ELK.EMERGENCY, 'elk_mode_emergency')) + '</div>') +
         this.dashPanel('elk_section_sensitivity', '<div class="a-grid dash-stacked">' + es(1, 'elk_sensitivity_low') + es(2, 'elk_sensitivity_standard') + es(3, 'elk_sensitivity_high') + '</div>'),
         'dash-elk');
+      // Alerte de collision arrière (#334) : les voitures qui la déclarent ; aide arrière coupée, elle est grisée.
+      if (k.rcw) {
+        const off = c.rcwEq === 'blocked';
+        const rb = (v, key) => '<button class="b' + (!off && c.rcw === !!v ? ' on' : '') + (off ? ' dis' : '') + '" data-a="rcw" data-v="' + v + '"' + (off ? ' disabled' : '') + '>' + esc(S(key)) + '</button>';
+        h += '<div class="a-sec" data-hl="rcw"><div class="a-h">' + esc(S('safety_rear_collision')) + '</div><div class="a-grid g2">' + rb(1, 'common_on') + rb(0, 'common_off') + '</div>' +
+          '<div class="a-desc rcw">' + esc(S(off ? 'safety_rear_collision_blocked' : 'safety_rear_collision_hint')) + '</div></div>';
+      }
       // ESC + somnolence
       if (k.esc) {
         const pair = (act2, val) => '<div class="a-grid g2"><button class="b' + (val ? ' on' : '') + '" data-a="' + act2 + '" data-v="1">' + esc(S('common_on')) + '</button><button class="b' + (!val ? ' on' : '') + '" data-a="' + act2 + '" data-v="0">' + esc(S('common_off')) + '</button></div>';
@@ -3581,6 +3704,11 @@
           (k.s132 ? '<div class="a-row"><span class="lbl">' + esc(S('elk_sound_warning')) + '</span>' + sw(e.elkSound, 'eElkSound', dis) + '</div><div class="a-row"><span class="lbl">' + esc(S('elk_vibration_reminder')) + '</span>' + sw(e.elkVib, 'eElkVib', dis) + '</div>' : '') +
           '<div class="a-grid ' + (k.s132 ? 'g2' : 'g3') + '">' + b('eElkMode', ELK.ALERT, e.elkMode, 'elk_mode_alert', dis) + b('eElkMode', ELK.ASSIST, e.elkMode, 'elk_mode_assist', dis) + (k.s132 ? '' : b('eElkMode', ELK.EMERGENCY, e.elkMode, 'elk_mode_emergency', dis)) + '</div>' +
           '<div class="a-grid g3" style="margin-top:5px">' + b('eElkSen', 1, e.elkSen, 'elk_sensitivity_low', dis) + b('eElkSen', 2, e.elkSen, 'elk_sensitivity_standard', dis) + b('eElkSen', 3, e.elkSen, 'elk_sensitivity_high', dis) + '</div></div>';
+      }
+      if (k.rcw) {
+        const b = (v, cur, key) => '<button class="b' + (cur ? ' on' : '') + '" data-a="eRcw" data-v="' + v + '">' + esc(S(key)) + '</button>';
+        h += '<div class="a-sec" data-hl="p-rcw"><div class="a-h">' + esc(S('safety_rear_collision')) + '</div><div class="a-grid g3">' +
+          b('1', e.rcw === true, 'common_on') + b('0', e.rcw === false, 'common_off') + b('none', e.rcw == null, 'profile_hvac_unchanged') + '</div></div>';
       }
       if (k.esc) {
         const b = (a, v, cur, key) => '<button class="b' + (cur === v ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '">' + esc(S(key)) + '</button>';
@@ -4909,6 +5037,11 @@
       if (o && o.type === 'hvac') return this.closeOverlay();
       this.openHvacPopup();
     }
+    /** Sous le curseur, « Envoi… » ne reste qu'un instant. */
+    cgHintOff() {
+      clearTimeout(this._cgHint);
+      this._cgHint = setTimeout(() => { const cur = this.ui.overlay; if (cur && cur.type === 'charge') { cur.hint = null; this.render(); } }, 1600);
+    }
     /** Pop-up de charge : pas de décompte, il reste jusqu'à la croix, au READY ou au débranchement. */
     openChargePopup() {
       clearInterval(this._cd);
@@ -4965,12 +5098,33 @@
       return '<div class="typ-hint msg' + (al ? ' al' : '') + '">' + (al ? MW.warning : k === 'six' ? MW.info : MW.question) + '<span>' +
         esc(TYRES.filter((w) => why(w) === k).map((w) => S(WIN_KEY[w])).join(', ') + ' · ' + S({ alert: 'tyre_why_alert', axle: 'tyre_why_axle', six: 'tyre_why_lone_six', none: 'tyre_why_none' }[k])) + '</span></div>';
     }
-    /** En-tête du pop-up de charge : verrou de la prise, puis marche / arrêt (variante A). */
-    cgButtons(ch) {
-      const c = car();
-      let h = '<button class="cgp-btn" data-a="cgLock" data-hl="cg-lock">' + esc(S(c.portLock === 1 ? 'charge_port_unlock' : 'charge_port_lock')) + '</button>';
-      if (ch) h += '<button class="cgp-btn p" data-a="cgCtl" data-hl="cg-control">' + esc(S(ch.stopped || ch.done ? 'charge_control_start' : 'charge_control_stop')) + '</button>';
-      return h;
+    /** Une heure de la journée ([m] : minutes depuis minuit), et une heure de l'horloge, dans la langue de l'application. */
+    cgHm(ms) { return new Intl.DateTimeFormat(appLang() === 'en' ? 'en-GB' : appLang(), { hour: '2-digit', minute: '2-digit' }).format(ms); }
+    cgMin(m) { return new Intl.DateTimeFormat(appLang() === 'en' ? 'en-GB' : appLang(), { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(m * 60000); }
+    cgDur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? S('cluster_duration_hm', Math.floor(m / 60), m % 60) : S('cluster_duration_min', m); }
+    /**
+     * En-tête (ChargePopupOverlay) : le titre, la charge programmée, le verrou de la prise (seulement si quelque chose
+     * est branché), marche / arrêt, la pastille, la croix. Le titre ne tient plus : le verrou se réduit à son icône.
+     */
+    cgHead(ico, title, pill) {
+      const c = car(), v = c.v2l, ch = c.charge, p = c.plan, b = [];
+      if (!v) b.push({ a: 'cgPlan', hl: 'cg-plan', cls: p.on ? ' plan' : '', ico: MW.schedule, name: S('charge_plan_title'),
+        t: !p.on ? S('charge_plan_title') : p.keep ? S('charge_plan_from', this.cgMin(p.start)) : this.cgMin(p.start) + ' – ' + this.cgMin(p.end) });
+      if (v || plugged()) b.push({ a: 'cgLock', hl: 'cg-lock', ico: c.portLock === 1 ? MW.lockOpen : MW.lockFull, t: S(c.portLock === 1 ? 'charge_port_unlock' : 'charge_port_lock') });
+      if (v || plugged()) {
+        const stop = v ? v.phase === 'RUNNING' : ch && !ch.stopped && !ch.done;
+        b.push({ a: 'cgCtl', hl: 'cg-control', cls: stop ? ' stop' : ' go', ico: stop ? MW.stopSq : MW.playTri, t: S((v ? 'v2l_' : 'charge_control_') + (stop ? 'stop' : 'start')) });
+      }
+      const ts = { large: 1.125, xlarge: 1.25 }[state.settings.textSize] || 1;
+      const large = b.reduce((n, x) => n + cgTextW(x.t, 15 * ts) + 62, 0) + cgTextW(pill, 14 * ts) + 40 + cgTextW(title, 16 * ts);
+      const lock = b.find((x) => x.a === 'cgLock');
+      if (lock && large > 996) lock.seul = true;
+      // Ce qui reste au titre : il rétrécit de 20 à 13 sp avant d'être coupé.
+      const reste = 1012 - b.reduce((n, x) => n + (x.seul ? 54 : cgTextW(x.t, 15 * ts) + 64), 0) - cgTextW(pill, 14 * ts) - 40;
+      const taille = clamp(Math.floor(20 * reste / cgTextW(title, 20 * ts)), 13, 20);
+      return '<div class="ov-head">' + ico + '<div class="ov-title"' + (taille < 20 ? ' style="font-size:' + taille * ts + 'px"' : '') + '>' + esc(title) + '</div>' +
+        b.map((x) => '<button class="cgp-btn' + (x.cls || '') + (x.seul ? ' ico' : '') + '" data-a="' + x.a + '" data-hl="' + x.hl + '" aria-label="' + esc(x.name && x.name !== x.t ? x.name + ', ' + x.t : x.t) + '">' + x.ico + (x.seul ? '' : '<span>' + esc(x.t) + '</span>') + '</button>').join('') +
+        '<span class="cgp-pill">' + esc(pill) + '</span><button class="ov-x" data-a="cgClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>';
     }
     /** Courant de charge AC (#215, variante A) : quatre crans sous la limite ; en DC, grisés. */
     cgCurrent(ch) {
@@ -4979,18 +5133,125 @@
         [[1, '6 A'], [2, '8 A'], [3, '16 A'], [4, S('charge_current_max')]].map(([v, t]) => '<button' + (c.acCurrent === v ? ' class="on"' : '') + (ac ? '' : ' disabled') +
           ' data-a="cgCurrent" data-v="' + v + '">' + esc(t) + '</button>').join('') + '</div></div>';
     }
-    /** Sans charge suivie : niveau, autonomie, prise débranchée, un message à la place de la courbe. */
-    chargeIdleHtml() {
-      const c = car(), st = state.stats;
-      const head = '<div class="ov-head">' + MW.bolt + '<div class="ov-title">' + esc(S('charge_popup_none')) + '</div>' + this.cgButtons(null) +
-        '<span class="cgp-pill idle">' + esc(S('charge_popup_unplugged')) + '</span><button class="ov-x" data-a="cgClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>';
-      const left = '<div class="ov-pan cgp-left"><div class="cgp-lrow"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(c.soc, 1)) + ' %</b></div>' + this.cgCurrent(null) + '<i></i>' +
-        '<div class="cgp-end"><div class="cgp-lrow"><small>' + esc(S('charge_popup_range_now')) + '</small><b>' + rangeKm(c.soc) + ' km</b></div></div></div>';
-      const mid = '<div class="ov-pan cgp-mid cgp-idle"><b>' + esc(S('charge_popup_idle')) + '</b><span>' + esc(S('charge_popup_idle_hint')) + '</span></div>';
-      const row = (k, un) => '<div class="cgp-row"><div><b>' + esc(S(k)) + '</b></div><span class="v">–</span>' + (un ? '<span class="u">' + esc(un) + '</span>' : '') + '</div>';
-      const right = '<div class="ov-pan cgp-right">' + row('charge_popup_power', 'kW') + row('charge_popup_energy', 'kWh') + row('charge_popup_range', 'km') +
-        row('charge_popup_cost', st.currency) + row('charge_popup_duration') + '</div>';
-      return '<div class="a-scrim" data-a="cgBg"><div class="ov-card cgp" data-hl="charge-popup">' + head + '<div class="cgp-body">' + left + mid + right + '</div></div></div>';
+    /**
+     * La barre de batterie, un curseur là où le niveau visé se règle (le cran choisi en gras, la poignée dessus), le
+     * niveau seul ailleurs. [shine] : un reflet court jusqu'au niveau visé pendant la charge.
+     */
+    cgBar({ soc, target, col, steps, act, shine }) {
+      const W = 258, m = 16, X = (p) => m + (W - 2 * m) * clamp(p, 0, 100) / 100, cid = 'cgp' + instances.indexOf(this);
+      let bar = '<rect x="' + m + '" y="8" width="' + (W - 2 * m) + '" height="12" rx="6" style="fill:var(--dash-border)"/>' +
+        '<rect x="' + m + '" y="8" width="' + (X(soc) - m).toFixed(1) + '" height="12" rx="6" style="fill:' + col + '"/>';
+      if (shine) bar += '<clipPath id="' + cid + '"><rect x="' + m + '" y="8" width="' + (X(target) - m).toFixed(1) + '" height="12" rx="6"/></clipPath>' +
+        '<g clip-path="url(#' + cid + ')"><rect class="cgp-shine" x="' + (m - 26) + '" y="8" width="26" height="12" rx="6" style="--run:' + Math.round(X(target) - m + 26) + 'px;animation-delay:-' + (Date.now() % 1800) + 'ms"/></g>';
+      if (steps) {
+        const step = (W - 2 * m) / 10, first = steps[0], last = steps[steps.length - 1];
+        steps.forEach((p) => {
+          const xc = X(p), on = p === target;
+          bar += '<line x1="' + xc.toFixed(1) + '" y1="26" x2="' + xc.toFixed(1) + '" y2="31" style="stroke:var(--text-secondary)" stroke-width="1.5"/>' +
+            '<text x="' + xc.toFixed(1) + '" y="48" text-anchor="middle" font-size="13"' + (on ? ' font-weight="700" style="fill:var(--text-primary)"' : ' style="fill:var(--text-secondary)"') + '>' + p + '</text>';
+        });
+        bar += '<circle cx="' + X(target).toFixed(1) + '" cy="14" r="12" fill="#fff"/><circle cx="' + X(target).toFixed(1) + '" cy="14" r="10" fill="none" stroke-width="4" style="stroke:' + col + '"/>';
+        // Zones de toucher, une par cran : la maquette se règle d'un toucher plutôt qu'en glissant.
+        steps.forEach((p) => {
+          const a = p === first ? 0 : X(p) - step / 2, b = p === last ? W : X(p) + step / 2;
+          bar += '<rect class="cgp-hit" x="' + a.toFixed(1) + '" y="0" width="' + (b - a).toFixed(1) + '" height="54" fill="transparent" data-a="' + act + '" data-v="' + p + '"/>';
+        });
+      } else {
+        bar += '<text x="' + m + '" y="48" font-size="13" style="fill:var(--text-secondary)">0</text>' +
+          '<text x="' + (W - m) + '" y="48" text-anchor="end" font-size="13" font-weight="700" style="fill:var(--text-primary)">100</text>';
+      }
+      return '<svg class="cgp-bar" width="' + W + '" height="54" aria-hidden="true">' + bar + '</svg>';
+    }
+    cgSoc(soc) { return '<div class="cgp-lrow"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(soc, 1)) + ' %</b></div>'; }
+    cgEnd(label, big, sub) { return '<div class="cgp-end"><div class="cgp-lrow"><small>' + esc(label) + '</small><b>' + esc(big) + '</b></div><span>' + esc(sub) + '</span></div>'; }
+    /** Colonne de gauche d'une charge, ou sans charge : niveau, limite, courant AC, puis [end]. */
+    cgLeft(o, soc, ch, end) {
+      const adj = chargeLimitAdjustable(), done = !!(ch && ch.done);
+      const bar = this.cgBar({ soc, target: chargeTarget(), col: done ? 'var(--dash-eco)' : 'var(--dash-accent)', steps: adj ? [40, 50, 60, 70, 80, 90, 100] : null, act: 'cgLimit', shine: ch && !done && !ch.stopped });
+      const hint = adj
+        ? '<div class="cgp-hint">' + esc(o.hint === 'below' ? S('charge_popup_hint_below', o.hintPct) : o.hint === 'sending' ? S('charge_popup_hint_sending', o.hintPct) : S('charge_popup_hint')) + '</div>'
+        : '<div class="cgp-note">' + MW.lock + '<span>' + esc(S('charge_popup_lfp_info')) + '</span></div>';
+      return '<div class="ov-pan cgp-left" data-hl="cg-slider">' + this.cgSoc(soc) + bar + hint + this.cgCurrent(ch) + '<i></i>' + end + '</div>';
+    }
+    cgRow(label, value, unit, sub, edit, hl) {
+      return '<div class="cgp-row"' + (hl ? ' data-hl="' + hl + '"' : '') + '><div><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+        '<span class="v">' + esc(value) + '</span>' + (unit ? '<span class="u">' + esc(unit) + '</span>' : '') +
+        (edit ? '<button class="cgp-edit" data-a="cgPrice" aria-label="' + esc(S('charge_popup_price_title')) + '">' + MW.edit + '</button>' : '') + '</div>';
+    }
+    cgMsg(ico, text, sub, cls) { return '<div class="ov-pan cgp-mid cgp-idle' + (cls || '') + '">' + ico + '<b>' + esc(text) + '</b><span>' + esc(sub) + '</span></div>'; }
+    cgCard(o, cls, head, cols) {
+      return '<div class="a-scrim" data-a="cgBg"><div class="ov-card cgp' + cls + '" data-hl="charge-popup">' + head + '<div class="cgp-body">' + cols + '</div></div>' + (o.plan ? this.planHtml(o.plan) : '') + '</div>';
+    }
+    /** Sans charge suivie : débranchée, en connexion, ou branchée avant l'heure programmée ; un message à la place de la courbe. */
+    chargeIdleHtml(o) {
+      const c = car(), st = state.stats, p = c.plan, now = Date.now(), wait = !!c.plug && c.plug.phase === 'wait';
+      const head = this.cgHead(wait ? MW.schedule : MW.bolt, S(wait ? 'charge_plan_waiting' : c.plug ? 'charge_popup_title_connecting' : 'charge_popup_none'),
+        S(c.plug ? 'charge_popup_plugged' : 'charge_popup_unplugged'));
+      const end = wait ? this.cgEnd(S('charge_plan_start_label'), this.cgMin(p.start), S('charge_plan_in', this.cgDur(dayMod(p.start - minuteOf(now)) * 60000)))
+        : this.cgEnd(S('charge_popup_range_now'), rangeKm(c.soc) + ' km', '');
+      const mid = wait ? this.cgMsg(MW.schedule, S('charge_plan_will_start', this.cgMin(p.start)), p.keep ? S('charge_plan_until_limit', chargeTarget()) : S('charge_plan_until', this.cgMin(p.end)), ' acc')
+        : this.cgMsg(MW.chartLine, S('charge_popup_idle'), S('charge_popup_idle_hint'));
+      const vide = (k, sub) => this.cgRow(S(k), '–', '', sub), type = c.plug ? c.plug.type : 'AC';
+      const right = '<div class="ov-pan cgp-right">' + vide('charge_popup_power') + vide('charge_popup_energy') + vide('charge_popup_range') +
+        vide('charge_popup_cost', S('charge_popup_tariff_default', this.price(type === 'DC' ? st.priceDc : st.priceAc), st.currency, type)) + vide('charge_popup_duration') + '</div>';
+      return this.cgCard(o, '', head, this.cgLeft(o, c.soc, null, end) + mid + right);
+    }
+    /**
+     * V2L (ChargePopupOverlay.peindreV2l) : le même pop-up, en violet. Le curseur choisit le niveau de batterie à garder ;
+     * à droite, ce que la voiture a fourni et l'autonomie qui restera.
+     */
+    v2lHtml(o) {
+      const c = car(), v = c.v2l, stop = c.v2lStop, run = v.phase === 'RUNNING', started = !!v.startAt, high = stop > v.soc;
+      const head = this.cgHead(MW.outlet, S({ CONNECTED: 'v2l_title_connected', RUNNING: 'v2l_title_running', STOPPED: 'v2l_title_stopped', DONE: 'v2l_title_done' }[v.phase]), 'V2L');
+      const hint = high ? S('v2l_hint_above', stop) : o.hint === 'v2l' ? S('v2l_hint_sending', stop) : v.phase === 'DONE' && v.soc <= stop + 1 ? S('v2l_hint_reached', stop) : S('v2l_hint', stop);
+      const clock = started ? simClock(v) : 0, left = v2lLeftMs(v), loin = left >= 24 * 3.6e6;
+      const end = run ? this.cgEnd(S('v2l_end_label'), loin ? this.cgDur(left) : this.cgHm(clock + left), loin ? S('v2l_at_level', stop) : S('v2l_end_left', this.cgDur(left), stop))
+        : started ? this.cgEnd(S('v2l_stopped_at'), this.cgHm(clock), '') : this.cgEnd(S('charge_popup_range_now'), rangeKm(v.soc) + ' km', '');
+      const gauche = '<div class="ov-pan cgp-left" data-hl="cg-slider">' + this.cgSoc(v.soc) + this.cgBar({ soc: v.soc, target: stop, col: 'var(--dash-v2l)', steps: V2L_STEPS, act: 'cgV2lStop' }) +
+        '<div class="cgp-hint v2l' + (high ? ' warn' : o.hint === 'v2l' ? ' on' : '') + '">' + esc(hint) + '</div><i></i>' + end + '</div>';
+      let mid;
+      if (!started) mid = this.cgMsg(MW.outlet, S('v2l_ready'), S('v2l_ready_hint'), ' v2l');
+      else {
+        // À faible puissance, des heures restent : la courbe garde au moins le quart de la largeur.
+        const rem = run ? Math.min(left, Math.max(v.simMs, 60000) * 3) : null;
+        mid = '<div class="ov-pan cgp-mid" data-hl="cg-curve"><div class="cgp-legend"><span><i style="background:var(--dash-v2l)"></i>' + esc(S('charge_popup_legend_power')) + '</span>' +
+          '<span><i style="background:var(--dash-eco)"></i>' + esc(S('charge_popup_legend_battery')) + '</span><em>' + esc(S('v2l_since', this.cgHm(v.startAt))) + '</em></div>' +
+          this.chargeCurve(v, rem, rem ? v.soc - (v.soc - stop) * rem / left : stop, false, (ms) => this.cgHm(ms), v.startAt, { col: 'var(--dash-v2l)', off: !run, stop }) + '</div>';
+      }
+      const right = '<div class="ov-pan cgp-right">' +
+        this.cgRow(S('charge_popup_power'), run ? this.num(v.kw, 1) : '–', run ? 'kW' : '', started ? S('charge_popup_power_max', this.num(v.kwMax, 1)) : '') +
+        this.cgRow(S('v2l_energy'), started ? this.num(v.kwh, 1) : '–', started ? 'kWh' : '') +
+        this.cgRow(S('v2l_battery_used'), started ? this.num(v.soc0 - v.soc, 1) : '–', started ? '%' : '') +
+        this.cgRow(S('v2l_range_kept'), high ? '–' : String(rangeKm(stop)), high ? '' : 'km', S('v2l_at_level', stop)) +
+        this.cgRow(S('charge_popup_duration'), started ? this.cgDur(v.simMs) : '–', '', started ? S('charge_popup_since_time', this.cgHm(v.startAt)) : '') + '</div>';
+      return this.cgCard(o, ' v2l', head, gauche + mid + right);
+    }
+    /**
+     * Fenêtre « Charge programmée » (ChargePlanWindow) : un brouillon ; rien ne part à la voiture avant « Valider ».
+     * Une heure touchée montre − et + (une minute) ; les poignées de la barre se glissent par quarts d'heure.
+     */
+    planHtml({ d, sel }) {
+      const yn = (a, val) => '<div class="ov-seg cgp-yn"><button' + (val ? '' : ' class="on"') + ' data-a="' + a + '" data-v="0">' + esc(S('segment_no')) + '</button><button' + (val ? ' class="on yes"' : '') + ' data-a="' + a + '" data-v="1">' + esc(S('segment_yes')) + '</button></div>';
+      const off = d.on ? '' : ' dim';
+      const time = (k) => {
+        const ici = d.on && sel === k;
+        const pas = (n) => '<button class="mw-step" data-a="cgPlanStep" data-v="' + k + ':' + n + '" data-rep aria-label="' + esc(S(n < 0 ? 'charge_plan_minute_less' : 'charge_plan_minute_more')) + '"' + (ici ? '' : ' style="visibility:hidden"') + '>' + (n < 0 ? MW.minus : MW.plus) + '</button>';
+        return '<div class="cgp-time' + (ici ? ' on' : '') + '" data-a="cgPlanSel" data-v="' + k + '">' + pas(-1) + '<div><small>' + esc(S(k === 'start' ? 'charge_plan_start' : d.end < d.start ? 'charge_plan_end_next' : 'charge_plan_end')) + '</small>' +
+          '<b' + (k === 'end' && d.keep ? ' class="dim"' : '') + '>' + esc(this.cgMin(d[k])) + '</b></div>' + pas(1) + '</div>';
+      };
+      // La barre va de midi à midi : la nuit y tient d'un seul tenant.
+      const W = 604, m = 18, L0 = W - 2 * m, X = (x) => m + L0 * dayMod(x - 720) / DAY_MIN, col = d.on ? 'var(--dash-accent)' : 'var(--text-secondary)', id = 'cgpl' + instances.indexOf(this);
+      const part = (from, min, op) => { const x0 = X(from), x1 = x0 + L0 * min / DAY_MIN, r1 = (a, b) => '<rect x="' + a.toFixed(1) + '" y="10" width="' + Math.max(0, b - a).toFixed(1) + '" height="20" style="fill:' + col + ';fill-opacity:' + op + '"/>'; return r1(x0, x1) + (x1 > W - m ? r1(m, x1 - L0) : ''); };
+      const knob = (k) => { const x = X(d[k]).toFixed(1), prise = sel === k && this._planDrag; return (prise ? '<circle cx="' + x + '" cy="20" r="23" style="fill:' + col + ';fill-opacity:.22"/>' : '') + '<circle cx="' + x + '" cy="20" r="' + (prise ? 17 : 15) + '" fill="#fff"/><circle cx="' + x + '" cy="20" r="' + (prise ? 14.75 : 12.75) + '" fill="none" stroke-width="4.5" style="stroke:' + col + '"/>'; };
+      const bar = '<svg class="cgp-planbar' + off + '" data-planbar width="' + W + '" height="62" viewBox="0 0 ' + W + ' 62"><clipPath id="' + id + '"><rect x="' + m + '" y="10" width="' + L0 + '" height="20" rx="10"/></clipPath><g clip-path="url(#' + id + ')">' +
+        '<rect x="' + m + '" y="10" width="' + L0 + '" height="20" style="fill:var(--dash-border)"/>' + (d.on && d.keep ? part(d.end, Math.min(180, DAY_MIN - planMinutes(d)), .37) : '') + part(d.start, planMinutes(d), 1) + '</g>' +
+        [12, 18, 0, 6, 12].map((h, i) => '<text x="' + (m + L0 * i / 4) + '" y="52" text-anchor="' + (i === 0 ? 'start' : i === 4 ? 'end' : 'middle') + '" style="fill:var(--text-secondary)">' + esc(this.cgMin(h * 60)) + '</text>').join('') +
+        (sel === 'start' ? knob('end') + knob('start') : knob('start') + knob('end')) + '</svg>';
+      return '<div class="cgp-planbg" data-a="cgPlanBg"><div class="cgp-plan" data-hl="cg-planwin">' +
+        '<div class="cgp-planrow"><div><b class="t">' + esc(S('charge_plan_title')) + '</b><small>' + esc(d.on ? S('charge_plan_every_day', this.cgDur(planMinutes(d) * 60000)) : S('charge_plan_off')) + '</small></div>' + yn('cgPlanOn', d.on) + '</div>' +
+        '<div class="cgp-times' + off + '">' + time('start') + time('end') + '</div>' + bar +
+        '<div class="cgp-planrow keep' + off + '"><div><b>' + esc(S('charge_plan_keep')) + '</b><small>' + esc(d.keep ? S('charge_plan_keep_on') : S('charge_plan_keep_off', this.cgMin(d.end))) + '</small></div>' + yn('cgPlanKeep', d.keep) + '</div>' +
+        '<div class="cgp-planacts"><button class="mw-b" data-a="cgPlanBack"><span>' + esc(S('vehicle_power_dialog_cancel')) + '</span></button><button class="mw-b p" data-a="cgPlanOk"><span>' + esc(S('charge_popup_price_ok')) + '</span></button></div></div></div>';
     }
     /**
      * Le raccourci du sélecteur le referme s'il est déjà ouvert (issue #137), comme la fin du
@@ -5342,54 +5603,23 @@
      */
     chargePopupHtml(o) {
       const c = car(), ch = c.charge, st = state.stats;
-      if (!ch) return this.chargeIdleHtml();
+      if (c.v2l) return this.v2lHtml(o);
+      if (!ch) return this.chargeIdleHtml(o);
       const adj = chargeLimitAdjustable(), target = chargeTarget(), done = ch.done;
-      const hm = (ms) => new Intl.DateTimeFormat(appLang() === 'en' ? 'en-GB' : appLang(), { hour: '2-digit', minute: '2-digit' }).format(ms);
-      const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? S('cluster_duration_hm', Math.floor(m / 60), m % 60) : S('cluster_duration_min', m); };
-      const now = Date.now(), t0 = now - ch.simMs, rem = chargeRemainingMs(ch);
+      const hm = (ms) => this.cgHm(ms), dur = (ms) => this.cgDur(ms);
+      const now = simClock(ch), t0 = ch.startAt, rem = chargeRemainingMs(ch), stop = planStopMs(ch, rem);
       const priceDef = ch.type === 'DC' ? st.priceDc : st.priceAc, price = ch.price != null ? ch.price : priceDef;
-      const head = '<div class="ov-head">' + MW.bolt + '<div class="ov-title">' + esc(S(ch.stopped ? 'charge_popup_title_stopped' : done ? 'charge_popup_title_done' : 'charge_popup_title')) + '</div>' + this.cgButtons(ch) +
-        '<span class="cgp-pill' + (done ? ' done' : '') + '">' + esc(S(ch.type === 'DC' ? 'charge_popup_type_dc' : 'charge_popup_type_ac')) + '</span>' +
-        '<button class="ov-x" data-a="cgClose" aria-label="' + esc(S('nav_close')) + '">' + MW.close + '</button></div>';
-      // La barre de batterie : un curseur de 40 à 100 % là où la limite se règle (le cran choisi
-      // en gras, la poignée dessus), le niveau seul ailleurs ; un reflet court jusqu'au niveau visé.
-      const W = 258, m = 16, X = (p) => m + (W - 2 * m) * clamp(p, 0, 100) / 100, col = done ? 'var(--dash-eco)' : 'var(--dash-accent)';
-      const cid = 'cgp' + instances.indexOf(this);
-      let bar = '<rect x="' + m + '" y="8" width="' + (W - 2 * m) + '" height="12" rx="6" style="fill:var(--dash-border)"/>' +
-        '<rect x="' + m + '" y="8" width="' + (X(ch.soc) - m).toFixed(1) + '" height="12" rx="6" style="fill:' + col + '"/>';
-      if (!done) bar += '<clipPath id="' + cid + '"><rect x="' + m + '" y="8" width="' + (X(target) - m).toFixed(1) + '" height="12" rx="6"/></clipPath>' +
-        '<g clip-path="url(#' + cid + ')"><rect class="cgp-shine" x="' + (m - 26) + '" y="8" width="26" height="12" rx="6" style="--run:' + Math.round(X(target) - m + 26) + 'px;animation-delay:-' + (now % 1800) + 'ms"/></g>';
-      if (adj) {
-        const step = (W - 2 * m) / 10;
-        [40, 50, 60, 70, 80, 90, 100].forEach((p) => {
-          const xc = X(p), on = p === target;
-          bar += '<line x1="' + xc.toFixed(1) + '" y1="26" x2="' + xc.toFixed(1) + '" y2="31" style="stroke:var(--text-secondary)" stroke-width="1.5"/>' +
-            '<text x="' + xc.toFixed(1) + '" y="48" text-anchor="middle" font-size="13"' + (on ? ' font-weight="700" style="fill:var(--text-primary)"' : ' style="fill:var(--text-secondary)"') + '>' + p + '</text>';
-        });
-        bar += '<circle cx="' + X(target).toFixed(1) + '" cy="14" r="12" fill="#fff"/><circle cx="' + X(target).toFixed(1) + '" cy="14" r="10" fill="none" stroke-width="4" style="stroke:' + col + '"/>';
-        // Zones de toucher, une par cran : la maquette se règle d'un toucher plutôt qu'en glissant.
-        [40, 50, 60, 70, 80, 90, 100].forEach((p) => {
-          const a = p === 40 ? 0 : X(p) - step / 2, b = p === 100 ? W : X(p) + step / 2;
-          bar += '<rect class="cgp-hit" x="' + a.toFixed(1) + '" y="0" width="' + (b - a).toFixed(1) + '" height="54" fill="transparent" data-a="cgLimit" data-v="' + p + '"/>';
-        });
-      } else {
-        bar += '<text x="' + m + '" y="48" font-size="13" style="fill:var(--text-secondary)">0</text>' +
-          '<text x="' + (W - m) + '" y="48" text-anchor="end" font-size="13" font-weight="700" style="fill:var(--text-primary)">100</text>';
-      }
-      const hint = adj
-        ? '<div class="cgp-hint">' + esc(o.hint === 'below' ? S('charge_popup_hint_below', o.hintPct) : o.hint === 'sending' ? S('charge_popup_hint_sending', o.hintPct) : S('charge_popup_hint')) + '</div>'
-        : '<div class="cgp-note">' + MW.lock + '<span>' + esc(S('charge_popup_lfp_info')) + '</span></div>';
-      const end = '<div class="cgp-end"><div class="cgp-lrow"><small>' + esc(S(done ? 'charge_popup_title_done' : 'charge_popup_end_label')) + '</small>' +
-        '<b>' + esc(done ? hm(ch.doneAt || now) : rem != null ? hm(now + rem) : '–') + '</b></div>' +
-        '<span>' + esc(done || rem == null ? S('charge_popup_until_unknown', target) : S('charge_popup_end_left', dur(rem), target)) + '</span></div>';
-      const left = '<div class="ov-pan cgp-left" data-hl="cg-slider"><div class="cgp-lrow"><small>' + esc(S('charge_popup_battery')) + '</small><b class="cgp-soc">' + esc(this.num(ch.soc, 1)) + ' %</b></div>' +
-        '<svg class="cgp-bar" width="' + W + '" height="54" aria-hidden="true">' + bar + '</svg>' + hint + this.cgCurrent(ch) + '<i></i>' + end + '</div>';
+      const head = this.cgHead(MW.bolt, S(ch.stopped ? 'charge_popup_title_stopped' : done ? 'charge_popup_title_done' : 'charge_popup_title'), S(ch.type === 'DC' ? 'charge_popup_type_dc' : 'charge_popup_type_ac'));
+      // L'heure de fin programmée passe avant l'heure de fin estimée quand c'est elle qui arrêtera la charge.
+      const end = stop != null ? this.cgEnd(S('charge_plan_stop_label'), this.cgMin(c.plan.end), S('charge_plan_stop_left', dur(stop), target))
+        : done ? this.cgEnd(S('charge_popup_title_done'), hm(ch.doneAt || now), '')
+          : ch.stopped ? this.cgEnd(S('charge_popup_title_stopped'), hm(now), '')
+            : this.cgEnd(S('charge_popup_end_label'), rem != null ? hm(now + rem) : '–', rem != null ? S('charge_popup_end_left', dur(rem), target) : S('charge_popup_until_unknown', target));
+      const left = this.cgLeft(o, ch.soc, ch, end);
       const legend = '<div class="cgp-legend"><span><i style="background:var(--dash-accent)"></i>' + esc(S('charge_popup_legend_power')) + '</span>' +
         '<span><i style="background:var(--dash-eco)"></i>' + esc(S('charge_popup_legend_battery')) + '</span><em>' + esc(S('charge_popup_since', hm(t0))) + '</em></div>';
-      const mid = '<div class="ov-pan cgp-mid" data-hl="cg-curve">' + legend + this.chargeCurve(ch, rem, target, adj, hm, t0) + '</div>';
-      const row = (label, value, unit, sub, edit, hl) => '<div class="cgp-row"' + (hl ? ' data-hl="' + hl + '"' : '') + '><div><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
-        '<span class="v">' + esc(value) + '</span>' + (unit ? '<span class="u">' + esc(unit) + '</span>' : '') +
-        (edit ? '<button class="cgp-edit" data-a="cgPrice" aria-label="' + esc(S('charge_popup_price_title')) + '">' + MW.edit + '</button>' : '') + '</div>';
+      const mid = '<div class="ov-pan cgp-mid" data-hl="cg-curve">' + legend + this.chargeCurve(ch, rem, target, adj, hm, t0, { stopMs: stop, off: ch.stopped }) + '</div>';
+      const row = (...x) => this.cgRow(...x);
       const ed = o.editor;
       const right = ed
         ? '<div class="ov-pan cgp-right ed" data-hl="cg-cost"><div class="cgp-edhead"><b>' + esc(S('charge_popup_price_title')) + '</b><span>' + ch.type + '</span>' +
@@ -5402,45 +5632,58 @@
           '<small class="cgp-note2">' + esc(S('charge_popup_price_note')) + '</small><i></i>' +
           '<div class="cgp-edacts"><button class="mw-b" data-a="cgPriceDef"><span>' + esc(S('stats_tariff_default')) + '</span></button><button class="mw-b p" data-a="cgPriceOk"><span>' + esc(S('charge_popup_price_ok')) + '</span></button></div></div>'
         : '<div class="ov-pan cgp-right">' +
-          row(S('charge_popup_power'), done ? '–' : this.num(ch.kw, 1), 'kW', S('charge_popup_power_max', this.num(ch.kwMax, 1))) +
+          row(S('charge_popup_power'), done || ch.stopped ? '–' : this.num(ch.kw, 1), 'kW', S('charge_popup_power_max', this.num(ch.kwMax, 1))) +
           row(S('charge_popup_energy'), '+' + this.num(ch.kwh, 1), 'kWh') +
           row(S('charge_popup_range'), '+' + Math.max(0, rangeKm(ch.soc) - ch.range0), 'km') +
           row(S('charge_popup_cost'), this.num(ch.kwh * price, 2), st.currency,
             ch.price != null ? S('charge_popup_tariff_fixed', this.price(price), st.currency) : S('charge_popup_tariff_default', this.price(price), st.currency, ch.type), true, 'cg-cost') +
           row(S('charge_popup_duration'), dur(ch.simMs), '', S('charge_popup_since_time', hm(t0))) + '</div>';
-      return '<div class="a-scrim" data-a="cgBg"><div class="ov-card cgp" data-hl="charge-popup">' + head + '<div class="cgp-body">' + left + mid + right + '</div></div></div>';
+      return this.cgCard(o, '', head, left + mid + right);
     }
     /**
      * Courbe (ChargeCurveView) : la puissance (aire bleue, axe de gauche, son haut = la puissance
      * max atteinte) et le niveau (ligne verte, axe de droite) depuis le début de la charge, la
      * limite en pointillé gris, et le pointillé vert du niveau actuel jusqu'à la limite à l'heure
-     * de fin estimée.
+     * de fin estimée. [x] : off, arrêtée ; stopMs, l'arrêt programmé dans ce délai ; V2L : col, sa couleur, et stop, le
+     * niveau d'arrêt, vers lequel la batterie descend.
      */
-    chargeCurve(ch, rem, target, adj, hm, t0) {
+    chargeCurve(ch, rem, target, adj, hm, t0, x = {}) {
+      const fin = ch.done || x.off, col = x.col || 'var(--dash-accent)';
       const W = 515, H = 262, gl = 34, gr = W - 30, gt = 8, gb = H - 22, l = gr - gl, h = gb - gt;
-      const el = ch.simMs, total = Math.max(60000, el + (rem || 0));
+      const el = ch.simMs, total = Math.max(60000, el + (fin ? 0 : rem || 0));
       const top = Math.max(ch.kwMax, ...ch.pts.map((p) => p.kw)) || 10;
       const X = (t) => gl + l * clamp(t / total, 0, 1), Yk = (k) => gb - h * clamp(k / top, 0, 1), Ys = (v) => gb - h * clamp(v / 100, 0, 1);
       const f = (v) => v.toFixed(1);
       const lab = (k) => (k === 0 ? '0' : top < 10 ? this.num(k, 1) : String(Math.round(k)));
       const tx = (x, y, t, anchor, style) => '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="' + anchor + '" style="fill:var(--text-secondary)' + (style || '') + '">' + esc(t) + '</text>';
       let g = '';
-      if (!ch.done && rem != null) g += '<rect x="' + f(X(el)) + '" y="' + gt + '" width="' + f(gr - X(el)) + '" height="' + h + '" style="fill:var(--text-primary);fill-opacity:.03"/>';
+      if (!fin && rem != null) g += '<rect x="' + f(X(el)) + '" y="' + gt + '" width="' + f(gr - X(el)) + '" height="' + h + '" style="fill:var(--text-primary);fill-opacity:.03"/>';
       for (let i = 0; i <= 4; i++) g += '<line x1="' + gl + '" y1="' + f(gt + h * i / 4) + '" x2="' + gr + '" y2="' + f(gt + h * i / 4) + '" style="stroke:var(--dash-border)"/>';
       [0, top / 2, top].forEach((k) => { g += tx(gl - 6, Yk(k) + 4, lab(k), 'end'); });
       [0, 50, 100].forEach((v) => { g += tx(gr + 6, Ys(v) + 4, String(v), 'start'); });
-      g += tx(gl, H - 4, hm(t0), 'start') + tx(gl + l / 2, H - 4, hm(t0 + total / 2), 'middle') + tx(gr, H - 4, hm(t0 + total), 'end');
+      g += tx(gl, H - 4, hm(t0), 'start') + tx(gl + l / 2, H - 4, hm(t0 + total / 2), 'middle') + tx(gr, H - 4, !fin && rem != null && x.stop == null ? S('charge_popup_end_estimate', hm(t0 + total)) : hm(t0 + total), 'end');
       if (adj) g += '<line x1="' + gl + '" y1="' + f(Ys(target)) + '" x2="' + gr + '" y2="' + f(Ys(target)) + '" stroke-width="1.5" stroke-dasharray="6 5" style="stroke:var(--text-secondary)"/>' +
         tx(gr - 4, Ys(target) - 6, S('charge_popup_target', target), 'end');
+      if (x.stop != null) g += '<line x1="' + gl + '" y1="' + f(Ys(x.stop)) + '" x2="' + gr + '" y2="' + f(Ys(x.stop)) + '" stroke-width="1.5" stroke-dasharray="6 5" style="stroke:var(--text-secondary)"/>' +
+        tx(gr - 4, Ys(x.stop) + 16, S('v2l_target', x.stop), 'end');
       const pts = ch.pts;
       if (pts.length) {
         const kwLine = pts.map((p, i) => (i ? 'L' : 'M') + f(X(p.t)) + ' ' + f(Yk(p.kw))).join('');
-        g += '<path d="M' + f(X(pts[0].t)) + ' ' + gb + kwLine.replace(/^M/, 'L') + 'L' + f(X(pts[pts.length - 1].t)) + ' ' + gb + 'Z" style="fill:var(--dash-accent);fill-opacity:.2"/>' +
-          '<path d="' + kwLine + '" fill="none" stroke-width="2.5" stroke-linejoin="round" style="stroke:var(--dash-accent)"/>' +
+        g += '<path d="M' + f(X(pts[0].t)) + ' ' + gb + kwLine.replace(/^M/, 'L') + 'L' + f(X(pts[pts.length - 1].t)) + ' ' + gb + 'Z" style="fill:' + col + ';fill-opacity:.2"/>' +
+          '<path d="' + kwLine + '" fill="none" stroke-width="2.5" stroke-linejoin="round" style="stroke:' + col + '"/>' +
           '<path d="' + pts.map((p, i) => (i ? 'L' : 'M') + f(X(p.t)) + ' ' + f(Ys(p.soc))).join('') + '" fill="none" stroke-width="2.5" stroke-linejoin="round" style="stroke:var(--dash-eco)"/>';
       }
-      if (!ch.done && rem != null && target > ch.soc) g += '<line x1="' + f(X(el)) + '" y1="' + f(Ys(ch.soc)) + '" x2="' + gr + '" y2="' + f(Ys(target)) + '" stroke-width="2" stroke-dasharray="2 5" style="stroke:var(--dash-eco);stroke-opacity:.55"/>';
-      if (!ch.done) {
+      if (!fin && rem != null && (x.stop != null ? target < ch.soc : target > ch.soc)) {
+        // L'estimation s'interrompt à l'arrêt programmé.
+        const k = x.stopMs != null ? x.stopMs / rem : 1;
+        g += '<line x1="' + f(X(el)) + '" y1="' + f(Ys(ch.soc)) + '" x2="' + f(X(el) + (gr - X(el)) * k) + '" y2="' + f(Ys(ch.soc + (target - ch.soc) * k)) + '" stroke-width="2" stroke-dasharray="2 5" style="stroke:var(--dash-eco);stroke-opacity:.55"/>';
+      }
+      if (!fin && x.stopMs != null) {
+        const xa = X(el + x.stopMs), gauche = xa - gl > l * .75;
+        g += '<line x1="' + f(xa) + '" y1="' + gt + '" x2="' + f(xa) + '" y2="' + gb + '" stroke-width="1.5" stroke-dasharray="5 4" style="stroke:var(--dash-accent)"/>' +
+          tx(gauche ? xa - 6 : xa + 6, gb - 8, S('charge_plan_marker', this.cgMin(car().plan.end)), gauche ? 'end' : 'start', ';fill:var(--dash-accent)');
+      }
+      if (!fin) {
         const last = pts[pts.length - 1];
         g += '<line x1="' + f(X(el)) + '" y1="' + gt + '" x2="' + f(X(el)) + '" y2="' + gb + '" stroke-dasharray="2 4" style="stroke:var(--text-secondary)"/>' +
           (last ? '<circle cx="' + f(X(el)) + '" cy="' + f(Yk(last.kw)) + '" r="4" style="fill:var(--text-primary)"/>' : '') +
@@ -7061,8 +7304,29 @@
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
       });
     }
+    /** Charge programmée : la poignée la plus proche suit le doigt, par quarts d'heure ; loin des deux, rien. */
+    bindPlanDrag() {
+      this.app.addEventListener('pointerdown', (e) => {
+        const svg = e.target.closest('[data-planbar]'), p = this.ui.overlay && this.ui.overlay.plan;
+        if (!svg || !p || e.button !== 0) return;
+        const rc = svg.getBoundingClientRect(), W = 604, m = 18, L0 = W - 2 * m, at = (ev) => (ev.clientX - rc.left) * W / rc.width;
+        const X = (k) => m + L0 * dayMod(p.d[k] - 720) / DAY_MIN, x = at(e);
+        const k = Math.abs(x - X('start')) <= Math.abs(x - X('end')) ? 'start' : 'end', ecart = x - X(k);
+        if (Math.abs(ecart) > 34) return;
+        e.preventDefault();
+        this._planDrag = true; p.sel = k; p.d.on = true; this.render();
+        const quart = (n) => Math.round(clamp(n, 0, 1) * 96) * 15 + 720;
+        const move = (ev) => {
+          const to = dayMod(quart((at(ev) - ecart - m) / L0)), ici = dayMod(quart(dayMod(p.d[k] - 720) / DAY_MIN));
+          if (to !== ici) { planMove(p.d, k, to); this.render(); }
+        };
+        const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); this._planDrag = false; this.render(); };
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+      });
+    }
     bind() {
       this.bindClusterDrag();
+      this.bindPlanDrag();
       this.bindImageDrag();
       this.app.addEventListener('click', (e) => {
         const t = e.target.closest('[data-a]');
@@ -7070,7 +7334,7 @@
         if (t.disabled || t.classList.contains('dis')) return;
         const segment = e.target.closest('[data-segment]');
         if (segment && t.getAttribute('role') === 'switch' && t.getAttribute('aria-checked') === segment.dataset.segment) return;
-        if (['pkBg', 'hpBg', 'cgBg', 'pcBg'].includes(t.getAttribute('data-a')) && e.target !== t) return; // clic dans la carte
+        if (['pkBg', 'hpBg', 'cgBg', 'cgPlanBg', 'pcBg'].includes(t.getAttribute('data-a')) && e.target !== t) return; // clic dans la carte
         this.act(t.getAttribute('data-a'), t.getAttribute('data-v'), t);
       });
       this.app.addEventListener('input', (e) => {
@@ -7273,6 +7537,7 @@
         case 'esc': if (W.esc(n === 1)) r(); return;
         case 'dms': if (W.bool('dms', n === 1)) r(); return;
         case 'dmsSen': if (W.dmsSen(n)) r(); return;
+        case 'rcw': if (W.rcw(n === 1)) r(); return;
         // Confort (jamais bloqué par le verrou de vitesse)
         case 'steer': c.steering = !c.steering; return r();
         case 'seatL': c.seatL = n; return r();
@@ -7349,6 +7614,7 @@
         case 'eEsc': e.esc = n === 1; return this.render();
         case 'eDms': e.dms = n === 1; return this.render();
         case 'eDmsSen': e.dmsSen = n; return this.render();
+        case 'eRcw': e.rcw = v === 'none' ? null : v === '1'; return this.render();
         case 'eSteerApply': e.steeringApply = !e.steeringApply; return this.render();
         case 'eBeamOn': e.beam = e.beam == null ? true : null; return this.render();
         case 'eBeam': e.beam = v === '1'; return this.render();
@@ -7460,12 +7726,35 @@
         case 'cgBg': case 'cgClose': return this.closeOverlay();
         case 'cgLimit': {
           // Un cran de la limite : envoyé à la voiture ; sous le niveau actuel, la charge s'arrête.
-          const ch = c.charge, o = u.overlay;
-          if (!ch || !chargeLimitAdjustable() || !o) return;
-          c.chargeLimit = n; o.hintPct = n; o.hint = n < ch.soc ? 'below' : 'sending';
-          if (n > ch.soc) resumeCharge();
-          clearTimeout(this._cgHint);
-          this._cgHint = setTimeout(() => { const cur = this.ui.overlay; if (cur && cur.type === 'charge') { cur.hint = null; this.render(); } }, 1600);
+          const soc = c.charge ? c.charge.soc : c.soc, o = u.overlay;
+          if (!chargeLimitAdjustable() || !o) return;
+          c.chargeLimit = n; o.hintPct = n; o.hint = n < soc ? 'below' : 'sending';
+          if (n > soc) resumeCharge();
+          this.cgHintOff();
+          return r();
+        }
+        // V2L : le niveau où s'arrêter ; relevé au-dessus de la batterie, le V2L s'arrête.
+        case 'cgV2lStop': {
+          const v2 = c.v2l, o = u.overlay; if (!v2 || !o) return;
+          c.v2lStop = n; o.hint = 'v2l';
+          if (n > v2.soc && v2.phase === 'RUNNING') { v2lControl(false); v2.phase = 'DONE'; }
+          this.cgHintOff();
+          return r();
+        }
+        // Charge programmée : un brouillon, jusqu'à « Valider ».
+        case 'cgPlan': if (u.overlay) u.overlay.plan = { d: { ...c.plan }, sel: null }; return this.render();
+        case 'cgPlanBg': case 'cgPlanBack': if (u.overlay) u.overlay.plan = null; return this.render();
+        case 'cgPlanOn': { const p = u.overlay && u.overlay.plan; if (!p) return; p.d.on = n === 1; if (!p.d.on) { p.d.keep = false; p.sel = null; } return this.render(); }
+        case 'cgPlanKeep': { const p = u.overlay && u.overlay.plan; if (!p) return; p.d.keep = n === 1; if (n === 1) p.d.on = true; return this.render(); }
+        case 'cgPlanSel': { const p = u.overlay && u.overlay.plan; if (!p) return; p.sel = p.d.on && p.sel === v ? null : v; p.d.on = true; return this.render(); }
+        case 'cgPlanStep': { const p = u.overlay && u.overlay.plan; if (!p) return; const [k, pas] = v.split(':'); planMove(p.d, k, p.d[k] + +pas); return this.render(); }
+        case 'cgPlanOk': {
+          const p = u.overlay && u.overlay.plan; if (!p) return;
+          u.overlay.plan = null;
+          // Coupée avant comme après : des heures essayées puis abandonnées ne comptent pas.
+          if (p.d.on || c.plan.on) c.plan = { ...p.d };
+          // Branchée : la voiture charge tout de suite si rien ne la retient plus, sinon elle attend la nouvelle heure.
+          if (c.plug && c.plug.phase === 'wait' && !planWaits(c.plug.type)) startCharge(c.plug.type);
           return r();
         }
         case 'cgPrice': {
@@ -7737,7 +8026,11 @@
         case 'volDisplay': s.volDisplay = v; return commit();
         case 'tyBg': case 'tyClose': return this.closeOverlay();
         case 'cgCtl': {
-          const ch = car().charge; if (!ch) return;
+          const { charge: ch, plug, v2l } = car();
+          // Le niveau d'arrêt au-dessus de la batterie : le message sous le curseur dit déjà pourquoi.
+          if (v2l) { v2lControl(v2l.phase !== 'RUNNING'); return commit(); }
+          if (plug) return startCharge(plug.type);
+          if (!ch) return;
           setChargeControl(ch.stopped || ch.done ? 'START' : 'STOP');
           return commit();
         }
@@ -8725,9 +9018,22 @@
         case 'soundChannel': state.sound.open = true; auto(4); this.highlight('snd-channel'); return true;
         case 'chargeCurrent': case 'chargeControl': case 'portLock': {
           state.settings.chargePopup = true;
-          if (name === 'portLock') { if (car().charge) stopCharge(); this.closeOverlay(); this.openChargePopup(); return this.highlight('cg-lock'); }
           if (!car().charge || car().charge.type !== 'AC') startCharge('AC'); else this.openChargePopup();
-          return this.highlight(name === 'chargeCurrent' ? 'cg-current' : 'cg-control');
+          return this.highlight(name === 'chargeCurrent' ? 'cg-current' : name === 'portLock' ? 'cg-lock' : 'cg-control');
+        }
+        // 2.7.3 : une plage qui commence dans environ deux heures, la voiture branchée et en attente, la fenêtre ouverte.
+        case 'chargePlan': {
+          state.settings.chargePopup = true; unplug();
+          const c = car(), start = dayMod(Math.ceil((minuteOf(Date.now()) + 105) / 15) * 15);
+          c.plan = { on: true, keep: false, start, end: dayMod(start + 450) };
+          c.speed = 0; c.ready = false; c.plug = { type: 'AC', phase: 'wait' };
+          this.openChargePopup(); this.ui.overlay.plan = { d: { ...c.plan }, sel: null };
+          commit(); return this.highlight('cg-planwin');
+        }
+        case 'v2l': {
+          state.settings.chargePopup = true; plugV2l();
+          if (car().v2lStop >= car().v2l.soc) car().v2lStop = Math.max(20, Math.floor((car().v2l.soc - 1) / 10) * 10);
+          commit(); return this.highlight('cg-control');
         }
         case 'trackMode':
           if (!caps().track) return this.toast(L('Track mode : seulement sur SWI133 et SWI68 (XPower). Changez de firmware au-dessus de la maquette.', 'Track mode: only on SWI133 and SWI68 (XPower). Switch firmware above the mockup.'), 3600);
@@ -8748,7 +9054,7 @@
   /** Actions des bulles : toutes, sauf « Lancer un profil » et « Lancer une application » (réglage à part). */
   const flActions = () => availableActions().filter((a) => !['NONE', 'APPLY_PROFILE', 'OPEN_CUSTOM_APP', 'CUSTOM'].includes(a));
   const FL_TOGGLE = ['ONE_PEDAL', 'ENERGY_SAVING_TOGGLE', 'TSR_TOGGLE', 'ESC_TOGGLE', 'DROWSINESS_TOGGLE', 'STEERING_HEAT_TOGGLE', 'HVAC_TOGGLE', 'HVAC_AC_TOGGLE',
-    'DEFROST_FRONT_TOGGLE', 'DEFROST_REAR_TOGGLE', 'AUTO_HIGH_BEAM_TOGGLE', 'BATTERY_HEAT_TOGGLE', 'OVERSPEED_ALARM', 'SPEED_LIMIT_TONE', 'SOUND_WARNING'];
+    'DEFROST_FRONT_TOGGLE', 'DEFROST_REAR_TOGGLE', 'AUTO_HIGH_BEAM_TOGGLE', 'BATTERY_HEAT_TOGGLE', 'OVERSPEED_ALARM', 'SPEED_LIMIT_TONE', 'SOUND_WARNING', 'REAR_COLLISION_TOGGLE'];
   const FL_VALUE = ['REGEN_CYCLE', 'DROWSINESS_SEN_CYCLE', 'SEAT_HEAT_LEFT_CYCLE', 'SEAT_HEAT_RIGHT_CYCLE', 'HVAC_TEMP_UP', 'HVAC_TEMP_DOWN', 'HVAC_FAN_UP', 'HVAC_FAN_DOWN',
     'HVAC_RECIRC_CYCLE', 'BRIGHTNESS_UP', 'BRIGHTNESS_DOWN', 'VOLUME_UP', 'VOLUME_DOWN', 'HVAC_AUTO_VOLUME_CYCLE', 'AEB_CYCLE', 'ADAS_CYCLE', 'THEME_TOGGLE'];
   /** Bascule : fond plein quand elle est activée ; réglage pas à pas : sa valeur un instant après l'appui. */
@@ -8757,7 +9063,7 @@
     const c = car();
     return ({ ONE_PEDAL: c.regen === 'ONE_PEDAL', ENERGY_SAVING_TOGGLE: c.energy, TSR_TOGGLE: c.tsr, ESC_TOGGLE: c.esc, DROWSINESS_TOGGLE: c.dms, STEERING_HEAT_TOGGLE: c.steering,
       HVAC_TOGGLE: c.clim.power, HVAC_AC_TOGGLE: c.clim.ac, DEFROST_FRONT_TOGGLE: c.clim.defF, DEFROST_REAR_TOGGLE: c.clim.defR, AUTO_HIGH_BEAM_TOGGLE: c.highBeam,
-      BATTERY_HEAT_TOGGLE: c.batHeat, OVERSPEED_ALARM: c.overspeed, SPEED_LIMIT_TONE: c.speedTone, SOUND_WARNING: c.sound })[a];
+      BATTERY_HEAT_TOGGLE: c.batHeat, OVERSPEED_ALARM: c.overspeed, SPEED_LIMIT_TONE: c.speedTone, SOUND_WARNING: c.sound, REAR_COLLISION_TOGGLE: rcwOn() })[a];
   }
   /** Nom du raccourci de la bulle (titre par défaut : il suit l'action tant qu'il n'a pas été modifié). */
   const flActionName = (b) => (!b.action && b.from ? flInfoName(b.from) : b.action === 'CUSTOM' ? customName(b.customId) : S(ACTION_KEY[b.action] || 'floating_unknown_action'));
@@ -9142,7 +9448,17 @@
   const VOL_UP = 'M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z';
   const VOL_OFF = 'M4.34,2.93L2.93,4.34 7.29,8.7 7,9L3,9v6h4l5,5v-6.59l4.18,4.18c-0.65,0.49 -1.38,0.88 -2.18,1.11v2.06c1.34,-0.3 2.57,-0.92 3.61,-1.75l2.05,2.05 1.41,-1.41L4.34,2.93zM10,15.17L7.83,13L5,13v-2h2.83l0.88,-0.88L10,11.41v3.76zM19,12c0,0.82 -0.15,1.61 -0.41,2.34l1.53,1.53c0.56,-1.17 0.88,-2.48 0.88,-3.87 0,-4.28 -2.99,-7.86 -7,-8.77v2.06c2.89,0.86 5,3.54 5,6.71zM12,4l-1.88,1.88L12,7.76zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v1.79l2.48,2.48c0.01,-0.08 0.02,-0.16 0.02,-0.24z';
   const STAR = 'M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2L9.19,8.63L2,9.24l5.46,4.73L5.82,21L12,17.27z', STAR_O = 'M22,9.24l-7.19,-0.62L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21 12,17.27 18.18,21l-1.63,-7.03L22,9.24zM12,15.4l-3.76,2.27 1,-4.28 -3.32,-2.88 4.38,-0.38L12,6.1l1.71,4.04 4.38,0.38 -3.32,2.88 1,4.28L12,15.4z';
+  /** Largeur d'un texte en gras, pour savoir si l'en-tête du pop-up de charge tient. */
+  let cgCtx = null;
+  const cgTextW = (t, px) => { cgCtx = cgCtx || document.createElement('canvas').getContext('2d'); cgCtx.font = '700 ' + px + 'px Roboto, sans-serif'; return cgCtx.measureText(t).width; };
   const MW = {
+    schedule: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z" fill="currentColor"/></svg>',
+    outlet: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z" fill="currentColor"/></svg>',
+    lockOpen: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6h2c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z" fill="currentColor"/></svg>',
+    lockFull: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z" fill="currentColor"/></svg>',
+    stopSq: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,7h10v10h-10z" fill="currentColor"/></svg>',
+    playTri: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8,5v14l11,-7z" fill="currentColor"/></svg>',
+    chartLine: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4,19l16,0 M4,15l4,-6l4,2l4,-5l4,4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     fan: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z" fill="currentColor"/></svg>',
     close: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z" fill="currentColor"/></svg>',
     minus: '<svg class="mw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6,12 H18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -9258,6 +9574,7 @@
       'MG4_TEMP   temp. extérieure=' + state.car.outside + ' °C',
       'MG4_DOOR   DIAG porte avant G=' + (state.car.doors.L ? 'ouverte' : 'fermée') + ' D=' + (state.car.doors.R ? 'ouverte' : 'fermée'),
       'MG4_SAFE   ESC=' + onOff(state.car.esc) + ' DMS=' + onOff(state.car.dms) + ' sensibilité=' + state.car.dmsSen,
+      'MG4_RCW    collision arrière=' + (caps().rcw ? (state.car.rcwEq === 'blocked' ? 'aide arrière coupée' : onOff(state.car.rcw)) : 'non équipée'),
       'MG4_THEME  source jour/nuit : launcher (' + appTheme() + ')',
       '…'
     ].join('\n');
@@ -9391,7 +9708,7 @@
       '<label class="dock-f"><span data-l10n="dock-front-app"></span><select data-d="frontApp">' + ['MG4Control', 'Android Auto', 'CarPlay', ...APPS, 'Track mode'].map((app) => '<option>' + esc(app) + '</option>').join('') + '</select></label>' +
       '<div class="dock-f"><span data-l10n="dock-lights"></span><div class="dock-row"><button type="button" class="dock-btn" data-d="lights"></button></div></div>' +
       '<div class="dock-f" data-hvac-panel><span data-l10n="dock-climate"></span><div class="dock-row"><button type="button" class="dock-btn" data-d="hvacPanel" data-l10n="dock-climate-button"></button></div></div>' +
-      '<div class="dock-f"><span><span data-l10n="dock-charge"></span> <b data-o="charge"></b></span><div class="dock-row"><button type="button" class="dock-btn" data-chg="AC"></button><button type="button" class="dock-btn" data-chg="DC"></button></div></div>' +
+      '<div class="dock-f"><span><span data-l10n="dock-charge"></span> <b data-o="charge"></b></span><div class="dock-row"><button type="button" class="dock-btn" data-chg="AC"></button><button type="button" class="dock-btn" data-chg="DC"></button><button type="button" class="dock-btn" data-chg="V2L"></button><button type="button" class="dock-btn" data-d="planGo"></button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-bt"></span><div class="dock-row" data-o="bt"></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-doors"></span><div class="dock-row"><button type="button" class="dock-btn" data-door="L"></button><button type="button" class="dock-btn" data-door="R"></button></div></div>' +
       '<div class="dock-f"><span data-l10n="dock-turn"></span><div class="dock-row"><button type="button" class="dock-btn" data-turn="LEFT">◀</button><button type="button" class="dock-btn" data-turn="HAZARD">⚠</button><button type="button" class="dock-btn" data-turn="RIGHT">▶</button></div></div>' +
@@ -9409,6 +9726,9 @@
       '<label class="dock-f"><span>' + L('Sièges et volant chauffants', 'Heated seats and wheel') + '</span><select data-d="heatEq">' +
       '<option value="none">' + L('Aucun', 'None') + '</option><option value="onoff">' + L('Sièges On/Off et volant', 'On/Off seats and wheel') + '</option>' +
       '<option value="full">' + L('Sièges 3 niveaux et volant', '3-level seats and wheel') + '</option><option value="seats">' + L('Sièges 3 niveaux seuls', '3-level seats only') + '</option></select></label>' +
+      '<label class="dock-f"><span>' + L('Alerte de collision arrière', 'Rear collision warning') + '</span><select data-d="rcwEq">' +
+      '<option value="yes">' + L('Présente', 'Fitted') + '</option><option value="blocked">' + L('Aide arrière coupée', 'Rear assistance off') + '</option>' +
+      '<option value="no">' + L('Absente', 'Not fitted') + '</option></select></label>' +
       '<label class="dock-f"><span>' + L('Côté du volant', 'Steering wheel side') + '</span><select data-d="driverSide">' +
       '<option value="left">' + L('Gauche', 'Left') + '</option><option value="right">' + L('Droite', 'Right') + '</option></select></label>' +
       '</div>' +
@@ -9430,11 +9750,12 @@
       c.seatL = seatShown(c.seatL); c.seatR = seatShown(c.seatR);
       commit();
     });
+    q('[data-d=rcwEq]').addEventListener('change', (e) => { car().rcwEq = e.target.value; commit(); });
     q('[data-d=driverSide]').addEventListener('change', (e) => { car().rhd = e.target.value === 'right'; commit(); });
     q('[data-d=speed]').addEventListener('input', (e) => {
       const c = car();
       // Rouler débranche la borne.
-      if (c.charge && +e.target.value > 0) stopCharge();
+      if ((plugged() || c.v2l) && +e.target.value > 0) unplug();
       const was = c.speed;
       c.speed = +e.target.value; c.maxSpeed = Math.max(c.maxSpeed || 0, c.speed);
       if (c.speed > 0) c.inPark = false;
@@ -9485,16 +9806,31 @@
       commit();
     });
     el.querySelectorAll('[data-chg]').forEach((b) => b.addEventListener('click', () => {
-      const t = b.getAttribute('data-chg'), ch = car().charge;
-      if (ch && ch.type === t) {
-        stopCharge();
-        setLog('🔌 ' + L('Borne débranchée', 'Charger unplugged') + (state.stats.enabled ? L(' : la charge entre dans les Statistiques.', ': the charge goes into Statistics.') : '.'));
+      const t = b.getAttribute('data-chg'), c = car(), popup = state.settings.chargePopup;
+      if (t === 'V2L') {
+        if (c.v2l) { unplug(); setLog('🔌 ' + L('Adaptateur V2L retiré.', 'V2L adapter removed.')); return; }
+        plugV2l();
+        setLog('🔌 ' + L('Adaptateur V2L branché', 'V2L adapter plugged in') + (popup ? L(' : le pop-up de charge s\u2019ouvre, en violet.', ': the charging pop-up opens, in purple.') : L(' (pop-up de charge désactivé).', ' (charging pop-up off).')));
         return;
       }
-      startCharge(t);
+      if ((c.charge || c.plug || {}).type === t) {
+        const mesuree = !!c.charge;
+        unplug();
+        setLog('🔌 ' + L('Borne débranchée', 'Charger unplugged') + (mesuree && state.stats.enabled ? L(' : la charge entre dans les Statistiques.', ': the charge goes into Statistics.') : '.'));
+        return;
+      }
+      plugIn(t);
       setLog('⚡ ' + (t === 'DC' ? L('Borne rapide branchée', 'Fast charger plugged in') : L('Wallbox branchée', 'Wallbox plugged in')) +
-        (state.settings.chargePopup ? L(' : le pop-up de charge s\u2019ouvre.', ': the charging pop-up opens.') : L(' (pop-up de charge désactivé).', ' (charging pop-up off).')));
-    }));
+        (popup ? L(' : le pop-up de charge s\u2019ouvre.', ': the charging pop-up opens.') : L(' (pop-up de charge désactivé).', ' (charging pop-up off).')) +
+        (planWaits(t) ? L(' La voiture attend l\u2019heure programmée.', ' The car waits for the scheduled time.') : ''));
+        }));
+    // Branchée avant l'heure : avancer jusqu'au début programmé.
+    q('[data-d=planGo]').addEventListener('click', () => {
+      const c = car(); if (!c.plug || c.plug.phase !== 'wait') return;
+      const now = Math.floor(Date.now() / 60000) * 60000;
+      startCharge(c.plug.type, now + dayMod(c.plan.start - minuteOf(now)) * 60000);
+      setLog('⏰ ' + L('L\u2019heure programmée est arrivée : la charge démarre.', 'The scheduled time has come: charging starts.'));
+    });
     el.querySelectorAll('[data-door]').forEach((b) => b.addEventListener('click', () => { const s = b.getAttribute('data-door'); setDoor(s, !car().doors[s]); }));
     q('[data-d=ignition]').addEventListener('click', () => {
       const tr = ignition();
@@ -9543,6 +9879,7 @@
       q('[data-d=heatEq] [value=seats]').hidden = !wheel;
       heatTxt('onoff', wheel ? L('Sièges On/Off et volant', 'On/Off seats and wheel') : L('Sièges On/Off', 'On/Off seats'));
       heatTxt('full', wheel ? L('Sièges 3 niveaux et volant', '3-level seats and wheel') : L('Sièges 3 niveaux', '3-level seats'));
+      q('[data-d=rcwEq]').value = c.rcwEq; q('[data-d=rcwEq]').disabled = !k.known;
       q('[data-d=driverSide]').value = c.rhd ? 'right' : 'left';
       q('[data-d=speed]').value = c.speed; q('[data-o=speed]').textContent = c.speed + ' km/h';
       el.querySelectorAll('[data-d=park]').forEach((b) => {
@@ -9557,13 +9894,16 @@
       q('[data-d=graphHistory]').value = c.graphHistoryKm;
       q('[data-o=graphHistory]').textContent = c.graphHistoryKm.toLocaleString(appLang()) + ' km';
       q('[data-d=frontApp]').value = state.appTasks[0] !== 'MG4Control' ? state.appTasks[0] : c.projection || 'MG4Control';
-      q('[data-d=soc]').disabled = !!c.charge;
+      q('[data-d=soc]').disabled = !!c.charge || !!c.v2l;
       q('[data-d=lights]').textContent = c.lights ? L('Allumés', 'On') : L('Éteints', 'Off'); q('[data-d=lights]').classList.toggle('on', c.lights);
       const ch = c.charge;
-      q('[data-o=charge]').textContent = ch ? (ch.done ? L('charge terminée', 'charge complete') : Math.round(ch.kw) + ' kW') : '';
+      q('[data-o=charge]').textContent = ch ? (ch.done ? L('charge terminée', 'charge complete') : ch.stopped ? L('charge arrêtée', 'charging stopped') : Math.round(ch.kw) + ' kW')
+        : c.v2l ? (c.v2l.phase === 'RUNNING' ? 'V2L ' + c.v2l.kw.toFixed(1) + ' kW' : 'V2L') : c.plug ? (c.plug.phase === 'wait' ? L('en attente', 'waiting') : L('connexion…', 'connecting…')) : '';
+      q('[data-d=planGo]').hidden = !(c.plug && c.plug.phase === 'wait');
+      q('[data-d=planGo]').textContent = '⏩ ' + L('Aller à l\u2019heure prévue', 'Go to the set time');
       el.querySelectorAll('[data-chg]').forEach((b) => {
-        const t = b.getAttribute('data-chg'), on = !!ch && ch.type === t;
-        b.textContent = (on ? '⚡ ' : '') + (t === 'DC' ? L('Rapide DC', 'Fast DC') : 'AC 7 kW') + (on ? L(' · débrancher', ' · unplug') : '');
+        const t = b.getAttribute('data-chg'), on = t === 'V2L' ? !!c.v2l : (ch || c.plug || {}).type === t;
+        b.textContent = (on ? '⚡ ' : '') + (t === 'V2L' ? L('Adaptateur V2L', 'V2L adapter') : t === 'DC' ? L('Rapide DC', 'Fast DC') : 'AC 7 kW') + (on ? L(' · débrancher', ' · unplug') : '');
         b.classList.toggle('on', on);
       });
       q('[data-o=bt]').innerHTML = state.bt.devices.map((d) => '<button type="button" class="dock-btn' + (state.bt.connected.includes(d.mac) ? ' on bt' : '') + '" data-mac="' + d.mac + '">' + (state.bt.connected.includes(d.mac) ? '● ' : '○ ') + esc(d.name) + '</button>').join('');
@@ -9890,7 +10230,7 @@
     const rem = chargeRemainingMs(ch);
     return { id, type: ch.type, done: ch.done, kw: ch.done ? null : ch.kw, kwh: ch.kwh, soc: ch.soc, target: chargeTarget(),
              durMin: Math.round(ch.simMs / 60000), remMin: rem != null ? Math.round(rem / 60000) : null,
-             endAt: rem != null ? new Intl.DateTimeFormat(clLoc(), { hour: '2-digit', minute: '2-digit' }).format(Date.now() + rem) : null };
+             endAt: rem != null ? new Intl.DateTimeFormat(clLoc(), { hour: '2-digit', minute: '2-digit' }).format(simClock(ch) + rem) : null };
   }
   /**
    * Le carré de 260 px de ClusterGaugeView, en SVG. `g` : mod ('consumption' | 'power'), style
@@ -9920,14 +10260,14 @@
    */
   const CL_INFOS = ['POWER', 'LIVE_CONSUMPTION', 'TRIP_AVERAGE', 'TRIP_DISTANCE', 'TRIP_SPEED', 'TRIP_ENERGY', 'TRIP_REGEN', 'TRIP_COST',
     'SOC', 'RANGE', 'OUTSIDE_TEMP', 'TIME', 'SPEED', 'HVAC_TEMP', 'DRIVE_MODE', 'REGEN', 'PROFILE', 'VOLUME', 'CHARGE_LIMIT', 'CHARGE_CURRENT', 'ALTITUDE', 'ODOMETER',
-    'READY', 'GEAR', 'CHARGING', 'HVAC_ON', 'ONE_PEDAL', 'ENERGY_SAVING', 'AEB', 'TSR', 'ESC', 'DROWSINESS', 'OVERSPEED_ALARM',
+    'READY', 'GEAR', 'CHARGING', 'HVAC_ON', 'ONE_PEDAL', 'ENERGY_SAVING', 'AEB', 'TSR', 'ESC', 'DROWSINESS', 'REAR_COLLISION', 'OVERSPEED_ALARM',
     'AC_ON', 'HVAC_AUTO', 'HVAC_ECO', 'FAN', 'RECIRC', 'DEFROST_FRONT', 'DEFROST_REAR', 'SEAT_HEAT_LEFT', 'SEAT_HEAT_RIGHT',
     'STEERING_HEAT', 'BATTERY_HEAT', 'FRONT_DOOR', 'LOCKED', 'BRIGHTNESS', 'NIGHT', 'DRIVE_MINUTES', 'PLUGGED', 'CHARGE_DC',
     'WIFI_ON', 'BT_ON', 'HOTSPOT_ON', 'TYRE_PRESSURE_MIN', 'TYRE_PRESSURE_FL', 'TYRE_PRESSURE_FR', 'TYRE_PRESSURE_RL', 'TYRE_PRESSURE_RR', 'TYRE_TEMP_MAX', 'TYRE_TEMP_FL', 'TYRE_TEMP_FR', 'TYRE_TEMP_RL', 'TYRE_TEMP_RR', 'TYRE_ALERT'];
   /** Ce que la voiture lit (InfoIcons.readable) : clim, ESC/somnolence, luminosité, chauffages, portes. */
   function clInfoChoices() {
     const k = caps(), CLIM = ['HVAC_ON', 'AC_ON', 'HVAC_AUTO', 'HVAC_ECO', 'HVAC_TEMP', 'FAN', 'RECIRC', 'DEFROST_FRONT', 'DEFROST_REAR'];
-    return CL_INFOS.filter((i) => !(CLIM.includes(i) && !k.clim) && !(['ESC', 'DROWSINESS'].includes(i) && !k.esc) && !(i === 'BRIGHTNESS' && !k.bri) &&
+    return CL_INFOS.filter((i) => !(CLIM.includes(i) && !k.clim) && !(['ESC', 'DROWSINESS'].includes(i) && !k.esc) && !(i === 'REAR_COLLISION' && !k.rcw) && !(i === 'BRIGHTNESS' && !k.bri) &&
       !(i === 'BATTERY_HEAT' && !k.batHeat) && !(i === 'FRONT_DOOR' && !k.doorSensor) && !(['SEAT_HEAT_LEFT', 'SEAT_HEAT_RIGHT'].includes(i) && !k.heatSeat) && !(i === 'STEERING_HEAT' && !k.heatWheel));
   }
   /** Nom (AndroidRuleWords.signalRes) et valeur (BubbleInfo.format) des signaux venus des automatisations. */
@@ -9948,6 +10288,7 @@
     TSR: ['rule_sig_tsr', (c) => clOnOff(c.tsr)],
     ESC: ['rule_sig_esc', (c) => clOnOff(c.esc)],
     DROWSINESS: ['rule_sig_drowsiness', (c) => clOnOff(c.dms)],
+    REAR_COLLISION: ['rule_sig_rear_collision', () => clOnOff(rcwOn())],
     OVERSPEED_ALARM: ['rule_sig_overspeed', (c) => clOnOff(c.overspeed)],
     AC_ON: ['rule_key_ac', (c) => clOnOff(c.clim.ac)],
     HVAC_AUTO: ['rule_key_hvac_auto', (c) => clOnOff(c.clim.auto)],
@@ -9967,7 +10308,7 @@
     // Temps depuis READY en chronomètre (2026-11-20) : « 12:34 », puis « 1:02:03 ».
     DRIVE_MINUTES: ['rule_sig_drive_minutes', () => [clChrono(), null]],
     TYRE_ALERT: ['rule_sig_tyre_alert', () => clOnOff(tyreAny())],
-    PLUGGED: ['rule_sig_plugged', (c) => clOnOff(!!c.charge)],
+    PLUGGED: ['rule_sig_plugged', () => clOnOff(plugged())],
     CHARGE_DC: ['rule_sig_charge_dc', (c) => clOnOff(!!c.charge && c.charge.type === 'DC')],
     WIFI_ON: ['rule_sig_wifi_on', () => clOnOff(true)],
     BT_ON: ['rule_sig_bt_on', () => clOnOff(true)],
@@ -10006,7 +10347,7 @@
   /** Pictogrammes des cases (InfoIcons.of), tracés recopiés des drawables ic_cat_* / ic_info_* (24 × 24, trait de 2). */
   /** Pictogrammes des informations : ceux de l'application (InfoIcons, un symbole plein par information,
    * 2026-11-26) — [côté du viewBox, tracé, 1 = evenodd]. Généré depuis les vecteurs de l'application. */
-const CL_INFO_ICON = {"BATTERY_POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"TRIP_SPEED":[24,"M11,17c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1zM11,3v4h2L13,5.08c3.39,0.49 6,3.39 6,6.92 0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-1.68 0.59,-3.22 1.58,-4.42L12,13l1.41,-1.41 -6.8,-6.8v0.02C4.42,6.45 3,9.05 3,12c0,4.97 4.02,9 9,9 4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9h-1zM18,12c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1 0.45,1 1,1 1,-0.45 1,-1zM6,12c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1z"],"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-2v20zM3,14h2v-4L3,10v4zM15,18h2L17,6h-2v12zM19,10v4h2v-4h-2z"],"TRIP_COST":[24,"M15,18.5c-2.51,0 -4.68,-1.42 -5.76,-3.5H15l1,-2H8.58c-0.05,-0.33 -0.08,-0.66 -0.08,-1s0.03,-0.67 0.08,-1H15l1,-2H9.24C10.32,6.92 12.5,5.5 15,5.5c1.61,0 3.09,0.59 4.23,1.57L21,5.3C19.41,3.87 17.3,3 15,3c-3.92,0 -7.24,2.51 -8.48,6H3l-1,2h4.06C6.02,11.33 6,11.66 6,12s0.02,0.67 0.06,1H3l-1,2h4.52c1.24,3.49 4.56,6 8.48,6c2.31,0 4.41,-0.87 6,-2.3l-1.78,-1.77C18.09,17.91 16.62,18.5 15,18.5z"],"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"AEB":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z"],"ALTITUDE":[24,"M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"BATTERY_HEAT":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z"],"BRIGHTNESS":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"BT_DEVICE":[24,"M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z"],"BT_ON":[24,"M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"CHARGE_CURRENT":[24,"M21,14c0,-0.55 -0.45,-1 -1,-1h-2v2h2C20.55,15 21,14.55 21,14z M20,17h-2v2h2c0.55,0 1,-0.45 1,-1C21,17.45 20.55,17 20,17z M12,14h-2v4h2c0,1.1 0.9,2 2,2h3v-8h-3C12.9,12 12,12.9 12,14z M5,13c0,-1.1 0.9,-2 2,-2h1.5c1.93,0 3.5,-1.57 3.5,-3.5S10.43,4 8.5,4H5C4.45,4 4,4.45 4,5c0,0.55 0.45,1 1,1h3.5C9.33,6 10,6.67 10,7.5S9.33,9 8.5,9H7c-2.21,0 -4,1.79 -4,4c0,2.21 1.79,4 4,4h2v-2H7C5.9,15 5,14.1 5,13z"],"CHARGE_DC":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"CHARGE_LIMIT":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"CHARGING":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"DATA_MONTH_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DATA_TODAY_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DEFROST_FRONT":[960,"M480,160Q580,160 688.5,176Q797,192 926,227L839,688L761,673L834,286Q730,262 644,251Q558,240 480,240Q402,240 316,251Q230,262 126,286L199,673L121,688L34,227Q163,192 271.5,176Q380,160 480,160ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DEFROST_REAR":[960,"M760,720L760,640L800,640Q800,640 800,640Q800,640 800,640L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,640Q160,640 160,640Q160,640 160,640L200,640L200,720L160,720Q127,720 103.5,696.5Q80,673 80,640L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,640Q880,673 856.5,696.5Q833,720 800,720L760,720ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DRIVE_MINUTES":[24,"M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9s9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7S15.87,20 12,20z"],"DRIVE_MODE":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z"],"DROWSINESS":[24,"M18.5,3H6C4.9,3 4,3.9 4,5v5.71c0,3.83 2.95,7.18 6.78,7.29c3.96,0.12 7.22,-3.06 7.22,-7v-1h0.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,3 18.5,3zM16,5v3H6V5H16zM16,10v1c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5v-1M18.5,8H18V5h0.5C19.33,5 20,5.67 20,6.5S19.33,8 18.5,8zM4,19h16v2H4V19z"],"ENERGY_SAVING":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z"],"ESC":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z"],"FAN":[24,"M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z"],"FIRMWARE":[24,"M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"],"FRONT_DOOR":[24,"M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"GEAR":[24,"M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"HOTSPOT_ON":[24,"M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"HVAC_AUTO":[24,"M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"HVAC_ECO":[24,"M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z"],"HVAC_ON":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"HVAC_TEMP":[24,"M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"IN_CALL":[24,"M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"KEY_AWAY":[24,"M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"LOCKED":[24,"M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"MEDIA_PLAYING":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z"],"NIGHT":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"ODOMETER":[24,"M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"ONE_PEDAL":[24,"M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5h6v1.8h-6zM9,9.1h6v1.8h-6zM9,12.7h6v1.8h-6zM10,19h4v3h-4z",1],"OUTSIDE_TEMP":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z"],"OVERSPEED_ALARM":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z"],"PLUGGED":[24,"M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"PROFILE":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"PROJECTION":[24,"M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z"],"RANGE":[24,"M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"READY":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"RECIRC":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z"],"REGEN":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"],"SEAT_HEAT_LEFT":[960,"M801,502L735,458L748,437Q754,428 757,418.5Q760,409 760,398Q760,384 755,371Q750,358 740,348Q719,327 707.5,299.5Q696,272 696,242Q696,219 702.5,198Q709,177 721,158L734,138L801,182L787,203Q781,212 778.5,221.5Q776,231 776,242Q776,256 781,269Q786,282 796,292Q817,313 828.5,340.5Q840,368 840,398Q840,421 833.5,442Q827,463 815,482L801,502ZM633,502L567,458L580,437Q586,428 589,418.5Q592,409 592,398Q592,384 587,371Q582,358 572,348Q551,327 539.5,299.5Q528,272 528,242Q528,219 534.5,198Q541,177 553,158L566,138L633,182L619,203Q613,212 610.5,221.5Q608,231 608,242Q608,256 613,269Q618,282 628,292Q649,313 660.5,340.5Q672,368 672,398Q672,421 665.5,442Q659,463 647,482L633,502ZM466,502L399,458L413,437Q419,428 422,418.5Q425,409 425,398Q425,384 419.5,371Q414,358 404,348Q383,327 371.5,299.5Q360,272 360,242Q360,219 366,198Q372,177 385,158L399,138L466,182L452,203Q446,211 443,221Q440,231 440,242Q440,256 445,269Q450,282 460,292Q481,313 492.5,340.5Q504,368 504,398Q504,421 497.5,442Q491,463 479,482L466,502ZM302,840Q275,840 254,823.5Q233,807 225,781L129,408Q125,393 122.5,377.5Q120,362 120,346Q120,318 126.5,291Q133,264 146,239Q155,221 171.5,210.5Q188,200 208,200Q231,200 248,217Q265,234 265,257Q265,268 261,278Q257,288 249,296Q230,316 226.5,342.5Q223,369 234,394L254,436Q283,499 301.5,566Q320,633 320,703L320,747Q337,736 356,728Q375,720 396,720L600,720Q634,720 657.5,743.5Q681,767 681,800L681,840L302,840Z"],"SEAT_HEAT_RIGHT":[960,"M561,502L495,458L508,437Q514,428 517,418.5Q520,409 520,398Q520,384 514.5,371Q509,358 499,348Q478,327 467,299.5Q456,272 456,242Q456,219 462.5,198Q469,177 481,158L494,138L561,182L547,203Q541,212 538,221.5Q535,231 535,242Q535,256 540.5,269Q546,282 556,292Q577,313 588,340.5Q599,368 599,398Q599,421 593,442Q587,463 575,482L561,502ZM393,502L327,458L340,437Q346,428 349,418.5Q352,409 352,398Q352,384 346.5,371Q341,358 331,348Q310,327 299,299.5Q288,272 288,242Q288,219 294.5,198Q301,177 313,158L326,138L393,182L379,203Q373,212 370,221.5Q367,231 367,242Q367,256 372.5,269Q378,282 388,292Q409,313 420,340.5Q431,368 431,398Q431,421 425,442Q419,463 407,482L393,502ZM225,502L159,458L173,437Q179,428 181.5,418.5Q184,409 184,398Q184,384 179,371Q174,358 164,348Q143,327 131.5,299.5Q120,272 120,242Q120,219 126,198Q132,177 145,158L159,138L225,182L211,203Q205,211 202,221Q199,231 199,242Q199,256 204.5,269Q210,282 220,292Q241,313 252.5,340.5Q264,368 264,398Q264,421 257.5,442Q251,463 239,482L225,502ZM279,840L279,800Q279,767 302,743.5Q325,720 359,720L563,720Q584,720 603,728Q622,736 639,747L639,703Q639,633 658,566Q677,499 706,436L725,394Q736,369 733,342.5Q730,316 711,296Q703,288 699,278Q695,268 695,257Q695,234 711.5,217Q728,200 751,200Q771,200 788,210.5Q805,221 814,239Q827,264 833.5,291Q840,318 840,346Q840,362 838,377.5Q836,393 831,408L735,781Q727,807 705.5,823.5Q684,840 657,840L279,840Z"],"SOC":[24,"M17,5v16c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1V5c0,-0.55 0.45,-1 1,-1h2V2h4v2h2C16.55,4 17,4.45 17,5zM15,6H9v4h6V6z"],"SPEED":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"STEERING_HEAT":[960,"M881,382L815,338L828,317Q834,308 837,298.5Q840,289 840,278Q840,264 835,251Q830,238 820,228Q799,207 787.5,179.5Q776,152 776,122Q776,99 782.5,78Q789,57 801,38L814,18L881,62L867,83Q861,92 858.5,101.5Q856,111 856,122Q856,136 861,149Q866,162 876,172Q897,193 908.5,220.5Q920,248 920,278Q920,301 913.5,322Q907,343 895,362L881,382ZM713,382L647,338L660,317Q666,308 669,298.5Q672,289 672,278Q672,264 667,251Q662,238 652,228Q631,207 619.5,179.5Q608,152 608,122Q608,99 614.5,78Q621,57 633,38L646,18L713,62L699,83Q693,92 690.5,101.5Q688,111 688,122Q688,136 693,149Q698,162 708,172Q729,193 740.5,220.5Q752,248 752,278Q752,301 745.5,322Q739,343 727,362L713,382ZM520,797Q629,783 706,706Q783,629 797,520L640,520L520,670L520,797ZM546,382L479,338L493,317Q499,308 502,298.5Q505,289 505,278Q505,264 499.5,251Q494,238 484,228Q463,207 451.5,179.5Q440,152 440,122Q440,99 446,78Q452,57 465,38L479,18L546,62L532,83Q526,91 523,101Q520,111 520,122Q520,136 525,149Q530,162 540,172Q561,193 572.5,220.5Q584,248 584,278Q584,301 577.5,322Q571,343 559,362L546,382ZM163,520Q177,629 254,706Q331,783 440,797L440,670L320,520L163,520ZM163,440L878,440Q879,450 879.5,460Q880,470 880,480Q880,563 848.5,636Q817,709 763,763Q709,817 636,848.5Q563,880 480,880Q397,880 324,848.5Q251,817 197,763Q143,709 111.5,636Q80,563 80,480Q80,345 159,240.5Q238,136 360,98L360,184Q281,216 227.5,283.5Q174,351 163,440Z"],"SUN_UP":[24,"M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"TIME":[24,"M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"TRIP_AVERAGE":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z"],"TRIP_DISTANCE":[24,"M19,15.18V7c0,-2.21 -1.79,-4 -4,-4s-4,1.79 -4,4v10c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2V8.82C8.16,8.4 9,7.3 9,6c0,-1.66 -1.34,-3 -3,-3S3,4.34 3,6c0,1.3 0.84,2.4 2,2.82V17c0,2.21 1.79,4 4,4s4,-1.79 4,-4V7c0,-1.1 0.9,-2 2,-2s2,0.9 2,2v8.18c-1.16,0.41 -2,1.51 -2,2.82c0,1.66 1.34,3 3,3s3,-1.34 3,-3C21,16.7 20.16,15.6 19,15.18zM6,7C5.45,7 5,6.55 5,6s0.45,-1 1,-1s1,0.45 1,1S6.55,7 6,7zM18,19c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1s1,0.45 1,1S18.55,19 18,19z"],"TRIP_ENERGY":[24,"M12,2.02c-5.51,0 -9.98,4.47 -9.98,9.98s4.47,9.98 9.98,9.98 9.98,-4.47 9.98,-9.98S17.51,2.02 12,2.02zM12,19.98c-4.4,0 -7.98,-3.58 -7.98,-7.98S7.6,4.02 12,4.02 19.98,7.6 19.98,12 16.4,19.98 12,19.98zM12.75,5l-4.5,8.5h3.14L11.39,19l4.36,-8.5h-3z"],"TRIP_REGEN":[24,"M15,10c0,-0.55 0.45,-1 1,-1s1,0.45 1,1c0,0.55 -0.45,1 -1,1S15,10.55 15,10zM8,9h5V7H8V9zM22,7.5v6.97l-2.82,0.94L17.5,21L12,21v-2h-2v2l-5.5,0C4.5,21 2,12.54 2,9.5S4.46,4 7.5,4l5,0c0.91,-1.21 2.36,-2 4,-2C17.33,2 18,2.67 18,3.5c0,0.21 -0.04,0.4 -0.12,0.58c-0.14,0.34 -0.26,0.73 -0.32,1.15l2.27,2.27H22zM20,9.5h-1L15.5,6c0,-0.65 0.09,-1.29 0.26,-1.91C14.79,4.34 14,5.06 13.67,6L7.5,6C5.57,6 4,7.57 4,9.5c0,1.88 1.22,6.65 2.01,9.5L8,19v-2h6v2l2.01,0l1.55,-5.15L20,13.03V9.5z"],"TSR":[24,"M20,10h-3L17,8.86c1.72,-0.45 3,-2 3,-3.86h-3L17,4c0,-0.55 -0.45,-1 -1,-1L8,3c-0.55,0 -1,0.45 -1,1v1L4,5c0,1.86 1.28,3.41 3,3.86L7,10L4,10c0,1.86 1.28,3.41 3,3.86L7,15L4,15c0,1.86 1.28,3.41 3,3.86L7,20c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1v-1.14c1.72,-0.45 3,-2 3,-3.86h-3v-1.14c1.72,-0.45 3,-2 3,-3.86zM15,19L9,19L9,5h6v14zM12,18c0.83,0 1.5,-0.67 1.5,-1.5S12.83,15 12,15s-1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,13.5c0.83,0 1.5,-0.67 1.5,-1.5s-0.67,-1.5 -1.5,-1.5 -1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,9c0.83,0 1.5,-0.67 1.5,-1.5S12.83,6 12,6s-1.5,0.67 -1.5,1.5S11.17,9 12,9z"],"TURN_SIGNAL":[24,"M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"],"TYRE_ALERT":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"TYRE_PRESSURE_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_MIN":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_MAX":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"VOLUME":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"WIFI_ON":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"WIFI_SSID":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"]};
+const CL_INFO_ICON = {"REAR_COLLISION":[24,"M18.92,9.01C18.72,8.42 18.16,8 17.5,8h-11C5.84,8 5.29,8.42 5.08,9.01L3,15v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8L18.92,9.01zM6.85,10h10.29l1.04,3H5.81L6.85,10zM19,20H5v-5h14V20zM6,17.5C6,16.67 6.67,16 7.5,16S9,16.67 9,17.5S8.33,19 7.5,19S6,18.33 6,17.5zM15,17.5c0,-0.83 0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5S17.33,19 16.5,19S15,18.33 15,17.5zM9.41,5L8,6.41l-3,-3L6.41,2L9.41,5zM16,6.41L14.59,5l3,-3L19,3.41L16,6.41zM13,5h-2V0h2V5z"],"BATTERY_POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"TRIP_SPEED":[24,"M11,17c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1zM11,3v4h2L13,5.08c3.39,0.49 6,3.39 6,6.92 0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-1.68 0.59,-3.22 1.58,-4.42L12,13l1.41,-1.41 -6.8,-6.8v0.02C4.42,6.45 3,9.05 3,12c0,4.97 4.02,9 9,9 4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9h-1zM18,12c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1 0.45,1 1,1 1,-0.45 1,-1zM6,12c0,0.55 0.45,1 1,1s1,-0.45 1,-1 -0.45,-1 -1,-1 -1,0.45 -1,1z"],"LIVE_CONSUMPTION":[24,"M7,18h2L9,6L7,6v12zM11,22h2L13,2h-2v20zM3,14h2v-4L3,10v4zM15,18h2L17,6h-2v12zM19,10v4h2v-4h-2z"],"TRIP_COST":[24,"M15,18.5c-2.51,0 -4.68,-1.42 -5.76,-3.5H15l1,-2H8.58c-0.05,-0.33 -0.08,-0.66 -0.08,-1s0.03,-0.67 0.08,-1H15l1,-2H9.24C10.32,6.92 12.5,5.5 15,5.5c1.61,0 3.09,0.59 4.23,1.57L21,5.3C19.41,3.87 17.3,3 15,3c-3.92,0 -7.24,2.51 -8.48,6H3l-1,2h4.06C6.02,11.33 6,11.66 6,12s0.02,0.67 0.06,1H3l-1,2h4.52c1.24,3.49 4.56,6 8.48,6c2.31,0 4.41,-0.87 6,-2.3l-1.78,-1.77C18.09,17.91 16.62,18.5 15,18.5z"],"AC_ON":[24,"M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22v-2z"],"AEB":[24,"M18,1c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S20.76,1 18,1zM18.5,7h-1V3h1V7zM18.5,8v1h-1V8H18.5zM6,13.5C6,12.67 6.67,12 7.5,12S9,12.67 9,13.5S8.33,15 7.5,15S6,14.33 6,13.5zM19,12.93c0.65,-0.09 1.34,-0.28 2,-0.6h0V19c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1v-1H6v1c0,0.55 -0.45,1 -1,1H4c-0.55,0 -1,-0.45 -1,-1v-8l2.08,-5.99C5.29,4.42 5.84,4 6.5,4l4.79,0C11.1,4.63 11,5.31 11,6H6.85L5.81,9h5.86v0c0.36,0.75 0.84,1.43 1.43,2L5,11v5h14L19,12.93zM17.91,13c-0.89,-0.01 -1.74,-0.19 -2.53,-0.51C15.15,12.76 15,13.11 15,13.5c0,0.83 0.67,1.5 1.5,1.5s1.5,-0.67 1.5,-1.5C18,13.32 17.97,13.16 17.91,13z"],"ALTITUDE":[24,"M14,6l-4.22,5.63 1.25,1.67L14,9.33 19,16h-8.46l-4.01,-5.37L1,18h22L14,6zM5,16l1.52,-2.03L8.04,16H5z"],"BATTERY_HEAT":[24,"M19.48,12.35c-1.57,-4.08 -7.16,-4.3 -5.81,-10.23c0.1,-0.44 -0.37,-0.78 -0.75,-0.55C9.29,3.71 6.68,8 8.87,13.62c0.18,0.46 -0.36,0.89 -0.75,0.59c-1.81,-1.37 -2,-3.34 -1.84,-4.75c0.06,-0.52 -0.62,-0.77 -0.91,-0.34C4.69,10.16 4,11.84 4,14.37c0.38,5.6 5.11,7.32 6.81,7.54c2.43,0.31 5.06,-0.14 6.95,-1.87C19.84,18.11 20.6,15.03 19.48,12.35zM10.2,17.38c1.44,-0.35 2.18,-1.39 2.38,-2.31c0.33,-1.43 -0.96,-2.83 -0.09,-5.09c0.33,1.87 3.27,3.04 3.27,5.08C15.84,17.59 13.1,19.76 10.2,17.38z"],"BRIGHTNESS":[24,"M20,8.69L20,4h-4.69L12,0.69 8.69,4L4,4v4.69L0.69,12 4,15.31L4,20h4.69L12,23.31 15.31,20L20,20v-4.69L23.31,12 20,8.69zM18,14.48L18,18h-3.52L12,20.48 9.52,18L6,18v-3.52L3.52,12 6,9.52L6,6h3.52L12,3.52 14.48,6L18,6v3.52L20.48,12 18,14.48zM12,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,16c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4z M12,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"],"BT_DEVICE":[24,"M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z"],"BT_ON":[24,"M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"],"CHARGE_CURRENT":[24,"M21,14c0,-0.55 -0.45,-1 -1,-1h-2v2h2C20.55,15 21,14.55 21,14z M20,17h-2v2h2c0.55,0 1,-0.45 1,-1C21,17.45 20.55,17 20,17z M12,14h-2v4h2c0,1.1 0.9,2 2,2h3v-8h-3C12.9,12 12,12.9 12,14z M5,13c0,-1.1 0.9,-2 2,-2h1.5c1.93,0 3.5,-1.57 3.5,-3.5S10.43,4 8.5,4H5C4.45,4 4,4.45 4,5c0,0.55 0.45,1 1,1h3.5C9.33,6 10,6.67 10,7.5S9.33,9 8.5,9H7c-2.21,0 -4,1.79 -4,4c0,2.21 1.79,4 4,4h2v-2H7C5.9,15 5,14.1 5,13z"],"CHARGE_DC":[24,"M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,11v8L6,19L6,5h6v6zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM10,6l-4,7.5h2L8,18l4,-7h-2z"],"CHARGE_LIMIT":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z"],"CHARGING":[24,"M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z"],"DATA_MONTH_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DATA_TODAY_MB":[24,"M17,4h3v16h-3L17,4zM5,14h3v6L5,20v-6zM11,9h3v11h-3L11,9z"],"DEFROST_FRONT":[960,"M480,160Q580,160 688.5,176Q797,192 926,227L839,688L761,673L834,286Q730,262 644,251Q558,240 480,240Q402,240 316,251Q230,262 126,286L199,673L121,688L34,227Q163,192 271.5,176Q380,160 480,160ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DEFROST_REAR":[960,"M760,720L760,640L800,640Q800,640 800,640Q800,640 800,640L800,240Q800,240 800,240Q800,240 800,240L160,240Q160,240 160,240Q160,240 160,240L160,640Q160,640 160,640Q160,640 160,640L200,640L200,720L160,720Q127,720 103.5,696.5Q80,673 80,640L80,240Q80,207 103.5,183.5Q127,160 160,160L800,160Q833,160 856.5,183.5Q880,207 880,240L880,640Q880,673 856.5,696.5Q833,720 800,720L760,720ZM681,822L615,778L628,757Q634,748 637,738.5Q640,729 640,718Q640,704 635,691Q630,678 620,668Q599,647 587.5,619.5Q576,592 576,562Q576,539 582.5,518Q589,497 601,478L614,458L681,502L667,523Q661,532 658.5,541.5Q656,551 656,562Q656,576 661,589Q666,602 676,612Q697,633 708.5,660.5Q720,688 720,718Q720,741 713.5,762Q707,783 695,802L681,822ZM513,822L447,778L460,757Q466,748 469,738.5Q472,729 472,718Q472,704 467,691Q462,678 452,668Q431,647 419.5,619.5Q408,592 408,562Q408,539 414.5,518Q421,497 433,478L446,458L513,502L499,523Q493,532 490.5,541.5Q488,551 488,562Q488,576 493,589Q498,602 508,612Q529,633 540.5,660.5Q552,688 552,718Q552,741 545.5,762Q539,783 527,802L513,822ZM346,822L279,778L293,757Q299,748 302,738.5Q305,729 305,718Q305,704 299.5,691Q294,678 284,668Q263,647 251.5,619.5Q240,592 240,562Q240,539 246,518Q252,497 265,478L279,458L346,502L332,523Q326,531 323,541Q320,551 320,562Q320,576 325,589Q330,602 340,612Q361,633 372.5,660.5Q384,688 384,718Q384,741 377.5,762Q371,783 359,802L346,822Z"],"DRIVE_MINUTES":[24,"M15,1H9v2h6V1zM11,14h2V8h-2V14zM19.03,7.39l1.42,-1.42c-0.43,-0.51 -0.9,-0.99 -1.41,-1.41l-1.42,1.42C16.07,4.74 14.12,4 12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9s9,-4.03 9,-9C21,10.88 20.26,8.93 19.03,7.39zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7s7,3.13 7,7S15.87,20 12,20z"],"DRIVE_MODE":[24,"M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z"],"DROWSINESS":[24,"M18.5,3H6C4.9,3 4,3.9 4,5v5.71c0,3.83 2.95,7.18 6.78,7.29c3.96,0.12 7.22,-3.06 7.22,-7v-1h0.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,3 18.5,3zM16,5v3H6V5H16zM16,10v1c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5v-1M18.5,8H18V5h0.5C19.33,5 20,5.67 20,6.5S19.33,8 18.5,8zM4,19h16v2H4V19z"],"ENERGY_SAVING":[24,"M16,4h-2V2h-4v2H8C7.45,4 7,4.45 7,5v16c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V5C17,4.45 16.55,4 16,4zM15,14h-2v2h-2v-2H9v-2h2v-2h2v2h2V14z"],"ESC":[24,"M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4zM12,11.99h7c-0.53,4.12 -3.28,7.79 -7,8.94L12,12L5,12L5,6.3l7,-3.11v8.8z"],"FAN":[24,"M12,12c0,-3 2.5,-5.5 5.5,-5.5S23,9 23,12H12zM12,12c0,3 -2.5,5.5 -5.5,5.5S1,15 1,12h11zM12,12c-3,0 -5.5,-2.5 -5.5,-5.5S9,1 12,1v11zM12,12c3,0 5.5,2.5 5.5,5.5S15,23 12,23V12z"],"FIRMWARE":[24,"M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"],"FRONT_DOOR":[24,"M19,14H16V16H19V14M22,21H3V11L11,3H21A1,1 0,0 1,22 4V21M11.83,5L5.83,11H20V5H11.83Z"],"GEAR":[24,"M13,3L6,3v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11L10,11L10,7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z"],"HOTSPOT_ON":[24,"M14,12c0,0.74 -0.4,1.38 -1,1.72V22h-2v-8.28c-0.6,-0.35 -1,-0.98 -1,-1.72c0,-1.1 0.9,-2 2,-2S14,10.9 14,12zM12,6c-3.31,0 -6,2.69 -6,6c0,1.74 0.75,3.31 1.94,4.4l1.42,-1.42C8.53,14.25 8,13.19 8,12c0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.19 -0.53,2.25 -1.36,2.98l1.42,1.42C17.25,15.31 18,13.74 18,12C18,8.69 15.31,6 12,6zM12,2C6.48,2 2,6.48 2,12c0,2.85 1.2,5.41 3.11,7.24l1.42,-1.42C4.98,16.36 4,14.29 4,12c0,-4.41 3.59,-8 8,-8s8,3.59 8,8c0,2.29 -0.98,4.36 -2.53,5.82l1.42,1.42C20.8,17.41 22,14.85 22,12C22,6.48 17.52,2 12,2z"],"HVAC_AUTO":[24,"M12.5,2C8.93,2 8.14,5.96 10.13,9.65C9.72,9.97 9.4,10.39 9.21,10.87C8.28,10.68 7.23,10.25 6.73,9.26C5.56,6.89 2,7 2,11.5C2,15.07 5.95,15.85 9.64,13.87C9.96,14.27 10.39,14.59 10.88,14.79C10.68,15.71 10.24,16.75 9.26,17.24C6.9,18.42 7,22 11.5,22C12.31,22 13,21.78 13.5,21.41C13.19,20.67 13,19.86 13,19C13,17.59 13.5,16.3 14.3,15.28C14.17,14.97 14.03,14.65 13.86,14.34C14.26,14 14.57,13.59 14.77,13.11C15.26,13.21 15.78,13.39 16.25,13.67C17.07,13.25 18,13 19,13C20.05,13 21.03,13.27 21.89,13.74C21.95,13.37 22,12.96 22,12.5C22,8.92 18.03,8.13 14.33,10.13C14,9.73 13.59,9.42 13.11,9.22C13.3,8.29 13.74,7.24 14.73,6.75C17.09,5.57 17,2 12.5,2M12,11C12.54,11 13,11.45 13,12C13,12.55 12.54,13 12,13C11.43,13 11,12.55 11,12C11,11.45 11.43,11 12,11M18,15C16.89,15 16,15.9 16,17V23H18V21H20V23H22V17C22,15.9 21.1,15 20,15M18,17H20V19H18Z"],"HVAC_ECO":[24,"M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z"],"HVAC_ON":[24,"M14.5,17c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3h2c0,0.55 0.45,1 1,1s1,-0.45 1,-1s-0.45,-1 -1,-1H2v-2h9.5C13.15,14 14.5,15.35 14.5,17zM19,6.5C19,4.57 17.43,3 15.5,3S12,4.57 12,6.5h2C14,5.67 14.67,5 15.5,5S17,5.67 17,6.5S16.33,8 15.5,8H2v2h13.5C17.43,10 19,8.43 19,6.5zM18.5,11H2v2h16.5c0.83,0 1.5,0.67 1.5,1.5S19.33,16 18.5,16v2c1.93,0 3.5,-1.57 3.5,-3.5S20.43,11 18.5,11z"],"HVAC_TEMP":[24,"M15,13L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4 0,2.76 2.24,5 5,5s5,-2.24 5,-5c0,-1.63 -0.79,-3.09 -2,-4zM11,5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1h-1v1h1v2h-1v1h1v2h-2L11,5z"],"IN_CALL":[24,"M6.54,5c0.06,0.89 0.21,1.76 0.45,2.59l-1.2,1.2c-0.41,-1.2 -0.67,-2.47 -0.76,-3.79h1.51m9.86,12.02c0.85,0.24 1.72,0.39 2.6,0.45v1.49c-1.32,-0.09 -2.59,-0.35 -3.8,-0.75l1.2,-1.19M7.5,3H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.49c0,-0.55 -0.45,-1 -1,-1 -1.24,0 -2.45,-0.2 -3.57,-0.57 -0.1,-0.04 -0.21,-0.05 -0.31,-0.05 -0.26,0 -0.51,0.1 -0.71,0.29l-2.2,2.2c-2.83,-1.45 -5.15,-3.76 -6.59,-6.59l2.2,-2.2c0.28,-0.28 0.36,-0.67 0.25,-1.02C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1z"],"KEY_AWAY":[24,"M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10zM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15z"],"LOCKED":[24,"M18,8h-1L17,6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2L6,8c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2L20,10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2L9,8L9,6zM18,20L6,20L6,10h12v10zM12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z"],"MEDIA_PLAYING":[24,"M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8s8,3.59 8,8S16.41,20 12,20zM9.5,16.5l7,-4.5l-7,-4.5V16.5z"],"NIGHT":[24,"M9.37,5.51C9.19,6.15 9.1,6.82 9.1,7.5c0,4.08 3.32,7.4 7.4,7.4c0.68,0 1.35,-0.09 1.99,-0.27C17.45,17.19 14.93,19 12,19c-3.86,0 -7,-3.14 -7,-7C5,9.07 6.81,6.55 9.37,5.51zM12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"],"ODOMETER":[24,"M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48L3,20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48L21,3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM10,5.47l4,1.4v11.66l-4,-1.4L10,5.47zM5,6.46l3,-1.01v11.7l-3,1.16L5,6.46zM19,17.54l-3,1.01L16,6.86l3,-1.16v11.84z"],"ONE_PEDAL":[24,"M8,2h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,5.5h6v1.8h-6zM9,9.1h6v1.8h-6zM9,12.7h6v1.8h-6zM10,19h4v3h-4z",1],"OUTSIDE_TEMP":[24,"M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM11,11V5c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v1h-1v1h1v1v1h-1v1h1v1H11z"],"OVERSPEED_ALARM":[24,"M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM16,17L8,17v-6c0,-2.48 1.51,-4.5 4,-4.5s4,2.02 4,4.5v6z"],"PLUGGED":[24,"M16,9v4.66l-3.5,3.51V19h-1v-1.83L8,13.65V9h8m0,-6h-2v4h-4V3H8v4h-0.01C6.9,6.99 6,7.89 6,8.98v5.52L9.5,18v3h5v-3l3.5,-3.51V9c0,-1.1 -0.9,-2 -2,-2V3z"],"POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13.01,3h1l-1,7h3.51c0.4,0 0.62,0.19 0.4,0.66C12.97,17.55 11,21 11,21z"],"PROFILE":[24,"M12,6c1.1,0 2,0.9 2,2s-0.9,2 -2,2 -2,-0.9 -2,-2 0.9,-2 2,-2m0,10c2.7,0 5.8,1.29 6,2L6,18c0.23,-0.72 3.31,-2 6,-2m0,-12C9.79,4 8,5.79 8,8s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"],"PROJECTION":[24,"M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z"],"RANGE":[24,"M18.92,2.01C18.72,1.42 18.16,1 17.5,1h-11C5.84,1 5.29,1.42 5.08,2.01L3,8v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1V8L18.92,2.01zM6.85,3h10.29l1.08,3.11H5.77L6.85,3zM19,13H5V8h14V13z M7.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M16.5,10.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0 M7,20l4,0l0,-2l6,3l-4,0l0,2z"],"READY":[24,"M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"],"RECIRC":[24,"M7,7h10v3l4,-4 -4,-4v3L5,5v6h2L7,7zM17,17L7,17v-3l-4,4 4,4v-3h12v-6h-2v4z"],"REGEN":[24,"M12,4L12,1L8,5l4,4L12,6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"],"SEAT_HEAT_LEFT":[960,"M801,502L735,458L748,437Q754,428 757,418.5Q760,409 760,398Q760,384 755,371Q750,358 740,348Q719,327 707.5,299.5Q696,272 696,242Q696,219 702.5,198Q709,177 721,158L734,138L801,182L787,203Q781,212 778.5,221.5Q776,231 776,242Q776,256 781,269Q786,282 796,292Q817,313 828.5,340.5Q840,368 840,398Q840,421 833.5,442Q827,463 815,482L801,502ZM633,502L567,458L580,437Q586,428 589,418.5Q592,409 592,398Q592,384 587,371Q582,358 572,348Q551,327 539.5,299.5Q528,272 528,242Q528,219 534.5,198Q541,177 553,158L566,138L633,182L619,203Q613,212 610.5,221.5Q608,231 608,242Q608,256 613,269Q618,282 628,292Q649,313 660.5,340.5Q672,368 672,398Q672,421 665.5,442Q659,463 647,482L633,502ZM466,502L399,458L413,437Q419,428 422,418.5Q425,409 425,398Q425,384 419.5,371Q414,358 404,348Q383,327 371.5,299.5Q360,272 360,242Q360,219 366,198Q372,177 385,158L399,138L466,182L452,203Q446,211 443,221Q440,231 440,242Q440,256 445,269Q450,282 460,292Q481,313 492.5,340.5Q504,368 504,398Q504,421 497.5,442Q491,463 479,482L466,502ZM302,840Q275,840 254,823.5Q233,807 225,781L129,408Q125,393 122.5,377.5Q120,362 120,346Q120,318 126.5,291Q133,264 146,239Q155,221 171.5,210.5Q188,200 208,200Q231,200 248,217Q265,234 265,257Q265,268 261,278Q257,288 249,296Q230,316 226.5,342.5Q223,369 234,394L254,436Q283,499 301.5,566Q320,633 320,703L320,747Q337,736 356,728Q375,720 396,720L600,720Q634,720 657.5,743.5Q681,767 681,800L681,840L302,840Z"],"SEAT_HEAT_RIGHT":[960,"M561,502L495,458L508,437Q514,428 517,418.5Q520,409 520,398Q520,384 514.5,371Q509,358 499,348Q478,327 467,299.5Q456,272 456,242Q456,219 462.5,198Q469,177 481,158L494,138L561,182L547,203Q541,212 538,221.5Q535,231 535,242Q535,256 540.5,269Q546,282 556,292Q577,313 588,340.5Q599,368 599,398Q599,421 593,442Q587,463 575,482L561,502ZM393,502L327,458L340,437Q346,428 349,418.5Q352,409 352,398Q352,384 346.5,371Q341,358 331,348Q310,327 299,299.5Q288,272 288,242Q288,219 294.5,198Q301,177 313,158L326,138L393,182L379,203Q373,212 370,221.5Q367,231 367,242Q367,256 372.5,269Q378,282 388,292Q409,313 420,340.5Q431,368 431,398Q431,421 425,442Q419,463 407,482L393,502ZM225,502L159,458L173,437Q179,428 181.5,418.5Q184,409 184,398Q184,384 179,371Q174,358 164,348Q143,327 131.5,299.5Q120,272 120,242Q120,219 126,198Q132,177 145,158L159,138L225,182L211,203Q205,211 202,221Q199,231 199,242Q199,256 204.5,269Q210,282 220,292Q241,313 252.5,340.5Q264,368 264,398Q264,421 257.5,442Q251,463 239,482L225,502ZM279,840L279,800Q279,767 302,743.5Q325,720 359,720L563,720Q584,720 603,728Q622,736 639,747L639,703Q639,633 658,566Q677,499 706,436L725,394Q736,369 733,342.5Q730,316 711,296Q703,288 699,278Q695,268 695,257Q695,234 711.5,217Q728,200 751,200Q771,200 788,210.5Q805,221 814,239Q827,264 833.5,291Q840,318 840,346Q840,362 838,377.5Q836,393 831,408L735,781Q727,807 705.5,823.5Q684,840 657,840L279,840Z"],"SOC":[24,"M17,5v16c0,0.55 -0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1V5c0,-0.55 0.45,-1 1,-1h2V2h4v2h2C16.55,4 17,4.45 17,5zM15,6H9v4h6V6z"],"SPEED":[24,"M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58H5.07A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44z M10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z"],"STEERING_HEAT":[960,"M881,382L815,338L828,317Q834,308 837,298.5Q840,289 840,278Q840,264 835,251Q830,238 820,228Q799,207 787.5,179.5Q776,152 776,122Q776,99 782.5,78Q789,57 801,38L814,18L881,62L867,83Q861,92 858.5,101.5Q856,111 856,122Q856,136 861,149Q866,162 876,172Q897,193 908.5,220.5Q920,248 920,278Q920,301 913.5,322Q907,343 895,362L881,382ZM713,382L647,338L660,317Q666,308 669,298.5Q672,289 672,278Q672,264 667,251Q662,238 652,228Q631,207 619.5,179.5Q608,152 608,122Q608,99 614.5,78Q621,57 633,38L646,18L713,62L699,83Q693,92 690.5,101.5Q688,111 688,122Q688,136 693,149Q698,162 708,172Q729,193 740.5,220.5Q752,248 752,278Q752,301 745.5,322Q739,343 727,362L713,382ZM520,797Q629,783 706,706Q783,629 797,520L640,520L520,670L520,797ZM546,382L479,338L493,317Q499,308 502,298.5Q505,289 505,278Q505,264 499.5,251Q494,238 484,228Q463,207 451.5,179.5Q440,152 440,122Q440,99 446,78Q452,57 465,38L479,18L546,62L532,83Q526,91 523,101Q520,111 520,122Q520,136 525,149Q530,162 540,172Q561,193 572.5,220.5Q584,248 584,278Q584,301 577.5,322Q571,343 559,362L546,382ZM163,520Q177,629 254,706Q331,783 440,797L440,670L320,520L163,520ZM163,440L878,440Q879,450 879.5,460Q880,470 880,480Q880,563 848.5,636Q817,709 763,763Q709,817 636,848.5Q563,880 480,880Q397,880 324,848.5Q251,817 197,763Q143,709 111.5,636Q80,563 80,480Q80,345 159,240.5Q238,136 360,98L360,184Q281,216 227.5,283.5Q174,351 163,440Z"],"SUN_UP":[24,"M6.76,4.84l-1.8,-1.79 -1.41,1.41 1.79,1.79zM1,10.5h3v2L1,12.5zM11,0.55h2L13,3.5h-2zM19.04,3.045l1.408,1.407 -1.79,1.79 -1.407,-1.408zM17.24,18.16l1.79,1.8 1.41,-1.41 -1.8,-1.79zM20,10.5h3v2h-3zM12,5.5c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6 -2.69,-6 -6,-6zM12,15.5c-2.21,0 -4,-1.79 -4,-4s1.79,-4 4,-4 4,1.79 4,4 -1.79,4 -4,4zM11,19.5h2v2.95h-2zM3.55,18.54l1.41,1.41 1.79,-1.8 -1.41,-1.41z"],"TIME":[24,"M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"],"TRIP_AVERAGE":[24,"M10,20h4L14,4h-4v16zM4,20h4v-8L4,12v8zM16,9v11h4L20,9h-4z"],"TRIP_DISTANCE":[24,"M19,15.18V7c0,-2.21 -1.79,-4 -4,-4s-4,1.79 -4,4v10c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2V8.82C8.16,8.4 9,7.3 9,6c0,-1.66 -1.34,-3 -3,-3S3,4.34 3,6c0,1.3 0.84,2.4 2,2.82V17c0,2.21 1.79,4 4,4s4,-1.79 4,-4V7c0,-1.1 0.9,-2 2,-2s2,0.9 2,2v8.18c-1.16,0.41 -2,1.51 -2,2.82c0,1.66 1.34,3 3,3s3,-1.34 3,-3C21,16.7 20.16,15.6 19,15.18zM6,7C5.45,7 5,6.55 5,6s0.45,-1 1,-1s1,0.45 1,1S6.55,7 6,7zM18,19c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1s1,0.45 1,1S18.55,19 18,19z"],"TRIP_ENERGY":[24,"M12,2.02c-5.51,0 -9.98,4.47 -9.98,9.98s4.47,9.98 9.98,9.98 9.98,-4.47 9.98,-9.98S17.51,2.02 12,2.02zM12,19.98c-4.4,0 -7.98,-3.58 -7.98,-7.98S7.6,4.02 12,4.02 19.98,7.6 19.98,12 16.4,19.98 12,19.98zM12.75,5l-4.5,8.5h3.14L11.39,19l4.36,-8.5h-3z"],"TRIP_REGEN":[24,"M15,10c0,-0.55 0.45,-1 1,-1s1,0.45 1,1c0,0.55 -0.45,1 -1,1S15,10.55 15,10zM8,9h5V7H8V9zM22,7.5v6.97l-2.82,0.94L17.5,21L12,21v-2h-2v2l-5.5,0C4.5,21 2,12.54 2,9.5S4.46,4 7.5,4l5,0c0.91,-1.21 2.36,-2 4,-2C17.33,2 18,2.67 18,3.5c0,0.21 -0.04,0.4 -0.12,0.58c-0.14,0.34 -0.26,0.73 -0.32,1.15l2.27,2.27H22zM20,9.5h-1L15.5,6c0,-0.65 0.09,-1.29 0.26,-1.91C14.79,4.34 14,5.06 13.67,6L7.5,6C5.57,6 4,7.57 4,9.5c0,1.88 1.22,6.65 2.01,9.5L8,19v-2h6v2l2.01,0l1.55,-5.15L20,13.03V9.5z"],"TSR":[24,"M20,10h-3L17,8.86c1.72,-0.45 3,-2 3,-3.86h-3L17,4c0,-0.55 -0.45,-1 -1,-1L8,3c-0.55,0 -1,0.45 -1,1v1L4,5c0,1.86 1.28,3.41 3,3.86L7,10L4,10c0,1.86 1.28,3.41 3,3.86L7,15L4,15c0,1.86 1.28,3.41 3,3.86L7,20c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1v-1.14c1.72,-0.45 3,-2 3,-3.86h-3v-1.14c1.72,-0.45 3,-2 3,-3.86zM15,19L9,19L9,5h6v14zM12,18c0.83,0 1.5,-0.67 1.5,-1.5S12.83,15 12,15s-1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,13.5c0.83,0 1.5,-0.67 1.5,-1.5s-0.67,-1.5 -1.5,-1.5 -1.5,0.67 -1.5,1.5 0.67,1.5 1.5,1.5zM12,9c0.83,0 1.5,-0.67 1.5,-1.5S12.83,6 12,6s-1.5,0.67 -1.5,1.5S11.17,9 12,9z"],"TURN_SIGNAL":[24,"M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"],"TYRE_ALERT":[24,"M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"],"TYRE_PRESSURE_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_MIN":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_PRESSURE_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_FR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_MAX":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RL":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"TYRE_TEMP_RR":[24,"M19,8c-0.55,0 -1,-0.45 -1,-1c0,-0.28 0.11,-0.53 0.29,-0.71c0.4,-0.4 2.46,-1.04 2.46,-1.04s-0.64,2.06 -1.04,2.46C19.53,7.89 19.28,8 19,8zM20,13v5c0,1.65 -1.35,3 -3,3s-3,-1.35 -3,-3v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1v3c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V5c0,-1.1 0.9,-2 2,-2h6c1.1,0 2,0.9 2,2v8.17c0.31,-0.11 0.65,-0.17 1,-0.17c1.65,0 3,1.35 3,3v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-5h-1l0,-1.42c-1.77,-0.77 -3,-2.53 -3,-4.58c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.05 -1.23,3.81 -3,4.58L21,13H20zM22,7c0,-1.66 -1.34,-3 -3,-3s-3,1.34 -3,3s1.34,3 3,3S22,8.66 22,7zM10,7L8,9V6.17L9.17,5H4.83L6,6.17V9L4,7v2.17l2,2V14l-2,-2v2.17l2,2V19l-2,-2v2h6v-2l-2,2v-2.83l2,-2V12l-2,2v-2.83l2,-2V7z"],"VOLUME":[24,"M3,9v6h4l5,5L12,4L7,9L3,9zM10,8.83v6.34L7.83,13L5,13v-2h2.83L10,8.83zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77 0,-4.28 -2.99,-7.86 -7,-8.77z"],"WIFI_ON":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"],"WIFI_SSID":[24,"M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z"]};
   /** Pictogramme d'une case : le symbole choisi (« sym:<nom> », 2026-11-26), sinon celui de l'information. */
   function clIcoOf(info, ref) {
     const n = ref && ref.startsWith('sym:') ? ref.slice(4) : null;
@@ -10489,7 +10830,7 @@ const CL_INFO_ICON = {"BATTERY_POWER":[24,"M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.7
       if (!r) return;
       const what = r.getAttribute('data-run');
       if (what === 'charge') { if (car().charge) stopCharge(); else startCharge('DC'); return; }
-      if (car().charge) stopCharge();
+      if (plugged() || car().v2l) unplug();
       const now = performance.now();
       boost = what === 'accel'
         ? { t0: now, dur: 3000, from: speed, to: Math.min(130, speed + 40), kw: 150 }

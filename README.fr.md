@@ -79,6 +79,7 @@
 - **Sortie de voie** : alerter, aider ou maintien d'urgence, avec sa sensibilité.
 - **Panneaux, survitesse, changement de limite** : chaque alerte a son interrupteur.
 - **ESC et avertissement de somnolence**, avec la sensibilité de ce dernier.
+- **Alerte de collision arrière**, sur les voitures qui l'ont.
 
 > [!IMPORTANT]
 > Couper l'ESC coupe aussi l'anticollision avant : c'est la voiture qui l'impose. Si vous le
@@ -410,14 +411,18 @@ Touchez une zone de l'aperçu pour la régler, appuyez longuement pour la dépla
 
 ## 🔋 Recharge
 
-**Dès qu'une charge commence, tout est à l'écran : puissance, énergie, coût et heure de fin.**
+**Dès que vous branchez la voiture, tout est à l'écran : puissance, énergie, coût et heure de fin.**
 
 ![Le pop-up de charge](docs/assets/readme/recharge.png)
 
 - **La limite** se règle en glissant le curseur, de 40 à 100 %.
 - **Le courant de charge AC** : 6 A, 8 A, 16 A ou le maximum.
+- **La charge programmée** : heures de début et de fin, et la suite de la charge après l'heure de fin. La
+  voiture garde la plage et l'applique elle-même.
 - **Démarrer, arrêter, verrouiller la prise**, depuis l'écran.
 - **Le coût** suit votre tarif en charge lente ou rapide, et se corrige pour une charge.
+- **Le V2L** : adaptateur branché, démarrez ou arrêtez l'alimentation de vos appareils, choisissez le niveau
+  de batterie où s'arrêter, et suivez l'énergie fournie et l'autonomie qui restera.
 
 > 📍 **Pour commencer** : *Réglages* › *Interface* › *Pop-up de charge*. Un raccourci l'ouvre aussi à
 > la demande. Sur SWI69, SWI131 et SWI132, la limite ne se règle que si la batterie le permet.
@@ -517,16 +522,19 @@ selon le firmware.
 | Mode de conduite, régénération, mode Personnalisé | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Régulateur, anticollision, sortie de voie, panneaux | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Alertes de survitesse et de changement de limite séparées | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
+| Alerte de collision arrière | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² |
 | Climatisation | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Sièges et volant chauffants | ✅ | ➖ | ✅ | ➖ | ➖ | ✅ |
 | Profils, raccourcis, boutons flottants, automatisations | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Écran conducteur | ✅ | ➖ | ✅ | ➖ | ➖ | ✅ |
 | Garde-voiture | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Pop-up de charge | ✅ | ✅ ¹ | ✅ | ✅ ¹ | ✅ ¹ | ✅ |
+| Charge programmée, V2L | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² |
 | Pneus, statistiques, vitres | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Volume en quittant | à la porte | à la porte | à la sortie de READY | à la sortie de READY | à la sortie de READY | à la sortie de READY |
 
-¹ La limite de charge ne se règle que si la batterie le permet.
+¹ La limite de charge ne se règle que si la batterie le permet.<br>
+² Si la voiture l'a ; le V2L demande aussi un adaptateur.
 
 **SWI173** (marché asiatique) est traité comme SWI131, avec l'écran conducteur sur les voitures qui ont
 l'application SAIC nécessaire. **DBI68** et **DBI133** (distributeurs) sont traités comme SWI68 et

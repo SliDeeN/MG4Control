@@ -71,6 +71,8 @@
   --text-active: #FFFFFF;
   --dash-eco: #16A34A;
   --dash-eco-dim: #DCFCE7;
+  --dash-v2l: #7C3AED;
+  --dash-v2l-dim: #EDE4FF;
   --dash-warn: #D97706;
   --dash-warn-dim: #FEF3C7;
   --dash-danger: #E11D48;
@@ -120,6 +122,8 @@
   --mode-on-snow: #1E1B4B;
   --dash-eco: #22C55E;
   --dash-eco-dim: #14532D;
+  --dash-v2l: #B79CFF;
+  --dash-v2l-dim: #33285A;
   --dash-warn: #F59E0B;
   --dash-warn-dim: #451A03;
   --dash-danger: #F43F5E;
@@ -1375,10 +1379,9 @@
 .cgp { width: 1140px; height: 400px; display: flex; flex-direction: column; }
 .cgp > .ov-head > .mw-ico { color: var(--dash-accent); }
 .cgp-pill {
-  flex: none; height: 30px; margin-right: 10px; padding: 0 14px; border-radius: 15px; display: inline-flex; align-items: center;
+  flex: none; height: 30px; margin-right: 10px; padding: 0 14px; border-radius: 15px; border: 1px solid var(--dash-accent); display: inline-flex; align-items: center;
   background: var(--dash-accent-dim); color: var(--dash-accent); font-size: calc(14px * var(--ts, 1)); font-weight: 700; white-space: nowrap;
 }
-.cgp-pill.done { background: var(--dash-eco-dim); color: var(--dash-eco); }
 .cgp-body { flex: 1; min-height: 0; display: flex; gap: 10px; }
 .cgp-left { flex: none; width: 290px; padding: 12px 15px; }
 .cgp-lrow { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2247,19 +2250,62 @@
 .typ-hint.msg.al { color: var(--dash-warn); }
 
 /* ── 2.7.1 · Pop-up de charge : verrou de la prise, marche / arrêt, courant AC, sans charge ── */
+/* Boutons de l'en-tête (ChargePopupOverlay) : ils disent ce qu'ils feront ; plage programmée allumée, démarrer en vert, arrêter en rouge. */
+.cgp > .ov-head > .ov-title { min-width: 0; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; }
 .cgp-btn {
-  flex: none; height: 36px; margin-right: 10px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--dash-border);
-  background: var(--dash-btn); color: var(--text-primary); font-family: inherit; font-size: calc(14px * var(--ts, 1)); font-weight: 600; white-space: nowrap;
+  flex: none; height: 34px; margin-right: 10px; padding: 0 16px 0 12px; border-radius: 17px; border: 1px solid transparent;
+  display: inline-flex; align-items: center; gap: 6px; background: var(--dash-btn); color: var(--dash-accent);
+  font-family: inherit; font-size: calc(15px * var(--ts, 1)); font-weight: 700; white-space: nowrap;
 }
-.cgp-btn.p { background: var(--dash-accent); border-color: var(--dash-accent); color: var(--dash-on-accent); }
-.cgp-pill.idle { background: var(--dash-section); color: var(--text-secondary); }
+.cgp-btn .mw-ico { width: 18px; height: 18px; flex: none; }
+.cgp-btn.ico { padding: 0 12px; }
+.cgp-btn.plan { background: var(--dash-accent-dim); border-color: var(--dash-accent); }
+.cgp-btn.go { background: var(--dash-eco-dim); color: var(--dash-eco); }
+.cgp-btn.stop { background: var(--dash-danger-dim); color: var(--dash-danger); }
+/* V2L : le même pop-up, en violet. */
+.cgp.v2l > .ov-head > .mw-ico { color: var(--dash-v2l); }
+.cgp.v2l .cgp-pill { background: var(--dash-v2l-dim); border-color: transparent; color: var(--dash-v2l); }
+.cgp-hint.v2l { padding-top: 4px; font-size: calc(14px * var(--ts, 1)); }
+.cgp-hint.on { color: var(--dash-v2l); }
+.cgp-hint.warn { color: var(--dash-warn); }
+/* Fenêtre « Charge programmée » (overlay_charge_plan.xml) : 640 dp, par-dessus le pop-up. */
+.cgp-planbg { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }
+.cgp-plan {
+  width: 640px; box-sizing: border-box; padding: 18px; border-radius: 22px; border: 1px solid var(--dash-border);
+  background: var(--dash-card); color: var(--text-primary); line-height: 1.2;
+}
+.cgp-plan .dim { opacity: .45; }
+.cgp-planrow { display: flex; align-items: center; gap: 12px; }
+.cgp-planrow > div:first-child { flex: 1; min-width: 0; }
+.cgp-planrow b { display: block; font-size: calc(16px * var(--ts, 1)); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cgp-planrow b.t { font-size: calc(19px * var(--ts, 1)); font-weight: 700; }
+.cgp-planrow small, .cgp-time small { display: block; font-size: calc(13px * var(--ts, 1)); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cgp-planrow.keep { margin-top: 8px; }
+.cgp-yn { flex: none; width: 136px; height: 42px; box-sizing: border-box; padding: 3px; }
+.cgp-yn > button { font-size: calc(16px * var(--ts, 1)); }
+.cgp-yn > button.yes.on { background: var(--dash-accent); color: var(--hvac-on-accent); }
+.cgp-times { display: flex; gap: 12px; margin-top: 14px; }
+.cgp-time {
+  flex: 1; min-width: 0; height: 72px; box-sizing: border-box; padding: 0 9px; border-radius: 14px; border: 1px solid var(--dash-border);
+  background: var(--dash-section); display: flex; align-items: center; cursor: pointer;
+}
+.cgp-time.on { background: var(--dash-accent-dim); border-color: var(--dash-accent); }
+.cgp-time > div { flex: 1; min-width: 0; text-align: center; }
+.cgp-time b { font-size: calc(29px * var(--ts, 1)); line-height: 1.1; }
+.cgp-time .mw-step { flex: none; width: 54px; height: 54px; }
+.cgp-planbar { display: block; margin-top: 10px; font-size: calc(12px * var(--ts, 1)); touch-action: none; cursor: grab; }
+.cgp-planacts { display: flex; gap: 10px; margin-top: 16px; }
+.cgp-planacts .mw-b { height: 48px; font-size: calc(16px * var(--ts, 1)); }
 .cgp-soc { font-size: calc(42px * var(--ts, 1)); }
 .cgp-cur { flex: none; margin-top: 4px; }
 .cgp-cur small { display: block; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(12px * var(--ts, 1)); color: var(--text-secondary); }
 .cgp-cur .ov-seg > button { height: 30px; font-size: calc(13px * var(--ts, 1)); }
 .cgp-cur .ov-seg > button:disabled { opacity: .45; cursor: default; }
 .cgp-idle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-.cgp-idle b { font-size: calc(18px * var(--ts, 1)); }
+.cgp-idle > .mw-ico { width: 40px; height: 40px; color: var(--dash-text-lo); }
+.cgp-idle.acc > .mw-ico { color: var(--dash-accent); }
+.cgp-idle.v2l > .mw-ico { color: var(--dash-v2l); }
+.cgp-idle b { font-size: calc(17px * var(--ts, 1)); font-weight: 400; }
 .cgp-idle span { color: var(--text-secondary); font-size: calc(14px * var(--ts, 1)); }
 
 /* Sens de l'air d'une action (#275) et case « statistiques » de la sauvegarde (#269), 2026-11-24. */
@@ -2395,3 +2441,6 @@
 .fls-app i { flex: none; width: 22px; height: 22px; border: 2px solid var(--dash-accent); border-radius: 4px; display: grid; place-items: center; }
 .fls-app.on i { background: var(--dash-accent); }
 .fls-app.on i::after { content: ''; width: 5px; height: 11px; border: solid var(--dash-on-accent, #0B1A33); border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px, -1px); }
+
+/* Alerte de collision arrière (fragment_dashboard.xml, rear_collision_card) : la note sous les boutons, 16 sp. */
+.a-desc.rcw { margin-top: 9px; font-size: calc(16px * var(--ts, 1)); color: var(--dash-text-lo); }
