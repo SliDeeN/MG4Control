@@ -23,6 +23,7 @@ import com.mg4.control.model.ChargeControl
 import com.mg4.control.model.ChargeCurrent
 import com.mg4.control.model.ChargeLimit
 import com.mg4.control.model.ChargePortLock
+import com.mg4.control.model.ChargeSchedule
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.PriceStepper
 import com.mg4.control.model.StatsTracker
@@ -52,7 +53,11 @@ import kotlin.math.roundToInt
  * voiture fournit — marche et arrêt, niveau où s'arrêter (au curseur, à la place de la limite), autonomie gardée,
  * raison d'un arrêt ([peindreV2l]).
  *
- * S'ouvre à chaque début de charge ([ChargeMonitor]), se ferme à la demande ou au passage en READY,
+ * Charge programmée (2026-12-29) : un bouton en haut montre la plage et ouvre sa fenêtre ([ChargePlanWindow]).
+ * Branchée avant l'heure, la voiture attend : le pop-up le dit, et annonce le début ; pendant une charge que l'heure
+ * de fin arrêtera avant la limite, il annonce cet arrêt.
+ *
+ * S'ouvre à chaque début de charge ([ChargeMonitor]), dès le branchement si une charge est programmée, se ferme à la demande ou au passage en READY,
  * jamais tout seul. Le raccourci « Pop-up de charge » le rouvre ([toggle]). Fil principal seulement.
  */
 object ChargePopupOverlay {
@@ -63,6 +68,10 @@ object ChargePopupOverlay {
     private const val HAUTEUR_DP = 400f
     private const val MARGE_FENETRE_DP = 12f
     private const val PAS_PAR_DEFAUT = 1
+    /** Barre du haut : ce que prennent les marges de la carte, l'icône, la croix et l'air autour du titre. */
+    private const val ENTETE_AUTRE_DP = 144f
+    /** Sous cette taille, le titre préfère que le verrou se réduise à son icône. */
+    private const val TITRE_MIN_SP = 16f
     /** Limite non réglable : la charge va au plein. */
     private const val PLEIN_PCT = 100
 
@@ -109,7 +118,9 @@ object ChargePopupOverlay {
         val c = OverlayKit.contextes(context, LARGEUR_DP, HAUTEUR_DP)
         val (racine, v) = try {
             val (gonflee, liees) = preparer(c.themed, c.localized, ChargeMonitor.etat ?: ChargeMonitor.vide())
-            OverlayKit.tenirDansLaFenetre(gonflee, (MARGE_FENETRE_DP * c.mesures.density).roundToInt(), "Pop-up de charge")
+            val marge = (MARGE_FENETRE_DP * c.mesures.density).roundToInt()
+            OverlayKit.tenirDansLaFenetre(gonflee, marge, "Pop-up de charge")
+            OverlayKit.tenirDansLaFenetre(gonflee, marge, "Charge programmée", gonflee.findViewById(R.id.plan_card))
             gonflee to liees
         } catch (e: Exception) {
             AppLogger.e(TAG, "Pop-up de charge non affiché — mise en page : ${e.javaClass.simpleName} ${e.message}")
@@ -228,6 +239,15 @@ object ChargePopupOverlay {
         val verrou: TextView = racine.findViewById(R.id.charge_port_lock)
         /** Verrou touché, montré « Envoi… » jusqu'à ce que le suivi en parle. */
         var verrouVise: Int? = null
+        val programme: TextView = racine.findViewById(R.id.charge_plan)
+        val fenetreProgramme = ChargePlanWindow(racine, loc) { s ->
+            AppLogger.i(TAG, "Pop-up de charge — charge programmée demandée : $s")
+            programmeVise = s
+            ChargeMonitor.demanderProgrammation(s)
+            dernier?.let { peindreProgramme(this, it) }
+        }
+        /** Programmation validée, montrée « Envoi… » jusqu'à ce que le suivi en parle. */
+        var programmeVise: ChargeSchedule? = null
         val courbeVide: View = racine.findViewById(R.id.charge_idle)
         val courbeVideIcone: ImageView = racine.findViewById(R.id.charge_idle_icon)
         val courbeVideTexte: TextView = racine.findViewById(R.id.charge_idle_text)
@@ -316,6 +336,9 @@ object ChargePopupOverlay {
             peindreVerrou(v, e)
         }
         v.courbeVideIcone.setColorFilter(v.cTexteBas)
+        v.programme.setOnClickListener { bouton ->
+            if (bouton.isEnabled) dernier?.programme?.let { v.fenetreProgramme.ouvrir(it) }
+        }
 
         // Courant de charge AC (#215) : quatre cases, une écriture au toucher.
         val gonfleur = LayoutInflater.from(v.themed)
@@ -376,8 +399,9 @@ object ChargePopupOverlay {
         dernier = e
         if (v.enV2l != (e.v2l != null)) habiller(v, e.v2l != null)
         e.v2l?.let { return peindreV2l(v, e, it) }
-        val couleur = if (e.finie) v.cVert else v.cAccent
+        val couleur = if (e.finie && !e.attente) v.cVert else v.cAccent
         v.titre.text = v.s(titre(e))
+        v.icone.setImageResource(if (e.attente) R.drawable.ic_sym_schedule else R.drawable.ic_cluster_bolt)
         v.icone.setColorFilter(couleur)
         // Sans charge suivie : la pastille dit si le câble est branché (rien si non relu, en READY).
         val pastille = when {
@@ -402,6 +426,8 @@ object ChargePopupOverlay {
         peindreCourant(v, e)
         peindreControle(v, e)
         peindreVerrou(v, e)
+        peindreProgramme(v, e)
+        ajusterEntete(v)
 
         // Heure de fin, en grand, et ce qu'il reste.
         fin(v, e, StatsTracker.clockPlausible(e.horlogeMs))
@@ -421,6 +447,7 @@ object ChargePopupOverlay {
         val debut = e.debutHorlogeMs
         val restantMs = if (!e.finie) e.restantMin?.let { it * 60_000L } else null
         val totalMs = e.ecouleMs + (restantMs ?: 0L)
+        val arret = arretProgramme(e)
         v.depuis.text = if (debut != null) v.s(R.string.charge_popup_since, heure(v, debut)) else v.s(R.string.charge_popup_since_plain)
         v.courbe.donnees = ChargeCurveView.Donnees(
             points = e.points,
@@ -440,6 +467,8 @@ object ChargePopupOverlay {
                 else -> duree(v, (totalMs / 60_000L).toInt())
             },
             locale = v.locale,
+            arretMs = arret?.let { e.ecouleMs + it * 60_000L },
+            libelleArret = arret?.let { v.s(R.string.charge_plan_marker, ChargePlanWindow.heure(v.loc, e.programme!!.end)) },
         )
 
         // Chiffres.
@@ -469,6 +498,7 @@ object ChargePopupOverlay {
         v.controleVise = null
         v.verrouVise = null
         if (v2l && prixEdite != null) fermerEditeur(v)
+        if (v2l) { v.fenetreProgramme.fermer(); v.programme.visibility = View.GONE }
         v.puissance.libelle.text = v.s(R.string.charge_popup_power)
         v.energie.libelle.text = v.s(if (v2l) R.string.v2l_energy else R.string.charge_popup_energy)
         v.autonomie.libelle.text = v.s(if (v2l) R.string.v2l_battery_used else R.string.charge_popup_range)
@@ -516,6 +546,7 @@ object ChargePopupOverlay {
         aideV2l(v, e, s)
         peindreControle(v, e)
         peindreVerrou(v, e)
+        ajusterEntete(v)
 
         // Bas de la colonne : l'heure d'arrêt estimée, celle de l'arrêt, ou l'autonomie avant de démarrer.
         val fiable = StatsTracker.clockPlausible(e.horlogeMs)
@@ -628,6 +659,16 @@ object ChargePopupOverlay {
         v.legendePuissance.visibility = View.INVISIBLE
         v.legendeBatterie.visibility = View.INVISIBLE
         v.depuis.text = ""
+        val plage = e.programme?.takeIf { e.attente }
+        v.courbeVideTexte.text = if (plage == null) v.s(R.string.charge_popup_idle) else
+            v.s(R.string.charge_plan_will_start, ChargePlanWindow.heure(v.loc, plage.start))
+        v.courbeVideAide.text = when {
+            plage == null -> v.s(R.string.charge_popup_idle_hint)
+            !plage.keepGoing -> v.s(R.string.charge_plan_until, ChargePlanWindow.heure(v.loc, plage.end))
+            else -> (if (v.limiteFixe) PLEIN_PCT else e.limitePct)?.let { v.s(R.string.charge_plan_until_limit, it) } ?: ""
+        }
+        v.courbeVideIcone.setImageResource(if (plage == null) R.drawable.ic_info_chart else R.drawable.ic_sym_schedule)
+        v.courbeVideIcone.setColorFilter(if (plage == null) v.cTexteBas else v.cAccent)
         ligne(v.puissance, "–", "", null)
         ligne(v.energie, "–", "", null)
         ligne(v.autonomie, "–", "", null)
@@ -646,7 +687,21 @@ object ChargePopupOverlay {
     private fun fin(v: Vues, e: ChargeMonitor.Etat, fiable: Boolean) {
         val restant = e.restantMin
         val cible = if (v.limiteFixe) PLEIN_PCT else e.limitePct
+        val plage = e.programme
+        val arret = arretProgramme(e)
         when {
+            // Branchée avant l'heure : le début, et dans combien de temps.
+            e.attente && plage != null -> {
+                v.finTitre.text = v.s(R.string.charge_plan_start_label)
+                v.finHeure.text = ChargePlanWindow.heure(v.loc, plage.start)
+                v.finReste.text = if (fiable) v.s(R.string.charge_plan_in, duree(v, plage.untilStart(ChargeMonitor.minuteDuJour(e.horlogeMs)))) else ""
+            }
+            // L'heure de fin programmée arrêtera la charge avant sa limite.
+            arret != null && plage != null -> {
+                v.finTitre.text = v.s(R.string.charge_plan_stop_label)
+                v.finHeure.text = ChargePlanWindow.heure(v.loc, plage.end)
+                v.finReste.text = cible?.let { v.s(R.string.charge_plan_stop_left, duree(v, arret), it) } ?: v.s(R.string.charge_plan_in, duree(v, arret))
+            }
             // Sans charge suivie : l'autonomie, dans l'unité de distance générale.
             e.sansCharge -> {
                 val distance = com.mg4.control.util.DistanceSetting.unit(v.loc)
@@ -678,6 +733,7 @@ object ChargePopupOverlay {
 
     /** Titre : en cours, terminée, ou arrêtée (statut 8 : arrêtée par le bouton, l'appli ou la borne). */
     private fun titre(e: ChargeMonitor.Etat): Int = when {
+        e.attente -> R.string.charge_plan_waiting
         e.sansCharge -> R.string.charge_popup_none
         !e.finie -> R.string.charge_popup_title
         e.arretee -> R.string.charge_popup_title_stopped
@@ -760,6 +816,74 @@ object ChargePopupOverlay {
         v.verrou.setCompoundDrawables(d, null, null, null)
         OverlayKit.fond(v.verrou, fond, rayon = 17f * ctx.resources.displayMetrics.density)
         v.verrou.isEnabled = !attente
+    }
+
+    /** Pendant une charge : dans combien de minutes l'heure de fin programmée l'arrêtera avant sa limite ; `null` sinon. */
+    private fun arretProgramme(e: ChargeMonitor.Etat): Int? =
+        if (!e.enCharge || !StatsTracker.clockPlausible(e.horlogeMs)) null
+        else e.programme?.stopsIn(ChargeMonitor.minuteDuJour(e.horlogeMs), e.restantMin)
+
+    /**
+     * Bouton de la charge programmée : la plage quand elle est active (le début seul si la charge continue après la
+     * fin), sinon son nom ; « Envoi… » inerte pendant la demande, refus montré quelques secondes ; caché quand la
+     * voiture ne la donne pas.
+     */
+    private fun peindreProgramme(v: Vues, e: ChargeMonitor.Etat) {
+        v.programmeVise?.let { if (e.programmeEnAttente || e.programmeRefuse || it.takenBy(e.programme)) v.programmeVise = null }
+        val p = e.programme
+        v.programme.visibility = if (p == null) View.GONE else View.VISIBLE
+        p ?: return
+        val ctx = v.themed
+        val attente = v.programmeVise != null || e.programmeEnAttente
+        fun h(m: Int) = ChargePlanWindow.heure(v.loc, m)
+        val (texte, couleur) = when {
+            attente -> v.s(R.string.charge_port_sending) to v.cTexte2
+            e.programmeRefuse -> v.s(R.string.charge_control_refused) to v.cWarn
+            !p.on -> v.s(R.string.charge_plan_title) to v.cAccent
+            p.keepGoing -> v.s(R.string.charge_plan_from, h(p.start)) to v.cAccent
+            else -> "${h(p.start)} – ${h(p.end)}" to v.cAccent
+        }
+        v.programme.text = texte
+        v.programme.setTextColor(couleur)
+        v.programme.contentDescription = if (p.on) "${v.s(R.string.charge_plan_title)}, $texte" else texte
+        val d = ctx.resources.displayMetrics.density
+        val icone = if (attente || e.programmeRefuse) null else ctx.getDrawable(R.drawable.ic_sym_schedule)?.mutate()?.also {
+            val taille = (18 * d).roundToInt()
+            it.setBounds(0, 0, taille, taille)
+            it.setTint(couleur)
+        }
+        v.programme.setCompoundDrawables(icone, null, null, null)
+        val active = p.on && icone != null
+        OverlayKit.fond(v.programme, ctx.getColor(when {
+            !attente && e.programmeRefuse -> R.color.dash_warn_dim
+            active -> R.color.dash_accent_dim
+            else -> R.color.dash_btn
+        }), trait = if (active) v.cAccent else android.graphics.Color.TRANSPARENT, epaisseur = if (active) d.roundToInt() else 0, rayon = 17f * d)
+        v.programme.isEnabled = !attente
+    }
+
+    /**
+     * La barre du haut porte jusqu'à quatre boutons : quand le titre n'y tiendrait plus (langues longues, grands
+     * textes), le verrou de la prise ne garde que son cadenas — l'écran lu à voix haute, lui, le nomme toujours.
+     */
+    private fun ajusterEntete(v: Vues) {
+        val d = v.themed.resources.displayMetrics.density
+        val seul = (12 * d).roundToInt()
+        v.verrou.contentDescription = v.verrou.text
+        v.verrou.setPadding(seul, 0, (16 * d).roundToInt(), 0)
+        v.verrou.compoundDrawablePadding = (6 * d).roundToInt()
+        if (v.verrou.visibility != View.VISIBLE || v.verrou.compoundDrawables[0] == null) return
+        val libre = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        val boutons = listOf(v.programme, v.verrou, v.controle, v.pastille).filter { it.visibility == View.VISIBLE }.sumOf {
+            it.measure(libre, libre)
+            it.measuredWidth + (it.layoutParams as LinearLayout.LayoutParams).marginEnd
+        }
+        val metriques = v.themed.resources.displayMetrics
+        val titre = Paint(v.titre.paint).apply { textSize = TITRE_MIN_SP * metriques.scaledDensity }.measureText(v.titre.text.toString())
+        if (boutons + titre <= (LARGEUR_DP - ENTETE_AUTRE_DP) * d) return
+        v.verrou.text = ""
+        v.verrou.compoundDrawablePadding = 0
+        v.verrou.setPadding(seul, 0, seul, 0)
     }
 
     private fun libelleCourant(v: Vues, code: Int?): String =

@@ -1113,7 +1113,7 @@
     <string name="charge_popup_hint_unknown">Ladegrense uleselig</string>
     <string name="charge_popup_until_unknown">Opp til %1$d %%</string>
     <string name="charge_popup_end_label">Estimert slutt</string>
-    <string name="charge_popup_end_left">%1$s venstre · til %2$d %%</string>
+    <string name="charge_popup_end_left">%1$s igjen · til %2$d %%</string>
     <string name="charge_popup_lfp_info">Ladegrense kan ikke justeres (LFP-batteri)</string>
     <string name="charge_popup_limit_fixed">Ladegrense kan ikke justeres på denne bilen</string>
     <string name="charge_popup_current">AC-ladestrøm</string>
@@ -2573,4 +2573,25 @@
     <string name="new_year_title">Godt nytt år %1$d!</string>
     <string name="new_year_thanks">Takk for at du bruker MG4Control. God tur!</string>
     <string name="new_year_touch">Trykk på skjermen for å fortsette</string>
+    <string name="charge_plan_title">Planlagt lading</string>
+    <string name="charge_plan_from">Fra %1$s</string>
+    <string name="charge_plan_waiting">Venter</string>
+    <string name="charge_plan_start_label">Starter kl.</string>
+    <string name="charge_plan_in">om %1$s</string>
+    <string name="charge_plan_will_start">Ladingen starter kl. %1$s</string>
+    <string name="charge_plan_until">og stopper senest kl. %1$s</string>
+    <string name="charge_plan_until_limit">og går til %1$d %%</string>
+    <string name="charge_plan_stop_label">Planlagt stopp</string>
+    <string name="charge_plan_stop_left">om %1$s · før %2$d %%</string>
+    <string name="charge_plan_marker">stopp %1$s</string>
+    <string name="charge_plan_every_day">Hver dag, når bilen er koblet til · %1$s</string>
+    <string name="charge_plan_off">Av: ladingen starter når du kobler til</string>
+    <string name="charge_plan_start">Start</string>
+    <string name="charge_plan_end">Slutt</string>
+    <string name="charge_plan_end_next">Slutt, neste dag</string>
+    <string name="charge_plan_keep">Fortsett etter sluttiden</string>
+    <string name="charge_plan_keep_on">til ladegrensen</string>
+    <string name="charge_plan_keep_off">ellers stopper den kl. %1$s</string>
+    <string name="charge_plan_minute_less">Ett minutt tidligere</string>
+    <string name="charge_plan_minute_more">Ett minutt senere</string>
 </resources>

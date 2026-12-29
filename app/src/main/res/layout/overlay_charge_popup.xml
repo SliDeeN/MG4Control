@@ -40,15 +40,37 @@
             <TextView
                 android:id="@+id/charge_title"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:layout_marginEnd="8dp"
+                android:gravity="center_vertical"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeStepGranularity="1sp"
                 android:text="@string/charge_popup_title"
                 android:textColor="@color/text_primary"
                 android:textSize="20sp"
                 android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
+
+            <!-- Charge programmée (2026-12-29) : la plage quand elle est active, sinon son nom ; ouvre sa
+                 fenêtre (overlay_charge_plan). Caché si la voiture ne la donne pas. -->
+            <TextView
+                android:id="@+id/charge_plan"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="10dp"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="16dp"
+                android:drawablePadding="6dp"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:visibility="gone" />
 
             <!-- Verrou de la prise (variante A, 2026-11-19) : dit ce qu'il fera ; caché si la voiture
                  ne le donne pas. Fond, icône et texte peints par le code. -->
@@ -662,5 +684,7 @@
         </LinearLayout>
 
     </LinearLayout>
+
+    <include layout="@layout/overlay_charge_plan" />
 
 </FrameLayout>

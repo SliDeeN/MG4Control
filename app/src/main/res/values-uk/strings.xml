@@ -2486,4 +2486,25 @@
     <string name="new_year_title">З Новим %1$d роком!</string>
     <string name="new_year_thanks">Дякуємо, що користуєтеся MG4Control. Щасливої дороги!</string>
     <string name="new_year_touch">Торкніться екрана, щоб продовжити</string>
+    <string name="charge_plan_title">Заряджання за розкладом</string>
+    <string name="charge_plan_from">З %1$s</string>
+    <string name="charge_plan_waiting">Очікування</string>
+    <string name="charge_plan_start_label">Початок о</string>
+    <string name="charge_plan_in">через %1$s</string>
+    <string name="charge_plan_will_start">Заряджання почнеться о %1$s</string>
+    <string name="charge_plan_until">і закінчиться не пізніше %1$s</string>
+    <string name="charge_plan_until_limit">і триватиме до %1$d %%</string>
+    <string name="charge_plan_stop_label">Кінець за планом</string>
+    <string name="charge_plan_stop_left">через %1$s · раніше %2$d %%</string>
+    <string name="charge_plan_marker">кінець %1$s</string>
+    <string name="charge_plan_every_day">Щодня, коли авто під’єднане · %1$s</string>
+    <string name="charge_plan_off">Вимкнено: заряджання починається при під’єднанні</string>
+    <string name="charge_plan_start">Початок</string>
+    <string name="charge_plan_end">Кінець</string>
+    <string name="charge_plan_end_next">Кінець (+1 день)</string>
+    <string name="charge_plan_keep">Продовжувати після часу завершення</string>
+    <string name="charge_plan_keep_on">до межі заряджання</string>
+    <string name="charge_plan_keep_off">інакше зупинка о %1$s</string>
+    <string name="charge_plan_minute_less">На хвилину раніше</string>
+    <string name="charge_plan_minute_more">На хвилину пізніше</string>
 </resources>

@@ -55,6 +55,9 @@ class ChargeCurveView @JvmOverloads constructor(
         /** V2L : le seuil d'arrêt et son libellé, en ligne grise ([limitePct] ne sert qu'à l'estimation). */
         val seuilPct: Int? = null,
         val libelleSeuil: String? = null,
+        /** Charge programmée : l'heure de fin arrête la charge ici, avant sa limite ; et son libellé. */
+        val arretMs: Long? = null,
+        val libelleArret: String? = null,
     )
 
     var donnees: Donnees? = null
@@ -172,9 +175,26 @@ class ChargeCurveView @JvmOverloads constructor(
             trait.alpha = 140
             trait.strokeWidth = dp(2f)
             trait.pathEffect = DashPathEffect(floatArrayOf(dp(2f), dp(5f)), 0f)
-            canvas.drawLine(xMaintenant, ySoc(soc), droite, ySoc(lim.toFloat()), trait)
+            // L'estimation s'interrompt à l'arrêt programmé.
+            val part = d.arretMs?.let { ((it - d.ecouleMs).toFloat() / d.restantMs).coerceIn(0f, 1f) } ?: 1f
+            canvas.drawLine(xMaintenant, ySoc(soc), xMaintenant + (droite - xMaintenant) * part, ySoc(soc + (lim - soc) * part), trait)
             trait.pathEffect = null
             trait.alpha = 255
+        }
+        d.arretMs?.takeIf { !d.finie }?.let { a ->
+            val xa = x(a)
+            trait.color = cPuissance
+            trait.strokeWidth = dp(1.5f)
+            trait.pathEffect = DashPathEffect(floatArrayOf(dp(5f), dp(4f)), 0f)
+            canvas.drawLine(xa, haut, xa, bas, trait)
+            trait.pathEffect = null
+            d.libelleArret?.let {
+                texte.color = cPuissance
+                // Du côté où il y a la place, au pied de la ligne.
+                val aGauche = xa - gauche > l * .75f
+                texte.textAlign = if (aGauche) Paint.Align.RIGHT else Paint.Align.LEFT
+                canvas.drawText(it, if (aGauche) xa - dp(6f) else xa + dp(6f), bas - dp(8f), texte)
+            }
         }
         // Maintenant : un trait vertical et les deux points du moment.
         if (!d.finie) {

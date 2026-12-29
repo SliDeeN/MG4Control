@@ -2572,4 +2572,25 @@
     <string name="new_year_title">Frohes neues Jahr %1$d!</string>
     <string name="new_year_thanks">Danke, dass Sie MG4Control nutzen. Gute Fahrt!</string>
     <string name="new_year_touch">Zum Fortfahren den Bildschirm berühren</string>
+    <string name="charge_plan_title">Geplantes Laden</string>
+    <string name="charge_plan_from">Ab %1$s</string>
+    <string name="charge_plan_waiting">Warten auf Start</string>
+    <string name="charge_plan_start_label">Beginn um</string>
+    <string name="charge_plan_in">in %1$s</string>
+    <string name="charge_plan_will_start">Ladebeginn um %1$s</string>
+    <string name="charge_plan_until">und endet spätestens um %1$s</string>
+    <string name="charge_plan_until_limit">und läuft bis %1$d %%</string>
+    <string name="charge_plan_stop_label">Geplantes Ende</string>
+    <string name="charge_plan_stop_left">in %1$s · vor %2$d %%</string>
+    <string name="charge_plan_marker">Ende %1$s</string>
+    <string name="charge_plan_every_day">Täglich, wenn angeschlossen · %1$s</string>
+    <string name="charge_plan_off">Aus: Das Laden beginnt beim Anschließen</string>
+    <string name="charge_plan_start">Beginn</string>
+    <string name="charge_plan_end">Ende</string>
+    <string name="charge_plan_end_next">Ende, am Folgetag</string>
+    <string name="charge_plan_keep">Nach der Endzeit weiterladen</string>
+    <string name="charge_plan_keep_on">bis zum Ladelimit</string>
+    <string name="charge_plan_keep_off">sonst Ende um %1$s</string>
+    <string name="charge_plan_minute_less">Eine Minute früher</string>
+    <string name="charge_plan_minute_more">Eine Minute später</string>
 </resources>

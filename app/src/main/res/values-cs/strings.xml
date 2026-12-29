@@ -2486,4 +2486,25 @@
     <string name="new_year_title">Šťastný nový rok %1$d!</string>
     <string name="new_year_thanks">Děkujeme, že používáte MG4Control. Šťastnou cestu!</string>
     <string name="new_year_touch">Pokračujte klepnutím na obrazovku</string>
+    <string name="charge_plan_title">Plánované nabíjení</string>
+    <string name="charge_plan_from">Od %1$s</string>
+    <string name="charge_plan_waiting">Čeká se</string>
+    <string name="charge_plan_start_label">Začátek v</string>
+    <string name="charge_plan_in">za %1$s</string>
+    <string name="charge_plan_will_start">Nabíjení začne v %1$s</string>
+    <string name="charge_plan_until">a skončí nejpozději v %1$s</string>
+    <string name="charge_plan_until_limit">a poběží do %1$d %%</string>
+    <string name="charge_plan_stop_label">Plánovaný konec</string>
+    <string name="charge_plan_stop_left">za %1$s · před %2$d %%</string>
+    <string name="charge_plan_marker">konec %1$s</string>
+    <string name="charge_plan_every_day">Každý den, když je vůz připojen · %1$s</string>
+    <string name="charge_plan_off">Vypnuto: nabíjení začne hned po připojení</string>
+    <string name="charge_plan_start">Začátek</string>
+    <string name="charge_plan_end">Konec</string>
+    <string name="charge_plan_end_next">Konec, následující den</string>
+    <string name="charge_plan_keep">Pokračovat po čase konce</string>
+    <string name="charge_plan_keep_on">do limitu nabíjení</string>
+    <string name="charge_plan_keep_off">jinak skončí v %1$s</string>
+    <string name="charge_plan_minute_less">O minutu dříve</string>
+    <string name="charge_plan_minute_more">O minutu později</string>
 </resources>

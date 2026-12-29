@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une heure de la fenêtre « Charge programmée » : touchée, elle s'éclaire et montre − et + (une minute par appui,
+     répété si l'appui dure). Leur place est gardée, l'heure ne bouge pas. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="9dp"
+    android:paddingEnd="9dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/time_minus"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:background="@drawable/bg_dialog_tile"
+        android:padding="16dp"
+        android:src="@drawable/ic_hvac_minus"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:id="@+id/time_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/time_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_primary"
+            android:textSize="29sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:maxLines="1" />
+
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/time_plus"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:background="@drawable/bg_dialog_tile"
+        android:padding="16dp"
+        android:src="@drawable/ic_hvac_plus"
+        android:visibility="invisible" />
+
+</LinearLayout>

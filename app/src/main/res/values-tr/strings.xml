@@ -2572,4 +2572,25 @@
     <string name="new_year_title">Mutlu yıllar %1$d!</string>
     <string name="new_year_thanks">MG4Control’ü kullandığınız için teşekkürler. İyi yolculuklar!</string>
     <string name="new_year_touch">Devam etmek için ekrana dokunun</string>
+    <string name="charge_plan_title">Zamanlı şarj</string>
+    <string name="charge_plan_from">%1$s itibarıyla</string>
+    <string name="charge_plan_waiting">Beklemede</string>
+    <string name="charge_plan_start_label">Başlama</string>
+    <string name="charge_plan_in">%1$s sonra</string>
+    <string name="charge_plan_will_start">Şarj %1$s saatinde başlayacak</string>
+    <string name="charge_plan_until">ve en geç %1$s saatinde duracak</string>
+    <string name="charge_plan_until_limit">ve %%%1$d seviyesine kadar sürecek</string>
+    <string name="charge_plan_stop_label">Planlı durma</string>
+    <string name="charge_plan_stop_left">%1$s sonra · %%%2$d öncesi</string>
+    <string name="charge_plan_marker">durma %1$s</string>
+    <string name="charge_plan_every_day">Her gün, araç fişe takılıyken · %1$s</string>
+    <string name="charge_plan_off">Kapalı: Şarj, fiş takılınca başlar</string>
+    <string name="charge_plan_start">Başlangıç</string>
+    <string name="charge_plan_end">Bitiş</string>
+    <string name="charge_plan_end_next">Bitiş, ertesi gün</string>
+    <string name="charge_plan_keep">Bitiş saatinden sonra devam et</string>
+    <string name="charge_plan_keep_on">şarj sınırına kadar</string>
+    <string name="charge_plan_keep_off">aksi hâlde %1$s saatinde durur</string>
+    <string name="charge_plan_minute_less">Bir dakika geri</string>
+    <string name="charge_plan_minute_more">Bir dakika ileri</string>
 </resources>

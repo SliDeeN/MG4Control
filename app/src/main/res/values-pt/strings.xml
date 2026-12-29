@@ -2584,4 +2584,25 @@
     <string name="new_year_title">Feliz ano %1$d!</string>
     <string name="new_year_thanks">Obrigado por usar o MG4Control. Boa viagem!</string>
     <string name="new_year_touch">Toque no ecrã para continuar</string>
+    <string name="charge_plan_title">Carga programada</string>
+    <string name="charge_plan_from">A partir das %1$s</string>
+    <string name="charge_plan_waiting">Em espera</string>
+    <string name="charge_plan_start_label">Início previsto</string>
+    <string name="charge_plan_in">dentro de %1$s</string>
+    <string name="charge_plan_will_start">A carga começará às %1$s</string>
+    <string name="charge_plan_until">e terminará o mais tardar às %1$s</string>
+    <string name="charge_plan_until_limit">e irá até %1$d %%</string>
+    <string name="charge_plan_stop_label">Fim programado</string>
+    <string name="charge_plan_stop_left">em %1$s · antes dos %2$d %%</string>
+    <string name="charge_plan_marker">fim %1$s</string>
+    <string name="charge_plan_every_day">Todos os dias, com o carro ligado à tomada · %1$s</string>
+    <string name="charge_plan_off">Desativada: a carga começa ao ligar a tomada</string>
+    <string name="charge_plan_start">Início</string>
+    <string name="charge_plan_end">Fim</string>
+    <string name="charge_plan_end_next">Fim, no dia seguinte</string>
+    <string name="charge_plan_keep">Continuar após a hora de fim</string>
+    <string name="charge_plan_keep_on">até ao limite de carga</string>
+    <string name="charge_plan_keep_off">caso contrário, termina às %1$s</string>
+    <string name="charge_plan_minute_less">Menos um minuto</string>
+    <string name="charge_plan_minute_more">Mais um minuto</string>
 </resources>

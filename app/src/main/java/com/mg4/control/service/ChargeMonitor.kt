@@ -16,6 +16,7 @@ import com.mg4.control.model.ChargePortLock
 import com.mg4.control.model.ChargeLog
 import com.mg4.control.model.ChargeObservation
 import com.mg4.control.model.ChargePoint
+import com.mg4.control.model.ChargeSchedule
 import com.mg4.control.model.ChargeSession
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.StatsTracker
@@ -45,9 +46,12 @@ import com.mg4.control.util.FirmwareInfo
  * V2L (2026-12-28) : un adaptateur branché ([V2l]) prend la place d'une charge ([V2lTracker]). Le pop-up s'ouvre
  * dès le branchement, READY compris — la voiture doit rester allumée —, et se ferme quand on retire l'adaptateur.
  *
+ * Charge programmée (2026-12-29, [ChargeSchedule]) : branchée, la voiture attend l'heure ([Etat.attente]) ; le pop-up
+ * s'ouvre alors dès le branchement, s'il a été vu ([BRANCHEMENT_MS]) — pas à chaque réveil d'une voiture déjà branchée.
+ *
  * Écritures véhicule : la limite de charge, demandée par le curseur du pop-up ([demanderLimite]),
  * le courant de charge AC (#215, [demanderCourant]) et la marche / l'arrêt de la charge
- * ([demanderControle]), chacun suivi jusqu'à ce que la voiture le reflète. Le prix du kWh corrigé dans
+ * ([demanderControle]), la charge programmée ([demanderProgrammation]), chacun suivi jusqu'à ce que la voiture le reflète. Le prix du kWh corrigé dans
  * le pop-up ne vaut que pour cette charge : il passe à la session de l'onglet Statistiques
  * ([avecTarif], [fixerPrix]).
  */
@@ -73,6 +77,10 @@ object ChargeMonitor {
     private const val REFUS_MS = 8_000L
     /** Pop-up ouvert hors charge : niveau, limite, courant et verrou relus à ce rythme. */
     private const val VISIBLE_HORS_CHARGE_MS = 2_000L
+    /** Charge programmée : relue à ce rythme, pop-up ouvert ou prise branchée. */
+    private const val PLAGE_MS = 5_000L
+    /** Débranchée il y a moins que ça : l'attente qui commence suit un branchement, pas un réveil. */
+    private const val BRANCHEMENT_MS = 3 * 60_000L
 
     /** Ce que montre le pop-up : un instantané, construit sur le fil du suivi. */
     data class Etat(
@@ -121,6 +129,13 @@ object ChargeMonitor {
         val verrouEnAttente: Boolean = false,
         /** Demande que la voiture n'a pas prise, montrée quelques secondes. */
         val verrouRefuse: Int? = null,
+        /** Charge programmée de la voiture : demandée, sinon lue ; `null` si elle ne la donne pas. */
+        val programme: ChargeSchedule? = null,
+        val programmeEnAttente: Boolean = false,
+        /** Demande que la voiture n'a pas prise, montrée quelques secondes. */
+        val programmeRefuse: Boolean = false,
+        /** Branchée, la voiture attend l'heure programmée. */
+        val attente: Boolean = false,
         /** Adaptateur V2L branché : le pop-up montre le V2L ; la puissance et l'énergie sont celles fournies. */
         val v2l: V2l.State? = null,
     )
@@ -168,6 +183,19 @@ object ChargeMonitor {
     private var verrouConsigneMs = 0L
     private var verrouRefus: Int? = null
     private var verrouRefusMs = 0L
+    private var programmeLu: ChargeSchedule? = null
+    private var programmeLuMs = 0L
+    private var programmeConsigne: ChargeSchedule? = null
+    private var programmeConsigneMs = 0L
+    private var programmeRefusMs = 0L
+    private var attente = false
+    /** Dernier relevé débranché, ou en READY (on ne roule pas branché). */
+    private var debrancheMs = 0L
+    /** Le même, gardé après l'ouverture du pop-up : une charge finie avant n'est pas de ce branchement. */
+    private var debrancheAvantMs = 0L
+    /** Depuis quand la voiture dit le même statut hors charge, et lequel. */
+    private var statutVu: Int? = null
+    private var statutVuMs = 0L
     private var branchee: Boolean? = null
     private var statutHorsCharge: Int? = null
     /** Prise signalée sans charge : la charge peut commencer d'un instant à l'autre. */
@@ -217,6 +245,13 @@ object ChargeMonitor {
                 etat = null
                 enCharge = false
                 v2l = null
+                programmeLu = null
+                programmeLuMs = 0L
+                programmeConsigne = null
+                programmeRefusMs = 0L
+                attente = false
+                debrancheMs = 0L
+                statutVu = null
                 AppLogger.i(TAG, "suivi de charge arrêté")
                 main.post { ChargePopupOverlay.fermer("option désactivée") }
             }
@@ -294,6 +329,19 @@ object ChargeMonitor {
             }
             val maintenant = SystemClock.elapsedRealtime()
             v2l?.let { publierV2l(it, maintenant) } ?: publier(maintenant)
+        }
+    }
+
+    /** Fenêtre « Charge programmée » validée : écrite, puis suivie comme la limite. */
+    fun demanderProgrammation(s: ChargeSchedule) {
+        worker.post {
+            val ok = runCatching { EnergyReader.setChargeSchedule(s) }.getOrDefault(false)
+            val maintenant = SystemClock.elapsedRealtime()
+            programmeConsigne = s.takeIf { ok }
+            programmeConsigneMs = maintenant
+            programmeRefusMs = if (ok) 0L else maintenant
+            suivreAttente(maintenant)
+            publier(maintenant)
         }
     }
 
@@ -443,12 +491,14 @@ object ChargeMonitor {
             }
         }
         enCharge = charge
+        if (statut != null && statut != statutVu) { statutVu = statut; statutVuMs = maintenant }
         // Branchée sans charger, hors READY : on resserre la cadence pour voir le début de la charge.
         if (!charge) {
             val raw = if (ReadyWatcher.ready != true) runCatching { EnergyReader.chargeRaw() }.getOrNull() else null
             branchee = raw?.let { ChargeDisplay.priseSignalee(it.ac, it.dc) }
             statutHorsCharge = raw?.statut
             priseBranchee = branchee == true
+            if (branchee == false || ReadyWatcher.ready == true) { debrancheMs = maintenant; debrancheAvantMs = maintenant }
             // Pop-up ouvert hors charge, ou une demande qui attend : ce qu'il montre est relu ici,
             // le relevé de charge ne tournant pas (limite, courant, niveau, autonomie).
             if (ChargePopupOverlay.isShowing() || consigne != null || courantConsigne != null) {
@@ -461,11 +511,26 @@ object ChargeMonitor {
             branchee = true
             statutHorsCharge = null
         }
+        val attendait = attente
+        relireProgrammation(maintenant)
+        suivreAttente(maintenant)
+        // L'attente commence, et le branchement vient d'avoir lieu : le pop-up s'ouvre dessus.
+        val aOuvrir = attente && !attendait && debrancheMs != 0L && maintenant - debrancheMs < BRANCHEMENT_MS
+        if (attente && !attendait) AppLogger.i(TAG, "branchée, en attente de l'heure programmée (statut $statut, $programmeLu)")
+        if (aOuvrir) {
+            debrancheMs = 0L   // une fois par branchement
+            EnergyReader.chargeRaw().let { brut = it }
+            courantLu = EnergyReader.acCurrentCode()
+            EnergyReader.soc()?.let { soc = it }
+            EnergyReader.rangeKm()?.let { autonomie = it }
+            if (FirmwareInfo.isA9()) BatteryTypeConfig.code()
+        }
         val l = log
         if (l == null) {
             // Aucune charge suivie : seulement pour le pop-up ouvert au raccourci, ou une demande.
             if (ChargePopupOverlay.isShowing() || consigne != null || courantConsigne != null ||
-                controleConsigne != null || verrouConsigne != null) publier(maintenant)
+                controleConsigne != null || verrouConsigne != null || programmeConsigne != null || aOuvrir) publier(maintenant)
+            if (aOuvrir) ouvrirSiPermis("branchée, charge programmée")
             return
         }
 
@@ -493,12 +558,36 @@ object ChargeMonitor {
             kw = null
         }
         publier(maintenant)
-        if (nouvelle) {
-            val ctx = appContext
-            // Le suivi tourne aussi pour les Statistiques : le pop-up, lui, reste lié à son option.
-            if (ctx != null && ReadyWatcher.ready != true && ChargePopupSettings.isEnabled(ctx))
-                main.post { ChargePopupOverlay.ouvrir(ctx, "début de charge") }
+        if (nouvelle) ouvrirSiPermis("début de charge")
+        else if (aOuvrir) ouvrirSiPermis("branchée, charge programmée")
+    }
+
+    /** Le suivi tourne aussi pour les Statistiques : le pop-up, lui, reste lié à son option. */
+    private fun ouvrirSiPermis(raison: String) {
+        val ctx = appContext ?: return
+        if (ReadyWatcher.ready != true && ChargePopupSettings.isEnabled(ctx)) main.post { ChargePopupOverlay.ouvrir(ctx, raison) }
+    }
+
+    /** Charge programmée : relue tant qu'elle sert — pop-up ouvert, prise branchée sans charger, ou demande en attente. */
+    private fun relireProgrammation(maintenant: Long) {
+        if (programmeConsigne == null) {
+            if (!ChargePopupOverlay.isShowing() && !priseBranchee) return
+            if (programmeLuMs != 0L && maintenant - programmeLuMs < PLAGE_MS) return
         }
+        programmeLuMs = maintenant
+        programmeLu = EnergyReader.chargeSchedule()
+    }
+
+    private fun suivreAttente(maintenant: Long) {
+        val horloge = System.currentTimeMillis()
+        attente = !enCharge && branchee != false && ChargeSchedule.waits(statutVu, programmeConsigne ?: programmeLu,
+            if (StatsTracker.clockPlausible(horloge)) minuteDuJour(horloge) else null, maintenant - statutVuMs)
+    }
+
+    /** Minutes depuis minuit, à l'heure de la voiture. */
+    fun minuteDuJour(horlogeMs: Long): Int = java.util.Calendar.getInstance().run {
+        timeInMillis = horlogeMs
+        get(java.util.Calendar.HOUR_OF_DAY) * 60 + get(java.util.Calendar.MINUTE)
     }
 
     /** Un relevé avec un adaptateur V2L branché. [phase] `null` : statut illisible, celle d'avant. */
@@ -622,6 +711,17 @@ object ChargeMonitor {
             }
         }
         if (controleRefus != null && maintenant - controleRefusMs > REFUS_MS) controleRefus = null
+        programmeConsigne?.let { p ->
+            if (p.takenBy(programmeLu)) {
+                AppLogger.i(TAG, "charge programmée prise par la voiture après ${maintenant - programmeConsigneMs} ms ($programmeLu)")
+                programmeConsigne = null
+            } else if (maintenant - programmeConsigneMs > CONSIGNE_MS) {
+                AppLogger.w(TAG, "charge programmée toujours pas prise (demandé : $p, lu : ${programmeLu ?: "?"}) : refusée")
+                programmeConsigne = null
+                programmeRefusMs = maintenant
+                suivreAttente(maintenant)
+            }
+        }
         suivreVerrou(maintenant)
         // Hors charge, la session garde son type ; la prise relue ne le dirait plus une fois débranchée.
         val typeLu = r?.let { ChargeDisplay.type(it.ac, it.dc) }
@@ -659,10 +759,15 @@ object ChargeMonitor {
             controleRefuse = controleRefus,
             branchee = branchee,
             arretee = !enCharge && statutHorsCharge == ChargeControl.STATUT_ARRETEE,
-            sansCharge = l == null,
+            // En attente, la charge d'un branchement précédent n'a plus à être montrée.
+            sansCharge = l == null || (attente && l.finMs?.let { it < debrancheAvantMs } == true),
             verrou = verrouConsigne ?: verrouLu,
             verrouEnAttente = verrouConsigne != null,
             verrouRefuse = verrouRefus,
+            programme = programmeConsigne ?: programmeLu,
+            programmeEnAttente = programmeConsigne != null,
+            programmeRefuse = programmeRefusMs != 0L && maintenant - programmeRefusMs <= REFUS_MS,
+            attente = attente,
         )
         etat = e
         main.post { ecouteur?.invoke(e) }

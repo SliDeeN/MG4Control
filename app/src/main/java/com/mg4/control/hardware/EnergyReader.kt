@@ -6,6 +6,7 @@ import com.mg4.control.model.ChargeCurrent
 import com.mg4.control.model.ChargeDisplay
 import com.mg4.control.model.ChargeLimit
 import com.mg4.control.model.ChargePortLock
+import com.mg4.control.model.ChargeSchedule
 import com.mg4.control.model.ChargeType
 import com.mg4.control.model.EnergySnapshot
 import com.mg4.control.model.PowerIntegrator
@@ -85,6 +86,8 @@ object EnergyReader {
     private const val SENTINEL_HALF = 511.5f
     /** Journal de la charge : celui de la sonde [ChargeProbe] et du pop-up de charge. */
     private const val CHARGE_TAG = "MG4_CHARGE"
+    /** Entre les heures de la charge programmée et son interrupteur. */
+    private const val SCHEDULE_DELAY_MS = 50L
 
     @Volatile
     private var warnedNoCpm = false
@@ -245,6 +248,29 @@ object EnergyReader {
         val quoi = "arrêt du V2L à ${V2l.pct(code)} % (code $code)"
         if (!VehicleWriteGate.allow(quoi)) return false
         return ecrireBms(PROP_V2L_STOP, code, quoi)
+    }
+
+    /** Charge programmée de la voiture ([ChargeSchedule]) ; `null` si elle ne la donne pas. Cinq lectures. */
+    fun chargeSchedule(): ChargeSchedule? {
+        val controle = int(ChargeSchedule.CONTROL) ?: return null
+        return ChargeSchedule.read(controle, int(ChargeSchedule.START_HOUR), int(ChargeSchedule.START_MINUTE),
+            int(ChargeSchedule.END_HOUR), int(ChargeSchedule.END_MINUTE))
+    }
+
+    /**
+     * Règle la charge programmée : les heures, puis l'interrupteur, un instant après — l'ordre et le délai des A9.
+     * Vrai si tout est parti : relire. Hors du fil principal.
+     */
+    fun setChargeSchedule(s: ChargeSchedule): Boolean {
+        val ecrits = s.writes()
+        if (ecrits.isEmpty()) return false
+        val quoi = "charge programmée → " + if (s.on) "%02d:%02d à %02d:%02d%s".format(java.util.Locale.US, s.start / 60, s.start % 60,
+            s.end / 60, s.end % 60, if (s.keepGoing) ", puis jusqu'à la limite" else "") else "coupée"
+        if (!VehicleWriteGate.allow(quoi)) return false
+        return ecrits.all { (prop, valeur) ->
+            if (prop == ChargeSchedule.CONTROL && ecrits.size > 1) Thread.sleep(SCHEDULE_DELAY_MS)
+            ecrireBms(prop, valeur, "$quoi (0x${Integer.toHexString(prop)} = $valeur)")
+        }
     }
 
     /** Verrou de la prise lu ([ChargePortLock]) : 1 verrouillée, 2 déverrouillée, 0 indisponible ; `null` si illisible. */
