@@ -46,24 +46,35 @@ object FloatingProfiles {
     private val barresEnAttente = ConcurrentHashMap<String, List<FloatingBar>>()
     private val ecrivain: Handler by lazy { Handler(HandlerThread("mg4-float-save").also { it.start() }.looper) }
     @Volatile private var appli: Context? = null
+    /** Écritures dans les profils : une lecture commencée avant l'une d'elles est à refaire ([lire]). */
+    @Volatile private var ecritures = 0
     private val ecrire = Runnable { flush() }
 
     /** Profil dont les bulles sont à l'écran ([FloatingSets.target]) ; `null` sans aucun profil. */
     fun target(ctx: Context): DrivingProfile? = FloatingSets.target(
         ProfileManager(ctx).getAll(), editingId, ActiveProfile.id(ctx), ProfileManager.defaultIdOf(ctx))
 
-    /** Bulles du profil visé, ou `null` sans aucun profil : les réglages communs valent alors. */
-    fun buttons(ctx: Context): List<FloatingButton>? {
-        val p = target(ctx) ?: return null
-        return enAttente[p.id] ?: FloatingSets.buttonsOf(p)
+    /**
+     * Le profil visé, puis ce qu'il a : deux temps, entre lesquels l'écrivain peut enregistrer et vider l'attente.
+     * On rendrait la liste d'AVANT, et le changement suivant effacerait le dernier bouton ajouté (2026-12-29).
+     */
+    private fun <T> lire(ctx: Context, quoi: (DrivingProfile) -> T): T? {
+        while (true) {
+            val avant = ecritures
+            val lu = target(ctx)?.let(quoi)
+            if (avant == ecritures) return lu
+        }
     }
+
+    /** Bulles du profil visé, ou `null` sans aucun profil : les réglages communs valent alors. */
+    fun buttons(ctx: Context): List<FloatingButton>? = lire(ctx, ::buttonsOf)
 
     /** Bulles de [profile], celles pas encore écrites comprises. */
     fun buttonsOf(profile: DrivingProfile): List<FloatingButton> =
         enAttente[profile.id] ?: FloatingSets.buttonsOf(profile)
 
     /** Barres du profil visé, ou `null` sans aucun profil. */
-    fun bars(ctx: Context): List<FloatingBar>? = target(ctx)?.let(::barsOf)
+    fun bars(ctx: Context): List<FloatingBar>? = lire(ctx, ::barsOf)
 
     /** Barres de [profile], celles pas encore écrites comprises. */
     fun barsOf(profile: DrivingProfile): List<FloatingBar> = barresEnAttente[profile.id] ?: FloatingSets.barsOf(profile)
@@ -114,6 +125,7 @@ object FloatingProfiles {
             val q = lot[p.id]?.let { FloatingSets.withButtons(p, it) } ?: p
             lotBarres[p.id]?.let { FloatingSets.withBars(q, it) } ?: q
         }
+        ecritures++
         // Ne retire que ce qui a été écrit : un changement arrivé entre-temps reste à écrire.
         lot.forEach { (id, liste) -> enAttente.remove(id, liste) }
         lotBarres.forEach { (id, liste) -> barresEnAttente.remove(id, liste) }
