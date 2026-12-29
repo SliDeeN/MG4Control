@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** MG4Radio pose aussi sa pochette sur le combiné (1.6.6-beta.6, 2026-12-25) : même demande que MG4Link. */
+/** MG4Radio (1.6.6-beta.6, 2026-12-25) et MG4Dash (2026-12-29) posent aussi une pochette sur le combiné : même demande que MG4Link. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class ClusterYieldBroadcastTest {
@@ -25,9 +25,9 @@ class ClusterYieldBroadcastTest {
     }
 
     @Test
-    fun `la page musique est demandee, puis rendue, aux deux`() {
+    fun `la page musique est demandee, puis rendue, aux trois`() {
         for (hidden in listOf(true, false)) assertEquals(
-            listOf("com.allgo.app.androidauto", "com.saicmotor.radio").map { listOf("com.allgo.app.androidauto.CLUSTER_YIELD", it, hidden, "media") },
+            listOf("com.allgo.app.androidauto", "com.saicmotor.radio", "app.mg4dash").map { listOf("com.allgo.app.androidauto.CLUSTER_YIELD", it, hidden, "media") },
             envoyees(hidden, "media"))
     }
 

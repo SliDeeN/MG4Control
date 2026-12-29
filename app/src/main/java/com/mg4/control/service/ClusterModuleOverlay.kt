@@ -901,11 +901,11 @@ internal object ClusterModuleOverlay {
         }
     }
 
-    // ── MG4Link (issue #327) et MG4Radio ─────────────────────────────────────────────────
+    // ── MG4Link (issue #327), MG4Radio et MG4Dash ─────────────────────────────────────────────────
 
     /** La page que MG4Link nous a cédée ; fil du lecteur. */
     private var cedeParMG4Link = MG4LinkYield.Etat()
-    /** MG4Link ou MG4Radio au premier plan au dernier relevé (2026-12-20), `null` sinon ; fil du lecteur. */
+    /** MG4Link, MG4Radio ou MG4Dash au premier plan au dernier relevé (2026-12-20), `null` sinon ; fil du lecteur. */
     private var cedantDevant: String? = null
 
     /**
@@ -927,13 +927,13 @@ internal object ClusterModuleOverlay {
         AppLogger.i(TAG, "${noms(suite.page)} : demande renvoyée sur « ${suite.page} » ($origine)")
     }
 
-    /** Au premier plan, MG4Link ou MG4Radio vient de démarrer : vu à chaque relevé, tant qu'une page lui est demandée. */
+    /** Au premier plan, l'une des applications visées vient de démarrer : vu à chaque relevé, tant qu'une page lui est demandée. */
     private fun surveillerMG4Link(ctx: Context) {
         val cibles = MG4LinkYield.cibles(cedeParMG4Link.page)
         if (cibles.isEmpty()) { cedantDevant = null; return }
         val devant = CentralTasks.front(ctx)?.takeIf { it in cibles }
         if (devant != null && devant != cedantDevant)
-            relancer(ctx, (if (devant == MG4LinkYield.RADIO) "la radio" else "MG4Link") + " au premier plan")
+            relancer(ctx, "${MG4LinkYield.nom(devant)} au premier plan")
         cedantDevant = devant
     }
 
@@ -946,10 +946,10 @@ internal object ClusterModuleOverlay {
     }
 
     /** Pour le journal : à qui la demande s'adresse, installés ou non. */
-    private fun noms(page: String?) = if (MG4LinkYield.RADIO in MG4LinkYield.cibles(page)) "MG4Link / MG4Radio" else "MG4Link"
+    private fun noms(page: String?) = MG4LinkYield.cibles(page).joinToString(" / ") { MG4LinkYield.nom(it) }
 
     /**
-     * Demande à MG4Link et MG4Radio de s'effacer de la page [page] (`null` : rendre celle qu'ils nous ont
+     * Demande à MG4Link, MG4Radio et MG4Dash de s'effacer de la page [page] (`null` : rendre celle qu'ils nous ont
      * cédée), répétée toutes les 25 s tant qu'elle reste la même ([MG4LinkYield]). Sans eux, la diffusion
      * ne trouve personne. Fil du lecteur.
      */

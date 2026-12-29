@@ -12,7 +12,8 @@ package com.mg4.control.model
  * faite avant son démarrage se perd, d'où [relance] dès qu'on le voit arriver (2026-12-20).
  * MG4Radio ([RADIO], depuis sa 1.6.6-beta.6) pose de même la pochette de la station sur la page musique, et
  * obéit à la même demande, sans écouter avant que sa radio ait démarré (2026-12-26) : elle lui est adressée
- * aussi, que MG4Link soit là ou non.
+ * aussi, que MG4Link soit là ou non. De même pour MG4Dash ([DASH], 2026-12-29), qui intègre la radio et sa
+ * pochette, avec le même protocole.
  * Kotlin pur ; l'envoi est dans `ClusterModuleOverlay`.
  */
 object MG4LinkYield {
@@ -21,15 +22,20 @@ object MG4LinkYield {
     const val PACKAGE = "com.allgo.app.androidauto"
     /** MG4Radio, et la radio d'origine (même paquet), qui n'écoute pas cette demande. */
     const val RADIO = "com.saicmotor.radio"
+    /** MG4Dash : sa radio intégrée, là où le paquet de la radio d'origine porte un autre nom. */
+    const val DASH = "app.mg4dash"
     /** 25 s (2026-12-20, son choix) : large marge sous les 60 s de MG4Link, même avec un renvoi en retard. */
     const val RELANCE_MS = 25_000L
 
-    /** Les applications qui peuvent recouvrir [page] : MG4Radio n'a que la page musique. */
+    /** Les applications qui peuvent recouvrir [page] : MG4Radio et MG4Dash n'ont que la page musique. */
     fun cibles(page: String?): List<String> = when (page) {
         null -> emptyList()
-        "media" -> listOf(PACKAGE, RADIO)
+        "media" -> listOf(PACKAGE, RADIO, DASH)
         else -> listOf(PACKAGE)
     }
+
+    /** Pour le journal. */
+    fun nom(paquet: String): String = when (paquet) { RADIO -> "MG4Radio"; DASH -> "MG4Dash"; else -> "MG4Link" }
 
     data class Envoi(val hidden: Boolean, val page: String)
 
