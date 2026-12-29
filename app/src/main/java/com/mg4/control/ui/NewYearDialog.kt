@@ -21,7 +21,7 @@ import java.time.LocalDate
 
 /**
  * Animation de bonne année (2026-12-26), en plein écran par-dessus l'application : proposée à chaque retour
- * de l'écran principal ([offer]), montrée une seule fois par édition ([NewYear.due]), voiture à l'arrêt. Un toucher la
+ * de l'écran principal ([offer]), montrée une seule fois par an ([NewYear.due]), voiture à l'arrêt. Un toucher la
  * ferme ; sinon elle part d'elle-même, comme si la voiture roule ou si l'on quitte l'application. Une fenêtre
  * déjà ouverte (mise à jour, firmware inconnu…) passe avant : ce sera pour la prochaine ouverture.
  *
@@ -69,7 +69,7 @@ object NewYearDialog {
             main.post {
                 when {
                     !libre(activity) -> Unit
-                    NewYear.mayOpen(kmh) -> show(activity, trial = false, NewYear.edition(today()) ?: NewYear.LATEST)
+                    NewYear.mayOpen(kmh) -> NewYear.edition(today())?.let { show(activity, trial = false, it) }
                     kmh == null && reste > 1 -> {
                         val r = Runnable { lireVitesse(activity, reste - 1) }
                         enAttente = r
@@ -85,10 +85,10 @@ object NewYearDialog {
     private fun libre(a: AppCompatActivity) =
         !isShown && !a.isFinishing && a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && a.hasWindowFocus()
 
-    /** [trial] : lancée à la main, quelle que soit la date ; ne compte pas comme vue. [year] : l'édition. */
-    fun show(activity: AppCompatActivity, trial: Boolean, year: Int = NewYear.LATEST) {
+    /** [trial] : lancée à la main, quelle que soit la date ; ne compte pas comme vue. [year] : l'année écrite. */
+    fun show(activity: AppCompatActivity, trial: Boolean, year: Int = NewYear.next(today())) {
         if (isShown || activity.isFinishing || activity.isDestroyed) return
-        val vue = FireworksView(activity, NewYearShow.of(year), activity.getString(R.string.new_year_title, year),
+        val vue = FireworksView(activity, NewYearShow(year), activity.getString(R.string.new_year_title, year),
             activity.getString(R.string.new_year_thanks), activity.getString(R.string.new_year_touch))
         val d = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
         val debut = SystemClock.uptimeMillis()

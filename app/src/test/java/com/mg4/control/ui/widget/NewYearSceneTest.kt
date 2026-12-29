@@ -18,19 +18,19 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * Édition 2028 : la MG4 devant la ville. L'année s'écrit à gauche, les éclats éclairent la voiture du côté
+ * La scène de bonne année : la MG4 devant la ville. L'année s'écrit à gauche, les éclats éclairent la voiture du côté
  * où ils sont, ses feux restent rouges. Points relevés sur l'écran de 1920 × 720 ; images si CAPTURE_DIR.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [28], qualifiers = "fr-w1920dp-h720dp-mdpi")
-class Fireworks2028Test {
+class NewYearSceneTest {
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Application>()
-    private val show = NewYearShow.MG4_2028
+    private val show = NewYearShow(2028)
 
-    private fun vue(l: Int = 1920, h: Int = 720, textes: Boolean = false) =
-        (if (textes) FireworksView(ctx, show, ctx.getString(R.string.new_year_title, 2028), ctx.getString(R.string.new_year_thanks), ctx.getString(R.string.new_year_touch))
+    private fun vue(l: Int = 1920, h: Int = 720, textes: Boolean = false, show: NewYearShow = this.show) =
+        (if (textes) FireworksView(ctx, show, ctx.getString(R.string.new_year_title, show.year), ctx.getString(R.string.new_year_thanks), ctx.getString(R.string.new_year_touch))
         else FireworksView(ctx, show, "", "", "")).also {
             it.measure(View.MeasureSpec.makeMeasureSpec(l, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
             it.layout(0, 0, l, h)
@@ -53,15 +53,33 @@ class Fireworks2028Test {
     private val portes = 1260..1340 to 440..500
     private val hayon = 1600..1720 to 480..500
 
+    /** Points dorés d'un rectangle du ciel, calculé à la moitié de la taille. */
+    private fun clairs(t: Float, x: IntRange, y: IntRange, show: NewYearShow = this.show): Int {
+        val f = Fireworks(960, 298, show)
+        val b = f.newFrame().also { f.draw(it, t) }.sky
+        var n = 0
+        for (j in y) for (i in x) { val p = b.getPixel(i, j); if (Color.red(p) > 150 && Color.red(p) > Color.blue(p)) n++ }
+        return n
+    }
+
+    @Test
+    fun `chaque annee s ecrit a la meme place, avec les memes eclats`() {
+        val images = (2027..2050).associateWith { capture(vue(textes = true, show = NewYearShow(it)), 7.6f) }
+        for ((an, b) in images) {
+            assertTrue("$an : ${clairs(7f, 80..500, 10..130, NewYearShow(an))}", clairs(7f, 80..500, 10..130, NewYearShow(an)) > 700)
+            // À droite, le ciel au-dessus de la voiture et la voiture : les mêmes à chaque fois, à la lueur de l'année près.
+            for (j in 0 until 720 step 9) for (i in 1200 until 1920 step 9) {
+                val (p, q) = b.getPixel(i, j) to images.getValue(2028).getPixel(i, j)
+                assertTrue("$an en $i, $j", abs(Color.red(p) - Color.red(q)) < 12 && abs(Color.blue(p) - Color.blue(q)) < 12)
+            }
+        }
+        val dossier = System.getenv("CAPTURE_DIR") ?: return
+        for (an in listOf(2027, 2029, 2031, 2044))
+            File(dossier, "nouvel_an_$an.png").outputStream().use { images.getValue(an).compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test
     fun `l annee s ecrit a gauche, sans toucher la voiture, puis retombe`() {
-        fun clairs(t: Float, x: IntRange, y: IntRange): Int {
-            val f = Fireworks(960, 298, show)
-            val b = f.newFrame().also { f.draw(it, t) }.sky
-            var n = 0
-            for (j in y) for (i in x) { val p = b.getPixel(i, j); if (Color.red(p) > 150 && Color.red(p) > Color.blue(p)) n++ }
-            return n
-        }
         // Le ciel est calculé à la moitié de la taille.
         assertTrue("nuit au départ", clairs(.1f, 80..500, 10..130) < 10)
         assertTrue("écrite : ${clairs(7f, 80..500, 10..130)}", clairs(7f, 80..500, 10..130) > 800)

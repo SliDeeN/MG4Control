@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 
 /**
  * Le spectacle de bonne année à l'écran : les étoiles ([Fireworks]) calculées à la moitié de la taille par un
- * fil à part, le décor de l'édition ([NewYearDecor]), et les textes, nets, par-dessus.
+ * fil à part, le décor ([NewYearDecor]), et les textes, nets, par-dessus.
  *
  * Deux images : l'une se dessine pendant que l'autre est montrée ; l'échange se fait sur le fil principal,
  * et la suivante ne commence qu'après. Le temps est celui de l'horloge : une image lente saute, elle ne
@@ -58,7 +58,7 @@ class FireworksView(context: Context, val show: NewYearShow, private val titre: 
 
     /** Les images du décor et les étoiles de l'année : un instant de calcul, fait par le fil qui dessine. */
     private fun preparer(): Fireworks {
-        if (decor == null) decor = show.decor(resources)
+        if (decor == null) decor = NewYearDecor(resources)
         return Fireworks((width / 2).coerceAtLeast(2), (height / 2f * Fireworks.HORIZON / Fireworks.SCENE).roundToInt().coerceAtLeast(2), show)
             .also { derriere = it.newFrame() }
     }
@@ -129,7 +129,7 @@ class FireworksView(context: Context, val show: NewYearShow, private val titre: 
         val b = devant ?: return c.drawColor(EAU)
         val e = height / Fireworks.SCENE
         val t = montree
-        decor?.draw(c, b, t, width, height) ?: c.drawColor(EAU)
+        decor?.draw(c, b, width, height) ?: c.drawColor(EAU)
         val x = width * show.centre
         val o = ((t - 5f) / .9f).coerceIn(0f, 1f)
         ecrire(c, titre, x, show.titleY * e, show.titleSize * e, Color.WHITE, gras, o)

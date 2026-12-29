@@ -5,7 +5,6 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
-import androidx.test.core.app.ApplicationProvider
 import com.mg4.control.R
 import com.mg4.control.ui.widget.FireworksView
 import org.junit.After
@@ -91,25 +90,19 @@ class NewYearDialogTest {
     }
 
     @Test
-    fun `en janvier 2028, l edition 2028, une seule fois, meme si 2027 a ete vue`() {
-        NewYearDialog.today = { LocalDate.of(2028, 1, 3) }
-        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mg4_settings", Context.MODE_PRIVATE)
-            .edit().putInt(NewYearDialog.KEY_SEEN, 2027).commit()
+    fun `chaque annee, la meme avec son annee, une seule fois`() {
         ouvrir(); passer(1_000)
-        assertTrue(NewYearDialog.isShown)
-        assertEquals(2028, spectacle().show.year)
-        assertTrue(spectacle().contentDescription.toString(), "2028" in spectacle().contentDescription)
-        toucher()
-        assertEquals(2028, vues)
-        ecran.pause().resume(); passer(1_500)
-        assertFalse(NewYearDialog.isShown)
-    }
-
-    @Test
-    fun `en janvier 2027, toujours l edition 2027`() {
-        ouvrir(); passer(1_000)
-        assertEquals(2027, spectacle().show.year)
-        assertTrue("2027" in spectacle().contentDescription)
+        for (an in 2027..2030) {
+            NewYearDialog.today = { LocalDate.of(an, 1, 3) }
+            if (!NewYearDialog.isShown) { ecran.pause().resume(); passer(1_500) }
+            assertTrue("$an", NewYearDialog.isShown)
+            assertEquals(an, spectacle().show.year)
+            assertTrue(spectacle().contentDescription.toString(), "$an" in spectacle().contentDescription)
+            toucher()
+            assertEquals(an, vues)
+            ecran.pause().resume(); passer(1_500)
+            assertFalse("$an, une seule fois", NewYearDialog.isShown)
+        }
     }
 
     @Test
@@ -183,7 +176,7 @@ class NewYearDialogTest {
         NewYearDialog.today = { LocalDate.of(2026, 12, 26) }
         ouvrir(); passer(500)
         NewYearDialog.show(ecran.get(), trial = true); passer(1_000)
-        assertEquals("l'essai montre la dernière", 2028, spectacle().show.year)
+        assertEquals("l'année qui vient", 2027, spectacle().show.year)
         // Le décor se prépare sur son fil, en temps réel ; puis les images défilent.
         val limite = System.nanoTime() + 5_000_000_000L
         while (spectacle().budget.frames < 5 && System.nanoTime() < limite) { Thread.sleep(20); passer(250) }

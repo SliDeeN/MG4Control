@@ -25,8 +25,8 @@ import kotlin.math.sqrt
 
 /**
  * Feu d'artifice de bonne année (2026-12-26, maquette « réaliste » choisie) : les étoiles seules, sur du
- * noir, dans une image de [width] × [height] px que le décor ([NewYearDecor]) ajoute au ciel. Ce qui change
- * d'une année à l'autre est dans [show] ; les textes, dans [FireworksView].
+ * noir, dans une image de [width] × [height] px que le décor ([NewYearDecor]) ajoute au ciel. L'année et
+ * la place de chaque chose sont dans [show] ; les textes, dans [FireworksView].
  *
  * Aucun état d'une image à l'autre : chaque étoile est placée par la formule d'un corps freiné par l'air
  * et tiré par la pesanteur (e = 1 − exp(−k·u)), à tout instant. Une image lente ou sautée ne change donc
@@ -142,7 +142,6 @@ class Fireworks(val width: Int, val height: Int, private val show: NewYearShow) 
         chiffres(c, g, t)
         c.restore()
         g.restore()
-        if (!show.terrace) return
         for (k in 0 until 3) eclairerCote(f.sides[k], tirs, k, t)
         mouiller(f)
     }
@@ -486,7 +485,7 @@ class Fireworks(val width: Int, val height: Int, private val show: NewYearShow) 
         val l = ArrayList<Tir>(24)
         fun ajouter(f: Tir) { if (t > f.t - MONTEE_S - .05f && t < f.t + FUMEE_S) l += f }
         fun ouvrir(i: Int, t: Float, genre: Genre, a: Int, b: Int) =
-            show.opening[i].let { ajouter(Tir(t, large * it.part + it.shift, it.y, it.r, genre, a, b, 901 + i)) }
+            show.opening[i].let { ajouter(Tir(t, large * it.part, it.y, it.r, genre, a, b, 901 + i)) }
         ouvrir(0, 1.35f, Genre.PIVOINE, ROUGE, OR)
         ouvrir(1, 1.8f, Genre.SAULE, OR, OR)
         ouvrir(2, 2.35f, Genre.PIVOINE, BLEU, ARGENT)
@@ -498,7 +497,7 @@ class Fireworks(val width: Int, val height: Int, private val show: NewYearShow) 
             val genre = SUITE[(alea(n + 30) * SUITE.size).toInt() % SUITE.size]
             val (a, b) = PAIRES[(alea(n + 70) * PAIRES.size).toInt() % PAIRES.size]
             val x = if (final) 170f + (large - 340f) * r
-                else show.sides[n % 2].let { large * it.part + it.shift + (large * it.spanPart + it.span) * r }
+                else show.sides[n % 2].let { large * it.part + large * it.span * r }
             ajouter(Tir(t0 + (alea(n) - .5f) * .3f, x, show.burstTop + show.burstSpan * alea(n + 90), (if (final) show.finaleRadius else show.burstRadius) + 48f * alea(n + 110), genre,
                 if (genre.dore) OR else a, if (genre.dore) (if (alea(n + 12) > .5f) OR else ARGENT) else b, n))
             t0 += if (final) show.finaleEvery else show.burstEvery
@@ -552,7 +551,7 @@ class Fireworks(val width: Int, val height: Int, private val show: NewYearShow) 
     companion object {
         /** Hauteur de la scène, l'unité de tout le spectacle. */
         const val SCENE = 480f
-        /** Hauteur du ciel dans la scène de 480 : le lac commence là. */
+        /** Hauteur du ciel dans la scène de 480 : les étoiles s'arrêtent là. */
         const val HORIZON = 398f
         private const val MONTEE_S = 1.25f
         private const val FUMEE_S = 5f

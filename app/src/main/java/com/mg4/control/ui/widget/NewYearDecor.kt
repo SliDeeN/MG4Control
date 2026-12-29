@@ -18,139 +18,37 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
- * Le décor d'une édition ([NewYearShow]) : le ciel, les étoiles de [Fireworks.Frame] ajoutées dessus, puis tout
- * ce qui passe devant elles et ce qu'elles éclairent. Créé par le fil qui dessine (lecture des images), dessiné
- * par le fil principal. Une image illisible manque, sans plus : le feu d'artifice se tire dans la nuit noire.
+ * Le décor : la MG4 garée face à la ville, d'après ses deux images (avec et sans la voiture, 2026-12-28). Séparées,
+ * elles permettent de l'éclairer pour elle-même : la voiture est posée sombre, puis trois calques ajoutent ce que
+ * reçoivent le flanc (éclats de gauche), le hayon (de droite) et l'arête du toit, à contre-jour. Ses feux n'y sont
+ * pas : ils restent rouges. Le sol de `new_year_land` est transparent là où le bitume est mouillé : la lueur
+ * du ciel ([Fireworks.Frame.ground]), dessinée dessous, passe à travers.
+ *
+ * Créé par le fil qui dessine (lecture des images), dessiné par le fil principal. Une image illisible manque,
+ * sans plus : le feu d'artifice se tire dans la nuit noire.
  */
-abstract class NewYearDecor(private val res: Resources) {
+class NewYearDecor(private val res: Resources) {
 
-    protected val image = Paint(Paint.FILTER_BITMAP_FLAG)
-    protected val ajout = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
-    protected val clarte = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
-    protected val noir = Paint().apply { color = Color.BLACK }
-    protected val source = Rect()
-    protected val cible = RectF()
-
-    /** L'image [b] du spectacle, à [t] secondes, sur [width] × [height] px. */
-    abstract fun draw(c: Canvas, b: Fireworks.Frame, t: Float, width: Int, height: Int)
-
-    protected fun lire(id: Int): Bitmap? = runCatching { BitmapFactory.decodeResource(res, id, BitmapFactory.Options().apply { inScaled = false }) }
-        .onFailure { AppLogger.w("MG4_NEWYEAR", "décor illisible : ${it.javaClass.simpleName}") }.getOrNull()
-
-    protected fun poser(c: Canvas, b: Bitmap, x: Float, y: Float, k: Float, p: Paint) {
-        cible.set(x, y, x + b.width * k, y + b.height * k)
-        c.drawBitmap(b, null, cible, p)
-    }
-
-    /** Les étoiles et leur lueur s'ajoutent au ciel, haut de [sol] px. */
-    protected fun etoiles(c: Canvas, b: Fireworks.Frame, width: Int, sol: Float) {
-        source.set(0, 0, b.sky.width, b.sky.height)
-        cible.set(0f, 0f, width.toFloat(), sol)
-        ajout.alpha = 255
-        c.drawBitmap(b.sky, source, cible, ajout)
-        source.set(0, 0, b.glow.width, b.glow.height)
-        ajout.alpha = 235
-        c.drawBitmap(b.glow, source, cible, ajout)
-    }
-}
-
-/**
- * 2027 : collines douces et petit village au bord du lac. Deux images de 1920 px de large : `new_year_sky`, le
- * ciel jusqu'à l'eau, et `new_year_land`, transparente au-dessus des crêtes, qui se pose par-dessus les étoiles :
- * les fusées montent de derrière les collines. Son eau est à demi transparente : le reflet, dessiné dessous,
- * passe entre les vagues.
- */
-class LakeDecor(res: Resources) : NewYearDecor(res) {
+    private val image = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val ajout = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val clarte = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val noir = Paint().apply { color = Color.BLACK }
+    private val source = Rect()
+    private val cible = RectF()
 
     private val voute = lire(R.drawable.new_year_sky)
     private val terre = lire(R.drawable.new_year_land)
-
-    override fun draw(c: Canvas, b: Fireworks.Frame, t: Float, width: Int, height: Int) {
-        val e = height / Fireworks.SCENE
-        val sol = Fireworks.HORIZON * e
-        // Le décor remplit l'écran, son eau à la hauteur de la nôtre ; ce qui dépasse sort de l'écran.
-        val k = max(width / DECOR_L, max(sol / DECOR_EAU, (height - sol) / (DECOR_H - DECOR_EAU)))
-        val gauche = (width - DECOR_L * k) / 2f
-        val haut = sol - DECOR_EAU * k
-
-        c.drawColor(Color.BLACK)
-        voute?.let { poser(c, it, gauche, haut, k, image) }
-        etoiles(c, b, width, sol)
-        // Les mêmes, renversées dans l'eau.
-        c.drawRect(0f, sol, width.toFloat(), height.toFloat(), noir)
-        reflet(c, b.sky, sol, e, t, width, height)
-        source.set(0, 0, b.glow.width, b.glow.height)
-        c.save()
-        c.translate(0f, sol)
-        c.scale(1f, -1f)
-        cible.set(0f, sol - height, width.toFloat(), 0f)
-        ajout.alpha = 190
-        c.drawBitmap(b.glow, source, cible, ajout)
-        c.restore()
-        terre?.let {
-            poser(c, it, gauche, haut + DECOR_TERRE * k, k, image)
-            // Chaque éclat éclaire le paysage de sa couleur.
-            if (b.light > .02f) {
-                clarte.colorFilter = LightingColorFilter(Color.rgb(teinte(Color.red(b.tint)), teinte(Color.green(b.tint)), teinte(Color.blue(b.tint))), 0)
-                clarte.alpha = (105f * min(1f, b.light)).roundToInt()
-                poser(c, it, gauche, haut + DECOR_TERRE * k, k, clarte)
-            }
-        }
-    }
-
-    /** À moitié la couleur de l'éclat, à moitié blanc. */
-    private fun teinte(v: Int) = (130 + v / 2).coerceAtMost(255)
-
-    /** Le ciel renversé, tassé, en fines bandes que les vagues déplacent. */
-    private fun reflet(c: Canvas, b: Bitmap, sol: Float, e: Float, t: Float, width: Int, height: Int) {
-        val pas = (Fireworks.HORIZON - 50f) / BANDES
-        val k = b.height / Fireworks.HORIZON
-        val h = (height - sol) / BANDES
-        // Débord de chaque côté : les vagues ne découvrent jamais le bord.
-        val marge = 14f * e
-        for (i in 0 until BANDES) {
-            val y = Fireworks.HORIZON - 8f - (i + 1) * pas
-            source.set(0, (y * k).toInt().coerceAtLeast(0), b.width, ((y + pas) * k).toInt().coerceIn(1, b.height))
-            val dx = (sin(i * .62f + t * 2.1f) * (1f + i * .22f) + sin(i * 1.7f - t * 3.3f) * (.5f + i * .08f)) * e
-            // Au pixel près : deux bandes qui se chevauchent feraient une ligne claire.
-            cible.set(dx - marge, (sol + i * h).roundToInt().toFloat(), width + dx + marge, (sol + (i + 1) * h).roundToInt().toFloat())
-            ajout.alpha = (255f * .95f * (1f - i / (BANDES * 1.5f)) * (.8f + .2f * sin(i * 1.3f + t * 2.7f))).roundToInt()
-            c.drawBitmap(b, source, cible, ajout)
-        }
-    }
-
-    private companion object {
-        const val BANDES = 41
-        /** En pixels des images : taille de la scène, niveau de l'eau, haut de `new_year_land`. */
-        const val DECOR_L = 1920f
-        const val DECOR_H = 720f
-        const val DECOR_EAU = 597f
-        const val DECOR_TERRE = 400f
-    }
-}
-
-/**
- * 2028 : la MG4 garée face à la ville, d'après ses deux images (avec et sans la voiture, 2026-12-28). Séparées,
- * elles permettent de l'éclairer pour elle-même : la voiture est posée sombre, puis trois calques ajoutent ce que
- * reçoivent le flanc (éclats de gauche), le hayon (de droite) et l'arête du toit, à contre-jour. Ses feux n'y sont
- * pas : ils restent rouges. Le sol de `new_year_2028_land` est transparent là où le bitume est mouillé : la lueur
- * du ciel ([Fireworks.Frame.ground]), dessinée dessous, passe à travers.
- */
-class TerraceDecor(res: Resources) : NewYearDecor(res) {
-
-    private val voute = lire(R.drawable.new_year_2028_sky)
-    private val terre = lire(R.drawable.new_year_2028_land)
-    private val voiture = lire(R.drawable.new_year_2028_car)
+    private val voiture = lire(R.drawable.new_year_car)
     /** Dans l'ordre de [Fireworks.Frame.sides]. */
-    private val faces = arrayOf(lire(R.drawable.new_year_2028_flank), lire(R.drawable.new_year_2028_hatch), lire(R.drawable.new_year_2028_rim))
+    private val faces = arrayOf(lire(R.drawable.new_year_flank), lire(R.drawable.new_year_hatch), lire(R.drawable.new_year_rim))
     /** Les vitres latérales, puis la lunette : deux surfaces, deux reflets. */
     private val vitres = arrayOf(Path(), Path())
     private var taille = 0L
 
-    override fun draw(c: Canvas, b: Fireworks.Frame, t: Float, width: Int, height: Int) {
+    /** L'image [b] du spectacle, sur [width] × [height] px. */
+    fun draw(c: Canvas, b: Fireworks.Frame, width: Int, height: Int) {
         val e = height / Fireworks.SCENE
         // La scène remplit l'écran ; ce qui dépasse sort de l'écran.
         val k = max(width / DECOR_L, height / DECOR_H)
@@ -191,10 +89,29 @@ class TerraceDecor(res: Resources) : NewYearDecor(res) {
         refleter(c, b, gauche, haut, k, width, height)
     }
 
+    private fun lire(id: Int): Bitmap? = runCatching { BitmapFactory.decodeResource(res, id, BitmapFactory.Options().apply { inScaled = false }) }
+        .onFailure { AppLogger.w("MG4_NEWYEAR", "décor illisible : ${it.javaClass.simpleName}") }.getOrNull()
+
+    private fun poser(c: Canvas, b: Bitmap, x: Float, y: Float, k: Float, p: Paint) {
+        cible.set(x, y, x + b.width * k, y + b.height * k)
+        c.drawBitmap(b, null, cible, p)
+    }
+
+    /** Les étoiles et leur lueur s'ajoutent au ciel, haut de [sol] px. */
+    private fun etoiles(c: Canvas, b: Fireworks.Frame, width: Int, sol: Float) {
+        source.set(0, 0, b.sky.width, b.sky.height)
+        cible.set(0f, 0f, width.toFloat(), sol)
+        ajout.alpha = 255
+        c.drawBitmap(b.sky, source, cible, ajout)
+        source.set(0, 0, b.glow.width, b.glow.height)
+        ajout.alpha = 235
+        c.drawBitmap(b.glow, source, cible, ajout)
+    }
+
     private fun octet(v: Float) = (255f * v).roundToInt().coerceIn(0, 255)
     private fun teinte(v: Int) = 30 + v * 7 / 8
 
-    /** La lueur des éclats dans les vitres ; jamais leurs étoiles : « 2028 » s'y lirait à l'envers. */
+    /** La lueur des éclats dans les vitres ; jamais leurs étoiles : l'année s'y lirait à l'envers. */
     private fun refleter(c: Canvas, b: Fireworks.Frame, gauche: Float, haut: Float, k: Float, width: Int, height: Int) {
         if (taille != width * 100_000L + height) {
             taille = width * 100_000L + height
