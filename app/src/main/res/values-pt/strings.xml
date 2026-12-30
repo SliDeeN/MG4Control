@@ -731,7 +731,7 @@
     <string name="hvac_popup_joystick_off_text">Ative a acessibilidade ou use o ecrã</string>
     <string name="shortcuts_action_brightness_up">Brilho +</string>
     <string name="shortcuts_action_brightness_down">Brilho -</string>
-    <string name="shortcuts_action_screen_off">Desligar ecrã</string>
+    <string name="shortcuts_action_screen_off">Desligar / ligar ecrã central</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Editar</string>
@@ -1235,7 +1235,6 @@
     <string name="quick_tile_seat_right">Banco direito</string>
     <string name="quick_tile_steering">Volante aquecido</string>
     <string name="quick_tile_brightness">Brilho</string>
-    <string name="quick_tile_screen">Ecrã</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Pop-up de pressão dos pneus</string>
@@ -2007,6 +2006,7 @@
     <string name="rule_key_speed_limit_tone">Aviso de limite de velocidade</string>
     <string name="rule_key_volume_step">Volume + / −</string>
     <string name="rule_key_screen">Ecrã central</string>
+    <string name="rule_screen_off">Desligar ecrã</string>
     <string name="rule_screen_on">Ligar ecrã</string>
     <string name="rule_level_high">Alto</string>
     <string name="rule_level_low">Baixo</string>

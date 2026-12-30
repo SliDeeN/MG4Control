@@ -1,6 +1,7 @@
 package com.mg4.control.ui
 
 import android.app.Application
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -15,9 +16,12 @@ import com.mg4.control.R
 import com.mg4.control.model.QuickEntry
 import com.mg4.control.model.QuickTile
 import com.mg4.control.service.QuickSettingsOverlay
+import com.mg4.control.service.QuickTileViews
 import com.mg4.control.service.QuickTiles
+import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.util.FirmwareInfo
 import com.mg4.control.util.ScreenOff
+import com.mg4.control.util.TextSize
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.Locale
 
 /** « Éteindre l'écran » dans les Réglages rapides : la fenêtre se ferme avec l'écran. Images si CAPTURE_DIR. */
 @RunWith(RobolectricTestRunner::class)
@@ -72,13 +77,36 @@ class ScreenOffUiTest {
         QuickSettingsOverlay.toggle(app)
         attendre { QuickSettingsOverlay.isShowing() }
         val racine = QuickSettingsOverlay::class.java.getDeclaredField("vue").apply { isAccessible = true }.get(QuickSettingsOverlay) as View
-        val case = tout(racine).filter { v -> v.hasOnClickListeners() && tout(v).filterIsInstance<TextView>().any { it.text == "Écran" } }.minByOrNull { tout(it).size }!!
+        val case = tout(racine).filter { v -> v.hasOnClickListeners() && tout(v).filterIsInstance<TextView>().any { it.text.toString() == "Éteindre / allumer l’écran central" } }.minByOrNull { tout(it).size }!!
         assertTrue(tout(case).filterIsInstance<TextView>().any { it.text == "On" })
         image(racine, "ecran_tuile.png")
         case.performClick()
         attendre { !QuickSettingsOverlay.isShowing() }
         assertEquals(1, Settings.System.getInt(app.contentResolver, "screen_off_state", -1))
         assertFalse(QuickSettingsOverlay.isShowing())
+    }
+
+    @Test
+    fun `nom - le meme pour la tuile et le raccourci, entier dans la tuile partout`() {
+        val coupes = mutableListOf<String>()
+        for (langue in listOf("fr", "en", "de", "es", "it", "pt", "tr", "pl", "nb", "cs", "ru", "uk")) for (taille in TextSize.entries) {
+            val conf = Configuration(app.resources.configuration).apply { setLocale(Locale(langue)); fontScale = taille.scale }
+            val c = ContextThemeWrapper(app.createConfigurationContext(conf), R.style.Theme_MG4Control)
+            val nom = c.getString(QuickTiles.nom(QuickTile.SCREEN))
+            assertEquals(ShortcutCatalog.items(c).first { it.action == ShortcutAction.SCREEN_OFF }.label, nom)
+            val v = QuickTileViews.tuile(c, QuickTile.SCREEN, "On", style = QuickTileViews.Style.BASCULE)
+            v.measure(View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(104, View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, 260, 104)
+            val textes = tout(v).filterIsInstance<TextView>()
+            val titre = textes.first { it.text.toString() == nom }
+            val valeur = textes.first { it.text.toString() == "On" }
+            val l = titre.layout
+            // « Très grand » : une fin de nom coupée est admise dans les langues aux mots longs.
+            val admis = taille == TextSize.XLARGE && langue in setOf("cs", "ru", "uk")
+            if (!admis && ((0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.getLineEnd(l.lineCount - 1) < nom.length)) coupes += "$langue $taille nom"
+            if (valeur.bottom > 104 || valeur.height < valeur.layout.height) coupes += "$langue $taille valeur ${valeur.bottom}"
+        }
+        assertEquals(emptyList<String>(), coupes)
     }
 
     @Test

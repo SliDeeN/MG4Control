@@ -653,7 +653,7 @@
     <string name="hvac_popup_joystick_off_text">Увімкніть спец. можливості або використовуйте екран</string>
     <string name="shortcuts_action_brightness_up">Яскравість +</string>
     <string name="shortcuts_action_brightness_down">Яскравість -</string>
-    <string name="shortcuts_action_screen_off">Вимкнути екран</string>
+    <string name="shortcuts_action_screen_off">Центральний екран: вимк. / увімк.</string>
     <string name="adv_sc_edit">Змінити</string>
     <string name="adv_sc_edit_title">Змінити ярлик</string>
     <string name="adv_sc_updated">Ярлик оновлено</string>
@@ -1140,7 +1140,6 @@
     <string name="quick_tile_seat_right">Праве сидіння</string>
     <string name="quick_tile_steering">Підігрів керма</string>
     <string name="quick_tile_brightness">Яскравість</string>
-    <string name="quick_tile_screen">Екран</string>
     <string name="shortcuts_action_tyre_popup">Вікно тиску в шинах</string>
     <string name="shortcuts_action_theme_toggle">Тема MG4Control (світла / темна)</string>
     <string name="tyre_popup_title">Тиск у шинах</string>
@@ -1917,6 +1916,7 @@
     <string name="rule_key_speed_limit_tone">Сигнал обмеження швидкості</string>
     <string name="rule_key_volume_step">Гучність + / −</string>
     <string name="rule_key_screen">Центральний екран</string>
+    <string name="rule_screen_off">Вимкнути екран</string>
     <string name="rule_screen_on">Увімкнути екран</string>
     <string name="rule_level_high">Високий</string>
     <string name="rule_level_low">Низький</string>

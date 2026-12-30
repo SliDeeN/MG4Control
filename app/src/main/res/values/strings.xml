@@ -737,7 +737,7 @@
     <string name="hvac_popup_joystick_off_text">Activez l’accessibilité ou utilisez l’écran</string>
     <string name="shortcuts_action_brightness_up">Luminosité +</string>
     <string name="shortcuts_action_brightness_down">Luminosité -</string>
-    <string name="shortcuts_action_screen_off">Éteindre l’écran</string>
+    <string name="shortcuts_action_screen_off">Éteindre / allumer l’écran central</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Modif.</string>
@@ -1254,7 +1254,6 @@
     <string name="quick_tile_seat_right">Siège droit</string>
     <string name="quick_tile_steering">Volant chauffant</string>
     <string name="quick_tile_brightness">Luminosité</string>
-    <string name="quick_tile_screen">Écran</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Pop-up Pression des pneus</string>
@@ -2030,6 +2029,7 @@
     <string name="rule_key_speed_limit_tone">Bip limite de vitesse</string>
     <string name="rule_key_volume_step">Volume + / −</string>
     <string name="rule_key_screen">Écran central</string>
+    <string name="rule_screen_off">Éteindre l’écran</string>
     <string name="rule_screen_on">Allumer l’écran</string>
     <string name="rule_level_high">Fort</string>
     <string name="rule_level_low">Faible</string>

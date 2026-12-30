@@ -402,7 +402,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
 
         /** « Éteindre l'écran » / « Allumer l'écran » se lisent seuls. */
         fun screenRes(v: String): Int? = when (v) {
-            "0", "false" -> R.string.shortcuts_action_screen_off
+            "0", "false" -> R.string.rule_screen_off
             "1", "true" -> R.string.rule_screen_on
             else -> null
         }

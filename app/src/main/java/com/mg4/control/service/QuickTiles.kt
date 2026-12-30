@@ -101,7 +101,7 @@ object QuickTiles {
         QuickTile.SEAT_RIGHT -> R.string.quick_tile_seat_right
         QuickTile.STEERING_HEAT -> R.string.quick_tile_steering
         QuickTile.BRIGHTNESS -> R.string.quick_tile_brightness
-        QuickTile.SCREEN -> R.string.quick_tile_screen
+        QuickTile.SCREEN -> R.string.shortcuts_action_screen_off
     }
 
     fun cat(t: QuickTile): Cat = when (t) {

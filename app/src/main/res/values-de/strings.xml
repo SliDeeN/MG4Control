@@ -731,7 +731,7 @@
     <string name="hvac_popup_joystick_off_text">Bedienungshilfe aktivieren oder Bildschirm nutzen</string>
     <string name="shortcuts_action_brightness_up">Helligkeit +</string>
     <string name="shortcuts_action_brightness_down">Helligkeit -</string>
-    <string name="shortcuts_action_screen_off">Display ausschalten</string>
+    <string name="shortcuts_action_screen_off">Zentrales Display aus- / einschalten</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Ändern</string>
@@ -1235,7 +1235,6 @@
     <string name="quick_tile_seat_right">Sitz rechts</string>
     <string name="quick_tile_steering">Lenkradheizung</string>
     <string name="quick_tile_brightness">Helligkeit</string>
-    <string name="quick_tile_screen">Display</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Reifendruck-Pop-up</string>
@@ -1995,6 +1994,7 @@
     <string name="rule_key_speed_limit_tone">Tempolimit-Ton</string>
     <string name="rule_key_volume_step">Lautstärke + / −</string>
     <string name="rule_key_screen">Zentrales Display</string>
+    <string name="rule_screen_off">Display ausschalten</string>
     <string name="rule_screen_on">Display einschalten</string>
     <string name="rule_level_high">Hoch</string>
     <string name="rule_level_low">Niedrig</string>

@@ -731,7 +731,7 @@
     <string name="hvac_popup_joystick_off_text">Erişilebilirliği açın veya ekranı kullanın</string>
     <string name="shortcuts_action_brightness_up">Parlaklık +</string>
     <string name="shortcuts_action_brightness_down">Parlaklık -</string>
-    <string name="shortcuts_action_screen_off">Ekranı kapat</string>
+    <string name="shortcuts_action_screen_off">Orta ekranı kapat / aç</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Düzenle</string>
@@ -1235,7 +1235,6 @@
     <string name="quick_tile_seat_right">Sağ koltuk</string>
     <string name="quick_tile_steering">Isıtmalı direksiyon</string>
     <string name="quick_tile_brightness">Parlaklık</string>
-    <string name="quick_tile_screen">Ekran</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Lastik basıncı açılır penceresi</string>
@@ -1995,6 +1994,7 @@
     <string name="rule_key_speed_limit_tone">Hız sınırı uyarı sesi</string>
     <string name="rule_key_volume_step">Ses + / −</string>
     <string name="rule_key_screen">Orta ekran</string>
+    <string name="rule_screen_off">Ekranı kapat</string>
     <string name="rule_screen_on">Ekranı aç</string>
     <string name="rule_level_high">Yüksek</string>
     <string name="rule_level_low">Düşük</string>

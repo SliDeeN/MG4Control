@@ -516,7 +516,7 @@ object QuickTileViews {
                     text = ctx.getString(QuickTiles.nom(t))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                     setTextColor(ctx.getColor(texteNom))
-                    maxLines = 1
+                    maxLines = 2   // un nom long passe à la ligne au lieu d'être coupé
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(dp(ctx, 8f), 0, 0, 0)
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))

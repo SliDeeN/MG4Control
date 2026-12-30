@@ -731,7 +731,7 @@
     <string name="hvac_popup_joystick_off_text">Włącz ułatwienia dostępu lub użyj ekranu</string>
     <string name="shortcuts_action_brightness_up">Jasność +</string>
     <string name="shortcuts_action_brightness_down">Jasność -</string>
-    <string name="shortcuts_action_screen_off">Wyłącz ekran</string>
+    <string name="shortcuts_action_screen_off">Wyłącz / włącz ekran centralny</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Edytuj</string>
@@ -1235,7 +1235,6 @@
     <string name="quick_tile_seat_right">Prawy fotel</string>
     <string name="quick_tile_steering">Podgrzewana kierownica</string>
     <string name="quick_tile_brightness">Jasność</string>
-    <string name="quick_tile_screen">Ekran</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Okno ciśnienia w oponach</string>
@@ -2019,6 +2018,7 @@
     <string name="rule_key_speed_limit_tone">Sygnał limitu prędkości</string>
     <string name="rule_key_volume_step">Głośność + / −</string>
     <string name="rule_key_screen">Ekran centralny</string>
+    <string name="rule_screen_off">Wyłącz ekran</string>
     <string name="rule_screen_on">Włącz ekran</string>
     <string name="rule_level_high">Wysoki</string>
     <string name="rule_level_low">Niski</string>

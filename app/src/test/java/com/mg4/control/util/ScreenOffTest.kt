@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /** « Éteindre l'écran » : la commande d'origine de chaque famille de firmwares, et l'état qu'elle annonce. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
+@Config(sdk = [28], qualifiers = "fr")
 class ScreenOffTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
@@ -177,7 +177,7 @@ class ScreenOffTest {
         assertTrue(QuickTiles.ecrire(QuickTile.SCREEN, 0))
         assertEquals(1, reglage())
         assertEquals(0, QuickTiles.lire(QuickTile.SCREEN))
-        assertEquals(app.getString(R.string.shortcuts_action_screen_off), AndroidRuleWords(app).set(RuleKeys.SCREEN, "0"))
-        assertEquals(app.getString(R.string.rule_screen_on), AndroidRuleWords(app).set(RuleKeys.SCREEN, "1"))
+        assertEquals("Éteindre l’écran", AndroidRuleWords(app).set(RuleKeys.SCREEN, "0"))
+        assertEquals("Allumer l’écran", AndroidRuleWords(app).set(RuleKeys.SCREEN, "1"))
     }
 }
