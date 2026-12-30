@@ -425,6 +425,7 @@ object RuleWrites {
         val n = value.trim().toIntOrNull()
         return when (key) {
             RuleKeys.BRIGHTNESS -> n != null && MG4Hardware.setScreenBrightnessPercent(n.coerceIn(0, 100))
+            RuleKeys.SCREEN -> com.mg4.control.util.ScreenOff.set(ctx, off = !on)
             RuleKeys.VOLUME -> pastilleVolume(ctx,
                 n != null && MG4Hardware.setMediaVolume(n.coerceIn(0, MG4Hardware.getMediaVolumeMax().coerceAtLeast(0))))
             RuleKeys.VOLUME_STEP -> {

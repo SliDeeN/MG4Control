@@ -119,6 +119,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
         // « Commencer la charge » se lit seul, sans « Marche / arrêt de la charge : » devant.
         if (key == RuleKeys.CHARGE_CONTROL) chargeControl(value)?.let { return it }
         if (key == RuleKeys.CHARGE_PORT_LOCK) portLock(value)?.let { return it }
+        if (key == RuleKeys.SCREEN) screenRes(value)?.let { return t(it) }
         val nom = keyRes(key)?.let { t(it) } ?: key
         val valeur = when (key) {
             RuleKeys.BRIGHTNESS, RuleKeys.CHARGE_LIMIT -> "$value %"
@@ -372,6 +373,7 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             ExternalApi.SET_DEFROST_FRONT -> R.string.rule_key_defrost_front
             ExternalApi.SET_DEFROST_REAR -> R.string.rule_key_defrost_rear
             RuleKeys.BRIGHTNESS -> R.string.rule_sig_brightness
+            RuleKeys.SCREEN -> R.string.rule_key_screen
             RuleKeys.VOLUME -> R.string.rule_sig_volume
             RuleKeys.VOLUME_STEP -> R.string.rule_key_volume_step
             RuleKeys.ONE_PEDAL -> R.string.rule_sig_one_pedal
@@ -395,6 +397,13 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleKeys.WIFI -> R.string.rule_sig_wifi_on
             RuleKeys.BLUETOOTH -> R.string.rule_sig_bt_on
             RuleKeys.HOTSPOT -> R.string.rule_sig_hotspot
+            else -> null
+        }
+
+        /** « Éteindre l'écran » / « Allumer l'écran » se lisent seuls. */
+        fun screenRes(v: String): Int? = when (v) {
+            "0", "false" -> R.string.shortcuts_action_screen_off
+            "1", "true" -> R.string.rule_screen_on
             else -> null
         }
 

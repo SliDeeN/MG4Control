@@ -101,6 +101,7 @@ object QuickTiles {
         QuickTile.SEAT_RIGHT -> R.string.quick_tile_seat_right
         QuickTile.STEERING_HEAT -> R.string.quick_tile_steering
         QuickTile.BRIGHTNESS -> R.string.quick_tile_brightness
+        QuickTile.SCREEN -> R.string.quick_tile_screen
     }
 
     fun cat(t: QuickTile): Cat = when (t) {
@@ -110,7 +111,7 @@ object QuickTiles {
         QuickTile.BATTERY_HEAT -> Cat.BATTERY
         QuickTile.AC, QuickTile.RECIRC, QuickTile.DEFROST_FRONT, QuickTile.DEFROST_REAR -> Cat.CLIMATE
         QuickTile.SEAT_LEFT, QuickTile.SEAT_RIGHT, QuickTile.STEERING_HEAT -> Cat.COMFORT
-        QuickTile.BRIGHTNESS -> Cat.SCREEN
+        QuickTile.BRIGHTNESS, QuickTile.SCREEN -> Cat.SCREEN
     }
 
     /** La voiture refuse ce changement en roulant ([com.mg4.control.hardware.VehicleWriteGate], AEB). */
@@ -155,6 +156,7 @@ object QuickTiles {
             listOf(Option(0, R.string.rule_seat_off), Option(3, R.string.climate_on))
         else listOf(Option(0, R.string.rule_seat_off), Option(1, R.string.quick_level_1),
             Option(2, R.string.quick_level_2), Option(3, R.string.quick_level_3))
+        QuickTile.SCREEN -> listOf(Option(1, R.string.climate_on), Option(0, R.string.climate_off))
         QuickTile.BRIGHTNESS -> listOf(20, 40, 60, 80, 100).map { Option(it, R.string.quick_tile_brightness) }
         else -> OUI_NON
     }
@@ -189,6 +191,7 @@ object QuickTiles {
             QuickTile.SEAT_LEFT -> MG4Hardware.getSeatHeatLeftOrNull()
             QuickTile.SEAT_RIGHT -> MG4Hardware.getSeatHeatRightOrNull()
             QuickTile.STEERING_HEAT -> b(MG4Hardware.getSteeringHeatOrNull())
+            QuickTile.SCREEN -> b(com.mg4.control.util.ScreenOff.isOff()?.not())
             // La plus proche des valeurs proposées : 63 % s'affiche sur 60.
             QuickTile.BRIGHTNESS -> MG4Hardware.getScreenBrightnessPercent(journal = false).takeIf { it >= 0 }
                 ?.let { p -> options(t).minByOrNull { kotlin.math.abs(it.valeur - p) }?.valeur }
@@ -219,6 +222,7 @@ object QuickTiles {
             QuickTile.SEAT_RIGHT -> MG4Hardware.setSeatHeatRight(v)
             QuickTile.STEERING_HEAT -> MG4Hardware.setSteeringHeat(on)
             QuickTile.BRIGHTNESS -> MG4Hardware.setScreenBrightnessPercent(v)
+            QuickTile.SCREEN -> com.mg4.control.util.ScreenOff.set(off = !on)
         }
     }.getOrDefault(false)
 

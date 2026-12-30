@@ -731,6 +731,7 @@
     <string name="hvac_popup_joystick_off_text">Enable accessibility or use the screen</string>
     <string name="shortcuts_action_brightness_up">Brightness +</string>
     <string name="shortcuts_action_brightness_down">Brightness -</string>
+    <string name="shortcuts_action_screen_off">Turn screen off</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Edit</string>
@@ -1234,6 +1235,7 @@
     <string name="quick_tile_seat_right">Right seat</string>
     <string name="quick_tile_steering">Heated steering wheel</string>
     <string name="quick_tile_brightness">Brightness</string>
+    <string name="quick_tile_screen">Screen</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Tyre pressure pop-up</string>
@@ -1992,6 +1994,8 @@
     <string name="rule_key_battery_heat">Battery heating</string>
     <string name="rule_key_speed_limit_tone">Speed limit chime</string>
     <string name="rule_key_volume_step">Volume + / −</string>
+    <string name="rule_key_screen">Central screen</string>
+    <string name="rule_screen_on">Turn screen on</string>
     <string name="rule_level_high">High</string>
     <string name="rule_level_low">Low</string>
     <string name="rule_level_medium">Medium</string>

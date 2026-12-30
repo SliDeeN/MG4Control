@@ -733,6 +733,7 @@
     <string name="hvac_popup_joystick_off_text">Aktiver tilgjengelighet eller bruk skjermen</string>
     <string name="shortcuts_action_brightness_up">Lysstyrke +</string>
     <string name="shortcuts_action_brightness_down">Lysstyrke -</string>
+    <string name="shortcuts_action_screen_off">Slå av skjermen</string>
 
     <!-- Liste des raccourcis avances : modification et remplacement -->
     <string name="adv_sc_edit">Rediger</string>
@@ -1235,6 +1236,7 @@
     <string name="quick_tile_seat_right">Høyre sete</string>
     <string name="quick_tile_steering">Rattvarme</string>
     <string name="quick_tile_brightness">Lysstyrke</string>
+    <string name="quick_tile_screen">Skjerm</string>
 
     <!-- Onglet du combiné : outil de relevé débloqué avec le Diagnostic -->
     <string name="shortcuts_action_tyre_popup">Dekktrykk pop-up</string>
@@ -1993,6 +1995,8 @@
     <string name="rule_key_battery_heat">Batterioppvarming</string>
     <string name="rule_key_speed_limit_tone">Lydvarsel for fartsgrense</string>
     <string name="rule_key_volume_step">Volum + / −</string>
+    <string name="rule_key_screen">Midtskjerm</string>
+    <string name="rule_screen_on">Slå på skjermen</string>
     <string name="rule_level_high">Høy</string>
     <string name="rule_level_low">Lav</string>
     <string name="rule_level_medium">Middels</string>

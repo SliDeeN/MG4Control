@@ -131,7 +131,10 @@ enum class ShortcutAction(val id: Int) {
     // est affiché (voir ThemeToggle). N'écrit rien dans le véhicule.
     THEME_TOGGLE(60),
     // Alerte de collision arrière (issue #334) : « lue puis écrite », sur les voitures qui l'ont.
-    REAR_COLLISION_TOGGLE(61);
+    REAR_COLLISION_TOGGLE(61),
+    // Éteindre l'écran central (2026-12-30) : la commande du bouton d'origine (voir ScreenOff). Un second
+    // appui le rallume, comme un toucher.
+    SCREEN_OFF(62);
 
     /** Proposée sur un bouton du volant ? Pas les modules de l'écran conducteur : le joystick droit s'en charge. */
     val onWheel: Boolean get() = this != CLUSTER_NEXT_MODULE && this != CLUSTER_PREV_MODULE

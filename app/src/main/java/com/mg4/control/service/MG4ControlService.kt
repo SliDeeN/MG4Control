@@ -252,6 +252,7 @@ class MG4ControlService : Service() {
         registerBtAclReceiver()        // [BT-PROFILES]
         registerSkinChangeReceiver()   // [THEME-AUTO]
         registerExternalApiReceiver()  // issue #79
+        com.mg4.control.util.ScreenOff.start(this)
         registerIgnitionListener()
         // Fermeture auto des vitres en quittant la voiture : doit surveiller dès le boot, onglet ouvert ou non.
         WindowAutoClose.startIfEnabled(applicationContext)
@@ -387,6 +388,7 @@ class MG4ControlService : Service() {
         skinChangeReceiver = null
         externalApiReceiver?.let { unregisterReceiver(it) } // issue #79
         externalApiReceiver = null
+        com.mg4.control.util.ScreenOff.stop(this)
         ProjectionKick.stop(this)            // issue #251
         ProjectionWatch.stop()               // issue #320
         panneauClimSaic.stop()
@@ -1134,6 +1136,12 @@ class MG4ControlService : Service() {
         // TRACK_MODE (issue #202) : l'écran circuit de l'appli d'entretien SAIC ; déjà affiché, l'écran d'avant.
         if (action == ShortcutAction.TRACK_MODE) {
             com.mg4.control.util.TrackMode.open(this@MG4ControlService, pressKey)
+            return
+        }
+
+        // SCREEN_OFF : la commande du bouton d'origine de la voiture ; un second appui rallume.
+        if (action == ShortcutAction.SCREEN_OFF) {
+            com.mg4.control.util.ScreenOff.toggle(this@MG4ControlService)
             return
         }
 

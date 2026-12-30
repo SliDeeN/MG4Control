@@ -93,6 +93,7 @@ object SunCalc {
  */
 object RuleKeys {
     const val BRIGHTNESS = "rule_brightness"          // 0..100 %
+    const val SCREEN = "rule_screen"                  // écran central : 1 allumé, 0 éteint
     const val VOLUME = "rule_volume"                  // niveau absolu
     const val VOLUME_STEP = "rule_volume_step"        // + / − n crans
     const val ONE_PEDAL = "rule_one_pedal"
@@ -118,7 +119,7 @@ object RuleKeys {
     const val BLUETOOTH = "rule_bluetooth"
     const val HOTSPOT = "rule_hotspot"
 
-    val ALL = setOf(BRIGHTNESS, VOLUME, VOLUME_STEP, ONE_PEDAL, ENERGY_SAVING, AEB, TSR, ESC, DROWSINESS, REAR_COLLISION,
+    val ALL = setOf(BRIGHTNESS, SCREEN, VOLUME, VOLUME_STEP, ONE_PEDAL, ENERGY_SAVING, AEB, TSR, ESC, DROWSINESS, REAR_COLLISION,
         OVERSPEED_ALARM, SPEED_LIMIT_TONE, HVAC_ECO, AIR_FLOW, AUTO_VOLUME, AUTO_HIGH_BEAM, BATTERY_HEAT,
         CHARGE_LIMIT, CHARGE_CURRENT, CHARGE_CONTROL, CHARGE_PORT_LOCK, WIFI, BLUETOOTH, HOTSPOT)
 }

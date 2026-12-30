@@ -867,7 +867,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
     private fun catReglage(cle: String): Cat = when (cle) {
         ExternalApi.SET_DRIVE_MODE, ExternalApi.SET_REGEN, RuleKeys.ONE_PEDAL, RuleKeys.ENERGY_SAVING -> Cat.DRIVING
         ExternalApi.SET_SEAT_HEAT_LEFT, ExternalApi.SET_SEAT_HEAT_RIGHT, ExternalApi.SET_STEERING_HEAT -> Cat.COMFORT
-        RuleKeys.BRIGHTNESS, RuleKeys.VOLUME, RuleKeys.VOLUME_STEP -> Cat.SCREEN_SOUND
+        RuleKeys.BRIGHTNESS, RuleKeys.SCREEN, RuleKeys.VOLUME, RuleKeys.VOLUME_STEP -> Cat.SCREEN_SOUND
         RuleKeys.AEB, RuleKeys.TSR, RuleKeys.ESC, RuleKeys.DROWSINESS, RuleKeys.REAR_COLLISION, RuleKeys.OVERSPEED_ALARM, RuleKeys.SPEED_LIMIT_TONE,
         RuleKeys.AUTO_HIGH_BEAM -> Cat.ADAS
         RuleKeys.BATTERY_HEAT, RuleKeys.CHARGE_LIMIT, RuleKeys.CHARGE_CURRENT, RuleKeys.CHARGE_CONTROL,
@@ -1470,6 +1470,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         seul(ShortcutAction.AUDIO_SOURCE_CYCLE, Cat.MEDIA)
         // Écran et son
         reglage(RuleKeys.BRIGHTNESS, Cat.SCREEN_SOUND, lancer(ShortcutAction.BRIGHTNESS_UP, plus), lancer(ShortcutAction.BRIGHTNESS_DOWN, moins))
+        reglage(RuleKeys.SCREEN, Cat.SCREEN_SOUND, lancer(ShortcutAction.SCREEN_OFF, bascule))
         reglage(RuleKeys.VOLUME, Cat.SCREEN_SOUND, regler(RuleKeys.VOLUME_STEP, nomReglage(RuleKeys.VOLUME_STEP)),
             lancer(ShortcutAction.VOLUME_UP, plus), lancer(ShortcutAction.VOLUME_DOWN, moins))
         // Écran et applis
@@ -1621,6 +1622,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 add(ExternalApi.SET_DEFROST_REAR)
             }
             if (MG4Hardware.hasBrightnessControl()) add(RuleKeys.BRIGHTNESS)
+            if (com.mg4.control.util.ScreenOff.available()) add(RuleKeys.SCREEN)
             add(RuleKeys.VOLUME)
             add(RuleKeys.VOLUME_STEP)
             add(RuleKeys.AEB)
@@ -1674,6 +1676,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 RuleKeys.AUTO_VOLUME -> valeurs(nom, listOf(s(R.string.rule_level_high) to "0", s(R.string.rule_level_medium) to "1",
                     s(R.string.rule_level_low) to "2"), meme, ok = ::fini)
                 RuleKeys.BRIGHTNESS -> nombre(0, 100, 50, " %", 5)
+                RuleKeys.SCREEN -> valeurs(nom, listOf("0", "1").map { v -> s(AndroidRuleWords.screenRes(v)!!) to v }, meme, ok = ::fini)
                 RuleKeys.VOLUME -> nombre(0, MG4Hardware.getMediaVolumeMax().takeIf { it > 0 } ?: 40, 10)
                 RuleKeys.VOLUME_STEP -> RuleValueDialogs.nombre(ctx, nom, null, meme?.toIntOrNull() ?: 2, -10, 10,
                     texte = { if (it > 0) "+$it" else "$it" }) { fini("$it") }

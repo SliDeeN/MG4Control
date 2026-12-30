@@ -16,6 +16,8 @@ enum class QuickTile {
     AC, RECIRC, DEFROST_FRONT, DEFROST_REAR,
     SEAT_LEFT, SEAT_RIGHT, STEERING_HEAT,
     BRIGHTNESS,
+    /** L'écran central : 1 allumé, 0 éteint (2026-12-30). */
+    SCREEN,
 }
 
 /**

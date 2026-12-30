@@ -90,6 +90,8 @@ object ShortcutCatalog {
                 add(Item(ctx.getString(R.string.shortcuts_action_brightness_up),   ShortcutAction.BRIGHTNESS_UP))
                 add(Item(ctx.getString(R.string.shortcuts_action_brightness_down), ShortcutAction.BRIGHTNESS_DOWN))
             }
+            // Éteindre l'écran : la commande d'origine existe sur tous les firmwares connus.
+            if (isKnown) add(Item(ctx.getString(R.string.shortcuts_action_screen_off), ShortcutAction.SCREEN_OFF))
             // Média : aucun filtre firmware — ça ne passe pas par le véhicule mais par la
             // session média d'Android, identique sur les six firmwares.
             add(Item(ctx.getString(R.string.shortcuts_action_media_next),      ShortcutAction.MEDIA_NEXT))

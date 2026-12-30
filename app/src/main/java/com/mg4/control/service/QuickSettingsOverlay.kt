@@ -412,6 +412,8 @@ object QuickSettingsOverlay {
             val ok = QuickTiles.ecrire(t, v)
             handler.post {
                 if (!ok) themed?.let { Toast.makeText(it, R.string.quick_write_failed, Toast.LENGTH_SHORT).show() }
+                // Écran éteint : la fenêtre n'a plus à attendre derrière.
+                if (ok && t == QuickTile.SCREEN && v == 0) return@post fermer()
                 handler.postDelayed({ relire(t) }, RELECTURE_MS)
             }
         }

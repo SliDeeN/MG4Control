@@ -40,6 +40,7 @@ object ShortcutIcons {
         ShortcutAction.BATTERY_HEAT_TOGGLE -> R.drawable.ic_sym_local_fire_department
         ShortcutAction.BRIGHTNESS_UP -> R.drawable.ic_sym_brightness_high
         ShortcutAction.BRIGHTNESS_DOWN -> R.drawable.ic_sym_brightness_low
+        ShortcutAction.SCREEN_OFF -> R.drawable.ic_sym_screen_off
         ShortcutAction.MEDIA_NEXT -> R.drawable.ic_sym_skip_next
         ShortcutAction.MEDIA_PREVIOUS -> R.drawable.ic_sym_skip_previous
         ShortcutAction.MEDIA_PLAY_PAUSE -> R.drawable.ic_sym_play_arrow
