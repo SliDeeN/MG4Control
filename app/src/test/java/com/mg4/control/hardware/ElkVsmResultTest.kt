@@ -125,9 +125,9 @@ class ElkVsmResultTest {
 
     /** La voiture garde ce qu'on lui écrit ; [brut] = valeur de départ des deux réglages. */
     @Suppress("unused")
-    class Vsm345(@Volatile var son: Int, @Volatile var vib: Int, @Volatile var tsr: Int = 0) {
+    open class Vsm345(@Volatile var son: Int, @Volatile var vib: Int, @Volatile var tsr: Int = 0) {
         val appels = java.util.Collections.synchronizedList(mutableListOf<String>())
-        fun setLaneKeepingAsstMode(v: Int) { appels += "mode=$v" }
+        open fun setLaneKeepingAsstMode(v: Int) { appels += "mode=$v" }
         fun setLaneKeepingAsstSen(v: Int) { appels += "sen=$v" }
         fun setLasMode(v: Int) { appels += "mode=$v" }
         fun setLasSensitivity(v: Int) { appels += "sen=$v" }
@@ -141,6 +141,13 @@ class ElkVsmResultTest {
         fun setLasWarningVibration(v: Int) { vib = v; appels += "vib=$v" }
         fun getSpeedAsstSlifWarning(): Int = tsr
         fun setSpeedAsstSlifWarning(v: Int) { tsr = v }
+    }
+
+    /** Avec un mode lisible : ce que la voiture propose en dépend. */
+    class Vsm345WithMode(@Volatile var mode: Int, on: Int) : Vsm345(son = on, vib = on) {
+        fun getLaneKeepingAsstMode(): Int = mode
+        override fun setLaneKeepingAsstMode(v: Int) { mode = v }
+        fun getLasMode(): Int = mode
     }
 
     private fun preparer345(gen: FirmwareInfo.Gen, vsm: Any?) {

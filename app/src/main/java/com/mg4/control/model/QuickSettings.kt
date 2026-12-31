@@ -7,6 +7,8 @@ package com.mg4.control.model
  */
 enum class QuickTile {
     ELK_MODE, ELK_SENSITIVITY,
+    /** Son et vibration du maintien de voie (issue #345). */
+    LANE_SOUND, LANE_VIBRATION,
     /** ACC / TJA (ICA) et limiteur : un seul réglage, la voiture les rend exclusifs (comme l'écran ADAS). */
     CRUISE,
     AEB, REAR_COLLISION, TSR, OVERSPEED_ALARM, AUTO_HIGH_BEAM,

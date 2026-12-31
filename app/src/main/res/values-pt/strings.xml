@@ -27,6 +27,8 @@
     <!-- Ações de atalhos -->
     <string name="shortcuts_action_aeb">Sistema Anticollisão</string>
     <string name="shortcuts_action_sound">Som de saída de faixa</string>
+    <string name="shortcuts_action_lane_vibration">Vibração de saída de faixa</string>
+    <string name="lane_warning_unavailable">Não disponível: o assistente de saída de faixa está desligado ou o seu modo não o permite.</string>
     <string name="shortcuts_action_overspeed">Alerta velocidade</string>
     <string name="shortcuts_action_speed_limit">Alerta limite</string>
     <string name="shortcuts_action_adas">ADAS</string>

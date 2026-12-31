@@ -27,6 +27,8 @@
     <!-- Acciones de atajos -->
     <string name="shortcuts_action_aeb">Sistema Anticolisión</string>
     <string name="shortcuts_action_sound">Sonido de salida de carril</string>
+    <string name="shortcuts_action_lane_vibration">Vibración de salida de carril</string>
+    <string name="lane_warning_unavailable">No disponible: el asistente de salida de carril está desactivado o su modo no lo permite.</string>
     <string name="shortcuts_action_overspeed">Alerta velocidad</string>
     <string name="shortcuts_action_speed_limit">Alerta límite</string>
     <string name="shortcuts_action_adas">ADAS</string>

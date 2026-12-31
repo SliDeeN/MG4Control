@@ -18,6 +18,8 @@
     <string name="shortcuts_press_long">Dlouhý stisk</string>
     <string name="shortcuts_action_aeb">Ochrana před čelní srážkou</string>
     <string name="shortcuts_action_sound">Zvuk při vyjetí z pruhu</string>
+    <string name="shortcuts_action_lane_vibration">Vibrace při vyjetí z pruhu</string>
+    <string name="lane_warning_unavailable">Není k dispozici: asistent vyjetí z pruhu je vypnutý nebo to jeho režim neumožňuje.</string>
     <string name="shortcuts_action_overspeed">Upozornění na překročení rychlosti</string>
     <string name="shortcuts_action_speed_limit">Upozornění na změnu rychlostního limitu</string>
     <string name="shortcuts_action_adas">ADAS</string>

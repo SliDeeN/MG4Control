@@ -56,6 +56,8 @@ object InfoIcons {
             // Sécurité et accès
             RuleSignal.AEB -> R.drawable.ic_sym_car_crash
             RuleSignal.REAR_COLLISION -> R.drawable.ic_sym_minor_crash
+            RuleSignal.LANE_SOUND -> R.drawable.ic_sym_notifications
+            RuleSignal.LANE_VIBRATION -> R.drawable.ic_sym_lane_vibration
             RuleSignal.TSR -> R.drawable.ic_sym_traffic
             RuleSignal.ESC -> R.drawable.ic_sym_security
             RuleSignal.DROWSINESS -> R.drawable.ic_sym_coffee
@@ -106,6 +108,8 @@ object InfoIcons {
         RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR -> com.mg4.control.hardware.MG4Hardware.hasClimateControl()
         RuleSignal.ESC, RuleSignal.DROWSINESS -> com.mg4.control.hardware.MG4Hardware.hasDrowsinessAndEsc()
         RuleSignal.REAR_COLLISION -> com.mg4.control.hardware.MG4Hardware.hasRearCollision()
+        RuleSignal.LANE_SOUND, RuleSignal.LANE_VIBRATION ->
+            com.mg4.control.util.FirmwareInfo.getGeneration() != com.mg4.control.util.FirmwareInfo.Gen.UNKNOWN
         RuleSignal.BRIGHTNESS -> com.mg4.control.hardware.MG4Hardware.hasBrightnessControl()
         RuleSignal.BATTERY_HEAT -> com.mg4.control.hardware.MG4Hardware.hasBatteryHeating()
         RuleSignal.FRONT_DOOR -> com.mg4.control.hardware.MG4Hardware.hasDoorDetection()

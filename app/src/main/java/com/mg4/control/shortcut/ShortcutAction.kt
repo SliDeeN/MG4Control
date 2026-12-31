@@ -134,7 +134,9 @@ enum class ShortcutAction(val id: Int) {
     REAR_COLLISION_TOGGLE(61),
     // Éteindre l'écran central (2026-12-30) : la commande du bouton d'origine (voir ScreenOff). Un second
     // appui le rallume, comme un toucher.
-    SCREEN_OFF(62);
+    SCREEN_OFF(62),
+    // Vibration du volant de l'assistant de sortie de voie (issue #345) ; le son est [SOUND_WARNING].
+    LANE_VIBRATION_TOGGLE(63);
 
     /** Proposée sur un bouton du volant ? Pas les modules de l'écran conducteur : le joystick droit s'en charge. */
     val onWheel: Boolean get() = this != CLUSTER_NEXT_MODULE && this != CLUSTER_PREV_MODULE

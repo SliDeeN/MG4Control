@@ -50,6 +50,7 @@ import com.mg4.control.automation.RuleVariables
 import com.mg4.control.shortcut.ShortcutAction
 import com.mg4.control.profile.ProfileManager
 import com.mg4.control.ui.widget.SegmentSwitch
+import com.mg4.control.util.FirmwareInfo
 import java.text.DateFormat
 import java.util.Date
 
@@ -857,7 +858,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         RuleSignal.OUTSIDE_TEMP, RuleSignal.HVAC_ON, RuleSignal.AC_ON, RuleSignal.HVAC_AUTO, RuleSignal.HVAC_ECO, RuleSignal.HVAC_TEMP,
         RuleSignal.FAN, RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR -> Cat.CLIMATE
         RuleSignal.SEAT_HEAT_LEFT, RuleSignal.SEAT_HEAT_RIGHT, RuleSignal.STEERING_HEAT, RuleSignal.KEY_AWAY -> Cat.COMFORT
-        RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.REAR_COLLISION, RuleSignal.OVERSPEED_ALARM -> Cat.ADAS
+        RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.REAR_COLLISION, RuleSignal.OVERSPEED_ALARM,
+        RuleSignal.LANE_SOUND, RuleSignal.LANE_VIBRATION -> Cat.ADAS
         RuleSignal.BRIGHTNESS, RuleSignal.VOLUME, RuleSignal.MEDIA_PLAYING, RuleSignal.SUN_UP -> Cat.SCREEN_SOUND
         RuleSignal.BT_ON, RuleSignal.WIFI_ON, RuleSignal.WIFI_SSID, RuleSignal.HOTSPOT_ON, RuleSignal.PROJECTION, RuleSignal.PROJECTION_PHONE,
         RuleSignal.IN_CALL, RuleSignal.DATA_TODAY_MB, RuleSignal.DATA_MONTH_MB -> Cat.CONNECTIONS
@@ -869,7 +871,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         ExternalApi.SET_SEAT_HEAT_LEFT, ExternalApi.SET_SEAT_HEAT_RIGHT, ExternalApi.SET_STEERING_HEAT -> Cat.COMFORT
         RuleKeys.BRIGHTNESS, RuleKeys.SCREEN, RuleKeys.VOLUME, RuleKeys.VOLUME_STEP -> Cat.SCREEN_SOUND
         RuleKeys.AEB, RuleKeys.TSR, RuleKeys.ESC, RuleKeys.DROWSINESS, RuleKeys.REAR_COLLISION, RuleKeys.OVERSPEED_ALARM, RuleKeys.SPEED_LIMIT_TONE,
-        RuleKeys.AUTO_HIGH_BEAM -> Cat.ADAS
+        RuleKeys.LANE_SOUND, RuleKeys.LANE_VIBRATION, RuleKeys.AUTO_HIGH_BEAM -> Cat.ADAS
         RuleKeys.BATTERY_HEAT, RuleKeys.CHARGE_LIMIT, RuleKeys.CHARGE_CURRENT, RuleKeys.CHARGE_CONTROL,
         RuleKeys.CHARGE_PORT_LOCK -> Cat.BATTERY
         RuleKeys.WIFI, RuleKeys.BLUETOOTH, RuleKeys.HOTSPOT -> Cat.CONNECTIONS
@@ -891,6 +893,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             RuleSignal.RECIRC, RuleSignal.DEFROST_FRONT, RuleSignal.DEFROST_REAR,
             RuleSignal.SEAT_HEAT_LEFT, RuleSignal.SEAT_HEAT_RIGHT, RuleSignal.STEERING_HEAT,
             RuleSignal.AEB, RuleSignal.TSR, RuleSignal.ESC, RuleSignal.DROWSINESS, RuleSignal.REAR_COLLISION, RuleSignal.OVERSPEED_ALARM,
+            RuleSignal.LANE_SOUND, RuleSignal.LANE_VIBRATION,
             RuleSignal.LOCKED, RuleSignal.FRONT_DOOR, RuleSignal.TURN_SIGNAL, RuleSignal.ODOMETER,
             RuleSignal.TYRE_ALERT, RuleSignal.TYRE_PRESSURE_MIN, RuleSignal.TYRE_PRESSURE_FL, RuleSignal.TYRE_PRESSURE_FR, RuleSignal.TYRE_PRESSURE_RL, RuleSignal.TYRE_PRESSURE_RR, RuleSignal.TYRE_TEMP_MAX,
             RuleSignal.TYRE_TEMP_FL, RuleSignal.TYRE_TEMP_FR, RuleSignal.TYRE_TEMP_RL, RuleSignal.TYRE_TEMP_RR,
@@ -902,6 +905,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
                 s in climat -> clim
                 s == RuleSignal.ESC || s == RuleSignal.DROWSINESS -> MG4Hardware.hasDrowsinessAndEsc()
                 s == RuleSignal.REAR_COLLISION -> MG4Hardware.hasRearCollision()
+                s == RuleSignal.LANE_SOUND || s == RuleSignal.LANE_VIBRATION -> FirmwareInfo.getGeneration() != FirmwareInfo.Gen.UNKNOWN
                 s == RuleSignal.BRIGHTNESS -> MG4Hardware.hasBrightnessControl()
                 s == RuleSignal.BATTERY_HEAT -> MG4Hardware.hasBatteryHeating()
                 s == RuleSignal.FRONT_DOOR -> MG4Hardware.hasDoorDetection()
@@ -1459,7 +1463,8 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
         reglage(RuleKeys.REAR_COLLISION, Cat.ADAS, lancer(ShortcutAction.REAR_COLLISION_TOGGLE, bascule))
         reglage(RuleKeys.OVERSPEED_ALARM, Cat.ADAS, lancer(ShortcutAction.OVERSPEED_ALARM, bascule))
         reglage(RuleKeys.SPEED_LIMIT_TONE, Cat.ADAS, lancer(ShortcutAction.SPEED_LIMIT_TONE, bascule))
-        seul(ShortcutAction.SOUND_WARNING, Cat.ADAS)
+        reglage(RuleKeys.LANE_SOUND, Cat.ADAS, lancer(ShortcutAction.SOUND_WARNING, bascule))
+        reglage(RuleKeys.LANE_VIBRATION, Cat.ADAS, lancer(ShortcutAction.LANE_VIBRATION_TOGGLE, bascule))
         reglage(RuleKeys.AUTO_HIGH_BEAM, Cat.ADAS, lancer(ShortcutAction.AUTO_HIGH_BEAM_TOGGLE, bascule))
         seul(ShortcutAction.ADAS_CYCLE, Cat.ADAS)
         // Média et son
@@ -1629,6 +1634,7 @@ class CustomRuleEditFragment : Fragment(R.layout.fragment_custom_rule_edit) {
             add(RuleKeys.TSR)
             if (MG4Hardware.hasDrowsinessAndEsc()) { add(RuleKeys.ESC); add(RuleKeys.DROWSINESS) }
             if (MG4Hardware.hasRearCollision()) add(RuleKeys.REAR_COLLISION)
+            if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.UNKNOWN) { add(RuleKeys.LANE_SOUND); add(RuleKeys.LANE_VIBRATION) }
             add(RuleKeys.OVERSPEED_ALARM)
             add(RuleKeys.SPEED_LIMIT_TONE)
             if (MG4Hardware.hasAutoHighBeam()) add(RuleKeys.AUTO_HIGH_BEAM)

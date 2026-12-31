@@ -19,6 +19,7 @@ object ShortcutIcons {
         ShortcutAction.DRIVE_MODE_CYCLE -> R.drawable.ic_sym_speed
         ShortcutAction.AEB_CYCLE -> R.drawable.ic_sym_car_crash
         ShortcutAction.SOUND_WARNING -> R.drawable.ic_sym_notifications
+        ShortcutAction.LANE_VIBRATION_TOGGLE -> R.drawable.ic_sym_lane_vibration
         ShortcutAction.OVERSPEED_ALARM -> R.drawable.ic_sym_warning
         ShortcutAction.SPEED_LIMIT_TONE -> R.drawable.ic_sym_notifications
         ShortcutAction.ADAS_CYCLE -> R.drawable.ic_sym_directions_car

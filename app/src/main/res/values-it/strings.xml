@@ -27,6 +27,8 @@
     <!-- Azioni scorciatoie -->
     <string name="shortcuts_action_aeb">Sistema Anticollisione</string>
     <string name="shortcuts_action_sound">Suono uscita di corsia</string>
+    <string name="shortcuts_action_lane_vibration">Vibrazione uscita di corsia</string>
+    <string name="lane_warning_unavailable">Non disponibile: l’assistente di uscita di corsia è disattivato o la sua modalità non lo consente.</string>
     <string name="shortcuts_action_overspeed">Allarme velocità</string>
     <string name="shortcuts_action_speed_limit">Allarme limite</string>
     <string name="shortcuts_action_adas">ADAS</string>

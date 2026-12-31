@@ -27,6 +27,8 @@
     <!-- Shortcut actions -->
     <string name="shortcuts_action_aeb">Anticollision system</string>
     <string name="shortcuts_action_sound">Lane departure sound</string>
+    <string name="shortcuts_action_lane_vibration">Lane departure vibration</string>
+    <string name="lane_warning_unavailable">Not available: Lane Departure Assist is off, or its mode does not allow it.</string>
     <string name="shortcuts_action_overspeed">Overspeed alert</string>
     <string name="shortcuts_action_speed_limit">Speed limit alert</string>
     <string name="shortcuts_action_adas">ADAS</string>

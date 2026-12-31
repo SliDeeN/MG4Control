@@ -27,6 +27,8 @@
     <!-- Actions raccourcis -->
     <string name="shortcuts_action_aeb">Système Anticollision</string>
     <string name="shortcuts_action_sound">Son de sortie de voie</string>
+    <string name="shortcuts_action_lane_vibration">Vibration de sortie de voie</string>
+    <string name="lane_warning_unavailable">Non disponible : l’assistant de sortie de voie est coupé, ou son mode ne le permet pas.</string>
     <string name="shortcuts_action_overspeed">Alerte survitesse</string>
     <string name="shortcuts_action_speed_limit">Alerte chgt vitesse</string>
     <string name="shortcuts_action_adas">ADAS</string>

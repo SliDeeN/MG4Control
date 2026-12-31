@@ -70,6 +70,9 @@ enum class RuleSignal(val kind: Kind) {
     DROWSINESS(Kind.BOOL),
     /** Alerte de collision arrière (issue #334), là où la voiture l'a. */
     REAR_COLLISION(Kind.BOOL),
+    /** Son et vibration du maintien de voie (issue #345) ; inconnus quand la voiture ne les propose pas. */
+    LANE_SOUND(Kind.BOOL),
+    LANE_VIBRATION(Kind.BOOL),
     OVERSPEED_ALARM(Kind.BOOL),
     AC_ON(Kind.BOOL),
     HVAC_AUTO(Kind.BOOL),

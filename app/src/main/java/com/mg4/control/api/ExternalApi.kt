@@ -75,7 +75,7 @@ object ExternalApi {
      */
     val BLOCKED_ACTIONS = setOf(
         "VEHICLE_POWER_OFF", "SOUND_WARNING", "OVERSPEED_ALARM", "SPEED_LIMIT_TONE",
-        "ADAS_CYCLE", "AEB_CYCLE", "TSR_TOGGLE", "REAR_COLLISION_TOGGLE"
+        "ADAS_CYCLE", "AEB_CYCLE", "TSR_TOGGLE", "REAR_COLLISION_TOGGLE", "LANE_VIBRATION_TOGGLE"
     )
 
     /** Nom de ShortcutAction porté par une action directe, ou null si ce n'en est pas une. */

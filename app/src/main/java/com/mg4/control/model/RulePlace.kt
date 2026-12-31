@@ -103,6 +103,8 @@ object RuleKeys {
     const val ESC = "rule_esc"
     const val DROWSINESS = "rule_drowsiness"
     const val REAR_COLLISION = "rule_rear_collision"
+    const val LANE_SOUND = "rule_lane_sound"
+    const val LANE_VIBRATION = "rule_lane_vibration"
     const val OVERSPEED_ALARM = "rule_overspeed_alarm"
     const val SPEED_LIMIT_TONE = "rule_speed_limit_tone"
     const val HVAC_ECO = "rule_hvac_eco"
@@ -119,7 +121,7 @@ object RuleKeys {
     const val BLUETOOTH = "rule_bluetooth"
     const val HOTSPOT = "rule_hotspot"
 
-    val ALL = setOf(BRIGHTNESS, SCREEN, VOLUME, VOLUME_STEP, ONE_PEDAL, ENERGY_SAVING, AEB, TSR, ESC, DROWSINESS, REAR_COLLISION,
+    val ALL = setOf(BRIGHTNESS, SCREEN, VOLUME, VOLUME_STEP, ONE_PEDAL, ENERGY_SAVING, AEB, TSR, ESC, DROWSINESS, REAR_COLLISION, LANE_SOUND, LANE_VIBRATION,
         OVERSPEED_ALARM, SPEED_LIMIT_TONE, HVAC_ECO, AIR_FLOW, AUTO_VOLUME, AUTO_HIGH_BEAM, BATTERY_HEAT,
         CHARGE_LIMIT, CHARGE_CURRENT, CHARGE_CONTROL, CHARGE_PORT_LOCK, WIFI, BLUETOOTH, HOTSPOT)
 }

@@ -83,6 +83,8 @@ object QuickTiles {
     fun nom(t: QuickTile): Int = when (t) {
         QuickTile.ELK_MODE -> R.string.quick_tile_elk
         QuickTile.ELK_SENSITIVITY -> R.string.quick_tile_elk_sens
+        QuickTile.LANE_SOUND -> R.string.shortcuts_action_sound
+        QuickTile.LANE_VIBRATION -> R.string.shortcuts_action_lane_vibration
         QuickTile.CRUISE -> R.string.quick_tile_cruise
         QuickTile.AEB -> R.string.quick_tile_aeb
         QuickTile.REAR_COLLISION -> R.string.quick_tile_rear_collision
@@ -105,7 +107,7 @@ object QuickTiles {
     }
 
     fun cat(t: QuickTile): Cat = when (t) {
-        QuickTile.ELK_MODE, QuickTile.ELK_SENSITIVITY, QuickTile.CRUISE, QuickTile.AEB, QuickTile.REAR_COLLISION, QuickTile.TSR,
+        QuickTile.ELK_MODE, QuickTile.ELK_SENSITIVITY, QuickTile.LANE_SOUND, QuickTile.LANE_VIBRATION, QuickTile.CRUISE, QuickTile.AEB, QuickTile.REAR_COLLISION, QuickTile.TSR,
         QuickTile.OVERSPEED_ALARM, QuickTile.AUTO_HIGH_BEAM -> Cat.ADAS
         QuickTile.REGEN, QuickTile.DRIVE_MODE, QuickTile.ENERGY_SAVING -> Cat.DRIVING
         QuickTile.BATTERY_HEAT -> Cat.BATTERY
@@ -174,6 +176,8 @@ object QuickTiles {
         when (t) {
             QuickTile.ELK_MODE -> MG4Hardware.getElkMode().takeIf { it > 0 }
             QuickTile.ELK_SENSITIVITY -> MG4Hardware.getElkSensitivity().takeIf { it > 0 }
+            QuickTile.LANE_SOUND -> b(MG4Hardware.offeredLaneSound())
+            QuickTile.LANE_VIBRATION -> b(MG4Hardware.offeredLaneVibration())
             QuickTile.CRUISE -> indexAdas()
             QuickTile.AEB -> b(MG4Hardware.isAebEnabled())
             QuickTile.REAR_COLLISION -> b(MG4Hardware.isRearCollisionOn())
@@ -198,12 +202,19 @@ object QuickTiles {
         }
     }.getOrNull()
 
+    /** Ce que dit la fenêtre quand [ecrire] échoue. Bloquant : lit la voiture. */
+    fun refus(t: QuickTile): Int =
+        if ((t == QuickTile.LANE_SOUND || t == QuickTile.LANE_VIBRATION) && lire(t) == null) R.string.lane_warning_unavailable
+        else R.string.quick_write_failed
+
     /** Écrit [v] ; faux si la voiture (ou le garde de conduite) le refuse. Bloquant. */
     fun ecrire(t: QuickTile, v: Int): Boolean = runCatching {
         val on = v == 1
         when (t) {
             QuickTile.ELK_MODE -> MG4Hardware.setElkMode(v)
             QuickTile.ELK_SENSITIVITY -> MG4Hardware.setElkSensitivity(v)
+            QuickTile.LANE_SOUND -> MG4Hardware.setOfferedLaneSound(on)
+            QuickTile.LANE_VIBRATION -> MG4Hardware.setOfferedLaneVibration(on)
             QuickTile.CRUISE -> { ecrireAdas(v); true }
             QuickTile.AEB -> MG4Hardware.setAebEnabled(on)
             QuickTile.REAR_COLLISION -> MG4Hardware.setRearCollision(on)

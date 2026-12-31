@@ -27,6 +27,8 @@
     <!-- Kurzbefehl-Aktionen -->
     <string name="shortcuts_action_aeb">Kollisionswarnsystem</string>
     <string name="shortcuts_action_sound">Warnton bei Spurverlassen</string>
+    <string name="shortcuts_action_lane_vibration">Vibration bei Spurverlassen</string>
+    <string name="lane_warning_unavailable">Nicht verfügbar: Der Spurhalteassistent ist aus oder sein Modus lässt es nicht zu.</string>
     <string name="shortcuts_action_overspeed">Tempowarnung</string>
     <string name="shortcuts_action_speed_limit">Tempolimit-Warnung</string>
     <string name="shortcuts_action_adas">ADAS</string>

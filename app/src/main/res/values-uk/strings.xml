@@ -18,6 +18,8 @@
     <string name="shortcuts_press_long">Довге</string>
     <string name="shortcuts_action_aeb">Система запобігання зіткненням</string>
     <string name="shortcuts_action_sound">Звук виїзду зі смуги</string>
+    <string name="shortcuts_action_lane_vibration">Вібрація виїзду зі смуги</string>
+    <string name="lane_warning_unavailable">Недоступно: асистент виїзду зі смуги вимкнено або його режим цього не дозволяє.</string>
     <string name="shortcuts_action_overspeed">Попередження про перевищення швидкості</string>
     <string name="shortcuts_action_speed_limit">Попередження про обмеження швидкості</string>
     <string name="shortcuts_action_adas">ADAS</string>

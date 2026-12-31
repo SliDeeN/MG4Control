@@ -299,6 +299,8 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleSignal.ESC -> R.string.rule_sig_esc
             RuleSignal.DROWSINESS -> R.string.rule_sig_drowsiness
             RuleSignal.REAR_COLLISION -> R.string.rule_sig_rear_collision
+            RuleSignal.LANE_SOUND -> R.string.shortcuts_action_sound
+            RuleSignal.LANE_VIBRATION -> R.string.shortcuts_action_lane_vibration
             RuleSignal.OVERSPEED_ALARM -> R.string.rule_sig_overspeed
             RuleSignal.AC_ON -> R.string.rule_key_ac
             RuleSignal.HVAC_AUTO -> R.string.rule_key_hvac_auto
@@ -383,6 +385,8 @@ class AndroidRuleWords(private val ctx: Context) : RuleWords {
             RuleKeys.ESC -> R.string.rule_sig_esc
             RuleKeys.DROWSINESS -> R.string.rule_sig_drowsiness
             RuleKeys.REAR_COLLISION -> R.string.rule_sig_rear_collision
+            RuleKeys.LANE_SOUND -> R.string.shortcuts_action_sound
+            RuleKeys.LANE_VIBRATION -> R.string.shortcuts_action_lane_vibration
             RuleKeys.OVERSPEED_ALARM -> R.string.rule_sig_overspeed
             RuleKeys.SPEED_LIMIT_TONE -> R.string.rule_key_speed_limit_tone
             RuleKeys.HVAC_ECO -> R.string.rule_sig_hvac_eco

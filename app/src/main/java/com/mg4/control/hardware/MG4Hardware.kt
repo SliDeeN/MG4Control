@@ -2453,6 +2453,19 @@ object MG4Hardware {
     /** Vibration du volant, même maintien de voie (issue #345). */
     fun laneVibration(): Boolean? = laneRead("getLaneKeepingVibration", "getLasWarningVibration", TX_LANE_GET_VIBRATION)
 
+    /** Le mode d'assistance actuel propose-t-il le son et la vibration ? Même règle que la voiture. */
+    fun laneWarningsOffered(): Boolean = LaneWarnings.offered(FirmwareInfo.getGeneration(), getElkMode())
+
+    /**
+     * Raccourcis, tuiles, automatisations, informations : l'état tant que la voiture propose le réglage,
+     * `null` sinon — il n'existe alors pas, même si une ancienne valeur se lit encore.
+     */
+    fun offeredLaneSound(): Boolean? = if (laneWarningsOffered()) laneSound() else null
+    fun offeredLaneVibration(): Boolean? = if (laneWarningsOffered()) laneVibration() else null
+    /** Écrit seulement si la voiture propose le réglage ; faux sinon. */
+    fun setOfferedLaneSound(on: Boolean): Boolean = offeredLaneSound() != null && setLaneSound(on)
+    fun setOfferedLaneVibration(on: Boolean): Boolean = offeredLaneVibration() != null && setLaneVibration(on)
+
     fun setLaneSound(on: Boolean): Boolean {
         // Un choix explicite remplace la valeur que setTsrMode gardait pour la remettre.
         sAppContext?.getSharedPreferences("mg4_settings", 0)?.edit()?.remove(KEY_TSR_SAVED_SOUND)?.apply()

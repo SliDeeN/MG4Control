@@ -29,6 +29,8 @@
     <!-- Shortcut actions -->
     <string name="shortcuts_action_aeb">Antikollisjonssystem</string>
     <string name="shortcuts_action_sound">Lyd ved filavvik</string>
+    <string name="shortcuts_action_lane_vibration">Vibrasjon ved filavvik</string>
+    <string name="lane_warning_unavailable">Ikke tilgjengelig: Filavviksassistenten er av, eller modusen tillater det ikke.</string>
     <string name="shortcuts_action_overspeed">Alarm over fartsgrense</string>
     <string name="shortcuts_action_speed_limit">Fartsgrensevarsel</string>
     <string name="shortcuts_action_adas">ADAS</string>

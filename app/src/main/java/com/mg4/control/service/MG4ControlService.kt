@@ -102,7 +102,7 @@ class MG4ControlService : Service() {
          */
         private val READ_TOGGLES = setOf(
             ShortcutAction.ONE_PEDAL, ShortcutAction.ENERGY_SAVING_TOGGLE,
-            ShortcutAction.TSR_TOGGLE, ShortcutAction.SOUND_WARNING,
+            ShortcutAction.TSR_TOGGLE, ShortcutAction.SOUND_WARNING, ShortcutAction.LANE_VIBRATION_TOGGLE,
             ShortcutAction.OVERSPEED_ALARM, ShortcutAction.SPEED_LIMIT_TONE
         )
 
@@ -1295,6 +1295,15 @@ class MG4ControlService : Service() {
      * pas. La relecture, [ToggleTracker.SETTLE_MS] plus tard, lui apprend si la lecture suit.
      */
     private suspend fun executeReadToggle(action: ShortcutAction) {
+        // Son et vibration du maintien de voie : la voiture ne les propose pas dans tous les modes. Le
+        // dire, plutôt que d'alterner dans le vide (issue #345).
+        if ((action == ShortcutAction.SOUND_WARNING || action == ShortcutAction.LANE_VIBRATION_TOGGLE) && readToggle(action) == null) {
+            AppLogger.i(TAG, "SHORTCUT ${action.name} : pas proposé par la voiture, aucune action")
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(this, LocaleHelper.applyLocale(this).getString(R.string.lane_warning_unavailable), Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         val jeton = toggleMutex.withLock {
             val suivi = toggleTrackers.getOrPut(action) { ToggleTracker() }
             val lu = readToggle(action)
@@ -1314,7 +1323,8 @@ class MG4ControlService : Service() {
             ShortcutAction.ONE_PEDAL -> MG4Hardware.isOnePedalOn()
             ShortcutAction.ENERGY_SAVING_TOGGLE -> MG4Hardware.isEnergySavingOn()
             ShortcutAction.TSR_TOGGLE           -> MG4Hardware.isTsrOn()
-            ShortcutAction.SOUND_WARNING        -> MG4Hardware.isSoundWarningOn()
+            ShortcutAction.SOUND_WARNING        -> MG4Hardware.offeredLaneSound()
+            ShortcutAction.LANE_VIBRATION_TOGGLE -> MG4Hardware.offeredLaneVibration()
             ShortcutAction.OVERSPEED_ALARM      -> MG4Hardware.isOverspeedAlarmOn()
             ShortcutAction.SPEED_LIMIT_TONE     -> MG4Hardware.isSpeedLimitToneOn()
             else                                -> null
@@ -1337,7 +1347,8 @@ class MG4ControlService : Service() {
             }
             ShortcutAction.ENERGY_SAVING_TOGGLE -> MG4Hardware.setEnergySavingMode(on)
             ShortcutAction.TSR_TOGGLE           -> MG4Hardware.setTsrMode(on)
-            ShortcutAction.SOUND_WARNING        -> MG4Hardware.setSoundWarning(on)
+            ShortcutAction.SOUND_WARNING        -> MG4Hardware.setOfferedLaneSound(on)
+            ShortcutAction.LANE_VIBRATION_TOGGLE -> MG4Hardware.setOfferedLaneVibration(on)
             ShortcutAction.OVERSPEED_ALARM      -> MG4Hardware.setOverspeedAlarm(on)
             ShortcutAction.SPEED_LIMIT_TONE     -> MG4Hardware.setSpeedLimitTone(on)
             else -> {}

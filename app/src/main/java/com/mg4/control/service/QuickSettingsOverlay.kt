@@ -410,11 +410,17 @@ object QuickSettingsOverlay {
         AppLogger.i(TAG, "Réglages rapides — ${t.name} : ${avant ?: "?"} → $v")
         vehicule.execute {
             val ok = QuickTiles.ecrire(t, v)
+            val refus = if (ok) 0 else QuickTiles.refus(t)
             handler.post {
-                if (!ok) themed?.let { Toast.makeText(it, R.string.quick_write_failed, Toast.LENGTH_SHORT).show() }
+                if (!ok) themed?.let { Toast.makeText(it, refus, if (refus == R.string.quick_write_failed) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show() }
                 // Écran éteint : la fenêtre n'a plus à attendre derrière.
                 if (ok && t == QuickTile.SCREEN && v == 0) return@post fermer()
-                handler.postDelayed({ relire(t) }, RELECTURE_MS)
+                handler.postDelayed({
+                    relire(t)
+                    // Le mode décide si la voiture propose le son et la vibration (issue #345).
+                    if (t == QuickTile.ELK_MODE) tuiles.mapNotNull { (it as? QuickEntry.Reglage)?.tile }
+                        .filter { it == QuickTile.LANE_SOUND || it == QuickTile.LANE_VIBRATION }.forEach { relire(it) }
+                }, RELECTURE_MS)
             }
         }
     }

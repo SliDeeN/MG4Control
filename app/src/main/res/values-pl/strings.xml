@@ -27,6 +27,8 @@
     <!-- Shortcut actions -->
     <string name="shortcuts_action_aeb">System antykolizyjny</string>
     <string name="shortcuts_action_sound">Dźwięk zjazdu z pasa</string>
+    <string name="shortcuts_action_lane_vibration">Wibracja zjazdu z pasa</string>
+    <string name="lane_warning_unavailable">Niedostępne: asystent zjazdu z pasa jest wyłączony lub jego tryb na to nie pozwala.</string>
     <string name="shortcuts_action_overspeed">Ostrzeżenie o prędkości</string>
     <string name="shortcuts_action_speed_limit">Ostrzeżenie o limicie prędkości</string>
     <string name="shortcuts_action_adas">ADAS</string>

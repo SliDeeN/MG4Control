@@ -29,9 +29,10 @@ object ShortcutCatalog {
             if (isKnown) {
                 add(Item(ctx.getString(R.string.shortcuts_action_aeb),        ShortcutAction.AEB_CYCLE))
             }
-            // SWI68/69/131/165 : une seule alerte sonore VSM
-            if (isVsmBased && !isSWI132) {
+            // Son et vibration du maintien de voie : tous les firmwares connus depuis l'issue #345.
+            if (isKnown) {
                 add(Item(ctx.getString(R.string.shortcuts_action_sound),      ShortcutAction.SOUND_WARNING))
+                add(Item(ctx.getString(R.string.shortcuts_action_lane_vibration), ShortcutAction.LANE_VIBRATION_TOGGLE))
             }
             // SWI133 + SWI132 : deux alertes indépendantes (survitesse + ton limite)
             if ((!isVsmBased || isSWI132) && isKnown) {
