@@ -351,8 +351,8 @@
       rcw: known && car().rcwEq !== 'no',
       clim: known, esc: known, bri: known, power: known,
       replaceHvac: ['SWI133', 'SWI165', 'SWI68'].includes(g),
-      // Track mode (#202) : l'écran d'entretien SAIC ne le propose que sur ces deux firmwares.
-      track: ['SWI133', 'SWI68'].includes(g),
+      // Track mode (#202) : l'écran d'entretien SAIC ne le propose que sur ces trois firmwares.
+      track: ['SWI133', 'SWI68', 'SWI165'].includes(g),
       door: known,                                     // carte « Baisse du volume » : partout où le volume est pilotable
       beam: known, batHeat: known,                     // feux de route automatiques, chauffage de la batterie
       counters: g === 'SWI132' || g === 'SWI133',      // compteurs d'énergie du véhicule ; sinon l'énergie est calculée
@@ -9067,7 +9067,7 @@
           commit(); return this.highlight('cg-control');
         }
         case 'trackMode':
-          if (!caps().track) return this.toast(L('Track mode : seulement sur SWI133 et SWI68 (XPower). Changez de firmware au-dessus de la maquette.', 'Track mode: only on SWI133 and SWI68 (XPower). Switch firmware above the mockup.'), 3600);
+          if (!caps().track) return this.toast(L('Track mode : seulement sur SWI133, SWI68 et SWI165 (XPower). Changez de firmware au-dessus de la maquette.', 'Track mode: only on SWI133, SWI68 and SWI165 (XPower). Switch firmware above the mockup.'), 3600);
           if (!this.assigned('TRACK_MODE')) { state.sc.map.btn2_single = 'TRACK_MODE'; delete state.sc.extra.btn2_single; }
           u.screen = 'shortcuts'; u.tabs.sc = 'classic'; return commit();
         case 'turnSignal':
