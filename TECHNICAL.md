@@ -109,8 +109,18 @@ on SWI133, like SystemUI, directly elsewhere.
   greyed out and nothing is written. Log and Diagnostic: `MG4_RCW` (equipment, values before and 1 s
   after each change). Checked in a car on SWI133
 - **Forward collision warning (AEB)**: ON / OFF, Alert only or Alert + Braking, sensitivity
-- **Lane keeping assist (ELK)**: Alert / Assist / Emergency keeping, sensitivity, plus the audible
-  warning and vibration on SWI132
+- **Lane keeping assist (ELK)**: Alert / Assist / Emergency keeping (not on SWI132), sensitivity
+- **Lane departure sound and vibration** (2.7.3, #345, `LaneWarnings`): two switches in the ELK card,
+  shown when the car offers them, by the stock pages' own rule: assist on and, on SWI133, Alert mode only.
+  They hide when the value is unavailable or unreadable, and are read again 500 ms after a mode change,
+  since the car may reset them. `getLaneKeepingWarningSound` / `getLaneKeepingVibration` on SWI133,
+  SWI68 and SWI165 (2 = on, 1 = off, 0 = unavailable; binder 0x57 to 0x5a as a fallback on SWI133),
+  `getLasWarningSound` / `getLasWarningVibration` on A9 (1 = on, 0 = off). In profiles: ON, OFF or
+  *Unchanged* (default); a profile saved before 2.7.3 sends what it used to. Written 300 ms after the mode.
+  Also as shortcuts, Quick settings tiles, automation conditions and actions, and information in
+  bubbles, bars and the driver display. When not offered, their state is unknown and nothing is written;
+  shortcuts and tiles say why. On SWI68 / SWI165, turning TSR back on no longer forces the sound on.
+  Checked in a car on SWI133
 
 > ⚠️ **Warning**
 >
@@ -198,8 +208,8 @@ Available actions — those depending on the firmware do not show up on the othe
 | Category | Actions |
 |---|---|
 | Driving | One Pedal · Custom Regeneration Cycle · Drive mode cycle · Energy saving · Battery heating ON/OFF |
-| Safety | ESC · Drowsiness · Drowsiness: sensitivity · Rear collision · Forward collision · ADAS · Traffic signs (TSR) · Overspeed alert · Speed limit change alert · Sound |
-| Comfort | Left seat heating · Right seat heating · Heated steering · Climate ON/OFF · Climate: A/C ON/OFF · Climate: temperature ± · Climate: fan ± · Front defrost · Rear defrost · Recirculation · Airflow in AUTO (cycle) · Automatic high beam ON/OFF · Brightness ± · HVAC pop-up |
+| Safety | ESC · Drowsiness · Drowsiness: sensitivity · Rear collision · Forward collision · ADAS · Traffic signs (TSR) · Overspeed alert · Speed limit change alert · Lane departure sound · Lane departure vibration |
+| Comfort | Left seat heating · Right seat heating · Heated steering · Climate ON/OFF · Climate: A/C ON/OFF · Climate: temperature ± · Climate: fan ± · Front defrost · Rear defrost · Recirculation · Airflow in AUTO (cycle) · Automatic high beam ON/OFF · Brightness ± · Turn central screen off / on · HVAC pop-up |
 | Windows | Open all windows · Close all windows · Open all windows by pulse · Close all windows by pulse |
 | Media | Play / Pause · Next track · Previous track · Volume + · Volume - · Audio source cycle |
 | App and vehicle | Apply a profile · Profile picker · Profile cycle · Charging pop-up · Tyre pressure pop-up · Car keeper · Android Auto / CarPlay · Open MG4Control · Launch an app · Custom shortcut · Run an automation · Quick settings pop-up · Next / Previous module (driver display; floating buttons and automations only) · Track mode (circuit) · Android settings · Power the car off |
@@ -209,10 +219,18 @@ remembering their own: the user also acts from the stock screen, so a remembered
 immediately. An unreadable state means doing nothing — nothing is ever written blind.
 
 The **One Pedal**, **Energy saving**, **Traffic signs (TSR)**, **Overspeed alert**, **Speed limit
-change alert** and **Lane departure sound** toggles also re-read the real state: a One Pedal
+change alert**, **Lane departure sound** and **Lane departure vibration** toggles also re-read the real state: a One Pedal
 switched on by the start-up profile is switched off on the very first press. Where that state cannot
 be read reliably, they fall back on their last command and alternate as before; only the forward
 collision A/B cycle still follows a remembered state.
+
+**Turn central screen off / on** (2.7.3, `ScreenOff`) sends the command of the stock button, hidden in the
+car's swipe-down menu: broadcasts `com.saicmotor.screen.off` / `com.saicmotor.screen.on` on SWI133, SWI68
+and SWI165, `Settings.System` `screen_off_state` (1 / 0) on A9. The car announces the state with
+`com.saic.conn.display.report`. A touch also turns the screen back on; a press within 1.5 s of a wake-up is
+ignored, because some keys wake the screen by themselves, and so is a press during a call on A9. Also a
+Quick settings tile (the pop-up closes with the screen) and an automation action, *Turn screen off* or
+*Turn screen on*.
 
 **Shortcuts that open an app toggle back**: when the app (Open MG4Control, Launch an app, a custom
 shortcut of the app or app-shortcut kind, Track mode) is already on screen, the press brings back the
@@ -325,11 +343,11 @@ tapping the climate area of the top bar opens this pop-up instead.
 
 #### Quick settings pop-up
 The **Quick settings pop-up** action (#197) opens, on top of the screen, a grid of tiles chosen on
-the *Quick settings* page — 8 at most, ordered with the handle: lane departure and its
-sensitivity, cruise / limiter (ACC, TJA or ICA and the limiter, mutually exclusive on the car, make
+the *Quick settings* page — 8 at most, ordered with the handle: lane departure, its
+sensitivity, sound and vibration, cruise / limiter (ACC, TJA or ICA and the limiter, mutually exclusive on the car, make
 a single tile), forward collision, rear collision, traffic signs, overspeed alert, automatic high beam,
 regeneration (One Pedal included), drive mode, energy saving, battery heating, A/C,
-recirculation, defrosters, seats, heated steering wheel, brightness. By default: lane departure,
+recirculation, defrosters, seats, heated steering wheel, brightness, central screen. By default: lane departure,
 cruise / limiter, regeneration, battery heating and drive mode. A two-value tile toggles with
 one tap (⇄ mark, teal; a Yes / No tile that is on takes the accent colour); the others open their
 values in a **bubble attached to the tile** (above, or below when there is no room), and chips on
@@ -1574,6 +1592,7 @@ MG4Control/
 │   │   │   ├── ChargeSchedule.kt      # Scheduled charging: codes, write order, wait, stop before the limit
 │   │   │   ├── V2l.kt                 # V2L: codes, stop level, reasons, session of one plug-in
 │   │   │   ├── RearCollision.kt       # Rear collision warning: codes, equipment rule (#334)
+│   │   │   ├── LaneWarnings.kt        # Lane departure sound and vibration: where offered, codes (#345)
 │   │   │   ├── KeeperImages.kt       # Car keeper: modes, rules and framing of imported images
 │   │   │   ├── KeeperModes.kt         # Car keeper: settings per mode, advanced climate (surveillance included)
 │   │   │   ├── KeeperEnergy.kt        # Car keeper: energy, average power, battery text
@@ -1782,6 +1801,7 @@ MG4Control/
 │   │   │   ├── ButtonLines.kt         # Button labels on two lines, otherwise "…"
 │   │   │   ├── FirmwareHelper.kt      # Full firmware version string reader (async)
 │   │   │   ├── LocaleHelper.kt        # Language management (12 languages) and text size
+│   │   │   ├── ScreenOff.kt           # Central screen off / on: the stock command, state announced by the car
 │   │   │   ├── DashcamApp.kt          # Car keeper: controllable camera apps and the chosen one, outdated or missing
 │   │   │   ├── ThemeHelper.kt         # Auto / dark / light theme
 │   │   │   └── DataUsage.kt           # Data usage (Ethernet interface)
@@ -1872,7 +1892,6 @@ data class DrivingProfile(
     val overspeedAlarm: Boolean,
     val speedLimitTone: Boolean,
     val adasMode: Int,          // 0=Off 1=Limiter 2=Auto 3=ACC 4=ICA
-    val soundWarning: Boolean,
     val swi68AdasMode: Int,     // Swi68Mode.OFF / ACC / TJA
     val swi132LimiterConfigured: Boolean,
     val swi132SasMode: Int,     // 0=Off 2=Manual 3=Smart
@@ -1883,8 +1902,9 @@ data class DrivingProfile(
     // Lane keeping
     val elkMode: Int,           // 0=unset 1=OFF 2=Alert 3=Assist 5=Emergency
     val elkSensitivity: Int,
-    val lasAudibleWarning: Boolean,
-    val lasVibrationReminder: Boolean,
+    val laneChosen: Boolean?,   // true = saved with the two below; otherwise the older fields count:
+    val laneSound: Boolean?,    //   soundWarning, or lasAudibleWarning / lasVibrationReminder on SWI132
+    val laneVibration: Boolean?, // null = unchanged
     // Misc
     val energySaving: Boolean,
     val tsrEnabled: Boolean,
@@ -2060,7 +2080,7 @@ the type (*Broadcast receiver*) and the action string.
 These are **toggles**: each send flips the state, there is no "set to ON".
 
 > **Deliberately out of the API.** `VEHICLE_POWER_OFF`, `ADAS_CYCLE`, `AEB_CYCLE`, `TSR_TOGGLE`,
-> `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE`, `SOUND_WARNING` and `REAR_COLLISION_TOGGLE` are **not** exposed: they affect active
+> `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE`, `SOUND_WARNING`, `REAR_COLLISION_TOGGLE` and `LANE_VIBRATION_TOGGLE` are **not** exposed: they affect active
 > safety or shut the vehicle down. The refusal also covers `EXECUTE` — removing them from the direct
 > actions alone would have protected nothing. They remain available from the app and the steering
 > wheel shortcuts.
@@ -2365,8 +2385,19 @@ les six firmwares : par le `VehiclePropertyManager` en SWI133, comme SystemUI, d
   n'est écrit. Journal et Diagnostic : `MG4_RCW` (équipement, valeurs avant et 1 s après chaque
   changement). Vérifiée en voiture sur SWI133
 - **Anti-collision avant (AEB)** : ON / OFF, mode Alerte seule ou Alerte + Freinage, sensibilité
-- **Assistant de sortie de voie (ELK)** : Alerte / Aider / Maintien d'urgence, sensibilité, et sur
-  SWI132 l'alerte sonore et la vibration
+- **Assistant de sortie de voie (ELK)** : Alerte / Aider / Maintien d'urgence (pas sur SWI132), sensibilité
+- **Son et vibration de sortie de voie** (2.7.3, #345, `LaneWarnings`) : deux interrupteurs dans la carte
+  ELK, montrés quand la voiture les propose, selon la règle de ses propres pages : assistant allumé et, sur
+  SWI133, mode Alerte seulement. Ils se cachent si la valeur est indisponible ou illisible, et sont relus
+  500 ms après un changement de mode, car la voiture peut les remettre. `getLaneKeepingWarningSound` /
+  `getLaneKeepingVibration` sur SWI133, SWI68 et SWI165 (2 = ON, 1 = OFF, 0 = indisponible ; binder 0x57 à
+  0x5a en secours sur SWI133), `getLasWarningSound` / `getLasWarningVibration` sur A9 (1 = ON, 0 = OFF).
+  Dans les profils : ON, OFF ou *Inchangé* (par défaut) ; un profil enregistré avant la 2.7.3 envoie ce
+  qu'il envoyait. Écrits 300 ms après le mode. Aussi en raccourcis, en tuiles des Réglages rapides, en
+  conditions et actions d'automatisation, et en informations dans les bulles, les barres et l'écran
+  conducteur. Quand ils ne sont pas proposés, leur état est inconnu et rien n'est écrit ; raccourcis et
+  tuiles disent pourquoi. Sur SWI68 / SWI165, rallumer le TSR ne remet plus le son sur ON. Vérifiés en
+  voiture sur SWI133
 
 > ⚠️ **Attention**
 >
@@ -2458,8 +2489,8 @@ Actions disponibles — celles qui dépendent du firmware n'apparaissent pas sur
 | Catégorie | Actions |
 |---|---|
 | Conduite | 1 Pédale · Cycle Régénération Personnalisé · Cycle des modes de conduite · Éco. énergie · Chauffage de la batterie ON/OFF |
-| Sécurité | ESC · Somnolence · Somnolence : sensibilité · Collision arrière · Système Anticollision · ADAS · Panneaux (TSR) · Alerte survitesse · Alerte changement de limite · Son |
-| Confort | Siège chauffant gauche · Siège chauffant droit · Volant chauffant · Clim ON/OFF · Clim : A/C ON/OFF · Clim : température ± · Clim : ventilation ± · Dégivrage avant · Dégivrage arrière · Recirculation · Débit en AUTO (cycle) · Feux de route automatiques ON/OFF · Luminosité ± · Pop-up HVAC |
+| Sécurité | ESC · Somnolence · Somnolence : sensibilité · Collision arrière · Système Anticollision · ADAS · Panneaux (TSR) · Alerte survitesse · Alerte changement de limite · Son de sortie de voie · Vibration de sortie de voie |
+| Confort | Siège chauffant gauche · Siège chauffant droit · Volant chauffant · Clim ON/OFF · Clim : A/C ON/OFF · Clim : température ± · Clim : ventilation ± · Dégivrage avant · Dégivrage arrière · Recirculation · Débit en AUTO (cycle) · Feux de route automatiques ON/OFF · Luminosité ± · Éteindre / allumer l'écran central · Pop-up HVAC |
 | Vitres | Ouvrir toutes les vitres · Fermer toutes les vitres · Ouvrir toutes les vitres par impulsion · Fermer toutes les vitres par impulsion |
 | Média | Lecture / Pause · Piste suivante · Piste précédente · Volume + · Volume - · Cycle de sources audio |
 | Application et véhicule | Lancer un profil · Sélecteur de profils · Cycle de profils · Pop-up de charge · Pop-up Pression des pneus · Garde-voiture · Android Auto / CarPlay · Ouvrir MG4Control · Lancer une application · Raccourci perso · Lancer une automatisation · Pop-up Réglages rapides · Module suivant / précédent (écran conducteur ; boutons flottants et automatisations seulement) · Track mode (circuit) · Paramètres Android · Éteindre la voiture |
@@ -2469,10 +2500,18 @@ de mémoriser le leur : l'utilisateur agit aussi depuis l'écran d'origine, un �
 dériverait dès le premier usage. Un état illisible vaut abstention — rien n'est écrit à l'aveugle.
 
 Les bascules **1 Pédale**, **Éco. énergie**, **Panneaux (TSR)**, **Alerte survitesse**, **Alerte
-changement de limite** et **Son de sortie de voie** relisent elles aussi l'état réel : un mode
+changement de limite**, **Son** et **Vibration de sortie de voie** relisent elles aussi l'état réel : un mode
 1 Pédale activé par le profil au démarrage est coupé dès le premier appui. Là où cet état ne se lit
 pas de façon sûre, elles retombent sur leur dernière consigne et alternent comme avant ; seul le
 cycle anticollision A/B suit encore un état mémorisé.
+
+**Éteindre / allumer l'écran central** (2.7.3, `ScreenOff`) envoie la commande du bouton d'origine, caché
+dans le menu que l'on fait glisser depuis le haut : diffusions `com.saicmotor.screen.off` /
+`com.saicmotor.screen.on` sur SWI133, SWI68 et SWI165, `Settings.System` `screen_off_state` (1 / 0) sur A9.
+La voiture annonce l'état par `com.saic.conn.display.report`. Un toucher rallume aussi l'écran ; un appui
+dans les 1,5 s après un réveil est ignoré, car certaines touches réveillent l'écran d'elles-mêmes, ainsi
+qu'un appui pendant un appel sur A9. Aussi en tuile des Réglages rapides (le pop-up se ferme avec l'écran) et
+en action d'automatisation, *Éteindre l'écran* ou *Allumer l'écran*.
 
 **Les raccourcis qui ouvrent une application font l'aller-retour** : quand l'application (Ouvrir
 MG4Control, Lancer une application, un raccourci perso de type application ou fonction
@@ -2593,11 +2632,11 @@ Garage), toucher la zone clim de la barre du haut ouvre ce pop-up à la place.
 
 #### Pop-up Réglages rapides
 L'action **Pop-up Réglages rapides** (#197) ouvre par-dessus l'écran une grille de tuiles choisies
-sur la page *Réglages rapides* — 8 au plus, rangées à la poignée : sortie de voie et sa sensibilité,
-régulateur / limiteur (ACC, TJA ou ICA et limiteur, exclusifs côté voiture, ne font qu'une tuile),
+sur la page *Réglages rapides* — 8 au plus, rangées à la poignée : sortie de voie, sa sensibilité,
+son son et sa vibration, régulateur / limiteur (ACC, TJA ou ICA et limiteur, exclusifs côté voiture, ne font qu'une tuile),
 anti-collision, collision arrière, panneaux, alerte survitesse, feux de route automatiques, récupération (1 Pédale
 comprise), mode de conduite, économie d'énergie, chauffage de la batterie, A/C, recirculation,
-dégivrages, sièges, volant chauffant, luminosité. Par défaut : sortie de voie, régulateur /
+dégivrages, sièges, volant chauffant, luminosité, écran central. Par défaut : sortie de voie, régulateur /
 limiteur, récupération, chauffage de la batterie et mode de conduite. Une tuile à deux valeurs
 bascule d'un toucher (marque ⇄, couleur turquoise ; une tuile Oui / Non allumée prend la couleur
 d'accent) ; les autres ouvrent leurs valeurs dans une **bulle accrochée à la tuile** (au-dessus, ou
@@ -3916,6 +3955,7 @@ MG4Control/
 │   │   │   ├── ChargeSchedule.kt      # Charge programmée : codes, ordre d'écriture, attente, arrêt avant la limite
 │   │   │   ├── V2l.kt                 # V2L : codes, niveau d'arrêt, motifs, session d'un branchement
 │   │   │   ├── RearCollision.kt       # Alerte de collision arrière : codes, règle d'équipement (#334)
+│   │   │   ├── LaneWarnings.kt        # Son et vibration de sortie de voie : où proposés, codes (#345)
 │   │   │   ├── KeeperImages.kt       # Garde-voiture : modes, règles et cadrage des images importées
 │   │   │   ├── KeeperModes.kt         # Garde-voiture : réglages par mode, clim avancée (surveillance comprise)
 │   │   │   ├── KeeperEnergy.kt        # Garde-voiture : énergie, puissance moyenne, texte de la batterie
@@ -4124,6 +4164,7 @@ MG4Control/
 │   │   │   ├── ButtonLines.kt         # Libellés de bouton sur deux lignes, sinon « … »
 │   │   │   ├── FirmwareHelper.kt      # Lecture version firmware complète (async)
 │   │   │   ├── LocaleHelper.kt        # Gestion de la langue (12 langues) et de la taille du texte
+│   │   │   ├── ScreenOff.kt           # Écran central éteint / allumé : la commande d'origine, l'état annoncé par la voiture
 │   │   │   ├── DashcamApp.kt          # Garde-voiture : applications caméra pilotables et celle choisie, ancienne ou absente
 │   │   │   ├── ThemeHelper.kt         # Thème auto / sombre / clair
 │   │   │   └── DataUsage.kt           # Consommation de données (interface Ethernet)
@@ -4220,7 +4261,6 @@ data class DrivingProfile(
     val overspeedAlarm: Boolean,
     val speedLimitTone: Boolean,
     val adasMode: Int,          // 0=Off 1=Lim 2=Auto 3=ACC 4=ICA
-    val soundWarning: Boolean,
     val swi68AdasMode: Int,     // Swi68Mode.OFF / ACC / TJA
     val swi132LimiterConfigured: Boolean,
     val swi132SasMode: Int,     // 0=Désactivé 2=Manuel 3=Intelligent
@@ -4231,8 +4271,9 @@ data class DrivingProfile(
     // Sortie de voie
     val elkMode: Int,           // 0=non configuré 1=OFF 2=Alerte 3=Aider 5=Maintien
     val elkSensitivity: Int,
-    val lasAudibleWarning: Boolean,
-    val lasVibrationReminder: Boolean,
+    val laneChosen: Boolean?,   // true = enregistré avec les deux suivants ; sinon les anciens champs comptent :
+    val laneSound: Boolean?,    //   soundWarning, ou lasAudibleWarning / lasVibrationReminder sur SWI132
+    val laneVibration: Boolean?, // null = inchangé
     // Divers
     val energySaving: Boolean,
     val tsrEnabled: Boolean,
@@ -4413,7 +4454,7 @@ propose que le type (*Broadcast receiver*) et la chaîne d'action.
 Ce sont des **bascules** : chaque envoi inverse l'état, il n'existe pas de « mettre à ON ».
 
 > **Commandes volontairement hors API.** `VEHICLE_POWER_OFF`, `ADAS_CYCLE`, `AEB_CYCLE`,
-> `TSR_TOGGLE`, `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE`, `SOUND_WARNING` et `REAR_COLLISION_TOGGLE` ne sont **pas** exposées :
+> `TSR_TOGGLE`, `OVERSPEED_ALARM`, `SPEED_LIMIT_TONE`, `SOUND_WARNING`, `REAR_COLLISION_TOGGLE` et `LANE_VIBRATION_TOGGLE` ne sont **pas** exposées :
 > elles touchent à la sécurité active ou coupent le véhicule. Le refus s'applique aussi à
 > `EXECUTE` — les retirer des seules actions directes n'aurait rien protégé. Elles restent
 > pilotables depuis l'application et les raccourcis volant.

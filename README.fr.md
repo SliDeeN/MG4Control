@@ -76,7 +76,8 @@
 
 - **Régulateur et limiteur** : limiteur manuel ou automatique, ACC, ICA ou TJA selon la voiture.
 - **Anticollision avant** : alerte seule ou alerte et freinage, avec sa sensibilité.
-- **Sortie de voie** : alerter, aider ou maintien d'urgence, avec sa sensibilité.
+- **Sortie de voie** : alerter, aider ou maintien d'urgence, avec sa sensibilité. Le son et la vibration
+  du volant se règlent séparément.
 - **Panneaux, survitesse, changement de limite** : chaque alerte a son interrupteur.
 - **ESC et avertissement de somnolence**, avec la sensibilité de ce dernier.
 - **Alerte de collision arrière**, sur les voitures qui l'ont.
@@ -117,7 +118,7 @@ ventilation, le centre pour AUTO. Il demande le service d'accessibilité.
   (*Réglages* › *Réglages avancés*).
 - **À la place du panneau d'origine** : la touche clim de la voiture peut ouvrir cette fenêtre
   (SWI133, SWI68, SWI165).
-- **Feux de route automatiques** et **luminosité de l'écran**.
+- **Feux de route automatiques**, **luminosité de l'écran**, et **écran central éteint** en un appui.
 
 </details>
 
@@ -521,6 +522,7 @@ selon le firmware.
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | Mode de conduite, régénération, mode Personnalisé | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Régulateur, anticollision, sortie de voie, panneaux | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Son et vibration de sortie de voie | ✅ ³ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Alertes de survitesse et de changement de limite séparées | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Alerte de collision arrière | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² |
 | Climatisation | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -534,7 +536,8 @@ selon le firmware.
 | Volume en quittant | à la porte | à la porte | à la sortie de READY | à la sortie de READY | à la sortie de READY | à la sortie de READY |
 
 ¹ La limite de charge ne se règle que si la batterie le permet.<br>
-² Si la voiture l'a ; le V2L demande aussi un adaptateur.
+² Si la voiture l'a ; le V2L demande aussi un adaptateur.<br>
+³ En mode Alerte seulement, comme dans la voiture.
 
 **SWI173** (marché asiatique) est traité comme SWI131, avec l'écran conducteur sur les voitures qui ont
 l'application SAIC nécessaire. **DBI68** et **DBI133** (distributeurs) sont traités comme SWI68 et

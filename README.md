@@ -76,7 +76,8 @@
 
 - **Cruise control and limiter**: manual or automatic limiter, ACC, ICA or TJA depending on the car.
 - **Forward collision assist**: alert only or alert and braking, with its sensitivity.
-- **Lane departure**: alert, assist or emergency lane keeping, with its sensitivity.
+- **Lane departure**: alert, assist or emergency lane keeping, with its sensitivity. The sound and the
+  steering wheel vibration are set separately.
 - **Traffic signs, overspeed, speed limit change**: each alert has its own switch.
 - **ESC and drowsiness warning**, with the latter's sensitivity.
 - **Rear collision warning**, on cars that have it.
@@ -116,7 +117,7 @@ for AUTO. It needs the accessibility service.
   raised or lowered by up to 10 °C and still shows the one you want (*Settings* › *Advanced settings*).
 - **Instead of the original panel**: the car's climate button can open this window (SWI133, SWI68,
   SWI165).
-- **Automatic high beams** and **screen brightness**.
+- **Automatic high beams**, **screen brightness**, and the **central screen off** in one press.
 
 </details>
 
@@ -512,6 +513,7 @@ tested on the car. The next table shows which features each firmware exposes.
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | Drive mode, regeneration, Custom mode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Cruise control, collision assist, lane departure, traffic signs | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Lane departure sound and vibration | ✅ ³ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Separate overspeed and speed limit change alerts | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Rear collision warning | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² | ✅ ² |
 | Climate | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -525,7 +527,8 @@ tested on the car. The next table shows which features each firmware exposes.
 | Volume when leaving | on door opening | on door opening | on leaving READY | on leaving READY | on leaving READY | on leaving READY |
 
 ¹ The charge limit can only be set if the battery allows it.<br>
-² If the car has it; V2L also needs an adapter.
+² If the car has it; V2L also needs an adapter.<br>
+³ In Alert mode only, as in the car.
 
 **SWI173** (Asian market) is handled as SWI131, with the driver display on cars that have the required
 SAIC app. **DBI68** and **DBI133** (distributors) are handled as SWI68 and SWI133. An unknown firmware
