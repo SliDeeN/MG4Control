@@ -80,9 +80,9 @@ object ProjectionReader {
         val debut = a != null && dernierJournal == null
         dernierJournal = a
         journalPose = true
-        // Une session Android Auto commence : MG4Link (le paquet AllGo) écoute de nouveau les demandes
-        // de l'écran conducteur ; la nôtre repart tout de suite (issue #327, 2026-12-20).
-        if (debut) com.mg4.control.service.ClusterModuleOverlay.relancerMG4Link("session Android Auto")
+        // Une session Android Auto ou CarPlay commence : MG4Link ou MG4Play (les paquets AllGo) écoute de nouveau
+        // les demandes de l'écran conducteur ; la nôtre repart tout de suite (issue #327, 2026-12-20).
+        if (debut) com.mg4.control.service.ClusterModuleOverlay.relancerMG4Link("session ${a?.kind?.label ?: "téléphone"}")
         val appaires = runCatching {
             com.mg4.control.bluetooth.BluetoothProfileManager.getBondedDevices(ctx).map { it.mac }.toSet()
         }.getOrDefault(emptySet())

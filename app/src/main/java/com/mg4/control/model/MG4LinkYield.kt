@@ -13,7 +13,8 @@ package com.mg4.control.model
  * MG4Radio ([RADIO], depuis sa 1.6.6-beta.6) pose de même la pochette de la station sur la page musique, et
  * obéit à la même demande, sans écouter avant que sa radio ait démarré (2026-12-26) : elle lui est adressée
  * aussi, que MG4Link soit là ou non. De même pour MG4Dash ([DASH], 2026-12-29), qui intègre la radio et sa
- * pochette, avec le même protocole.
+ * pochette, avec le même protocole. MG4Play ([PLAY], 2026-12-31), CarPlay par le même développeur, montre une
+ * carte ET une pochette : il reçoit les deux pages, comme MG4Link (il écoute aussi [ACTION]).
  * Kotlin pur ; l'envoi est dans `ClusterModuleOverlay`.
  */
 object MG4LinkYield {
@@ -24,18 +25,20 @@ object MG4LinkYield {
     const val RADIO = "com.saicmotor.radio"
     /** MG4Dash : sa radio intégrée, là où le paquet de la radio d'origine porte un autre nom. */
     const val DASH = "app.mg4dash"
+    /** MG4Play, et l'application CarPlay d'origine (même paquet), qui n'écoute pas cette demande. */
+    const val PLAY = "com.allgo.carplay.service"
     /** 25 s (2026-12-20, son choix) : large marge sous les 60 s de MG4Link, même avec un renvoi en retard. */
     const val RELANCE_MS = 25_000L
 
-    /** Les applications qui peuvent recouvrir [page] : MG4Radio et MG4Dash n'ont que la page musique. */
+    /** Les applications qui peuvent recouvrir [page] : MG4Link et MG4Play ont les deux, MG4Radio et MG4Dash la page musique seule. */
     fun cibles(page: String?): List<String> = when (page) {
         null -> emptyList()
-        "media" -> listOf(PACKAGE, RADIO, DASH)
-        else -> listOf(PACKAGE)
+        "media" -> listOf(PACKAGE, PLAY, RADIO, DASH)
+        else -> listOf(PACKAGE, PLAY)
     }
 
     /** Pour le journal. */
-    fun nom(paquet: String): String = when (paquet) { RADIO -> "MG4Radio"; DASH -> "MG4Dash"; else -> "MG4Link" }
+    fun nom(paquet: String): String = when (paquet) { PLAY -> "MG4Play"; RADIO -> "MG4Radio"; DASH -> "MG4Dash"; else -> "MG4Link" }
 
     data class Envoi(val hidden: Boolean, val page: String)
 

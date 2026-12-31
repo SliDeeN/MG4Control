@@ -22,10 +22,11 @@ class MG4LinkYieldTest {
     }
 
     @Test
-    fun `MG4Radio et MG4Dash n ont que la page musique`() {
-        assertEquals(listOf("com.allgo.app.androidauto", "com.saicmotor.radio", "app.mg4dash"), MG4LinkYield.cibles("media"))
-        assertEquals(listOf("com.allgo.app.androidauto"), MG4LinkYield.cibles("navigation"))
+    fun `MG4Link et MG4Play ont les deux pages, MG4Radio et MG4Dash la musique seule`() {
+        assertEquals(listOf("com.allgo.app.androidauto", "com.allgo.carplay.service", "com.saicmotor.radio", "app.mg4dash"), MG4LinkYield.cibles("media"))
+        assertEquals(listOf("com.allgo.app.androidauto", "com.allgo.carplay.service"), MG4LinkYield.cibles("navigation"))
         assertEquals(emptyList<String>(), MG4LinkYield.cibles(null))
+        assertEquals(listOf("MG4Link", "MG4Play", "MG4Radio", "MG4Dash"), MG4LinkYield.cibles("media").map { MG4LinkYield.nom(it) })
     }
 
     @Test

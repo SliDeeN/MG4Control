@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** MG4Radio (1.6.6-beta.6, 2026-12-25) et MG4Dash (2026-12-29) posent aussi une pochette sur le combiné : même demande que MG4Link. */
+/** MG4Radio (1.6.6-beta.6, 2026-12-25) et MG4Dash (2026-12-29) posent aussi une pochette sur le combiné, MG4Play (2026-12-31) une carte et une pochette : même demande que MG4Link. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class ClusterYieldBroadcastTest {
@@ -25,15 +25,16 @@ class ClusterYieldBroadcastTest {
     }
 
     @Test
-    fun `la page musique est demandee, puis rendue, aux trois`() {
+    fun `la page musique est demandee, puis rendue, aux quatre`() {
         for (hidden in listOf(true, false)) assertEquals(
-            listOf("com.allgo.app.androidauto", "com.saicmotor.radio", "app.mg4dash").map { listOf("com.allgo.app.androidauto.CLUSTER_YIELD", it, hidden, "media") },
+            listOf("com.allgo.app.androidauto", "com.allgo.carplay.service", "com.saicmotor.radio", "app.mg4dash").map { listOf("com.allgo.app.androidauto.CLUSTER_YIELD", it, hidden, "media") },
             envoyees(hidden, "media"))
     }
 
     @Test
-    fun `la navigation, a MG4Link seul`() {
-        assertEquals(listOf(listOf("com.allgo.app.androidauto.CLUSTER_YIELD", "com.allgo.app.androidauto", true, "navigation")),
-            envoyees(true, "navigation"))
+    fun `la navigation, a MG4Link et a MG4Play`() {
+        for (hidden in listOf(true, false)) assertEquals(
+            listOf("com.allgo.app.androidauto", "com.allgo.carplay.service").map { listOf("com.allgo.app.androidauto.CLUSTER_YIELD", it, hidden, "navigation") },
+            envoyees(hidden, "navigation"))
     }
 }

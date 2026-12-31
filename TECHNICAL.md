@@ -1021,11 +1021,16 @@ there, and the card does not appear in the settings.
   settings (*Add the tab's page during MG4Link*, key `cluster_mg4link_page`, on by default, hidden
   without MG4Link). MG4Link's version and the page being added are logged
 - **MG4Radio** (1.6.6-beta.6 or later, package `com.saicmotor.radio`) puts the station's artwork on the
-  cluster's music page the same way, and obeys the same request (`MG4LinkYield.cibles`): the *media* page
-  is asked of MG4Link and MG4Radio, one broadcast addressed to each, *navigation* of MG4Link only. Same
+  cluster's music page the same way, and obeys the same request (`MG4LinkYield.cibles`), for the
+  *media* page only, one broadcast addressed to each app. Same
   60 s, same repeat, and at once when the radio comes to the foreground; if it starts in the background,
   its artwork can cover the module for 25 s at most. The stock radio, same package, ignores the request.
   **MG4Dash** (`app.mg4dash`, 2.7.3), for its built-in radio, gets the same *media* request
+- **MG4Play** (`com.allgo.carplay.service`, 2.7.3), native CarPlay, can show a map and the artwork on the
+  cluster: it gets both requests, *navigation* and *media*, like MG4Link, with the same action
+  (`com.allgo.app.androidauto.CLUSTER_YIELD`), extras and repeat, and at once when it comes to the
+  foreground or a CarPlay session starts. The stock CarPlay app, same package, does not know the
+  request. The tab's page is not added automatically for it: place it in the list to reach MG4Play
 - **Graph module** (#217): 10 to 50 points (50 by default, each at least 200 m) over the last 20, 50
   or 100 km, the latest on the right, as bars or a rounded line (monotone smoothing, never beyond the
   minimum or maximum): consumption (the module's unit, blue below zero), regeneration, average speed,
@@ -1577,7 +1582,7 @@ MG4Control/
 │   │   │   ├── TripPeriod.kt          # Trip counters: since READY, start-up or last charge
 │   │   │   ├── ClockOffset.kt         # Displayed clock offset (#311)
 │   │   │   ├── ConsumptionColors.kt   # Driver display: low / medium / high consumption thresholds and colours
-│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link, MG4Radio and MG4Dash, repeat, versions (#327)
+│   │   │   ├── MG4LinkYield.kt        # Driver display: CLUSTER_YIELD requests to MG4Link, MG4Play, MG4Radio and MG4Dash, repeat, versions (#327)
 │   │   │   ├── SetpointOffset.kt      # Set temperature offset sent to the car
 │   │   │   ├── VolumeDisplay.kt       # Volume display: pill or none, display time (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / -: which sound is being played
@@ -3357,11 +3362,17 @@ dessine tout lui-même : rien ne peut s'y afficher, et la carte n'apparaît pas 
   ajoutée sont journalisées
 - **MG4Radio** (1.6.6-beta.6 ou plus récent, paquet `com.saicmotor.radio`) pose de la même façon la
   pochette de la station sur la page musique du combiné, et obéit à la même demande
-  (`MG4LinkYield.cibles`) : la page *media* est demandée à MG4Link et à MG4Radio, une diffusion adressée
-  à chacun, *navigation* à MG4Link seul. Même durée de 60 s, même répétition, et tout de suite quand la
+  (`MG4LinkYield.cibles`), pour la page *media* seulement, une diffusion adressée à chaque application.
+  Même durée de 60 s, même répétition, et tout de suite quand la
   radio passe au premier plan ; si elle démarre en arrière-plan, sa pochette peut couvrir le module 25 s
   au plus. La radio d'origine, même paquet, ignore la demande. **MG4Dash** (`app.mg4dash`, 2.7.3), pour
   sa radio intégrée, reçoit la même demande sur la page *media*
+- **MG4Play** (`com.allgo.carplay.service`, 2.7.3), CarPlay natif, peut montrer une carte et la pochette
+  sur le combiné : il reçoit les deux demandes, *navigation* et *media*, comme MG4Link, avec la même
+  action (`com.allgo.app.androidauto.CLUSTER_YIELD`), les mêmes extras et la même répétition, et tout de
+  suite quand il passe au premier plan ou qu'une session CarPlay commence. L'application CarPlay
+  d'origine, même paquet, ne connaît pas la demande. La page de l'onglet n'est pas ajoutée d'elle-même
+  pour lui : placez-la dans la liste pour voir MG4Play
 - **Module Graphique** (#217) : 10 à 50 points (50 par défaut, chacun d'au moins 200 m) sur les
   derniers 20, 50 ou 100 km, le plus récent à droite, en barres ou en courbe arrondie (lissage
   monotone, jamais au-delà du minimum ou du maximum) : consommation (unité du module, en bleu sous
@@ -3940,7 +3951,7 @@ MG4Control/
 │   │   │   ├── TripPeriod.kt          # Compteurs de trajet : depuis READY, le démarrage ou la dernière charge
 │   │   │   ├── ClockOffset.kt         # Décalage de l'heure affichée (#311)
 │   │   │   ├── ConsumptionColors.kt   # Écran conducteur : seuils et couleurs de la consommation faible / moyenne / élevée
-│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link, MG4Radio et MG4Dash, relance, versions (#327)
+│   │   │   ├── MG4LinkYield.kt        # Écran conducteur : demandes CLUSTER_YIELD à MG4Link, MG4Play, MG4Radio et MG4Dash, relance, versions (#327)
 │   │   │   ├── SetpointOffset.kt      # Décalage de la consigne de température envoyée à la voiture
 │   │   │   ├── VolumeDisplay.kt       # Affichage du volume : pastille ou rien, durée (#315)
 │   │   │   ├── VolumeTarget.kt        # Volume + / - : quel son est en cours
