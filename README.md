@@ -25,7 +25,7 @@
   <a href="README.fr.md">🇫🇷 Français</a> · <b>🇬🇧 English</b>
 </p>
 
-![Tour of MG4Control: driving, profiles, climate pop-up, automations, charging, statistics, driver display and Car keeper](docs/assets/readme/en/demo.gif)
+![Tour of MG4Control: profiles, shortcuts, automations, floating buttons, dashboard, climate pop-up, charging, statistics, driver display and Car keeper](docs/assets/readme/en/demo.gif)
 
 ## In short
 

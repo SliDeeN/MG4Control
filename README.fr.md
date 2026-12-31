@@ -25,7 +25,7 @@
   <b>🇫🇷 Français</b> · <a href="README.md">🇬🇧 English</a>
 </p>
 
-![Visite de MG4Control, interface en anglais : conduite, profils, pop-up de climatisation, automatisations, charge, statistiques, écran conducteur et Garde-voiture](docs/assets/readme/en/demo.gif)
+![Visite de MG4Control, interface en anglais : profils, raccourcis, automatisations, boutons flottants, tableau de bord, pop-up de climatisation, charge, statistiques, écran conducteur et Garde-voiture](docs/assets/readme/en/demo.gif)
 
 ## En bref
 
