@@ -27,6 +27,7 @@ import com.mg4.control.hardware.MG4Hardware.ElkSensitivity
 import com.mg4.control.hardware.MG4Hardware.Swi68Mode
 import com.mg4.control.model.AirFlow
 import com.mg4.control.model.DriveMode
+import com.mg4.control.model.LaneWarnings
 import com.mg4.control.model.RearCollision
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.ui.widget.setCategoryTabActive
@@ -84,7 +85,6 @@ class DashboardFragment : Fragment() {
     // ── Page 0 — Alertes ────────────────────────────────────────────────────
     private var switchOverspeed: Switch? = null
     private var switchSpeedTone: Switch? = null
-    private var switchSoundWarning: Switch? = null
     private var alertsGroupSwi133: View? = null
 
     // ── Page 0 — TSR + Économie d'énergie ───────────────────────────────────
@@ -171,6 +171,12 @@ class DashboardFragment : Fragment() {
     // SWI132 ELK extra
     private var switchElkSound: Switch? = null
     private var switchElkVibration: Switch? = null
+    private var rowElkSound: View? = null
+    private var rowElkVibration: View? = null
+    /** Compte les modes choisis ici : une réponse de la voiture à un choix dépassé est ignorée. */
+    private var elkModeDemande = 0
+    /** Le temps que la voiture remette d'elle-même le son et la vibration après un changement de mode. */
+    private val LANE_SETTLE_MS = 500L
     private val elkModeMap: Map<Int, Button?>
         get() = mapOf(ElkMode.ALERT to btnElkAlert, ElkMode.ASSIST to btnElkAssist, ElkMode.EMERGENCY to btnElkEmergency)
     private val elkSenMap: Map<Int, Button?>
@@ -405,7 +411,6 @@ class DashboardFragment : Fragment() {
         // Alertes
         switchOverspeed    = view.findViewById(R.id.switch_overspeed)
         switchSpeedTone    = view.findViewById(R.id.switch_speed_tone)
-        switchSoundWarning = view.findViewById(R.id.switch_sound_warning)
         alertsGroupSwi133  = view.findViewById(R.id.alerts_group_swi133)
 
         // Mode Personnalisé — trois lignes de trois boutons
@@ -436,9 +441,9 @@ class DashboardFragment : Fragment() {
         // SWI132 utilise les 4 boutons Off/Lim/ACC/ICA (même groupe que SWI133), pas Off/ACC/TJA
         view.findViewById<View>(R.id.adas_group_swi133).visibility   = if (!isVsmBased || isSWI132) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.adas_group_swi68).visibility    = if (isVsmBased && !isSWI132) View.VISIBLE else View.GONE
-        // SWI132 utilise deux alertes séparées (survitesse + ton) comme SWI133, pas soundWarning
-        view.findViewById<View>(R.id.alerts_group_swi133).visibility = if (!isVsmBased || isSWI132) View.VISIBLE else View.GONE
-        view.findViewById<View>(R.id.alerts_group_swi68).visibility  = if (isVsmBased && !isSWI132) View.VISIBLE else View.GONE
+        // Survitesse + changement de limite : SWI133 et SWI132. Ailleurs, les panneaux prennent la largeur.
+        for (id in intArrayOf(R.id.alerts_group_swi133, R.id.alerts_column, R.id.alerts_separator))
+            view.findViewById<View>(id).visibility = if (!isVsmBased || isSWI132) View.VISIBLE else View.GONE
         // AEB déplacé sur page 1 pour tous les firmwares
         view.findViewById<View>(R.id.aeb_group).visibility           = View.GONE
         view.findViewById<View>(R.id.climate_card).visibility        = if (hasClimate) View.VISIBLE else View.GONE
@@ -562,14 +567,6 @@ class DashboardFragment : Fragment() {
             }
         }
 
-        // Alerte sonore SWI68/SWI69/SWI131/SWI165 (un seul toggle)
-        if (isVsmBased && !isSWI132) {
-            switchSoundWarning?.setOnCheckedChangeListener { _, checked ->
-                if (!isRefreshing)
-                    MG4Hardware.whenKatman4Ready { MG4Hardware.setSoundWarning(checked) }
-            }
-        }
-
         // TSR — tous firmwares connus
         if (isKnown) {
             switchTsr?.setOnCheckedChangeListener { _, checked ->
@@ -591,6 +588,8 @@ class DashboardFragment : Fragment() {
                     MG4Hardware.whenKatman4Ready {
                         CoroutineScope(Dispatchers.IO).launch {
                             MG4Hardware.setTsrMode(checked)
+                            // SWI68/165 : les panneaux peuvent toucher au son du maintien de voie.
+                            if (!hasTwoAlerts) withContext(Dispatchers.Main) { if (isAdded) refreshElk() }
                             if (checked && hasTwoAlerts) {
                                 when (gen) {
                                     FirmwareInfo.Gen.SWI133 -> {
@@ -649,22 +648,16 @@ class DashboardFragment : Fragment() {
 
     private fun bindElkPage(view: View) {
         val isSWI132elk = FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132
-        // ELK — switch principal : IDs différents selon le firmware
+        switchElk          = view.findViewById(R.id.switch_elk)
+        switchElkSound     = view.findViewById(R.id.switch_elk_sound)
+        switchElkVibration = view.findViewById(R.id.switch_elk_vibration)
+        rowElkSound        = view.findViewById(R.id.elk_sound_row)
+        rowElkVibration    = view.findViewById(R.id.elk_vibration_row)
+        btnElkEmergency    = view.findViewById(R.id.btn_elk_emergency)
         if (isSWI132elk) {
-            // SWI132 : layout multi-lignes dans elk_activation_swi132
-            view.findViewById<View>(R.id.elk_activation_simple).visibility = View.GONE
-            view.findViewById<View>(R.id.elk_activation_swi132).visibility = View.VISIBLE
-            switchElk         = view.findViewById(R.id.switch_elk_s132)
-            switchElkSound    = view.findViewById(R.id.switch_elk_sound)
-            switchElkVibration= view.findViewById(R.id.switch_elk_vibration)
-            // SWI132 : pas de mode Emergency — masqué
-            btnElkEmergency   = view.findViewById(R.id.btn_elk_emergency)
+            // SWI132 : pas de mode Emergency — masqué, et Alerte par défaut
             btnElkEmergency?.visibility = View.GONE
-            // Défaut SWI132 : Alerte (mode 2), pas Emergency
             lastActiveElkMode = ElkMode.ALERT
-        } else {
-            switchElk         = view.findViewById(R.id.switch_elk)
-            btnElkEmergency   = view.findViewById(R.id.btn_elk_emergency)
         }
         btnElkAlert       = view.findViewById(R.id.btn_elk_alert)
         btnElkAssist      = view.findViewById(R.id.btn_elk_assist)
@@ -711,45 +704,27 @@ class DashboardFragment : Fragment() {
     }
 
     private fun setupElkListeners() {
-        val isSWI132elk = FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132
         // Toggle ON/OFF
         switchElk?.setOnCheckedChangeListener { _, checked ->
             if (!isRefreshing) {
-                val mode = if (checked) lastActiveElkMode else ElkMode.OFF
-                // SWI132 : grise les 2 switches supplémentaires si désactivé
-                if (isSWI132elk) applyElkSoundVibEnabled(checked)
-                CoroutineScope(Dispatchers.IO).launch {
-                    MG4Hardware.setElkMode(mode)
-                    withContext(Dispatchers.Main) {
-                        if (isAdded) {
-                            applyElkModeUI(mode)
-                            applyElkButtonsEnabled(checked)
-                        }
-                    }
-                }
+                writeElkMode(if (checked) lastActiveElkMode else ElkMode.OFF)
+                applyElkButtonsEnabled(checked)
             }
         }
 
-        // SWI132 — Alerte sonore
-        if (isSWI132elk) {
-            switchElkSound?.setOnCheckedChangeListener { _, checked ->
-                if (!isRefreshing)
-                    CoroutineScope(Dispatchers.IO).launch { MG4Hardware.setLasWarningSound(checked) }
-            }
-            switchElkVibration?.setOnCheckedChangeListener { _, checked ->
-                if (!isRefreshing)
-                    CoroutineScope(Dispatchers.IO).launch { MG4Hardware.setLasWarningVibration(checked) }
-            }
+        // Avertissement sonore et vibration (issue #345)
+        switchElkSound?.setOnCheckedChangeListener { _, checked ->
+            if (!isRefreshing) CoroutineScope(Dispatchers.IO).launch { MG4Hardware.setLaneSound(checked) }
+        }
+        switchElkVibration?.setOnCheckedChangeListener { _, checked ->
+            if (!isRefreshing) CoroutineScope(Dispatchers.IO).launch { MG4Hardware.setLaneVibration(checked) }
         }
 
         // Mode buttons
         elkModeMap.forEach { (mode, btn) ->
             btn?.setOnClickListener {
                 lastActiveElkMode = mode
-                CoroutineScope(Dispatchers.IO).launch {
-                    MG4Hardware.setElkMode(mode)
-                    withContext(Dispatchers.Main) { if (isAdded) applyElkModeUI(mode) }
-                }
+                writeElkMode(mode)
             }
         }
 
@@ -762,6 +737,38 @@ class DashboardFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /**
+     * Écrit le mode, puis relit le son et la vibration : la voiture ne les propose pas dans tous les modes,
+     * et peut les remettre elle-même quand il change.
+     */
+    private fun writeElkMode(mode: Int) {
+        val demande = ++elkModeDemande
+        // Le nouveau mode ne les a pas : cachés tout de suite, sans attendre la voiture.
+        if (!LaneWarnings.offered(FirmwareInfo.getGeneration(), mode)) applyLaneWarnings(null, null)
+        CoroutineScope(Dispatchers.IO).launch {
+            MG4Hardware.setElkMode(mode)
+            withContext(Dispatchers.Main) { if (isAdded && demande == elkModeDemande) applyElkModeUI(mode) }
+            delay(LANE_SETTLE_MS)
+            val (son, vibration) = readLaneWarnings(mode)
+            withContext(Dispatchers.Main) { if (isAdded && demande == elkModeDemande) applyLaneWarnings(son, vibration) }
+        }
+    }
+
+    /** Lecture de la voiture (hors du fil principal) ; `null` = pas proposé avec ce mode, ou illisible. */
+    private fun readLaneWarnings(mode: Int): Pair<Boolean?, Boolean?> =
+        if (LaneWarnings.offered(FirmwareInfo.getGeneration(), mode)) MG4Hardware.laneSound() to MG4Hardware.laneVibration()
+        else null to null
+
+    private fun applyLaneWarnings(son: Boolean?, vibration: Boolean?) {
+        val avant = isRefreshing
+        isRefreshing = true
+        for ((ligne, interrupteur, etat) in listOf(Triple(rowElkSound, switchElkSound, son), Triple(rowElkVibration, switchElkVibration, vibration))) {
+            ligne?.visibility = if (etat == null) View.GONE else View.VISIBLE
+            if (etat != null) interrupteur?.isChecked = etat
+        }
+        isRefreshing = avant
     }
 
     private fun setupAebPage2Listeners() {
@@ -983,7 +990,6 @@ class DashboardFragment : Fragment() {
     private suspend fun refreshSwi68Adas() {
         val mode         = MG4Hardware.getAccTjaMode()
         val sas          = MG4Hardware.getSpeedLimiterMode()   // limiteur : 0=Off, 2=Manuel, 3=Intelligent
-        val sound        = MG4Hardware.isSoundWarningOn()
         val aebOn        = MG4Hardware.isAebEnabled()
         val aebMode      = MG4Hardware.getAebMode()
         val tsrOn        = MG4Hardware.isTsrOn()
@@ -995,7 +1001,6 @@ class DashboardFragment : Fragment() {
                 return@withContext
             }
             isRefreshing = true
-            switchSoundWarning?.isChecked = sound
             switchAeb?.isChecked          = aebOn
             switchTsr?.isChecked          = tsrOn
             applyEnergySavingUI(energySaving)
@@ -1008,26 +1013,22 @@ class DashboardFragment : Fragment() {
 
     private fun refreshElk() {
         if (switchElk == null) return  // page pas encore créée
-        val isSWI132elk = FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132
+        val demande = elkModeDemande
         CoroutineScope(Dispatchers.IO).launch {
             val mode  = MG4Hardware.getElkMode()
             val sen   = MG4Hardware.getElkSensitivity()
-            val sound = if (isSWI132elk) MG4Hardware.getLasWarningSound() else -1
-            val vibr  = if (isSWI132elk) MG4Hardware.getLasWarningVibration() else -1
+            val (son, vibration) = readLaneWarnings(mode)
             withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
+                // Un mode choisi pendant la lecture : elle ne vaut plus.
+                if (!isAdded || demande != elkModeDemande) return@withContext
                 val enabled = mode > 0 && mode != ElkMode.OFF
                 if (enabled) lastActiveElkMode = mode
                 isRefreshing = true
                 switchElk?.isChecked = enabled
-                if (isSWI132elk) {
-                    if (sound >= 0) switchElkSound?.isChecked = sound == 1
-                    if (vibr  >= 0) switchElkVibration?.isChecked = vibr == 1
-                }
                 isRefreshing = false
                 applyElkModeUI(mode)
                 applyElkButtonsEnabled(enabled)
-                applyElkSoundVibEnabled(enabled)
+                applyLaneWarnings(son, vibration)
                 if (sen > 0) applyElkSensitivityUI(sen)
             }
         }
@@ -1487,13 +1488,6 @@ class DashboardFragment : Fragment() {
             btn?.isEnabled = enabled
             btn?.alpha = if (enabled) 1f else 0.35f
         }
-    }
-
-    private fun applyElkSoundVibEnabled(enabled: Boolean) {
-        switchElkSound?.isEnabled = enabled
-        switchElkSound?.alpha = if (enabled) 1f else 0.35f
-        switchElkVibration?.isEnabled = enabled
-        switchElkVibration?.alpha = if (enabled) 1f else 0.35f
     }
 
     // ═════════════════════════════════════════════════════════════════════════

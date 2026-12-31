@@ -162,7 +162,6 @@
     <string name="adas_ica">ICA</string>
     <!-- ADAS SWI68 -->
     <string name="adas_tsr">Sign recognition</string>
-    <string name="adas_sound_warning">Sound warning</string>
     <string name="adas_desactiver">Disable</string>
     <string name="adas_tja">TJA</string>
     <!-- ELK — Lane departure assistant -->

@@ -21,6 +21,7 @@ import com.mg4.control.hardware.MG4Hardware.Swi68Mode
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.AirFlow
 import com.mg4.control.model.DrivingProfile
+import com.mg4.control.model.LaneWarnings
 import com.mg4.control.model.ProfileSections
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.profile.ProfileManager
@@ -163,8 +164,9 @@ class ProfileEditFragment : Fragment() {
         var elkEnabledSel   = elkModeSel != ElkMode.OFF
         /** Dernier mode ELK actif pour restauration après toggle ON */
         var lastActiveElkModeD = if (elkModeSel != ElkMode.OFF) elkModeSel else ElkMode.EMERGENCY
-        var lasAudibleWarningSel    = data.lasAudibleWarning
-        var lasVibrationReminderSel = data.lasVibrationReminder
+        // Son et vibration (issue #345) : `null` = inchangé. Un profil d'avant montre ce qu'il appliquait.
+        var laneSoundSel     = data.laneSoundChoice(gen)
+        var laneVibrationSel = data.laneVibrationChoice(gen)
         var energySavingSel = data.energySaving
         var tsrEnabledSel   = data.tsrEnabled
 
@@ -569,11 +571,9 @@ class ProfileEditFragment : Fragment() {
             val btnElkSenStdD  = view.findViewById<MaterialButton>(R.id.btn_elk_sen_standard_d)
             val btnElkSenHighD = view.findViewById<MaterialButton>(R.id.btn_elk_sen_high_d)
 
-            // SWI132 : pas de mode Emergency + 2 switches supplémentaires
+            // SWI132 : pas de mode Emergency
             if (isSWI132elk) {
                 btnElkEmergD?.visibility = View.GONE
-                view.findViewById<View>(R.id.elk_sound_row_d)?.visibility = View.VISIBLE
-                view.findViewById<View>(R.id.elk_vibration_row_d)?.visibility = View.VISIBLE
                 if (elkModeSel == ElkMode.EMERGENCY) {
                     elkModeSel = ElkMode.ALERT
                     lastActiveElkModeD = ElkMode.ALERT
@@ -585,28 +585,28 @@ class ProfileEditFragment : Fragment() {
                               else listOf(btnElkAlertD, btnElkAssistD, btnElkEmergD)
             val elkSenBtns  = listOf(btnElkSenLowD, btnElkSenStdD, btnElkSenHighD)
 
-            val swElkSound     = view.findViewById<Switch?>(R.id.sw_elk_sound_d)
-            val swElkVibration = view.findViewById<Switch?>(R.id.sw_elk_vibration_d)
+            // Son et vibration : affichés quand la voiture les propose avec le mode du profil.
+            fun majLaneWarnings() {
+                val v = if (LaneWarnings.offered(gen, elkModeSel)) View.VISIBLE else View.GONE
+                view.findViewById<View>(R.id.elk_sound_row_d).visibility = v
+                view.findViewById<View>(R.id.elk_vibration_row_d).visibility = v
+            }
 
             fun setElkEnabled(enabled: Boolean) {
                 setBtnsEnabled(elkModeBtns + elkSenBtns, enabled)
-                if (isSWI132elk) {
-                    swElkSound?.isEnabled = enabled
-                    swElkSound?.alpha     = if (enabled) 1f else 0.35f
-                    swElkVibration?.isEnabled = enabled
-                    swElkVibration?.alpha     = if (enabled) 1f else 0.35f
-                }
+                majLaneWarnings()
             }
 
             swElk.isChecked = elkEnabledSel
             setElkEnabled(elkEnabledSel)
 
-            if (isSWI132elk) {
-                swElkSound?.isChecked     = lasAudibleWarningSel
-                swElkVibration?.isChecked = lasVibrationReminderSel
-                swElkSound?.setOnCheckedChangeListener { _, checked -> lasAudibleWarningSel = checked }
-                swElkVibration?.setOnCheckedChangeListener { _, checked -> lasVibrationReminderSel = checked }
-            }
+            fun lane(on: Int, off: Int, none: Int) = listOf(
+                view.findViewById<MaterialButton>(on) to true,
+                view.findViewById<MaterialButton>(off) to false,
+                view.findViewById<MaterialButton>(none) to null
+            )
+            bindGroup(lane(R.id.btn_elk_sound_on_d, R.id.btn_elk_sound_off_d, R.id.btn_elk_sound_none_d), laneSoundSel) { laneSoundSel = it }
+            bindGroup(lane(R.id.btn_elk_vibration_on_d, R.id.btn_elk_vibration_off_d, R.id.btn_elk_vibration_none_d), laneVibrationSel) { laneVibrationSel = it }
 
             swElk.setOnCheckedChangeListener { _, checked ->
                 elkEnabledSel = checked
@@ -623,6 +623,7 @@ class ProfileEditFragment : Fragment() {
             bindGroup(elkModePairs, initialElkMode) { mode ->
                 elkModeSel = mode
                 lastActiveElkModeD = mode
+                majLaneWarnings()
             }
 
             bindGroup(listOf(
@@ -675,7 +676,6 @@ class ProfileEditFragment : Fragment() {
             FirmwareInfo.isVsmBased() -> {
                 sectionSwi68.visibility  = View.VISIBLE
                 sectionSwi133.visibility = View.GONE
-                view.findViewById<Switch>(R.id.sw_sound_warning).isChecked = data.soundWarning
                 bindGroup(listOf(
                     view.findViewById<MaterialButton>(R.id.btn_adas_swi68_off_d)  to 0,
                     view.findViewById<MaterialButton>(R.id.btn_adas_swi68_lim_d)  to 1,
@@ -831,7 +831,6 @@ class ProfileEditFragment : Fragment() {
 
             val overspeedAlarm = view.findViewById<Switch?>(R.id.sw_overspeed_alarm)?.isChecked ?: false
             val speedLimitTone = view.findViewById<Switch?>(R.id.sw_speed_limit_tone)?.isChecked ?: false
-            val soundWarning   = view.findViewById<Switch?>(R.id.sw_sound_warning)?.isChecked ?: false
 
             val profile = DrivingProfile(
                 id             = existing?.id ?: java.util.UUID.randomUUID().toString(),
@@ -849,7 +848,8 @@ class ProfileEditFragment : Fragment() {
                 overspeedAlarm = overspeedAlarm,
                 speedLimitTone = speedLimitTone,
                 adasMode       = adasMode,
-                soundWarning   = soundWarning,
+                // Anciens champs du son et de la vibration : pour une version précédente seulement.
+                soundWarning   = laneSoundSel ?: data.soundWarning,
                 swi68AdasMode  = swi68Mode,
                 swi132LimiterConfigured = swi132LimiterConfigured,
                 swi132SasMode  = swi132SasMode,
@@ -862,8 +862,11 @@ class ProfileEditFragment : Fragment() {
                 rearCollision         = rearCollisionSel,
                 elkMode        = elkModeSel,
                 elkSensitivity = elkSenSel,
-                lasAudibleWarning    = lasAudibleWarningSel,
-                lasVibrationReminder = lasVibrationReminderSel,
+                lasAudibleWarning    = laneSoundSel ?: data.lasAudibleWarning,
+                lasVibrationReminder = laneVibrationSel ?: data.lasVibrationReminder,
+                laneChosen     = true,
+                laneSound      = laneSoundSel,
+                laneVibration  = laneVibrationSel,
                 energySaving   = energySavingSel,
                 tsrEnabled     = tsrEnabledSel,
                 customPower      = if (selectedDrive == DriveMode.CUSTOM) (customPowerSel ?: 1) else customPowerSel,

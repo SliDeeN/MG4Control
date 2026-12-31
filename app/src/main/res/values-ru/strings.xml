@@ -134,7 +134,6 @@
     <string name="adas_acc">ACC</string>
     <string name="adas_ica">ICA</string>
     <string name="adas_tsr">Распознавание знаков</string>
-    <string name="adas_sound_warning">Звуковое предупреждение</string>
     <string name="adas_desactiver">Выключить</string>
     <string name="adas_tja">TJA</string>
     <string name="elk_card_title">Помощь при выезде из полосы</string>

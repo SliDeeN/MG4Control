@@ -162,7 +162,6 @@
     <string name="adas_ica">ICA</string>
     <!-- ADAS SWI68 -->
     <string name="adas_tsr">Levha tanıma</string>
-    <string name="adas_sound_warning">Sesli uyarı</string>
     <string name="adas_desactiver">Devre dışı bırak</string>
     <string name="adas_tja">TJA</string>
     <!-- ELK — Lane departure assistant -->

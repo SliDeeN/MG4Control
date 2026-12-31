@@ -134,7 +134,6 @@
     <string name="adas_acc">ACC</string>
     <string name="adas_ica">ICA</string>
     <string name="adas_tsr">Rozpoznávání dopravních značek</string>
-    <string name="adas_sound_warning">Zvukové upozornění</string>
     <string name="adas_desactiver">Vypnout</string>
     <string name="adas_tja">TJA</string>
     <string name="elk_card_title">Asistent udržování v jízdním pruhu</string>

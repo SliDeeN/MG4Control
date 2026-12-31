@@ -164,7 +164,6 @@
     <string name="adas_ica">ICA</string>
     <!-- ADAS SWI68 -->
     <string name="adas_tsr">Reco. panneaux</string>
-    <string name="adas_sound_warning">Avertissement sonore</string>
     <string name="adas_desactiver">Désactiver</string>
     <string name="adas_tja">TJA</string>
     <!-- ELK — Assistant de sortie de voie -->
@@ -178,7 +177,7 @@
     <string name="elk_sensitivity_low">Faible</string>
     <string name="elk_sensitivity_standard">Standard</string>
     <string name="elk_sensitivity_high">Élevé</string>
-    <string name="elk_sound_warning">Alerte sonore</string>
+    <string name="elk_sound_warning">Avertissement sonore</string>
     <string name="elk_vibration_reminder">Vibration</string>
     <string name="elk_label_enable">Activer</string>
     <string name="elk_profile_label">Sortie de voie</string>

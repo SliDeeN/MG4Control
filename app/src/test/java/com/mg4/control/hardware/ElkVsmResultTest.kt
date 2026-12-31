@@ -34,8 +34,6 @@ class ElkVsmResultTest {
         val appels = mutableListOf<String>()
         fun setLasMode(v: Int) { appels += "mode=$v" }
         fun setLasSensitivity(v: Int) { appels += "sen=$v" }
-        fun setLasWarningSound(v: Int) { appels += "son=$v" }
-        fun setLasWarningVibration(v: Int) { appels += "vib=$v" }
     }
 
     /** Les mêmes commandes, refusées par la voiture. */
@@ -46,6 +44,8 @@ class ElkVsmResultTest {
         fun setLasMode(v: Int) { throw IllegalStateException("refus") }
         fun setLasSensitivity(v: Int) { throw IllegalStateException("refus") }
         fun setLasWarningSound(v: Int) { throw IllegalStateException("refus") }
+        fun setLaneKeepingWarningSound(v: Int) { throw IllegalStateException("refus") }
+        fun setLaneKeepingVibration(v: Int) { throw IllegalStateException("refus") }
         fun setLasWarningVibration(v: Int) { throw IllegalStateException("refus") }
     }
 
@@ -62,6 +62,8 @@ class ElkVsmResultTest {
     fun nettoyer() {
         poser(FirmwareInfo::class.java, "cached", null)
         poser(MG4Hardware::class.java, "sVsm", null)
+        poser(MG4Hardware::class.java, "sVsm133", null)
+        poser(MG4Hardware::class.java, "sAppContext", null)
     }
 
     // ── SWI68 / SWI165 ──────────────────────────────────────────────────────
@@ -119,21 +121,126 @@ class ElkVsmResultTest {
         }
     }
 
-    // ── SWI132 : alerte sonore et vibration ─────────────────────────────────
+    // ── Avertissement sonore et vibration (issue #345) ───────────────────────
+
+    /** La voiture garde ce qu'on lui écrit ; [brut] = valeur de départ des deux réglages. */
+    @Suppress("unused")
+    class Vsm345(@Volatile var son: Int, @Volatile var vib: Int, @Volatile var tsr: Int = 0) {
+        val appels = java.util.Collections.synchronizedList(mutableListOf<String>())
+        fun setLaneKeepingAsstMode(v: Int) { appels += "mode=$v" }
+        fun setLaneKeepingAsstSen(v: Int) { appels += "sen=$v" }
+        fun setLasMode(v: Int) { appels += "mode=$v" }
+        fun setLasSensitivity(v: Int) { appels += "sen=$v" }
+        fun getLaneKeepingWarningSound(): Int = son
+        fun setLaneKeepingWarningSound(v: Int) { son = v; appels += "son=$v" }
+        fun getLaneKeepingVibration(): Int = vib
+        fun setLaneKeepingVibration(v: Int) { vib = v; appels += "vib=$v" }
+        fun getLasWarningSound(): Int = son
+        fun setLasWarningSound(v: Int) { son = v; appels += "son=$v" }
+        fun getLasWarningVibration(): Int = vib
+        fun setLasWarningVibration(v: Int) { vib = v; appels += "vib=$v" }
+        fun getSpeedAsstSlifWarning(): Int = tsr
+        fun setSpeedAsstSlifWarning(v: Int) { tsr = v }
+    }
+
+    private fun preparer345(gen: FirmwareInfo.Gen, vsm: Any?) {
+        if (gen == FirmwareInfo.Gen.SWI133) { preparer(gen, null); poser(MG4Hardware::class.java, "sVsm133", vsm) }
+        else preparer(gen, vsm)
+    }
+
+    private val a9 = listOf(FirmwareInfo.Gen.SWI69, FirmwareInfo.Gen.SWI131, FirmwareInfo.Gen.SWI132)
+    private val ancien = listOf(FirmwareInfo.Gen.SWI68, FirmwareInfo.Gen.SWI165, FirmwareInfo.Gen.SWI133)
 
     @Test
-    fun `SWI132 - son et vibration envoyes et reussis`() {
-        val vsm = VsmLas()
-        preparer(FirmwareInfo.Gen.SWI132, vsm)
-        assertTrue(MG4Hardware.setLasWarningSound(true))
-        assertTrue(MG4Hardware.setLasWarningVibration(false))
-        assertEquals(listOf("son=1", "vib=0"), vsm.appels)
+    fun `son et vibration - lus et ecrits sur chaque firmware`() {
+        for (gen in a9 + ancien) {
+            val (on, off) = if (gen in a9) 1 to 0 else 2 to 1
+            val vsm = Vsm345(son = on, vib = off)
+            preparer345(gen, vsm)
+            assertEquals(gen.name, true to false, MG4Hardware.laneSound() to MG4Hardware.laneVibration())
+            assertTrue(gen.name, MG4Hardware.isSoundWarningOn())
+            assertTrue(gen.name, MG4Hardware.setLaneSound(false))
+            assertTrue(gen.name, MG4Hardware.setLaneVibration(true))
+            assertEquals(gen.name, listOf("son=$off", "vib=$on"), vsm.appels.toList())
+            assertEquals(gen.name, false to true, MG4Hardware.laneSound() to MG4Hardware.laneVibration())
+        }
     }
 
     @Test
-    fun `SWI132 - un refus de la voiture est un echec`() {
-        preparer(FirmwareInfo.Gen.SWI132, QuiRefuse())
-        assertFalse(MG4Hardware.setLasWarningSound(true))
-        assertFalse(MG4Hardware.setLasWarningVibration(true))
+    fun `son et vibration - indisponible ou illisible = inconnu, refus = echec`() {
+        for (gen in ancien) {
+            preparer345(gen, Vsm345(son = 0, vib = 0))
+            assertEquals(gen.name, null to null, MG4Hardware.laneSound() to MG4Hardware.laneVibration())
+        }
+        for (gen in a9 + ancien) {
+            preparer345(gen, QuiRefuse())
+            assertEquals(gen.name, null to null, MG4Hardware.laneSound() to MG4Hardware.laneVibration())
+            assertFalse(gen.name, MG4Hardware.setLaneSound(true))
+            assertFalse(gen.name, MG4Hardware.setLaneVibration(true))
+        }
+    }
+
+    @Test
+    fun `SWI68 - relire les panneaux ne rallume pas un son coupe`() {
+        val vsm = Vsm345(son = 1, vib = 2, tsr = 1)
+        preparer(FirmwareInfo.Gen.SWI68, vsm)
+        poser(MG4Hardware::class.java, "sAppContext", androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        // Déjà actifs, puis jamais coupés par MG4Control : aucune valeur sauvegardée à remettre.
+        assertTrue(MG4Hardware.setTsrMode(true))
+        assertEquals(1, vsm.son)
+        vsm.tsr = 0
+        assertTrue(MG4Hardware.setTsrMode(true))
+        assertEquals(1, vsm.son)
+        // Coupés avec le son allumé, puis son coupé par l'utilisateur : son choix tient.
+        MG4Hardware.setLaneSound(true)
+        assertTrue(MG4Hardware.setTsrMode(false))
+        MG4Hardware.setLaneSound(false)
+        assertTrue(MG4Hardware.setTsrMode(true))
+        assertEquals(1, vsm.son)
+        // La voiture change le son en rallumant les panneaux : la valeur d'avant revient.
+        MG4Hardware.setLaneSound(true)
+        assertTrue(MG4Hardware.setTsrMode(false))
+        vsm.son = 1
+        assertTrue(MG4Hardware.setTsrMode(true))
+        assertEquals(2, vsm.son)
+    }
+
+    private fun profil(elk: Int, chosen: Boolean?, son: Boolean? = null, vib: Boolean? = null, ancienSon: Boolean = false) =
+        com.mg4.control.model.DrivingProfile(name = "P", driveMode = com.mg4.control.model.DriveMode.NORMAL,
+            regenLevel = com.mg4.control.model.RegenLevel.MEDIUM, elkMode = elk, elkSensitivity = 2, soundWarning = ancienSon,
+            laneChosen = chosen, laneSound = son, laneVibration = vib)
+
+    private fun appliquer(p: com.mg4.control.model.DrivingProfile) =
+        com.mg4.control.profile.ProfileApplier.applyLaneAssist(p)
+
+    @Test
+    fun `profil - le mode d abord, puis le son et la vibration`() {
+        for (gen in a9 + ancien) {
+            val (on, off) = if (gen in a9) 1 to 0 else 2 to 1
+            val vsm = Vsm345(son = on, vib = off)
+            preparer345(gen, vsm)
+            appliquer(profil(2, true, son = false, vib = true))
+            assertEquals(gen.name, listOf("mode=2", "sen=2", "son=$off", "vib=$on"), vsm.appels.toList())
+        }
+    }
+
+    @Test
+    fun `profil - inchange n ecrit rien, SWI133 hors Alerte non plus`() {
+        val vsm = Vsm345(son = 2, vib = 2)
+        preparer345(FirmwareInfo.Gen.SWI68, vsm)
+        appliquer(profil(5, true))
+        assertEquals(listOf("mode=5", "sen=2"), vsm.appels.toList())
+        val v133 = Vsm345(son = 2, vib = 2)
+        preparer345(FirmwareInfo.Gen.SWI133, v133)
+        appliquer(profil(5, true, son = false, vib = false))
+        assertEquals(listOf("mode=5", "sen=2"), v133.appels.toList())
+    }
+
+    @Test
+    fun `profil d avant sur SWI68 - le son part encore, meme sans maintien de voie regle`() {
+        val vsm = Vsm345(son = 2, vib = 2)
+        preparer(FirmwareInfo.Gen.SWI68, vsm)
+        appliquer(profil(0, null, ancienSon = false))
+        assertEquals(listOf("son=1"), vsm.appels.toList())
     }
 }

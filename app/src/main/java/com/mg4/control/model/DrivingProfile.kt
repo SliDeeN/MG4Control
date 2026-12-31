@@ -1,5 +1,6 @@
 package com.mg4.control.model
 
+import com.mg4.control.util.FirmwareInfo.Gen
 import java.util.UUID
 
 data class DrivingProfile(
@@ -40,7 +41,14 @@ data class DrivingProfile(
     // ELK — Assistant de sortie de voie
     val elkMode: Int = 0,              // 0=non configuré, 1=OFF, 2=Alerte(LDW), 3=Aider(LDP), 5=ELK
     val elkSensitivity: Int = 0,       // 0=non configuré, 1=Faible, 2=Standard, 3=Élevé
-    // ELK SWI132 — Alerte sonore + Vibration (spécifique SWI132)
+    // Avertissement sonore et vibration du maintien de voie (issue #345) : `null` = inchangé.
+    // [laneChosen] marque un profil enregistré avec ces deux réglages. NULLABLE À DESSEIN, comme
+    // [heatChosen] : absent d'un profil d'avant, dont les anciens champs ([soundWarning], et les deux
+    // d'en dessous pour SWI132) comptent encore. Voir [laneSoundChoice].
+    val laneChosen: Boolean? = null,
+    val laneSound: Boolean? = null,
+    val laneVibration: Boolean? = null,
+    // Anciens champs SWI132, encore écrits pour qu'une version précédente relise le profil.
     val lasAudibleWarning: Boolean = true,    // true=ON (défaut ON dans la voiture)
     val lasVibrationReminder: Boolean = true, // true=ON (défaut ON dans la voiture)
     // Économie d'énergie + TSR
@@ -197,6 +205,35 @@ data class DrivingProfile(
 
     /** Consigne de l'alerte de collision arrière (page Sécurité), ou `null` = le profil n'y touche pas. */
     val writesRearCollision: Boolean? get() = if (appliesSafety) rearCollision else null
+
+    // ── Son et vibration du maintien de voie (issue #345) ────────────────────
+    /** Le réglage du profil sur ce firmware ; `null` = inchangé. Un profil d'avant garde le sien. */
+    fun laneSoundChoice(gen: Gen): Boolean? = when {
+        laneChosen == true -> laneSound
+        gen == Gen.SWI132 -> lasAudibleWarning
+        gen == Gen.SWI133 || gen == Gen.UNKNOWN -> null
+        else -> soundWarning
+    }
+
+    fun laneVibrationChoice(gen: Gen): Boolean? = when {
+        laneChosen == true -> laneVibration
+        gen == Gen.SWI132 -> lasVibrationReminder
+        else -> null
+    }
+
+    /**
+     * Ce qui part vers la voiture : la page Sécurité, et un mode qui propose ces réglages. Exception, le
+     * son d'un profil d'avant hors SWI132 : il partait quel que soit le mode, il continue.
+     */
+    fun writesLaneSound(gen: Gen): Boolean? = when {
+        !appliesSafety -> null
+        laneChosen != true && gen != Gen.SWI132 -> laneSoundChoice(gen)
+        LaneWarnings.offered(gen, elkMode) -> laneSoundChoice(gen)
+        else -> null
+    }
+
+    fun writesLaneVibration(gen: Gen): Boolean? =
+        if (appliesSafety && LaneWarnings.offered(gen, elkMode)) laneVibrationChoice(gen) else null
 
     /** Même règle pour la régénération, qui vit sur la page Conduite. */
     val writesRegen: Boolean get() = appliesDrive && appliesRegen

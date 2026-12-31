@@ -239,9 +239,7 @@ object ProfileApplier {
                 if (conduite && gen != FirmwareInfo.Gen.UNKNOWN) applyEnergySavingLate(profile, economieEnTete)
 
                 // ELK — page Sécurité, commun à tous les firmwares connus
-                if (securite) {
-                    applyElk(profile.elkMode, profile.elkSensitivity, profile.lasAudibleWarning, profile.lasVibrationReminder, profile.soundWarning)
-                }
+                if (securite) applyLaneAssist(profile)
 
                 // Alerte de collision arrière — page Sécurité, sur les voitures qui l'ont
                 applyRearCollision(profile)
@@ -327,14 +325,10 @@ object ProfileApplier {
             // ── SWI68/SWI69/SWI131/SWI165 ──────────────────────────────────────
             //
             // Le TSR est appliqué EN PREMIER : setTsrMode() bloque 400 ms en interne
-            // et restaure soundWarning depuis les préférences. On l'appelle en premier
-            // pour pouvoir ensuite écraser l'alerte sonore avec la valeur du profil.
+            // et remet l'avertissement sonore d'avant. Celui du profil est écrit plus tard, après
+            // le maintien de voie (applyLaneAssist), et a donc le dernier mot.
             val tsrOk = MG4Hardware.setTsrMode(profile.tsrEnabled)
             AppLogger.i(TAG, "  TsrEnabled=${profile.tsrEnabled} → $tsrOk")
-
-            // Alerte sonore — appliquée APRÈS le TSR pour écraser sa restauration interne
-            val swOk = MG4Hardware.setSoundWarning(profile.soundWarning)
-            AppLogger.i(TAG, "  SoundWarning=${profile.soundWarning} → $swOk")
 
             // Mode ACC/TJA — SHWA (ancien codage limiteur) ramené à Off (limiteur géré à part)
             val cruiseMode = if (profile.swi68AdasMode == Swi68Mode.SHWA) Swi68Mode.OFF else profile.swi68AdasMode
@@ -416,7 +410,7 @@ object ProfileApplier {
     /**
      * Vérifie le mode ELK (assistant de sortie de voie) après stabilisation et le réécrit s'il a
      * dérivé (réactivation auto par le firmware). Ne fait rien si le profil ne configure pas l'ELK
-     * (elkMode=0). Réapplique la config ELK complète (mode + sensibilité + sonore/vibration SWI132).
+     * (elkMode=0). Réapplique la config ELK complète (mode + sensibilité + son et vibration).
      */
     private fun verifyElk(profile: DrivingProfile) {
         if (profile.elkMode == 0) return   // ELK non configuré dans ce profil → ne pas toucher
@@ -428,7 +422,7 @@ object ProfileApplier {
                 return
             }
             AppLogger.w(TAG, "  [VERIFY] ElkMode ÉCART (lu=$actual, attendu=${profile.elkMode}) → réécriture (tentative ${i + 1}/3)")
-            applyElk(profile.elkMode, profile.elkSensitivity, profile.lasAudibleWarning, profile.lasVibrationReminder, profile.soundWarning)
+            applyLaneAssist(profile)
             try { Thread.sleep(300) } catch (_: InterruptedException) {}
         }
         val finalVal = MG4Hardware.getElkMode()
@@ -508,36 +502,29 @@ object ProfileApplier {
         AppLogger.i(TAG, "  AutoHighBeam=$voulu → ${MG4Hardware.setAutoHighBeam(voulu)}")
     }
 
-    /** Applique l'aide au maintien dans la voie quand le profil la configure. */
-    private fun applyElk(elkMode: Int, elkSensitivity: Int, lasAudibleWarning: Boolean = true, lasVibrationReminder: Boolean = true,
-                         soundWarning: Boolean? = null) {
-        if (elkMode == 0) {
+    /**
+     * Assistant de sortie de voie : mode et sensibilité quand le profil les configure, puis le son et la
+     * vibration (issue #345). Dans cet ordre : la voiture peut remettre ces deux-là au changement de mode
+     * (vu sur SWI132, puis SWI69/131 — issue #216), d'où l'attente.
+     */
+    internal fun applyLaneAssist(profile: DrivingProfile) {
+        if (profile.elkMode == 0) {
             AppLogger.i(TAG, "  ELK — valeurs par défaut, skip (évite modification involontaire)")
-            return
+        } else {
+            val modeOk = MG4Hardware.setElkMode(profile.elkMode)
+            AppLogger.i(TAG, "  ElkMode=${profile.elkMode} → $modeOk")
+            if (profile.elkMode != MG4Hardware.ElkMode.OFF && profile.elkSensitivity > 0) {
+                val senOk = MG4Hardware.setElkSensitivity(profile.elkSensitivity)
+                AppLogger.i(TAG, "  ElkSensitivity=${profile.elkSensitivity} → $senOk")
+            }
         }
-        val modeOk = MG4Hardware.setElkMode(elkMode)
-        AppLogger.i(TAG, "  ElkMode=$elkMode → $modeOk")
-        if (elkMode != MG4Hardware.ElkMode.OFF && elkSensitivity > 0) {
-            val senOk = MG4Hardware.setElkSensitivity(elkSensitivity)
-            AppLogger.i(TAG, "  ElkSensitivity=$elkSensitivity → $senOk")
-        }
-        // SWI132 : Alerte sonore + Vibration appliquées après délai
-        // Le firmware peut réinitialiser ces valeurs lors du changement de mode ELK.
-        // 300ms garantit que le firmware a terminé sa réinitialisation interne.
-        if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132 && elkMode != MG4Hardware.ElkMode.OFF) {
-            try { Thread.sleep(300) } catch (_: InterruptedException) {}
-            val soundOk = MG4Hardware.setLasWarningSound(lasAudibleWarning)
-            AppLogger.i(TAG, "  LasAudibleWarning=$lasAudibleWarning → $soundOk")
-            val vibrOk = MG4Hardware.setLasWarningVibration(lasVibrationReminder)
-            AppLogger.i(TAG, "  LasVibrationReminder=$lasVibrationReminder → $vibrOk")
-        }
-        // SWI69 / SWI131 (SWI173) : même remise à zéro possible au changement de mode ELK
-        // (issue #216) — l'alerte sonore de la page Alertes, écrite plus tôt, est réécrite après.
-        if (FirmwareInfo.isNewGenVsm() && elkMode != MG4Hardware.ElkMode.OFF && soundWarning != null) {
-            try { Thread.sleep(300) } catch (_: InterruptedException) {}
-            val swOk = MG4Hardware.setSoundWarning(soundWarning)
-            AppLogger.i(TAG, "  SoundWarning=$soundWarning (après le mode ELK) → $swOk")
-        }
+        val gen = FirmwareInfo.getGeneration()
+        val son = profile.writesLaneSound(gen)
+        val vibration = profile.writesLaneVibration(gen)
+        if (son == null && vibration == null) return
+        if (profile.elkMode != 0) try { Thread.sleep(300) } catch (_: InterruptedException) {}
+        if (son != null) AppLogger.i(TAG, "  LaneSound=$son → ${MG4Hardware.setLaneSound(son)}")
+        if (vibration != null) AppLogger.i(TAG, "  LaneVibration=$vibration → ${MG4Hardware.setLaneVibration(vibration)}")
     }
 
     /**

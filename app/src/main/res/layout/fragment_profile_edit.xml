@@ -1018,25 +1018,6 @@
                         android:background="@color/dash_border"
                         android:layout_marginBottom="6dp" />
 
-                    <!-- Alerte SWI68/69/131/165 : un seul toggle sonore -->
-                    <LinearLayout
-                        android:id="@+id/row_sound_warning_d"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="7dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/adas_sound_warning"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="19sp" />
-                        <com.mg4.control.ui.widget.SegmentSwitch
-                            android:layout_marginHorizontal="8dp"
-                            android:id="@+id/sw_sound_warning"
-                            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                    </LinearLayout>
-
                     <!-- Alertes SWI132 : deux toggles séparés (mêmes que SWI133) -->
                     <LinearLayout
                         android:id="@+id/row_overspeed_d"
@@ -1263,7 +1244,7 @@
 
                 </LinearLayout>
 
-                <!-- ═══ ELK — Assistant de sortie de voie (SWI133 uniquement) ═══ -->
+                <!-- ═══ ELK — Assistant de sortie de voie ═══ -->
                 <LinearLayout
                     android:id="@+id/elk_section_dialog"
                     android:layout_width="match_parent"
@@ -1308,54 +1289,6 @@
                             android:id="@+id/sw_elk_enabled"
                             android:layout_width="wrap_content" android:layout_height="wrap_content" />
                     </LinearLayout>
-
-                        <!-- SWI132 : Alerte sonore (visibility=gone par défaut) -->
-                        <LinearLayout
-                            android:id="@+id/elk_sound_row_d"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingTop="6dp"
-                            android:visibility="gone">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/elk_sound_warning"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="19sp"
-                                android:textAllCaps="false" />
-                            <com.mg4.control.ui.widget.SegmentSwitch
-                                android:layout_marginHorizontal="8dp"
-                            android:id="@+id/sw_elk_sound_d"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content" />
-                        </LinearLayout>
-
-                        <!-- SWI132 : Vibration (visibility=gone par défaut) -->
-                        <LinearLayout
-                            android:id="@+id/elk_vibration_row_d"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingTop="6dp"
-                            android:visibility="gone">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/elk_vibration_reminder"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="19sp"
-                                android:textAllCaps="false" />
-                            <com.mg4.control.ui.widget.SegmentSwitch
-                                android:layout_marginHorizontal="8dp"
-                            android:id="@+id/sw_elk_vibration_d"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content" />
-                        </LinearLayout>
 
                     <!-- Mode : Alerte / Aider / Maintien d'urgence -->
                     <LinearLayout
@@ -1432,6 +1365,107 @@
                             android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
                             app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
 
+                    </LinearLayout>
+
+                    <!-- Son et vibration (issue #345) : selon le mode choisi au-dessus -->
+                    <LinearLayout
+                        android:id="@+id/elk_sound_row_d"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:layout_marginTop="3dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:visibility="gone">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/elk_sound_warning"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="19sp" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="2"
+                            android:orientation="horizontal">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_elk_sound_on_d"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp" android:layout_height="match_parent"
+                                android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp"
+                                android:text="@string/common_on"
+                                android:textColor="@color/text_secondary" android:textSize="19sp"
+                                android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                                app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_elk_sound_off_d"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp" android:layout_height="match_parent"
+                                android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp"
+                                android:text="@string/common_off"
+                                android:textColor="@color/text_secondary" android:textSize="19sp"
+                                android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                                app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_elk_sound_none_d"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp" android:layout_height="match_parent"
+                                android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="0dp"
+                                android:text="@string/profile_hvac_unchanged"
+                                android:textColor="@color/text_secondary" android:textSize="19sp"
+                                android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                                app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/elk_vibration_row_d"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:layout_marginTop="3dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:visibility="gone">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/elk_vibration_reminder"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="19sp" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="2"
+                            android:orientation="horizontal">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_elk_vibration_on_d"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp" android:layout_height="match_parent"
+                                android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp"
+                                android:text="@string/common_on"
+                                android:textColor="@color/text_secondary" android:textSize="19sp"
+                                android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                                app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_elk_vibration_off_d"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp" android:layout_height="match_parent"
+                                android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp"
+                                android:text="@string/common_off"
+                                android:textColor="@color/text_secondary" android:textSize="19sp"
+                                android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                                app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_elk_vibration_none_d"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp" android:layout_height="match_parent"
+                                android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="0dp"
+                                android:text="@string/profile_hvac_unchanged"
+                                android:textColor="@color/text_secondary" android:textSize="19sp"
+                                android:textAllCaps="true" android:backgroundTint="@color/dash_btn"
+                                app:strokeColor="@color/dash_border" app:strokeWidth="1dp" app:cornerRadius="12dp" />
+                        </LinearLayout>
                     </LinearLayout>
 
                 </LinearLayout>

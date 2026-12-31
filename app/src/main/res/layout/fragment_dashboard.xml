@@ -1072,14 +1072,16 @@
 
                         <!-- Séparateur vertical -->
                         <View
+                            android:id="@+id/alerts_separator"
                             android:layout_width="1dp"
                             android:layout_height="match_parent"
                             android:background="@color/dash_border"
                             android:layout_marginStart="6dp"
                             android:layout_marginEnd="6dp" />
 
-                        <!-- Colonne droite : alertes spécifiques au firmware -->
+                        <!-- Colonne droite : survitesse et changement de limite (SWI133, SWI132) -->
                         <LinearLayout
+                            android:id="@+id/alerts_column"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1140,41 +1142,6 @@
                                     <com.mg4.control.ui.widget.SegmentSwitch
                                         android:layout_marginHorizontal="8dp"
                             android:id="@+id/switch_speed_tone"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content" />
-
-                                </LinearLayout>
-
-                            </LinearLayout>
-
-                            <!-- SWI68/69/131 : Alerte sonore -->
-                            <LinearLayout
-                                android:id="@+id/alerts_group_swi68"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:visibility="gone">
-
-                                <LinearLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="horizontal"
-                                    android:gravity="center_vertical">
-
-                                    <TextView
-                                        android:layout_width="0dp"
-                                        android:layout_height="wrap_content"
-                                        android:layout_weight="1"
-                                        android:text="@string/adas_sound_warning"
-                                        android:textColor="@color/text_secondary"
-                                        android:textSize="18sp"
-                                        android:textStyle="bold"
-                                        android:letterSpacing="0.05"
-                                        android:textAllCaps="true" />
-
-                                    <com.mg4.control.ui.widget.SegmentSwitch
-                                        android:layout_marginHorizontal="8dp"
-                            android:id="@+id/switch_sound_warning"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content" />
 
@@ -1431,7 +1398,7 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="0.8"
+                android:layout_weight="1.15"
                 android:orientation="vertical"
                 android:background="@drawable/bg_card_rounded"
                 android:padding="16dp"
@@ -1454,32 +1421,14 @@
                     android:background="@color/dash_border"
                     android:layout_marginBottom="5dp" />
 
-                <!-- Non-SWI132 : switch centré, aussi dans la hauteur de la carte (layout par défaut) -->
+                <!-- Son et vibration : affichés quand la voiture les propose (issue #345, LaneWarnings) -->
                 <LinearLayout
-                    android:id="@+id/elk_activation_simple"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:gravity="center">
-
-                    <com.mg4.control.ui.widget.SegmentSwitch
-                        android:layout_marginHorizontal="8dp"
-                            android:id="@+id/switch_elk"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                </LinearLayout>
-
-                <!-- SWI132 : 3 lignes labelisées — visibility=gone par défaut (affiché par code) -->
-                <LinearLayout
-                    android:id="@+id/elk_activation_swi132"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:gravity="center_vertical"
-                    android:visibility="gone">
+                    android:gravity="center_vertical">
 
-                    <!-- Ligne ACTIVER -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -1491,55 +1440,54 @@
                             android:layout_weight="1"
                             android:text="@string/elk_label_enable"
                             android:textColor="@color/text_secondary"
-                            android:textSize="19sp"
-                            android:textAllCaps="false" />
+                            android:textSize="19sp" />
                         <com.mg4.control.ui.widget.SegmentSwitch
-                            android:layout_marginHorizontal="8dp"
-                            android:id="@+id/switch_elk_s132"
+                            android:id="@+id/switch_elk"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="8dp" />
                     </LinearLayout>
 
-                    <!-- Ligne ALERTE SONORE -->
                     <LinearLayout
+                        android:id="@+id/elk_sound_row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:gravity="center_vertical"
+                        android:visibility="gone">
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/elk_sound_warning"
                             android:textColor="@color/text_secondary"
-                            android:textSize="19sp"
-                            android:textAllCaps="false" />
+                            android:textSize="19sp" />
                         <com.mg4.control.ui.widget.SegmentSwitch
-                            android:layout_marginHorizontal="8dp"
                             android:id="@+id/switch_elk_sound"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="8dp" />
                     </LinearLayout>
 
-                    <!-- Ligne VIBRATION -->
                     <LinearLayout
+                        android:id="@+id/elk_vibration_row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:gravity="center_vertical"
+                        android:visibility="gone">
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/elk_vibration_reminder"
                             android:textColor="@color/text_secondary"
-                            android:textSize="19sp"
-                            android:textAllCaps="false" />
+                            android:textSize="19sp" />
                         <com.mg4.control.ui.widget.SegmentSwitch
-                            android:layout_marginHorizontal="8dp"
                             android:id="@+id/switch_elk_vibration"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="8dp" />
                     </LinearLayout>
 
                 </LinearLayout>

@@ -162,7 +162,6 @@
     <string name="adas_ica">ICA</string>
     <!-- ADAS SWI68 -->
     <string name="adas_tsr">Riconos. segnali</string>
-    <string name="adas_sound_warning">Avviso sonoro</string>
     <string name="adas_desactiver">Disattiva</string>
     <string name="adas_tja">TJA</string>
     <!-- ELK — Assistente cambio corsia -->

@@ -162,7 +162,6 @@
     <string name="adas_ica">ICA</string>
     <!-- ADAS SWI68 -->
     <string name="adas_tsr">Schilderkennung</string>
-    <string name="adas_sound_warning">Klangwarnung</string>
     <string name="adas_desactiver">Deaktivieren</string>
     <string name="adas_tja">TJA</string>
     <!-- ELK — Spurhalteassistent -->

@@ -25,6 +25,7 @@ import com.mg4.control.model.BatteryHeating
 import com.mg4.control.model.CustomDriveScale
 import com.mg4.control.model.DriveMode
 import com.mg4.control.model.HvacPopup
+import com.mg4.control.model.LaneWarnings
 import com.mg4.control.model.RearCollision
 import com.mg4.control.model.RegenLevel
 import com.mg4.control.model.SeatHeat
@@ -100,6 +101,11 @@ object MG4Hardware {
     private const val TX_ELK_SET_MODE = 0x54
     private const val TX_ELK_GET_SEN  = 0x55
     private const val TX_ELK_SET_SEN  = 0x56
+    private const val TX_LANE_GET_SOUND     = 0x57
+    private const val TX_LANE_SET_SOUND     = 0x58
+    private const val TX_LANE_GET_VIBRATION = 0x59
+    private const val TX_LANE_SET_VIBRATION = 0x5a
+    private const val KEY_TSR_SAVED_SOUND = "tsr_saved_sound_warning"
 
     // SWI132 binder TX codes (IVehicleSettingService — DESCRIPTOR_VSM132, two-way flag=0x0)
     // Setters : 0x057=setSLIFWarningState, 0x128=setOverSpeedSoundMode, 0x12a=setSpeedLimitSoundMode
@@ -2437,17 +2443,53 @@ object MG4Hardware {
      * envoie la case telle quelle (1/0). Avec l'ancien 2/1, « coupé » écrivait 1 = ACTIVÉ, l'état
      * se lisait toujours coupé, et « activé » (2) levait une exception (vu sur SWI173).
      */
-    private fun lasA9() = FirmwareInfo.isNewGenVsm() || FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI132
+    fun isSoundWarningOn(): Boolean = laneSound() == true
 
-    fun isSoundWarningOn(): Boolean =
-        if (lasA9()) (callVsm("getLasWarningSound") as? Int) == 1
-        else ((callVsm("getLaneKeepingWarningSound") as? Int) ?: 1) == 2
+    fun setSoundWarning(on: Boolean): Boolean = setLaneSound(on)
 
-    /** SWI68/165 : setLaneKeepingWarningSound(2/1)   A9 : setLasWarningSound(1/0) — void */
-    fun setSoundWarning(on: Boolean): Boolean {
-        if (logEnabled) AppLogger.i(TAG, "setSoundWarning → $on")
-        return if (lasA9()) callVsmVoid("setLasWarningSound", if (on) 1 else 0)
-        else callVsmVoid("setLaneKeepingWarningSound", if (on) 2 else 1)
+    /** Avertissement sonore du maintien de voie ; `null` = indisponible ou illisible. */
+    fun laneSound(): Boolean? = laneRead("getLaneKeepingWarningSound", "getLasWarningSound", TX_LANE_GET_SOUND)
+
+    /** Vibration du volant, même maintien de voie (issue #345). */
+    fun laneVibration(): Boolean? = laneRead("getLaneKeepingVibration", "getLasWarningVibration", TX_LANE_GET_VIBRATION)
+
+    fun setLaneSound(on: Boolean): Boolean {
+        // Un choix explicite remplace la valeur que setTsrMode gardait pour la remettre.
+        sAppContext?.getSharedPreferences("mg4_settings", 0)?.edit()?.remove(KEY_TSR_SAVED_SOUND)?.apply()
+        return laneWrite("setLaneKeepingWarningSound", "setLasWarningSound", TX_LANE_SET_SOUND, on)
+    }
+
+    fun setLaneVibration(on: Boolean): Boolean =
+        laneWrite("setLaneKeepingVibration", "setLasWarningVibration", TX_LANE_SET_VIBRATION, on)
+
+    /** Même aiguillage que [getElkMode] ; les codes sont dans [LaneWarnings]. */
+    private fun laneRead(ancien: String, a9: String, tx: Int): Boolean? {
+        val gen = FirmwareInfo.getGeneration()
+        val brut = when {
+            !FirmwareInfo.isVsmBased() -> (callVsm133(ancien) as? Int) ?: elkBinderGet(tx)
+            FirmwareInfo.isNewGenVsm() || gen == FirmwareInfo.Gen.SWI132 -> callVsm(a9) as? Int
+            else -> callVsm(ancien) as? Int
+        }
+        if (logEnabled) AppLogger.d(TAG, "  $ancien → $brut")
+        return LaneWarnings.state(gen, brut)
+    }
+
+    private fun laneWrite(ancien: String, a9: String, tx: Int, on: Boolean): Boolean {
+        val gen = FirmwareInfo.getGeneration()
+        val v = LaneWarnings.code(gen, on)
+        val ok = when {
+            !FirmwareInfo.isVsmBased() -> {
+                val vsm = sVsm133
+                if (!VehicleWriteGate.allow("VSM133 $ancien")) false
+                else if (vsm == null) elkBinderSet(tx, v)
+                else runCatching { vsm.javaClass.getMethod(ancien, Int::class.javaPrimitiveType).invoke(vsm, v) }
+                    .onFailure { AppLogger.w(TAG, "  SWI133/VSM: $ancien($v) exc: ${(it.cause ?: it).message}") }.isSuccess
+            }
+            FirmwareInfo.isNewGenVsm() || gen == FirmwareInfo.Gen.SWI132 -> callVsmVoid(a9, v)
+            else -> callVsmVoid(ancien, v)
+        }
+        AppLogger.i(TAG, "  $ancien ${if (on) "ON" else "OFF"} ($v) → $ok")
+        return ok
     }
 
     // ── AEB — Système anti-collision avant ──────────────────────────────────
@@ -3293,42 +3335,6 @@ object MG4Hardware {
     }
 
     /**
-     * SWI132 — Alerte sonore (LAS Warning Sound) : 0=OFF, 1=ON.
-     * Retourne -1 si erreur ou firmware non SWI132.
-     */
-    fun getLasWarningSound(): Int {
-        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return -1
-        return (callVsm("getLasWarningSound") as? Int)?.also {
-            AppLogger.d(TAG, "  LAS GET sound=$it via VSM ✓")
-        } ?: -1
-    }
-
-    fun setLasWarningSound(enabled: Boolean): Boolean {
-        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return false
-        AppLogger.i(TAG, "  LAS SET sound=${if (enabled) "ON" else "OFF"} via VSM")
-        // Méthode void : réussite = exécutée sans erreur.
-        return callVsmVoid("setLasWarningSound", if (enabled) 1 else 0)
-    }
-
-    /**
-     * SWI132 — Rappel par vibration (LAS Warning Vibration) : 0=OFF, 1=ON.
-     * Retourne -1 si erreur ou firmware non SWI132.
-     */
-    fun getLasWarningVibration(): Int {
-        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return -1
-        return (callVsm("getLasWarningVibration") as? Int)?.also {
-            AppLogger.d(TAG, "  LAS GET vibration=$it via VSM ✓")
-        } ?: -1
-    }
-
-    fun setLasWarningVibration(enabled: Boolean): Boolean {
-        if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.SWI132) return false
-        AppLogger.i(TAG, "  LAS SET vibration=${if (enabled) "ON" else "OFF"} via VSM")
-        // Méthode void : réussite = exécutée sans erreur.
-        return callVsmVoid("setLasWarningVibration", if (enabled) 1 else 0)
-    }
-
-    /**
      * GET via IVehicleSettingService binder — layout smali :
      *   data : [writeInterfaceToken]
      *   transact(code, data, reply, 0)
@@ -3515,19 +3521,22 @@ object MG4Hardware {
             FirmwareInfo.isVsmBased() -> {    // SWI68 + SWI165
                 // L'avertissement sonore pourrait être remis à ON lors de la réactivation du TSR
                 // → on sauvegarde avant et on restaure après.
+                // Sans sauvegarde, c'est la valeur d'avant l'écriture qui revient, et TSR déjà actif rien ne
+                // bouge (issue #345 : « ON » d'office rallumait un son que le profil laisse inchangé).
                 val prefs = sAppContext?.getSharedPreferences("mg4_settings", 0)
-                if (!enabled) {
-                    val soundOn = isSoundWarningOn()
-                    prefs?.edit()?.putBoolean("tsr_saved_sound_warning", soundOn)?.apply()
-                    AppLogger.i(TAG, "  TSR OFF — sauvegarde soundWarning=$soundOn")
+                val avant = laneSound()
+                val dejaActif = enabled && isTsrOn()
+                if (!enabled && avant != null) {
+                    prefs?.edit()?.putBoolean(KEY_TSR_SAVED_SOUND, avant)?.apply()
+                    AppLogger.i(TAG, "  TSR OFF — sauvegarde soundWarning=$avant")
                 }
                 // setSpeedAsstSlifWarning(I)V est void → callVsmVoid()
                 if (!callVsmVoid("setSpeedAsstSlifWarning", if (enabled) 1 else 0)) return false
-                if (enabled) {
+                if (enabled && !dejaActif) {
                     Thread.sleep(400)
-                    val savedSound = prefs?.getBoolean("tsr_saved_sound_warning", true) ?: true
-                    AppLogger.i(TAG, "  TSR ON — restauration soundWarning=$savedSound")
-                    setSoundWarning(savedSound)
+                    val remettre = if (prefs?.contains(KEY_TSR_SAVED_SOUND) == true) prefs.getBoolean(KEY_TSR_SAVED_SOUND, true) else avant
+                    AppLogger.i(TAG, "  TSR ON — restauration soundWarning=$remettre")
+                    if (remettre != null) setLaneSound(remettre)
                 }
                 true
             }

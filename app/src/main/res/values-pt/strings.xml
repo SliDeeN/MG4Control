@@ -162,7 +162,6 @@
     <string name="adas_ica">ICA</string>
     <!-- ADAS SWI68 -->
     <string name="adas_tsr">Reconhec. sinais</string>
-    <string name="adas_sound_warning">Aviso sonoro</string>
     <string name="adas_desactiver">Desativar</string>
     <string name="adas_tja">TJA</string>
     <!-- ELK — Assistente de mudança de faixa -->

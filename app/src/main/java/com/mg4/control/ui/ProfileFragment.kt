@@ -216,10 +216,10 @@ class ProfileFragment : Fragment() {
                     steeringHeat  = if (hasHeat) MG4Hardware.isSteeringHeatOn() else false,
                     seatHeatLeft  = if (hasHeat) MG4Hardware.getSeatHeatLeft().coerceAtLeast(0) else 0,
                     seatHeatRight = if (hasHeat) MG4Hardware.getSeatHeatRight().coerceAtLeast(0) else 0,
-                    // SWI132 : deux alertes indépendantes comme SWI133 (pas de soundWarning VSM)
+                    // SWI132 : deux alertes indépendantes comme SWI133
                     overspeedAlarm = if (isSWI132) MG4Hardware.isOverspeedAlarmOn() else false,
                     speedLimitTone = if (isSWI132) MG4Hardware.isSpeedLimitToneOn() else false,
-                    soundWarning   = if (!isSWI132) MG4Hardware.isSoundWarningOn() else false,
+                    soundWarning   = MG4Hardware.isSoundWarningOn(),   // pour une version précédente
                     // Mode ACC/TJA — SHWA (ancien codage limiteur) ramené à Off (limiteur géré à part)
                     swi68AdasMode  = MG4Hardware.getAccTjaMode().let {
                         if (it < 0 || it == Swi68Mode.SHWA) Swi68Mode.OFF else it
@@ -232,8 +232,8 @@ class ProfileFragment : Fragment() {
                     aebSensitivity = MG4Hardware.getAebSensitivity().let { if (it < 1) AebSensitivity.STANDARD else it },
                     elkMode        = elkMode,
                     elkSensitivity = elkSen,
-                    lasAudibleWarning    = if (isSWI132) (MG4Hardware.getLasWarningSound() == 1) else true,
-                    lasVibrationReminder = if (isSWI132) (MG4Hardware.getLasWarningVibration() == 1) else true,
+                    // Son et vibration du maintien de voie : « Inchangé » dans un nouveau profil (issue #345).
+                    laneChosen     = true,
                     energySaving   = MG4Hardware.isEnergySavingOn(),
                     tsrEnabled     = MG4Hardware.isTsrOn()
                 )
@@ -257,6 +257,7 @@ class ProfileFragment : Fragment() {
                     aebSensitivity = aebSen,
                     elkMode        = elkMode,
                     elkSensitivity = elkSen,
+                    laneChosen     = true,
                     energySaving   = if (FirmwareInfo.getGeneration() != FirmwareInfo.Gen.UNKNOWN) MG4Hardware.isEnergySavingOn() else false,
                     tsrEnabled     = if (FirmwareInfo.getGeneration() == FirmwareInfo.Gen.SWI133) MG4Hardware.isTsrOn() else false
                 )
